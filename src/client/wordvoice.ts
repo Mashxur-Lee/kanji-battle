@@ -5,7 +5,15 @@
 // in time (no internet, a word not recorded yet), the device's voice says it as before.
 import { spokenWord, wordClipUrl } from '../shared/wordvoice';
 
-const CACHE = 'kw-words-v1';
+// (round 6: v2 — the Goblin's words were recorded again in a lower voice; the clips kept under the old name are
+// dropped, so everyone hears the new ones. Bump it whenever recorded clips change.)
+const CACHE = 'kw-words-v2';
+let swept = false;
+async function dropOldClips() {
+  if (swept || typeof caches === 'undefined') return;
+  swept = true;
+  try { for (const k of await caches.keys()) if (k.startsWith('kw-words-') && k !== CACHE) await caches.delete(k); } catch { /* fine */ }
+}
 /** how long a cast waits for a clip it doesn't have yet before the device's voice says the word */
 const WAIT_MS = 700;
 let character = 'wizard';
@@ -17,6 +25,7 @@ function clip(url: string): Promise<Blob | null> {
   if (!p) {
     p = (async () => {
       try {
+        await dropOldClips();
         const cache = typeof caches !== 'undefined' ? await caches.open(CACHE) : null;
         const hit = await cache?.match(url);
         if (hit) return await hit.blob();

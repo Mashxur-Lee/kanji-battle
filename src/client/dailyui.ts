@@ -150,14 +150,18 @@ function renderOverview(o: DailyOverview) {
       row.append(lv, k, r, el('span', 'dw-m', w.meaning));
       words.append(row);
     }
-    const up = o.nextLeague && o.nextLeague !== league;
+    // (round 6: tomorrow's league can be lower too — 2/10 or less moves you down)
+    const step = o.nextLeague ? LEAGUES.indexOf(o.nextLeague as never) - LEAGUES.indexOf(league as never) : 0;
+    const up = step > 0, down = step < 0;
     const nextL = LEAGUES[LEAGUES.indexOf((o.nextLeague ?? league) as never) + 1];
     main.replaceChildren(
       el('p', 'sub', date),
       ladder(league, o.nextLeague),
       leagueCard(up ? o.nextLeague! : league, nextL, o.promoteAt ?? 7, passedNow),
       el('div', 'daily-score', `${o.mine.correct} / ${o.total}`),
-      el('p', `center league-note${up ? ' up' : ''}`, up ? `▲ ${tr('Promoted')}: ${LEAGUE_NAME[o.nextLeague!]} - ${tr('tomorrow you play in the new league')}` : `${tr('Get')} ${o.promoteAt ?? 7}/${o.total} ${tr('to move up a league')}`),
+      el('p', `center league-note${up ? ' up' : down ? ' down' : ''}`, up ? `▲ ${tr('Promoted')}: ${LEAGUE_NAME[o.nextLeague!]} - ${tr('tomorrow you play in the new league')}`
+        : down ? `▼ ${tr('Moved down')}: ${LEAGUE_NAME[o.nextLeague!]} - ${tr('tomorrow you play in that league')}`
+        : `${tr('Get')} ${o.promoteAt ?? 7}/${o.total} ${tr('to move up a league')} · ${o.demoteAt ?? 2}/${o.total} ${tr('or less moves you down')}`),
       el('p', 'center', `${secs(o.mine.ms)} · rank ${o.rank} today`),
       el('p', 'hint center', `10 new words ${nextReset()}.`),
       el('h4', '', "Today's words"), words,
@@ -267,6 +271,7 @@ async function submit(text: string) {
       // (0.9.9.9.6.4: with the rewards of the league you just passed — the top one has no next league)
       if (r.done.promoted || r.done.passed) { const up = r.done.promoted ?? null, passed = r.done.passed ?? r.done.league ?? 'KANA'; setTimeout(() => void showLeagueUp(me, up, passed), 1200); }
       if (r.done.correct === 10) audio.sfx.go();
+      if (r.done.demoted) setTimeout(() => ui.toast(`▼ ${tr('Moved down')}: ${LEAGUE_NAME[r.done!.demoted!]} - ${tr('tomorrow you play in that league')}`, 6000), 1400); // (round 6)
     }
   } catch (e) {
     busy = false;

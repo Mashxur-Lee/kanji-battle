@@ -1,6 +1,7 @@
 // The REST API without the transport (0.9.9.4): the Node server (http.ts) feeds it real requests, and the
 // app's offline engine (client/offline) feeds it the same calls while there is no internet — so offline
 // study, quizzes, passages and the daily challenge run exactly the server's code.
+import { SongStore } from './songstore';
 import { BOTS as CHESS_BOTS, outcome, posKey, replay } from '../shared/chess';
 import { IMPORT_ROWS_MAX, parseList, UserDeckError, USER_DECKS_MAX, type ImportRow } from './study/UserDecks';
 import { fillCards } from './study/importfill';
@@ -99,6 +100,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
   const loginFails = new Strikes(20, 60_000); // 0.9.9.9.7.1: wrong passwords per address
   /** 0.9.9.9.7.3: the player as they are now, after a change (the sign-in was checked a moment ago — it was checked again) */
   const fresh = async (u: UserRecord) => (await auth.store.findById(u.id)) ?? u;
+  const songs = new SongStore(auth.store); // (0.9.9.9.9.7 round 6: Song lyrics' scores and timings)
 
   // 0.9.9.9.5: a GET whose database connection failed while opening (the database waking up) is tried again —
   // up to 3 times over ~4 s — instead of failing with "Server error" and an Inbox entry
@@ -510,6 +512,19 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         if (!limiter.allow(`gif:${u.id}`)) throw new AuthError('Too many searches — wait a minute', 429);
         try { return res(200, { gifs: await gifs.search(query.get('q') ?? '', Number(query.get('offset') ?? 0), query.get('lang') ?? 'en') }); }
         catch (e) { return res(502, { error: (e as Error).message }); }
+      } else if (r.method === 'GET' && url === '/api/songs') {
+        // 0.9.9.9.9.7 (round 6): your best score on each song, and the timings set in the editor
+        const u = await auth.authenticate(r.token);
+        return res(200, { best: await songs.best(u.id), timing: await songs.timings() });
+      } else if (r.method === 'POST' && url === '/api/songs/score') {
+        const u = await auth.authenticate(r.token);
+        const b = await r.json();
+        return res(200, { best: await songs.score(u.id, b.id, b.mode, b.score) });
+      } else if (r.method === 'PUT' && /^\/api\/admin\/songs\/[a-z-]+\/timing$/.test(url)) {
+        // (round 6) the timing editor saves a song's timing for everyone — { clear: true } goes back to the built-in one
+        await auth.requireAdmin(r.token);
+        const b = await r.json();
+        try { return res(200, { timing: await songs.setTiming(url.split('/')[4], b.clear === true ? null : b) }); } catch (e) { return res(400, { error: (e as Error).message }); }
       } else if (r.method === 'GET' && url === '/api/grammar') {
         // 0.9.9.9.9.6 (round 4): the grammar lessons you have passed
         const u = await auth.authenticate(r.token);

@@ -18,3 +18,15 @@ GitHub CLI/
 # 0.9.9.9.9.6 (round 7): the tests' reports
 test-results/
 playwright-report/
+
+# 0.9.9.9.9.7 (round 6): secrets never go in the repository — the server's live in Render's environment settings, the
+# Android signing key in the repository's secrets. Listed here so a stray copy can't be committed by accident.
+.env
+.env.*
+*.jks
+*.keystore
+google-services.json
+*firebase-adminsdk*.json
+# local tools' settings (Blender's connector, the MCP config)
+.mcp.json
+BlenderMCP/

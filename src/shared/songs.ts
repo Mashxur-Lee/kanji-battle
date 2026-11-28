@@ -413,3 +413,28 @@ const PARTICLE: Record<string, string> = { wa: 'ha', wo: 'o', e: 'he' };
 export const sameWord = (typed: string, word: string) => canon(typed) === canon(word) || (word in PARTICLE && canon(typed) === canon(PARTICLE[word]));
 /** is what's typed so far the start of the word (any spelling)? */
 export const startsWord = (typed: string, word: string) => canon(word).startsWith(canon(typed)) || (word in PARTICLE && canon(PARTICLE[word]).startsWith(canon(typed)));
+
+// ── 0.9.9.9.9.7 (round 6): playing a song (shared, so the tests can reach them) ──
+/** a song's Hard opens with this score on its Easy */
+export const UNLOCK_SCORE = 80;
+/** small words Easy never hides (particles and such: Easy hid mostly "no", "ni", "wa") */
+const SMALL = new Set(['no', 'ni', 'wa', 'wo', 'o', 'ga', 'de', 'to', 'mo', 'e', 'ya', 'ka', 'ne', 'yo', 'na', 'sa', 'da', 'tte', 'te', 'kara', 'made', 'nara']);
+
+/** which words of a line are to be typed: Hard every one; Easy about half, at random each time, never the small words nor
+ * the line's last word (sung as the line ends: the song would wait every time); a line not heard clearly: none */
+export function pickHidden(words: string[], m: 'easy' | 'hard', unsure: boolean, rnd: () => number = Math.random): Array<'shown' | 'todo'> {
+  if (unsure) return words.map(() => 'shown');
+  if (m === 'hard') return words.map(() => 'todo');
+  const can = words.map((w, i) => i < words.length - 1 && !SMALL.has(w) && w.length >= 2);
+  const idx = can.map((c, i) => (c ? i : -1)).filter((i) => i >= 0);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  const take = new Set(idx.slice(0, Math.max(idx.length ? 1 : 0, Math.round(idx.length * 0.55))));
+  return words.map((_, i) => (take.has(i) ? 'todo' : 'shown'));
+}
+
+/** a finished song's score out of 100: the words typed, less the time the song waited, the wrong letters and the words shown */
+export function songScore(o: { total: number; right: number; shown: number; mistakes: number; waitedS: number }) {
+  if (!o.total) return 100;
+  const base = 100 * (o.right / o.total);
+  return Math.max(0, Math.min(100, Math.round(base - Math.min(40, o.waitedS * 3) - Math.min(30, o.mistakes * 1.5) - Math.min(30, o.shown * 4))));
+}

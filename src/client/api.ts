@@ -41,8 +41,8 @@ export interface DayActivity { day: string; login: boolean; reviews: number; gam
 export interface DictEntry { i: number; kanji: string[]; kana: string[]; romaji: string; senses: Array<[string[], string, string[], string]>; ru: string[]; common: boolean; vocabId?: string; level?: Level }
 export interface ProgressPage { /** 0.9.9.9.6.6 */ forecast?: number[]; activity: DayActivity[]; mastery: Record<Level, Array<[kanji: string, mastery: number, progress: number]>>; month: MonthProgress; achCounts?: Partial<Record<string, number>> }
 export interface DailyWord { index: number; total: number; kanji: string; level: Level; timeLimitMs: number }
-export interface DailyDone { correct: number; ms: number; rank: number; players: number; xp: number; league?: string; promoted?: string | null; /** 0.9.9.9.6.4 */ passed?: string | null }
-export interface DailyOverview { /** 0.9.9.9.6.6: the friend you race today (null: none of your friends played yet) */ ghost?: { name: string; correct: number; ms: number; marks: string } | null; league?: string; nextLeague?: string; promoteAt?: number; /** 0.9.9.9.6.4: the leagues you've passed (their rewards are yours) */ passed?: string[]; day: string; total: number; wordMs: number; mine: { correct: number; ms: number } | null; rank: number | null; inProgress: boolean;
+export interface DailyDone { correct: number; ms: number; rank: number; players: number; xp: number; league?: string; promoted?: string | null; /** 0.9.9.9.6.4 */ passed?: string | null; /** 0.9.9.9.9.7 round 6 */ demoted?: string | null }
+export interface DailyOverview { /** 0.9.9.9.6.6: the friend you race today (null: none of your friends played yet) */ ghost?: { name: string; correct: number; ms: number; marks: string } | null; league?: string; nextLeague?: string; promoteAt?: number; /** 0.9.9.9.9.7 round 6 */ demoteAt?: number; /** 0.9.9.9.6.4: the leagues you've passed (their rewards are yours) */ passed?: string[]; day: string; total: number; wordMs: number; mine: { correct: number; ms: number } | null; rank: number | null; inProgress: boolean;
   board: Array<{ id: string; name: string; correct: number; ms: number }>;
   /** 0.9.9.8.2: every league's board */
   boards?: Record<string, Array<{ id: string; name: string; correct: number; ms: number }>>; words: Array<{ id?: string; kanji: string; reading: string; meaning: string; level: Level; ok: boolean | null }> | null }
@@ -215,6 +215,10 @@ export const api = {
   // 0.9.9.9.9.6 (round 4): your Kanji chess games; a game against a wizard is sent here when it ends
   // 0.9.9.9.9.6 (round 4): the grammar lessons passed
   grammarPassed: () => call<{ passed: string[] }>('GET', '/api/grammar'),
+  // 0.9.9.9.9.7 (round 6): Song lyrics — your best scores, the editor's timings; a finished song's score; an admin's timing
+  songs: () => call<{ best: Record<string, { easy?: number; hard?: number }>; timing: Record<string, { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[]; at: number }> }>('GET', '/api/songs'),
+  songScore: (id: string, mode: string, score: number) => call<{ best: Record<string, { easy?: number; hard?: number }> }>('POST', '/api/songs/score', { id, mode, score }),
+  songTiming: (id: string, body: { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[] } | { clear: true }) => call<{ timing: unknown }>('PUT', `/api/admin/songs/${id}/timing`, body),
   passGrammar: (id: string, right: number) => call<{ passed: string[]; ok: boolean }>('POST', '/api/grammar/pass', { id, right, today: today() }),
   /** 0.9.9.9.9.6 (round 5): an admin writes to every player as the team */
   broadcast: (text: string) => call<{ sent: number }>('POST', '/api/messages/broadcast', { text }),

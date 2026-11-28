@@ -62,6 +62,12 @@ export const SWORD_LOOKS: Record<string, SwordDef> = {
   },
 };
 export const isSword = (id: string | null | undefined) => !!id && id in SWORD_LOOKS;
+/**
+ * 0.9.9.9.9.7 (round 6, the owner: the katana's and the saber's blades faced the player in first person): how far a
+ * sword in your hand is turned so you see its flat — a single-edged blade less (turned like the others it showed you
+ * its edge and bent towards you; photographed at six turns, -0.35 shows its flat and its curve)
+ */
+export const swordTurn = (id: string) => (SWORD_LOOKS[id]?.single ? -0.35 : -1.15);
 
 /** the steel every sword is at rest (the owner: "they all should be gray") */
 const GREY = { blade: '#a9afba', edge: '#e4e7ec', guard: '#7d828c', gem: '#9ba0aa', grip: '#2e3037', stripe: '#6f747e' };
@@ -229,10 +235,25 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
     add(new THREE.CylinderGeometry(d.width * 0.36, d.width * 0.4, 0.04, 8), part('#b9a26a', '#e8c86a', { roughness: 0.25, metalness: 0.9 }), gy + 0.03);
     gem(0.012, gy, 0.05); gem(0.012, gy, -0.05);
   } else {
-    // the crown: two swept wings, three spikes rising round the base of the blade, a great gem in the middle
-    add(mirrored([[0, 0.03], [0.05, 0.04], [0.1, 0.09], [0.16, 0.16], [0.22, 0.2], [0.2, 0.12], [0.17, 0.06], [0.24, 0.07], [0.19, 0.0], [0.1, -0.03], [0, -0.05]], 0.03), guardMat, gy - 0.01);
-    for (const [x, h] of [[0, 0.12], [-0.04, 0.08], [0.04, 0.08]] as const) { const c = add(new THREE.ConeGeometry(0.012, h, 4), guardMat, gy + 0.035 + h / 2); c.position.x = x; c.position.z = 0.022; }
-    gem(0.042, gy + 0.005, 0.02); gem(0.042, gy + 0.005, -0.02);
+    // 0.9.9.9.9.7 (round 6, the owner: "the crossguard of celestial blade is very low quality"): the jagged crown (a
+    // flat-shaded polygon with three cones) became a crescent moon cradling the blade — smooth curves, rounded
+    // edges — with the great gem in a ring at its heart and a small star at each horn
+    const moon = new THREE.Shape();
+    moon.moveTo(0, -0.05);
+    moon.bezierCurveTo(0.12, -0.05, 0.205, 0.02, 0.225, 0.165); // the outer curve, out to the right horn
+    moon.bezierCurveTo(0.17, 0.07, 0.1, 0.03, 0.045, 0.034);    // the inner curve, back towards the blade
+    moon.quadraticCurveTo(0, 0.05, -0.045, 0.034);
+    moon.bezierCurveTo(-0.1, 0.03, -0.17, 0.07, -0.225, 0.165);
+    moon.bezierCurveTo(-0.205, 0.02, -0.12, -0.05, 0, -0.05);
+    const mg = new THREE.ExtrudeGeometry(moon, { depth: 0.026, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.007, bevelSegments: 4, curveSegments: 36 });
+    mg.translate(0, 0, -0.013);
+    const moonMat = part(GREY.guard, d.guard, { roughness: 0.22, metalness: 0.85, flatShading: false });
+    add(mg, moonMat, gy - 0.01);
+    // the gem's setting: a ring on each face, and the gem through the middle
+    for (const z of [-1, 1]) { const r = add(new THREE.TorusGeometry(0.036, 0.0065, 10, 36), moonMat, gy + 0.004); r.position.z = z * 0.02; }
+    const great = add(new THREE.IcosahedronGeometry(0.031, 2), gemDecoMat, gy + 0.004);
+    great.scale.set(1, 1.08, 0.95);
+    for (const s of [-1, 1]) { const st = gem(0.016, gy + 0.165, 0); st.position.x = s * 0.226; st.scale.set(0.8, 1.6, 0.8); }
   }
 
   // ── the grip and the pommel ──

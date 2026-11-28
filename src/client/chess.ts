@@ -67,6 +67,7 @@ export function initChess(sender: (m: ClientMessage) => void) {
   $('chessCreate').onclick = () => dispatchEvent(new CustomEvent('kw:room', { detail: 'chess' }));
   $('chessQueue').onclick = () => dispatchEvent(new CustomEvent('kw:queue', { detail: 'chess' }));
   $('chessFlip').onclick = () => { flipped = !flipped; draw(); };
+  initAnnot(); // (round 6: right-click marks and arrows)
   $('chessResign').onclick = () => void resign();
   $('chessDraw').onclick = () => { if (mode.kind === 'friend') send({ type: 'chess_draw', id: mode.room.id, offer: true }); };
   $('chessUndo').onclick = () => takeBack();
@@ -234,7 +235,9 @@ function drawPlayers() {
     const r = mode.room, them = mine === 'w' ? r.black : r.white;
     // (round 4: watching a friend against a wizard — the wizard's own portrait)
     const wiz = them?.id.startsWith('bot:') ? BOTS.find((x) => `bot:${x.id}` === them.id) : undefined;
-    opp.querySelector('.cp-pic')!.innerHTML = wiz ? botPic(wiz.id) : heroSvg('wizard', 'opp');
+    // (round 6, the owner: a friend shows as their own character, with their staff — it was the blue wizard for everyone)
+    const av = them?.avatar, hero = av === 'goblin' || av === 'knight' || av === 'witch' || av === 'wizard' ? av : 'wizard';
+    opp.querySelector('.cp-pic')!.innerHTML = wiz ? botPic(wiz.id) : heroSvg(hero, 'opp', them?.staff ?? null);
     (opp.querySelector('.cp-pic') as HTMLElement).dataset.bot = wiz?.id ?? '';
     opp.querySelector('.cp-name')!.replaceChildren(h('b', '', them?.name ?? tr('Waiting…')), h('span', 'cp-side', tr(mine === 'w' ? 'Black' : 'White')));
   }
@@ -443,6 +446,53 @@ function boardCells(p: Position, o: { flipped: boolean; last?: Move; selected?: 
 }
 const VALUE: Record<Kind, number> = { k: 0, q: 9, r: 5, b: 3, n: 3, p: 1 };
 const START_COUNT: Record<Kind, number> = { k: 1, q: 1, r: 2, b: 2, n: 2, p: 8 };
+// ── 0.9.9.9.9.7 (round 6, the owner: "like on chess.com — with the right mouse button put arrows and mark the squares") ──
+// Right-click a square: it is marked (red); right-drag from one square to another: an arrow (orange; a knight's jump
+// bends like an L). Again on the same mark or arrow: it goes. A left click, or a move, clears them all.
+const annot = { marks: new Set<number>(), arrows: [] as Array<[number, number]>, from: -1, moves: -1 };
+function clearAnnot() { if (annot.marks.size || annot.arrows.length) { annot.marks.clear(); annot.arrows = []; drawAnnot(); } }
+/** where a square's middle is on the board, 0–8 each way (as it is shown: flipped or not) */
+function sqXY(i: number) { const n = flipped ? 63 - i : i; return [(n % 8) + 0.5, Math.floor(n / 8) + 0.5] as const; }
+function drawAnnot() {
+  const board = document.getElementById('chessBoard');
+  if (!board) return;
+  for (const c of board.querySelectorAll('.csq')) { const i = Number((c as HTMLElement).dataset.sq); c.classList.toggle('mark', annot.marks.has(i)); }
+  let svg = board.querySelector<SVGSVGElement>('svg.chess-annot');
+  if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.classList.add('chess-annot'); svg.setAttribute('viewBox', '0 0 8 8'); svg.setAttribute('aria-hidden', 'true'); }
+  if (svg.parentElement !== board) board.append(svg); // (the board's squares are rebuilt on every move: the layer goes back on top)
+  svg.innerHTML = annot.arrows.map(([a, b]) => {
+    const [x1, y1] = sqXY(a), [x2, y2] = sqXY(b);
+    const dx = x2 - x1, dy = y2 - y1;
+    const knight = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
+    // the path: straight, or an L for a knight (the long leg first); it stops short of the middle for the head
+    const pts: Array<[number, number]> = knight ? (Math.abs(dy) === 2 ? [[x1, y1], [x1, y2], [x2, y2]] : [[x1, y1], [x2, y1], [x2, y2]]) : [[x1, y1], [x2, y2]];
+    const [px, py] = pts[pts.length - 2], len = Math.hypot(x2 - px, y2 - py), ux = (x2 - px) / len, uy = (y2 - py) / len;
+    const head = 0.42, w = 0.36, tipX = x2 - ux * 0.08, tipY = y2 - uy * 0.08, bx = tipX - ux * head, by = tipY - uy * head;
+    const line = [...pts.slice(0, -1), [bx, by]].map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(3)} ${y.toFixed(3)}`).join(' ');
+    const tri = `${tipX.toFixed(3)},${tipY.toFixed(3)} ${(bx - uy * w).toFixed(3)},${(by + ux * w).toFixed(3)} ${(bx + uy * w).toFixed(3)},${(by - ux * w).toFixed(3)}`;
+    return `<path d="${line}" class="ca-line"/><polygon points="${tri}" class="ca-head"/>`;
+  }).join('');
+}
+function initAnnot() {
+  const board = document.getElementById('chessBoard')!;
+  const sqOf = (e: PointerEvent | MouseEvent) => { const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-sq]'); return el ? Number(el.dataset.sq) : -1; };
+  board.addEventListener('contextmenu', (e) => e.preventDefault());
+  board.addEventListener('pointerdown', (e) => {
+    if (e.button === 2) { annot.from = sqOf(e); e.preventDefault(); return; }
+    if (e.button === 0) clearAnnot();
+  });
+  board.addEventListener('pointerup', (e) => {
+    if (e.button !== 2 || annot.from < 0) return;
+    // (the square under the pointer when it lets go — the press may have started on another one)
+    const at = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#chessBoard [data-sq]');
+    const to = at ? Number(at.dataset.sq) : -1, from = annot.from;
+    annot.from = -1;
+    if (to < 0) return;
+    if (to === from) { if (annot.marks.has(to)) annot.marks.delete(to); else annot.marks.add(to); }
+    else { const k = annot.arrows.findIndex(([a, b]) => a === from && b === to); if (k >= 0) annot.arrows.splice(k, 1); else annot.arrows.push([from, to]); }
+    drawAnnot();
+  });
+}
 /** (round 4) the pieces each side has taken, and who is ahead in points (pawn 1, knight and bishop 3, rook 5, queen 9) */
 export function material(p: Position) {
   const have = { w: { k: 0, q: 0, r: 0, b: 0, n: 0, p: 0 }, b: { k: 0, q: 0, r: 0, b: 0, n: 0, p: 0 } } as Record<Color, Record<Kind, number>>;
@@ -480,6 +530,8 @@ function moveList(list: HTMLElement, s: string[], t: number[], at = -1, onPick?:
 function draw() {
   const legal = selected >= 0 ? legalMoves(pos).filter((m) => m.from === selected) : [];
   $('chessBoard').replaceChildren(...boardCells(pos, { flipped, last: moves[moves.length - 1], selected, legal, onTap: onSquare }));
+  if (annot.moves !== moves.length) { annot.moves = moves.length; annot.marks.clear(); annot.arrows = []; } // (round 6: a move clears them)
+  drawAnnot();
   const list = $('chessMoves');
   moveList(list, sans, times);
   list.scrollTop = list.scrollHeight;

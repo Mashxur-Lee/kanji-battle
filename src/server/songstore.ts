@@ -1,0 +1,53 @@
+// 0.9.9.9.9.7 (round 6): Song lyrics on the server — each player's best score per song and mode, and the timing an
+// admin set in the game's timing editor (it overrides the times in shared/songs.ts for everyone, no release needed).
+// Kept in the store's key-value table: 'songbest:<user>' and 'songtiming:<song>'.
+import type { Store } from './db/Store';
+import { SONGS } from '../shared/songs';
+
+export type SongBest = Record<string, { easy?: number; hard?: number }>;
+export interface SongTiming { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[]; at: number }
+
+const num = (v: unknown, max: number): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v * 100) / 100 : null);
+
+export class SongStore {
+  constructor(private readonly store: Store, private readonly now: () => number = Date.now) {}
+
+  async best(userId: string): Promise<SongBest> {
+    try { return JSON.parse((await this.store.getValue(`songbest:${userId}`)) ?? '{}') as SongBest; } catch { return {}; }
+  }
+  /** a finished song: the best score kept (0–100) */
+  async score(userId: string, id: unknown, mode: unknown, score: unknown): Promise<SongBest> {
+    const song = SONGS.find((s) => s.id === id);
+    const m = mode === 'hard' ? 'hard' : mode === 'easy' ? 'easy' : null;
+    const sc = typeof score === 'number' && Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : null;
+    const best = await this.best(userId);
+    if (!song || !m || sc === null) return best;
+    const was = best[song.id]?.[m] ?? -1;
+    if (sc > was) { best[song.id] = { ...best[song.id], [m]: sc }; await this.store.setValue(`songbest:${userId}`, JSON.stringify(best)); }
+    return best;
+  }
+
+  /** every song's timing set in the editor (only the songs that have one) */
+  async timings(): Promise<Record<string, SongTiming>> {
+    const out: Record<string, SongTiming> = {};
+    for (const s of SONGS) {
+      const raw = await this.store.getValue(`songtiming:${s.id}`);
+      if (raw) try { out[s.id] = JSON.parse(raw) as SongTiming; } catch { /* a broken one is ignored */ }
+    }
+    return out;
+  }
+  /** an admin saves a song's timing (checked: one value per line, inside the song); null clears it back to the built-in */
+  async setTiming(id: unknown, body: Record<string, unknown> | null): Promise<SongTiming | null> {
+    const song = SONGS.find((s) => s.id === id);
+    if (!song) throw new Error('No such song');
+    if (body === null) { await this.store.setValue(`songtiming:${song.id}`, null); return null; }
+    const n = song.lines.length;
+    const arr = (v: unknown) => (Array.isArray(v) && v.length === n ? v.map((x) => (x === null ? null : num(x, song.length + 5))) : null);
+    const times = arr(body.times), ends = arr(body.ends) ?? Array(n).fill(null);
+    const unsure = Array.isArray(body.unsure) && body.unsure.length === n ? body.unsure.map((x) => x === true) : song.lines.map((l) => !!l.unsure);
+    if (!times) throw new Error('A time for every line, please');
+    const t: SongTiming = { times, ends, unsure, at: this.now() };
+    await this.store.setValue(`songtiming:${song.id}`, JSON.stringify(t));
+    return t;
+  }
+}

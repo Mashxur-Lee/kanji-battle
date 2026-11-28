@@ -21,7 +21,7 @@ import { staffOf } from '../shared/progress';
 import { createStaffPreview } from './staffpreview';
 import { buildEnv, type Env } from './arenas';
 import { wetStone } from './arenas/kit';
-import { isSword } from './swords3d';
+import { isSword, swordTurn } from './swords3d';
 import { applyPose, isPose, notePose, type PoseId } from './poses3d';
 
 export type Who = 'me' | 'opp' | 'boss' | `ally:${string}`;
@@ -542,7 +542,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     staffGroup.remove(staff.group);
     staff.group.traverse((o) => { (o as THREE.Mesh).geometry?.dispose?.(); });
     staff = buildStaff(id, sparkTex);
-    if (isSword(id)) staff.group.rotation.y = -1.15; // (0.9.9.9.9.5: your blade shows you its flat, not its edge)
+    if (isSword(id)) staff.group.rotation.y = swordTurn(id); // (0.9.9.9.9.5: your blade shows you its flat, not its edge; round 6: per sword)
     staffGroup.add(staff.group);
     gemLight.color.copy(staff.color);
     gemLight.position.y = staff.gem.position.y; // (0.9.9.9.9.5: at a sword's tip)
@@ -608,8 +608,15 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // guard. Mine was a slow 0.2 s sweep inside the screen with a fixed wrist: "it just moves the arm, I don't feel it".)
     // `wp`/`wr`: the wrist's pitch and roll [cocked on the wind-up, whipped at the end of the cut]; `lean`: the view's lean
     { from: [0.25, 1.15, 0.2, 0.25], to: [-1.3, -1.95, -0.25, -0.7], tilt: -1.25, wp: [0.35, -1.6], wr: [0.15, -0.2], lean: 0.6 },   // an overhead chop, top right to bottom middle
-    { from: [0.5, 1.2, 0.8, 0.2], to: [-2.6, -2.0, -0.95, -0.7], tilt: -0.62, wp: [0.3, -1.1], wr: [0.9, -1.5], lean: 1 },       // a diagonal cut, top right to bottom left
-    { from: [0.55, 0.4, 1.5, 0.15], to: [-3.4, -0.9, 1.45, -0.8], tilt: 0, wp: [0.1, -0.6], wr: [1.1, -1.8], lean: 1 },              // a flat sweep, right to left, out of view
+    // 0.9.9.9.9.7 (round 6, the owner: "the vertical swing is really good, but horizontals are mid"; the reference again,
+    // frame by frame): in a side cut the blade turns in ONE plane — flat for the sweep, at 45° for the diagonal — while
+    // the arm carries it across: it points off to the right on the wind-up, at the foe mid-cut and off to the left at
+    // the end. Mine fanned in the screen's plane and rolled the wrist ~3 rad, so the blade flipped over mid-cut, then
+    // dragged back across the screen. `plane`: that plane's roll (the blade's twist is kept to it whatever the arm
+    // does); the 4th number turns the blade in it (−π/2: at the foe); `drop`: the arm leaves the view downwards before
+    // it comes back to the guard
+    { from: [0.85, 1.25, 0.5, -1.9], to: [-2.6, -1.7, 1.2, -2.9], tilt: -0.62, wp: [0.1, -0.1], wr: [0, 0], lean: 1, plane: -0.55, drop: true },   // a diagonal cut, top right to bottom left
+    { from: [0.95, 0.85, 1.7, -2.3], to: [-3.0, 0.45, 1.95, -0.3], tilt: 0, wp: [0.1, -0.1], wr: [0, 0], lean: 1, plane: 1.5, drop: true },  // a flat sweep, right to left, out of view
   ] as const;
   // the swing's beats (fractions of SWING_MS): wind-up ends, the cut starts, the cut ends (the hand off the screen), it
   // starts coming back
@@ -1331,6 +1338,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         // to the guard (it snapped back from the end of the cut: the swing looked broken)
         const tr = still ? 0 : charge;
         fp.position.set(fpBase.x - look.x * 0.04 + Math.sin(time * 57) * 0.006 * tr, fpBase.y + look.y * 0.03 + (still ? 0 : Math.sin(time * 1.6) * 0.008) + Math.sin(time * 71 + 1) * 0.005 * tr, fpBase.z);
+        staffGroup.rotation.order = 'XYZ'; // (a side cut turns it to Z·X·Y for its length)
         staffGroup.rotation.set(0.1 + charge * 0.25 + twitchRot.x * 0.3, twitchRot.y * 0.3, 0.2 + Math.sin(time * 63) * 0.028 * tr + twitchRot.z * 0.3);
         const u = Math.min(1, (now - thrustAt) / SWING_MS);
         fp.rotation.z = 0; swingW = 0;
@@ -1342,9 +1350,20 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
           let A: readonly number[] = rest, B: readonly number[] = sw.from, k = sm(Math.min(1, u / SW_UP));
           const c = Math.max(0, Math.min(1, (u - SW_CUT) / (SW_END - SW_CUT)));
           if (u >= SW_CUT && u < SW_END) { A = sw.from; B = sw.to; k = c ** 1.6; }
-          else if (u >= SW_END && u < SW_BACK) { A = sw.to; B = sw.to; k = 1; }
-          else if (u >= SW_BACK) { A = sw.to; B = rest; k = sm((u - SW_BACK) / (1 - SW_BACK)); }
-          const at = (i: number) => A[i] + (B[i] - A[i]) * k;
+          // (round 6: a side cut's arm drops out of view while it is held, and comes back up from below — level with
+          // the screen's bottom, not across it)
+          const planed = 'plane' in sw;
+          const low = planed ? [sw.to[0] * 0.15, -2.9, sw.to[2] * 0.3, -0.6] : sw.to;
+          if (u >= SW_END && u < SW_BACK) { A = sw.to; B = low; k = planed ? sm((u - SW_END) / (SW_BACK - SW_END)) : 1; }
+          else if (u >= SW_BACK) { A = low; B = rest; k = sm((u - SW_BACK) / (1 - SW_BACK)); }
+          const dropping = planed && u >= SW_END && u < SW_BACK;
+          const at = (i: number) => {
+            // dropping: down first, then across (below the screen)
+            // cutting: the blade turns ahead of the arm (already lying across when the hand is mid-screen)
+            const kk = dropping ? (i === 1 ? sm(Math.min(1, k * 2)) : i === 0 ? sm(Math.max(0, k * 2 - 1)) : k)
+              : planed && i === 3 && u >= SW_CUT && u < SW_END ? c ** 0.6 : k;
+            return A[i] + (B[i] - A[i]) * kk;
+          };
           const cut = u >= SW_CUT && u < SW_BACK ? Math.sin(Math.min(1, (u - SW_CUT) / (SW_BACK - SW_CUT)) * Math.PI) : 0;
           // the hand travels on an arc (a little closer to you in the middle of it, as an arm swings round the shoulder)
           fp.position.x += at(0); fp.position.y += at(1) + cut * 0.1; fp.position.z = fpBase.z - cut * 0.08;
@@ -1361,6 +1380,13 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
           };
           staffGroup.rotation.x += wristAt(sw.wp);
           staffGroup.rotation.z += wristAt(sw.wr);
+          // (round 6) a side cut: the blade's twist is the plane's, whatever the arm's roll — and it turns IN that plane
+          // (the twist applied after the turn: rotation order Z·X·Y)
+          if ('plane' in sw) {
+            staffGroup.rotation.order = 'ZXY';
+            const pe = u < SW_CUT ? sm(Math.min(1, u / SW_UP)) : u < SW_BACK ? 1 : 1 - sm((u - SW_BACK) / (1 - SW_BACK));
+            staffGroup.rotation.z += (sw.plane - fp.rotation.z - staffGroup.rotation.z) * pe;
+          }
           camera.rotation.z += cut * 0.05 * sw.lean; // the view leans into it
           // the trail: base and tip of the blade, in the world, through the cut and a moment after
           if (u >= SW_CUT && u < SW_END + 0.06 && trail.parent) {
@@ -1686,7 +1712,14 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (f.life > 1.1) { scene.remove(f.sprite); (f.sprite.material as THREE.SpriteMaterial).map?.dispose(); (f.sprite.material as THREE.Material).dispose(); floats.splice(i, 1); }
     }
     if (cineW > 0.001) fp.position.y -= cineW * 1.6; // (your hand out of the shot)
+    // 0.9.9.9.9.7 (round 6, the owner: "you can see the swing in cinematic hit"): a swing lifts the hand back into the
+    // shot (it goes up to the top of the screen) and its light trail hangs in the arena — neither belongs in a
+    // cinematic: hidden for the frame while a shot is on
+    const inCine = cineW > 0.02, fpShown = fp.visible, trailShown = trail.visible;
+    if (inCine && (cineW > 0.5 || performance.now() - thrustAt < SWING_MS)) fp.visible = false;
+    if (inCine) trail.visible = false;
     if (post) post.render(); else renderer.render(scene, camera); // (0.9.9.9.9.1: on High, through the glow)
+    fp.visible = fpShown; trail.visible = trailShown;
     if (inset && focus > 0.5) {
       // the same moment as you see it yourself: the camera back in your eyes, your hand and staff in front
       const pos = camera.position.clone(), quat = camera.quaternion.clone(), fpWas = fp.visible;
@@ -2041,6 +2074,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   if (lite) api.setLite(true);
   if (location.search.includes('debug3d')) (globalThis as unknown as { __arenaDbg: unknown }).__arenaDbg = { get staff() { return staff; }, get gemState() { return gemState; }, /** 0.9.9.9.7.3: the camera shot now (screenshots) */ get cine() { return cine ? { kind: cine.kind, t: cine.t, end: cine.end ?? null, w: cineW } : null; },
     /** 0.9.9.9.7.3: hold a fighter at `ms` into a hit's reaction (null lets go) — screenshots of a moment */
+    /** 0.9.9.9.9.7 (round 6): your sword's swing `n` at `u` (0..1) of the way through — with a frozen clock, a picture of a moment */
+    swingAt: (n: number, u: number) => { swingNo = n; thrustAt = performance.now() - u * SWING_MS; },
     holdHit: (who: string | null, ms = 0, leg = 0) => { heldHit = who ? { who, ms } : null; const f = who ? fighters.get(who as Who) : undefined; if (f) { f.hitPow = 1; f.hitLeg = leg; f.hitDir.set(0, 0, -1); } }, scene, camera, renderer, setStaff: (who: Who, id: string) => { if (who === 'me') setStaffSkin(id); else { const f = fighters.get(who); if (f) f.staffId = id; } } };
   resize();
   // compile every shader now (while you're in the menu), not in the first second of your first battle

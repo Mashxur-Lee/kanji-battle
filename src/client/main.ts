@@ -198,7 +198,8 @@ const nameOf = (id: PlayerId) => players.find((p) => p.id === id)?.name ?? 'Some
 const GAME_SCREENS = new Set(['prep', 'battle', 'deck']);
 let lastScreen = '';
 ui.onScreen((s) => {
-  audio.setScene(GAME_SCREENS.has(s) ? 'game' : 'menu');
+  // (0.9.9.9.9.7 round 6, the owner: the game's own music kept playing over Song lyrics' song)
+  audio.setScene(s === 'songs' ? 'silent' : GAME_SCREENS.has(s) ? 'game' : 'menu');
   arenaScreen(s); // the 3D arena on battle screens
   if (s !== 'customize') customizeHidden(); // its little 3D preview stops drawing
   // the mode's name at the very top while playing

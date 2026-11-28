@@ -423,7 +423,8 @@ export interface ChessRoomView {
   /** 0.9.9.9.9.6 (round 5): started by a room (its lobby is the private game's); ranked from the online queue */
   bound?: boolean; ranked?: boolean; ratings?: Record<string, RatingChange>;
   id: string; code: string; you: 'w' | 'b' | null;
-  white: { id: string; name: string } | null; black: { id: string; name: string } | null;
+  /** (0.9.9.9.9.7 round 6: their character and staff, to draw them) */
+  white: { id: string; name: string; avatar?: string; staff?: string } | null; black: { id: string; name: string; avatar?: string; staff?: string } | null;
   /** the moves so far (UCI) */
   moves: string[];
   /** time left (ms) when the side to move began its turn, and when that was (server time); base 0 = no clock */
