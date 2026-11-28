@@ -552,4 +552,6 @@ test("0.9.9.9.9.7 round 6: the Goblin's voice lower (older); secrets and keys ne
   assert.ok(BOT_VOICE.goblin.pitch < 0 && /asetrate=24000\*0\.9/.test(BOT_VOICE.goblin.fx ?? ''), "lower than the voice's own");
   const gi = src('.gitignore').split('\n');
   for (const p of ['.env', '*.jks', '*firebase-adminsdk*.json', 'google-services.json']) assert.ok(gi.includes(p), p);
+  const wv = src('src/client/wordvoice.ts');
+  assert.ok(wv.includes("const CACHE = 'kw-words-v2';") && wv.includes("if (k.startsWith('kw-words-') && k !== CACHE) await caches.delete(k);"), 'clips kept from the old voice are dropped: everyone hears the new Goblin');
 });
