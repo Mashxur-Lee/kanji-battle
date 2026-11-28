@@ -156,7 +156,7 @@ test('0.9.9.9.9.5 the swords in the arena: their own model, a tremor (no ∞), a
   assert.ok(a3.includes('if (before < 0 && fl.launch) { fl.from.copy(fl.launch());'), 'it leaves the blade at the moment of the cut');
   assert.ok(src('src/client/swords3d.ts').includes('st.s.geometry.setDrawRange(a, Math.max(0, b - a));'), 'streams of light run up the blade as it powers up'); // (0.9.9.9.9.7 round 5: comets, not the old ribbons)
   assert.ok(src('src/client/study.ts').includes('const THUMBS_KEY = `kb:staffThumbs:${VERSION}:${THUMBS_REV}`;'), 'new pictures in Customize when the models change');
-  assert.ok(a3.includes('else if (u >= SW_BACK) { A = sw.to; B = rest; k = sm((u - SW_BACK) / (1 - SW_BACK)); }'), 'a smooth return (it snapped back)');
+  assert.ok(a3.includes('else if (u >= SW_BACK) { A = low; B = rest; k = sm((u - SW_BACK) / (1 - SW_BACK)); }'), 'a smooth return (it snapped back)'); // (0.9.9.9.9.7 round 6: a side cut comes back from below)
   assert.ok(a3.includes('const SWING_MS = 900;') && a3.includes('fp.rotation.z = at(2); // the forearm rolls with it'), 'a full swing of the arm, not the wrist');
   assert.ok(a3.includes('const shoulder = new THREE.Vector3(fpBase.x + 0.55, fpBase.y - 0.95, fpBase.z + 0.6);'), 'the forearm reaches back to the shoulder');
   assert.ok(a3.includes('channelShown = 0; channelLevel = 0;'), 'a miss drops the charge: the blade stops shaking and its light goes');

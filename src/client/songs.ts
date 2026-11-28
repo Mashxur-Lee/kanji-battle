@@ -1,16 +1,24 @@
 // 0.9.9.9.9.7 (round 2): Song lyrics — a song plays, its line shows with some words hidden, and you type them in
 // romaji as it is sung. If a line ends before you have typed its words, the song waits for you.
-// Round 3: the owner's own songs (shared/songs.ts), from easy to hard, each with what to study first — its words, and
-// its grammar with a way into the lesson. An admin times a new song here (Time this song).
-// Round 4 (the owner: "make the UI like in the video … you should be able to type anything, it should mark as green if
-// correct and red if wrong as you type … with a waves line while there is no lyrics"): the line is one big row of
-// letter slots — the hidden letters are dots, and what you type fills them in place, each letter green or red as it
-// lands; nothing typed is refused (Backspace mends a mistake). Above it the song's cover and a live wave line of the
-// music; between the sung lines (an intro, a solo) the wave line takes the lyric's place. A bar of controls: the line
-// you're on, previous / play-pause / replay the line / next, a hint (the next letter), the time.
-import { lineWords, playable, sameWord, SONGS, songTimeline, startsWord, type Song, type TimedLine } from '../shared/songs';
+// Round 3: the owner's own songs (shared/songs.ts), from easy to hard, each with what to study first.
+// Round 4: played like the owner's reference — one row of letter slots, each letter green or red as you type.
+// Round 6 (the owner's list):
+//   · Back a line keeps what you typed in it (it was empty again); the line is heard again, its words still there.
+//   · While nothing is to be typed — before a line, or once you have typed it before it ends — the words and the box
+//     step aside for a visualizer of the music (bars rising from the middle, a countdown to the next line); the wave on
+//     the stage is gone.
+//   · Easy hides a random half of a line's words each time — real words, not の・に・は — and never the line's last one
+//     (it is sung while you finish the others).
+//   · Stars for the difficulty; a score out of 100 at the end (how long the song had to wait for you, mistypes, words
+//     shown), your best beside each song; Hard opens for a song once you score 80 on its Easy.
+//   · Before a song: its words you haven't studied can go into a deck called Music, and its grammar lessons are offered.
+//   · An editor for admins: each line's start and end set while the song plays (or nudged), a line made "nothing to
+//     type", saved on the server for everyone (shared/songs.ts stays the default).
+// The game's own music is silent on this page (main.ts).
+import { lineWords, sameWord, SONGS, songTimeline, startsWord, type Song, type TimedLine, pickHidden, songScore, UNLOCK_SCORE } from '../shared/songs';
 import { jpLine, openGrammarLesson, patternEl } from './grammarui';
 import { lang, tr } from './i18n';
+import { api } from './api';
 import * as audio from './audio';
 import * as ui from './ui';
 
@@ -26,116 +34,246 @@ const t = (x: { en: string; ru: string }) => (lang() === 'ru' ? x.ru : x.en);
 const DIFFICULTY = ['', 'Easy', 'Medium', 'Hard', 'Very hard', 'Hardest'];
 const PREFS = 'kw:songPrefs';
 const VOLUME = 0.9;
-/** (round 5) the song stops this long after a line's end when its words aren't typed yet, fading out over FADE */
+/** the song stops this long after a line's end when its words aren't typed yet, fading out over FADE */
 const END_GRACE = 0.18, FADE = 0.25;
+/** a line shows (and can be typed) this long before it is sung */
+const LEAD = 0.5;
+/** Hard opens for a song at this score on its Easy */
+/** words that are never hidden in Easy (particles and the like — typing の again and again teaches nothing) */
 
 type Mode = 'easy' | 'hard';
 type WordState = 'shown' | 'todo' | 'ok' | 'hint';
+export { pickHidden, songScore, UNLOCK_SCORE };
 interface LineState { words: string[]; state: WordState[]; typed: string[]; hinted: boolean[] }
 let song: Song | null = null;
 let lines: TimedLine[] = [];
 let ls: LineState[] = [];
 let li = 0;
-let mistakes = 0;
+/** (round 6) a line heard again after Back: shown with its words, until the next one is due */
+let review = -1;
+let mistakes = 0, waitedMs = 0, waitFrom = 0;
 let player: HTMLAudioElement | null = null;
 let raf = 0;
 let waiting = false;
 let mode: Mode = 'easy';
 let admin = false;
 let showJp = true, showTr = true;
-try { const p = JSON.parse(localStorage.getItem(PREFS) ?? '{}') as { jp?: boolean; tr?: boolean; mode?: Mode }; showJp = p.jp !== false; showTr = p.tr !== false; if (p.mode === 'hard') mode = 'hard'; } catch { /* private mode */ }
-const keepPrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify({ jp: showJp, tr: showTr, mode })); } catch { /* private mode */ } };
-/** main.ts: admins may time a song */
+let best: Record<string, { easy?: number; hard?: number }> = {};
+let timing: Record<string, { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[] }> = {};
+try { const p = JSON.parse(localStorage.getItem(PREFS) ?? '{}') as { jp?: boolean; tr?: boolean }; showJp = p.jp !== false; showTr = p.tr !== false; } catch { /* private mode */ }
+const keepPrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify({ jp: showJp, tr: showTr })); } catch { /* private mode */ } };
+/** main.ts: admins may edit a song's timing */
 export function setSongsAdmin(on: boolean) { admin = on; }
+
+/** a song with the timing an admin saved in the editor (if any) */
+function timed(s: Song): Song {
+  const o = timing[s.id];
+  if (!o || o.times.length !== s.lines.length) return s;
+  return { ...s, times: o.times, ends: o.ends, lines: s.lines.map((l, i) => ({ ...l, unsure: o.unsure[i] ?? l.unsure })) };
+}
+const ready = (s: Song) => { const x = timed(s); return x.lines.length > 0 && !!x.times && x.times.length === x.lines.length && x.times.some((v) => v !== null); };
 
 export function openSongs() {
   stop();
   ui.show('songs');
-  $('songPlay').hidden = true;
-  $('songTime').hidden = true;
+  for (const id of ['songPlay', 'songTime']) $(id).hidden = true;
   $('songList').hidden = false;
+  drawCards();
+  void api.songs().then((r) => { best = r.best; timing = r.timing; if (!$('songList').hidden) drawCards(); }).catch(() => { /* offline: the built-in timings */ });
+}
+function drawCards() {
   const list = [...SONGS].sort((a, b) => a.difficulty - b.difficulty);
   $('songCards').replaceChildren(...list.map(card));
-  for (const m of document.querySelectorAll<HTMLButtonElement>('#songMode [data-mode]')) {
-    m.setAttribute('aria-selected', String(m.dataset.mode === mode));
-    m.onclick = () => { mode = m.dataset.mode as Mode; keepPrefs(); for (const x of document.querySelectorAll('#songMode [data-mode]')) x.setAttribute('aria-selected', String(x === m)); };
-  }
 }
 
-/** a song's card: cover, title, level and difficulty, what it's about; Study first (its words and grammar); Play */
+/** five stars, the song's difficulty filled */
+function stars(n: number, cls = 'sc-stars') {
+  const s = h('span', cls, undefined, { role: 'img', 'aria-label': `${tr(DIFFICULTY[n])} (${n}/5)` });
+  for (let i = 1; i <= 5; i++) { const st = h('i', i <= n ? 'on' : ''); st.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z" fill="currentColor"/></svg>'; s.append(st); }
+  return s;
+}
+
+/** a song's card: cover, title, level, stars, what it's about; Study first; Play (Easy / Hard), your best */
 function card(s: Song): HTMLElement {
-  const ready = playable(s);
-  const c = h('article', `song-card d${s.difficulty}${ready ? '' : ' soon'}`);
-  const cover = h('img', 'sc-cover', undefined, { src: `songs/${s.id}.webp`, alt: '', loading: 'lazy', decoding: 'async' });
+  const ok = ready(s);
+  const c = h('article', `song-card d${s.difficulty}${ok ? '' : ' soon'}`);
+  // 0.9.9.9.9.7 (round 6): the cover plays 10 seconds of the chorus, a ring round it counting them down
+  const cover = h('button', 'sc-cover-btn', undefined, { type: 'button', 'aria-label': tr('Listen to the chorus'), title: tr('Listen to the chorus'), 'data-song': s.id }) as HTMLButtonElement;
+  cover.append(h('img', 'sc-cover', undefined, { src: `songs/${s.id}.webp`, alt: '', loading: 'lazy', decoding: 'async' }));
+  const ring = h('span', 'sc-ring');
+  ring.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="scr-track" cx="50" cy="50" r="${RING_R}"/><circle class="scr-fill" cx="50" cy="50" r="${RING_R}" stroke-dasharray="${RING_LEN.toFixed(2)}" stroke-dashoffset="${RING_LEN.toFixed(2)}"/></svg>`
+    + '<span class="scr-icon"><svg class="scr-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg><svg class="scr-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg></span>';
+  cover.append(ring);
+  cover.onclick = () => { if (preview?.id === s.id) stopPreview(); else startPreview(s, cover); };
+  if (preview?.id === s.id) { preview.btn = cover; cover.classList.add('on'); }
   const head = h('div', 'sc-head');
   head.append(h('b', 'sc-jp', s.title.jp, { lang: 'ja' }), h('span', 'sc-romaji', `${s.title.romaji} · ${t(s.title)}`));
   const tags = h('div', 'sc-tags');
-  const dots = h('span', 'sc-diff', undefined, { title: tr(DIFFICULTY[s.difficulty]) });
-  for (let i = 1; i <= 5; i++) dots.append(h('i', i <= s.difficulty ? 'on' : ''));
-  tags.append(h('span', 'sc-lvl', s.level), dots, h('span', 'sc-diff-name', tr(DIFFICULTY[s.difficulty])), h('span', 'sc-bpm', `${s.bpm} BPM`));
+  tags.append(h('span', 'sc-lvl', s.level), stars(s.difficulty), h('span', 'sc-diff-name', tr(DIFFICULTY[s.difficulty])), h('span', 'sc-bpm', `${s.bpm} BPM`));
   const body = h('div', 'sc-body');
   body.append(head, tags, h('p', 'sc-about', t(s.about)));
-  // what to study first
   const study = h('details', 'sc-study');
   study.append(h('summary', '', tr('Study first: {w} words, {g} grammar points').replace('{w}', String(s.words.length)).replace('{g}', String(s.grammar.length))));
   const words = h('ul', 'sc-words');
-  for (const w of s.words) {
-    const li = h('li');
-    li.append(h('b', '', w.w, { lang: 'ja' }), h('span', 'sc-r', w.r, { lang: 'ja' }), h('span', 'sc-m', t(w)), h('i', 'sc-wl', w.level));
-    words.append(li);
-  }
+  for (const w of s.words) { const li = h('li'); li.append(h('b', '', w.w, { lang: 'ja' }), h('span', 'sc-r', w.r, { lang: 'ja' }), h('span', 'sc-m', t(w)), h('i', 'sc-wl', w.level)); words.append(li); }
   study.append(words);
   if (s.grammar.length) {
     const gl = h('ul', 'sc-grammar');
     for (const g of s.grammar) {
       const li = h('li');
       li.append(patternEl('b', '', g.pattern), jpLine(g.example, 'sc-ex'), h('span', 'sc-m', t(g)));
-      if (g.lesson) {
-        const b = h('button', 'pill sc-lesson', tr('Lesson'), { type: 'button' }) as HTMLButtonElement;
-        b.onclick = () => { stop(); openGrammarLesson(g.lesson!); };
-        li.append(b);
-      }
+      if (g.lesson) { const b = h('button', 'pill sc-lesson', tr('Lesson'), { type: 'button' }) as HTMLButtonElement; b.onclick = () => { stop(); openGrammarLesson(g.lesson!); }; li.append(b); }
       gl.append(li);
     }
     study.append(gl);
   }
   body.append(study);
   const foot = h('div', 'sc-foot');
-  if (ready) {
-    const play = h('button', 'big sc-play', tr('Play'), { type: 'button' }) as HTMLButtonElement;
-    play.onclick = () => start(s);
-    foot.append(play);
+  if (ok) {
+    const my = best[s.id] ?? {};
+    const easy = h('button', 'big sc-play', tr('Play'), { type: 'button' }) as HTMLButtonElement;
+    easy.onclick = () => void beforePlay(s, 'easy');
+    const open = (my.easy ?? 0) >= UNLOCK_SCORE;
+    const hard = h('button', `pill sc-hard${open ? '' : ' locked'}`, tr('Hard'), { type: 'button', title: open ? tr('Every word to type') : tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE)) }) as HTMLButtonElement;
+    if (!open) hard.prepend(lockIcon());
+    hard.onclick = () => { if (open) void beforePlay(s, 'hard'); else ui.toast(tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE))); };
+    foot.append(easy, hard);
+    if (my.easy !== undefined || my.hard !== undefined) foot.append(h('span', 'sc-best', `${tr('Best')}: ${my.easy ?? '-'}${my.hard !== undefined ? ` · ${tr('Hard')} ${my.hard}` : ''}`));
   } else foot.append(h('span', 'sc-soon', tr(s.lines.length ? 'Coming soon' : 'Lyrics coming soon')));
-  if (admin && s.lines.length) {
-    const time = h('button', 'pill sc-time', tr('Time this song'), { type: 'button' }) as HTMLButtonElement;
-    time.onclick = () => startTiming(s);
-    foot.append(time);
-  }
+  if (admin && s.lines.length) { const ed = h('button', 'pill sc-time', tr('Edit timing'), { type: 'button' }) as HTMLButtonElement; ed.onclick = () => openEditor(s); foot.append(ed); }
   body.append(foot);
   c.append(cover, body);
   return c;
 }
+// ── 0.9.9.9.9.7 (round 6): the chorus preview on the covers ──
+const PREVIEW_S = 10, RING_R = 46, RING_LEN = 2 * Math.PI * RING_R;
+let preview: { id: string; a: HTMLAudioElement; btn: HTMLElement; from: number; raf: number } | null = null;
+/** where a song's chorus starts: its first sung Chorus line (the editor's timing first), a beat before it */
+export function chorusAt(s: Song): number {
+  const x = timed(s);
+  const i = x.lines.findIndex((l, k) => /chorus/i.test(l.part ?? '') && !/pre/i.test(l.part ?? '') && typeof x.times?.[k] === 'number');
+  const at = i >= 0 ? (x.times![i] as number) : x.length * 0.4;
+  return Math.max(0, Math.min(at - 0.4, x.length - PREVIEW_S));
+}
+function startPreview(s: Song, btn: HTMLElement) {
+  stopPreview(); // (another cover's preview stops completely first)
+  const a = new Audio(`songs/${s.id}.mp3`);
+  a.preload = 'auto'; a.volume = 0;
+  const from = chorusAt(s);
+  const p = { id: s.id, a, btn, from, raf: 0 };
+  preview = p;
+  btn.classList.add('on', 'loading');
+  const go = () => {
+    if (preview !== p) return;
+    a.currentTime = from;
+    void a.play().then(() => btn.classList.remove('loading')).catch(() => { if (preview === p) stopPreview(); });
+  };
+  if (a.readyState >= 1) go(); else a.addEventListener('loadedmetadata', go, { once: true });
+  a.addEventListener('error', () => { if (preview === p) { stopPreview(); ui.toast(tr('The song could not be loaded')); } }, { once: true });
+  const tick = () => {
+    if (preview !== p) return;
+    p.raf = requestAnimationFrame(tick);
+    const el = Math.max(0, a.currentTime - from), k = a.paused && el === 0 ? 0 : Math.min(1, el / PREVIEW_S);
+    // a soft start and end
+    a.volume = VOLUME * Math.min(1, el / 0.5, Math.max(0, PREVIEW_S - el) / 0.9);
+    p.btn.querySelector<SVGCircleElement>('.scr-fill')?.setAttribute('stroke-dashoffset', (RING_LEN * (1 - k)).toFixed(2));
+    if (el >= PREVIEW_S || a.ended) stopPreview();
+  };
+  p.raf = requestAnimationFrame(tick);
+}
+function stopPreview() {
+  const p = preview;
+  if (!p) return;
+  preview = null;
+  cancelAnimationFrame(p.raf);
+  p.a.pause(); p.a.removeAttribute('src'); p.a.load(); // (stopped and let go: no more downloading)
+  p.btn.classList.remove('on', 'loading');
+  p.btn.querySelector<SVGCircleElement>('.scr-fill')?.setAttribute('stroke-dashoffset', RING_LEN.toFixed(2));
+}
+
+function lockIcon() { const i = h('span', 'sc-lock'); i.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M7 10V7.5a5 5 0 0 1 10 0V10h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm2 0h6V7.5a3 3 0 0 0-6 0z" fill="currentColor"/></svg>'; return i; }
+
+// ── before a song: its words and grammar ──
+/**
+ * the song's words not yet in your Music deck and its grammar lessons not passed: offered before it starts (once a
+ * song is "ready" — or the player says not to ask for it again — it starts at once)
+ */
+async function beforePlay(s: Song, m: Mode) {
+  const quiet = (() => { try { return localStorage.getItem(`kw:songStudyAsked:${s.id}`) === '1'; } catch { return false; } })();
+  if (quiet) return start(s, m);
+  let missing = s.words, notPassed = s.grammar.filter((g) => g.lesson);
+  try {
+    const [decks, passed] = await Promise.all([api.userDecks(), api.grammarPassed()]);
+    const music = decks.decks.find((d) => /^(music|музыка)$/i.test(d.name.trim()));
+    const have = music ? new Set((await api.userDeckWords(music.id)).words.map((w) => w.kanji)) : new Set<string>();
+    missing = s.words.filter((w) => !have.has(w.w));
+    notPassed = notPassed.filter((g) => !passed.passed.includes(g.lesson!));
+  } catch { return start(s, m); } // (offline: straight in)
+  if (!missing.length && !notPassed.length) return start(s, m);
+  const d = h('dialog', 'friend-dialog song-prep') as HTMLDialogElement;
+  const box = h('div', 'sp-prep');
+  box.append(h('h3', '', tr('Before you sing')));
+  if (missing.length) {
+    const row = h('div', 'sp-prep-row');
+    row.append(h('p', '', tr('{n} of this song\'s words aren\'t in your Music deck yet.').replace('{n}', String(missing.length))));
+    const b = h('button', 'pill primary', tr('Put them in a Music deck'), { type: 'button' }) as HTMLButtonElement;
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const decks = await api.userDecks();
+        let music = decks.decks.find((x) => /^(music|музыка)$/i.test(x.name.trim()));
+        if (!music) music = { ...(await api.userDeckCreate(tr('Music'))).deck, count: 0, due: 0, fresh: 0, learning: 0 };
+        const r = await api.userDeckAddRows(music.id, missing.map((w) => ({ kanji: w.w, reading: w.r, meaning: t(w) })));
+        b.textContent = tr('Added {n} - study them in Study spells').replace('{n}', String(r.added));
+      } catch (e) { ui.toast((e as Error).message); b.disabled = false; }
+    };
+    row.append(b);
+    box.append(row);
+  }
+  if (notPassed.length) {
+    const row = h('div', 'sp-prep-row');
+    row.append(h('p', '', tr('Grammar in this song you haven\'t passed yet:')));
+    const gl = h('div', 'sp-prep-gram');
+    for (const g of notPassed) { const b = h('button', 'pill', undefined, { type: 'button' }) as HTMLButtonElement; b.append(patternEl('span', '', g.pattern)); b.onclick = () => { d.close(); openGrammarLesson(g.lesson!); }; gl.append(b); }
+    row.append(gl);
+    box.append(row);
+  }
+  const quietBox = h('label', 'sp-prep-quiet');
+  const cb = h('input', '', undefined, { type: 'checkbox' }) as HTMLInputElement;
+  quietBox.append(cb, ' ', tr('Don\'t ask again for this song'));
+  const acts = h('div', 'sp-prep-acts');
+  const later = h('button', 'pill', tr('Not now'), { type: 'button' }) as HTMLButtonElement;
+  const go = h('button', 'big', tr('Sing now'), { type: 'button' }) as HTMLButtonElement;
+  const remember = () => { if (cb.checked) try { localStorage.setItem(`kw:songStudyAsked:${s.id}`, '1'); } catch { /* private mode */ } };
+  later.onclick = () => { remember(); d.close(); };
+  go.onclick = () => { remember(); d.close(); start(s, m); };
+  acts.append(later, go);
+  box.append(quietBox, acts);
+  d.append(box);
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
+}
 
 // ── playing ──
-function start(s: Song) {
+/** Easy: a random half of the real words (never particles, never the line's last word); Hard: every word */
+
+function start(s0: Song, m: Mode) {
   stop();
-  song = s; lines = songTimeline(s); li = 0; mistakes = 0; waiting = false;
-  // easy: every other word to type (a line's first word shown); hard: every word. A line whose words were heard from
-  // the recording and not checked (unsure) is shown whole — nothing to type in it
-  ls = lines.map((l) => {
-    const words = lineWords(l);
-    return { words, state: words.map((_, i) => (l.unsure ? 'shown' : mode === 'hard' || i % 2 === 1 ? 'todo' : 'shown') as WordState), typed: words.map(() => ''), hinted: words.map(() => false) };
-  });
+  const s = timed(s0);
+  song = s; mode = m; lines = songTimeline(s); li = 0; review = -1; mistakes = 0; waitedMs = 0; waiting = false; gap = false;
+  ls = lines.map((l) => { const words = lineWords(l); return { words, state: pickHidden(words, m, !!l.unsure), typed: words.map(() => ''), hinted: words.map(() => false) }; });
   $('songList').hidden = true;
   $('songPlay').hidden = false;
-  $('songTitle').replaceChildren(h('b', '', s.title.jp, { lang: 'ja' }), h('span', '', s.title.romaji));
+  $('songPlay').classList.remove('gap');
+  $('songTitle').replaceChildren(h('b', '', s.title.jp, { lang: 'ja' }), h('span', '', `${s.title.romaji} · ${tr(m === 'hard' ? 'Hard' : 'Easy')}`));
   for (const id of ['songCover', 'songCoverBg']) $<HTMLImageElement>(id).src = `songs/${s.id}.webp`;
   $('songDone').hidden = true;
   player = new Audio(`songs/${s.id}.mp3`);
   player.volume = VOLUME;
   player.onended = () => finish();
   player.onplay = player.onpause = () => drawToggle();
-  wave.attach(player);
+  viz.attach(player);
   void player.play().catch(() => drawToggle());
   const input = $<HTMLInputElement>('songInput');
   input.value = '';
@@ -147,40 +285,45 @@ function start(s: Song) {
 }
 
 function stop() {
+  stopPreview();
   cancelAnimationFrame(raf); raf = 0;
   if (player) { player.onended = null; player.onplay = player.onpause = null; player.pause(); player = null; }
-  wave.detach();
-  timing = null;
+  viz.detach();
+  editor = null;
 }
 
 const lineDone = (i: number) => ls[i]?.state.every((s) => s !== 'todo') ?? true;
 /** the word being typed: the first one still to type in the current line */
 const target = () => ls[li]?.state.findIndex((s) => s === 'todo') ?? -1;
+/** nothing to type right now: before the current line is due, after the last one — the visualizer's moment */
+let gap = false;
 
-/** each frame: the song waits at a line's end until its words are typed; the bar, the clock, the wave line */
+/** each frame: the song waits at a line's end until its words are typed; the bar, the clock, the visualizer */
 function loop() {
   raf = requestAnimationFrame(loop);
   if (!player || !song) return;
   const now = player.currentTime, dur = player.duration || song.length;
+  // a line heard again after Back: back to the line being typed once the next one is due
+  if (review >= 0 && now >= (lines[review + 1]?.start ?? Infinity) - LEAD) { review = -1; draw(); }
   const l = lines[li];
-  // (round 5, the owner: "the song sometimes cuts off before finishing the whole sentence"): the song stops a moment
-  // after the line's end (its last syllable rings out, never cut), fading in the last quarter second
   const stopAt = l ? l.end + END_GRACE : 0;
-  if (l && !lineDone(li) && !player.paused) {
+  if (l && review < 0 && !lineDone(li) && !player.paused) {
     if (now >= stopAt) {
-      player.pause();
-      player.volume = VOLUME;
-      waiting = true;
+      player.pause(); player.volume = VOLUME;
+      waiting = true; waitFrom = performance.now();
       $('songWait').hidden = false;
     } else player.volume = now > stopAt - FADE ? VOLUME * Math.max(0, (stopAt - now) / FADE) : VOLUME;
   } else if (player.volume !== VOLUME) player.volume = VOLUME;
   $<HTMLElement>('songBar').style.width = `${Math.min(100, (now / dur) * 100)}%`;
   $('songClock').textContent = `${clock(now)} / ${clock(dur)}`;
-  // between the sung lines: the wave line in the lyric's place
-  const prevEnd = li > 0 ? lines[li - 1].end : 0;
-  const gap = !l ? now > (lines[lines.length - 1]?.end ?? 0) : now < l.start - 0.6 && now >= prevEnd - 0.05;
-  $('songLine').classList.toggle('gap', gap);
-  wave.draw(gap);
+  // (round 6: the words and the box step aside while nothing is to be typed)
+  const g = review < 0 && (!l || now < l.start - LEAD);
+  if (g !== gap) { gap = g; $('songPlay').classList.toggle('gap', g); if (!g) $<HTMLInputElement>('songInput').focus(); }
+  if (g) {
+    const left = l ? l.start - now : 0;
+    $('songGapNote').textContent = l ? (left > 1.2 ? tr('Next line in {s}').replace('{s}', String(Math.ceil(left - 0.2))) : tr('Get ready')) : tr('Listen to the end');
+  }
+  viz.draw(g);
 }
 const clock = (s: number) => { const x = Math.max(0, Math.floor(s)); return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
 
@@ -188,14 +331,12 @@ const clock = (s: number) => { const x = Math.max(0, Math.floor(s)); return `${S
 function wordEl(lsi: LineState, i: number, current: boolean): HTMLElement {
   const word = lsi.words[i], st = lsi.state[i];
   const el = h('span', `sw sw-${st}${current ? ' cur' : ''}`);
-  if (st === 'shown') { el.textContent = word; return el; }
-  if (st === 'ok' || st === 'hint') { el.textContent = word; return el; }
+  if (st !== 'todo') { el.textContent = word; return el; }
   const typed = lsi.typed[i];
   const n = Math.max(word.length, typed.length);
   for (let k = 0; k < n; k++) {
     const ch = typed[k];
     if (ch === undefined) { el.append(h('i', `sl${current && k === typed.length ? ' at' : ''}`, '•')); continue; }
-    // right: this letter, or the start of another accepted spelling (si for shi, o for wo)
     const good = (k < word.length && ch === word[k] && typed.slice(0, k) === word.slice(0, k)) || startsWord(typed.slice(0, k + 1), word);
     el.append(h('i', `sl ${good ? 'good' : 'bad'}`, ch));
   }
@@ -205,33 +346,27 @@ function wordEl(lsi: LineState, i: number, current: boolean): HTMLElement {
 
 function draw() {
   if (!song) return;
-  const l = lines[li];
+  const k = review >= 0 ? review : li;
+  const l = lines[k];
   const box = $('songLine');
-  $('songCount').textContent = `${Math.min(li + 1, lines.length)} / ${lines.length}`;
+  $('songCount').textContent = `${Math.min(k + 1, lines.length)} / ${lines.length}`;
   $('songPart').textContent = l?.part ? tr(l.part) : '';
-  if (!l) { box.replaceChildren(h('canvas', 'sp-gapwave', undefined, { 'aria-hidden': 'true' })); return; }
-  const s = ls[li], cur = target();
+  if (!l) { box.replaceChildren(); return; }
+  const s = ls[k], cur = review >= 0 ? -1 : target();
   const row = h('p', 'sl-row');
   s.words.forEach((_, i) => { row.append(wordEl(s, i, i === cur)); if (i < s.words.length - 1) row.append(' '); });
-  const next = lines[li + 1];
-  box.replaceChildren(
-    h('canvas', 'sp-gapwave', undefined, { 'aria-hidden': 'true' }),
-    ...(showJp ? [jpLine(l.jp, 'sl-jp')] : []),
-    row,
-    ...(showTr ? [h('p', 'sl-tr', t(l))] : []),
-    ...(next ? [h('p', 'sl-next', undefined)] : []),
-  );
-  if (next) box.querySelector('.sl-next')!.append(h('span', '', `${tr('Next')}: `), jpLine(next.jp, 'sl-next-jp'));
-  wave.gapCanvas(box.querySelector<HTMLCanvasElement>('.sp-gapwave'));
+  box.replaceChildren(...(showJp ? [jpLine(l.jp, 'sl-jp')] : []), row, ...(showTr ? [h('p', 'sl-tr', t(l))] : []));
   $('songScore').textContent = tr(`${countRight()} of ${countHidden()} words`) + (mistakes ? ` · ${tr(`${mistakes} mistyped`)}` : '');
 }
 const countHidden = () => ls.reduce((n, s) => n + s.state.filter((x) => x !== 'shown').length, 0);
 const countRight = () => ls.reduce((n, s) => n + s.state.filter((x) => x === 'ok').length, 0);
+const countShown = () => ls.reduce((n, s) => n + s.state.filter((x) => x === 'hint').length, 0);
 
+function resume() { if (waiting && player) { waiting = false; waitedMs += performance.now() - waitFrom; $('songWait').hidden = true; void player.play(); } }
 /** the line is typed: on to the next one (the song goes on if it was waiting) */
 function advance() {
   while (li < lines.length && lineDone(li)) li++;
-  if (waiting && player) { waiting = false; $('songWait').hidden = true; void player.play(); }
+  resume();
   if (li >= lines.length && player?.ended) finish();
   draw();
 }
@@ -239,16 +374,12 @@ function advance() {
 /** what's in the box is the word being typed — every letter is taken, each marked as it lands */
 function typed(raw: string, submit = false) {
   const i = target();
-  if (i < 0 || !song) { $<HTMLInputElement>('songInput').value = ''; return; }
+  if (i < 0 || !song || gap || review >= 0) { $<HTMLInputElement>('songInput').value = ''; return; }
   const s = ls[li], word = s.words[i];
   const v = raw.toLowerCase().replace(/[^a-zāīūēō'-]/g, '');
   const before = s.typed[i];
   s.typed[i] = v;
-  // a new letter that isn't right: a quiet zap under the music (counted once)
-  if (v.length > before.length && !startsWord(v, word) && !(v.length <= word.length && v === word.slice(0, v.length))) {
-    mistakes++;
-    audio.sfx.zap();
-  }
+  if (v.length > before.length && !startsWord(v, word) && !(v.length <= word.length && v === word.slice(0, v.length))) { mistakes++; audio.sfx.zap(); }
   const complete = v === word || (v.length >= word.length && sameWord(v, word)) || (submit && sameWord(v, word));
   if (complete) {
     s.state[i] = s.hinted[i] ? 'hint' : 'ok';
@@ -259,13 +390,11 @@ function typed(raw: string, submit = false) {
   if (submit && v) { const input = $('songInput'); input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad'); }
   draw();
 }
-
 /** the next letter, given (the word then counts as helped) */
 function hint() {
   const i = target();
-  if (i < 0) return;
+  if (i < 0 || gap || review >= 0) return;
   const s = ls[li], word = s.words[i];
-  // keep what's right so far, then the next letter of the word
   let k = 0; while (k < s.typed[i].length && s.typed[i][k] === word[k]) k++;
   s.hinted[i] = true;
   const input = $<HTMLInputElement>('songInput');
@@ -276,7 +405,7 @@ function hint() {
 /** the word you're stuck on, shown (Esc) */
 function skipWord() {
   const i = target();
-  if (i < 0) return;
+  if (i < 0 || gap || review >= 0) return;
   ls[li].state[i] = 'hint';
   $<HTMLInputElement>('songInput').value = '';
   if (lineDone(li)) advance(); else draw();
@@ -284,25 +413,29 @@ function skipWord() {
 
 /** hear the line you're on again (Tab) */
 function replayLine() {
-  const l = lines[li] ?? lines[lines.length - 1];
+  const l = lines[review >= 0 ? review : li] ?? lines[lines.length - 1];
   if (!l || !player || $<HTMLInputElement>('songInput').disabled) return;
   player.currentTime = Math.max(0, l.start - 0.4);
-  waiting = false; $('songWait').hidden = true;
-  void player.play();
+  resume();
+  if (player.paused) void player.play();
 }
-/** back a line: it is yours to type again, and the song goes back to it */
+/** back a line: it is heard again, with the words you typed in it (round 6: they were wiped) */
 function prevLine() {
-  if (!player || li === 0) return replayLine();
-  li = Math.min(li, lines.length) - 1;
-  const s = ls[li];
-  s.state = s.state.map((x) => (x === 'shown' ? 'shown' : 'todo')); s.typed = s.typed.map(() => '');
+  if (!player) return;
+  const k = (review >= 0 ? review : Math.min(li, lines.length)) - 1;
+  if (k < 0) return replayLine();
+  if (lineDone(k)) review = k; // (typed already: shown as it is, nothing to type)
+  else { review = -1; li = k; }
   $<HTMLInputElement>('songInput').value = '';
-  replayLine();
+  player.currentTime = Math.max(0, lines[k].start - 0.4);
+  resume();
+  if (player.paused) void player.play();
   draw();
 }
 /** on to the next line: the rest of this one is shown, and the song moves on if it hadn't got there yet */
 function nextLine() {
   if (!player || li >= lines.length) return;
+  if (review >= 0) { review = -1; draw(); return; }
   const s = ls[li];
   s.state = s.state.map((x) => (x === 'todo' ? 'hint' : x));
   $<HTMLInputElement>('songInput').value = '';
@@ -312,7 +445,7 @@ function nextLine() {
 }
 function togglePlay() {
   if (!player) return;
-  if (player.paused) { waiting = false; $('songWait').hidden = true; void player.play(); } else player.pause();
+  if (player.paused) { resume(); void player.play(); } else player.pause();
 }
 function drawToggle() {
   const playing = !!player && !player.paused;
@@ -326,53 +459,39 @@ function drawToggles() {
   $('songShowTr').setAttribute('aria-pressed', String(showTr));
 }
 
+/**
+ * the score out of 100: the share of the words you typed yourself, less the time the song had to wait for you (3 a
+ * second, at most 40), mistypes (1.5 each, at most 30) and words shown or skipped (4 each, at most 30)
+ */
+
 function finish() {
   if (!song) return;
   cancelAnimationFrame(raf); raf = 0;
-  // (the words not reached count as missed)
-  const total = countHidden(), right = countRight();
+  if (waiting) { waitedMs += performance.now() - waitFrom; waiting = false; }
+  const total = countHidden(), right = countRight(), shown = countShown();
+  const score = songScore({ total, right, shown, mistakes, waitedS: waitedMs / 1000 });
+  const was = best[song.id]?.[mode] ?? -1;
   $('songDone').hidden = false;
   $('songWait').hidden = true;
+  $('songPlay').classList.remove('gap');
   $<HTMLInputElement>('songInput').disabled = true;
-  $('songDoneText').textContent = tr(`${right} of ${total} words · ${mistakes} mistyped`);
+  $('songDoneScore').textContent = String(score);
+  $('songDoneScore').className = `sd-score${score >= UNLOCK_SCORE ? ' great' : ''}`;
+  $('songDoneText').textContent = tr(`${right} of ${total} words · ${mistakes} mistyped`) + ` · ${tr('waited {s} s').replace('{s}', (waitedMs / 1000).toFixed(1))}`;
+  const unlocked = mode === 'easy' && score >= UNLOCK_SCORE && (best[song.id]?.easy ?? 0) < UNLOCK_SCORE;
+  $('songDoneNote').textContent = unlocked ? tr('Great! Hard is open for this song') : score > was ? tr('A new best!') : was >= 0 ? `${tr('Best')}: ${was}` : '';
+  best[song.id] = { ...best[song.id], [mode]: Math.max(score, was) };
+  void api.songScore(song.id, mode, score).then((r) => { best = r.best; }).catch(() => { /* offline: kept here for now */ });
   drawToggle();
-  if (right >= total * 0.8) audio.sfx.win();
+  if (score >= UNLOCK_SCORE) audio.sfx.win();
 }
 
-// ── the wave line: the music itself (Web Audio), drawn across the stage and, between lines, in the lyric's place ──
-const wave = (() => {
-  let ac: AudioContext | null = null, an: AnalyserNode | null = null, buf: Uint8Array<ArrayBuffer> | null = null;
-  let gapCv: HTMLCanvasElement | null = null;
+// ── the visualizer: the music's bars, rising from the middle, while nothing is to be typed ──
+const viz = (() => {
+  let ac: AudioContext | null = null, an: AnalyserNode | null = null, freq: Uint8Array<ArrayBuffer> | null = null;
+  const BARS = 56;
+  const level = new Float32Array(BARS);
   let phase = 0;
-  const fit = (cv: HTMLCanvasElement) => {
-    const r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(1, Math.round(r.width * d)), hh = Math.max(1, Math.round(r.height * d));
-    if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
-  };
-  const paint = (cv: HTMLCanvasElement | null, gain: number) => {
-    if (!cv || !cv.isConnected || cv.offsetParent === null) return;
-    fit(cv);
-    const g = cv.getContext('2d');
-    if (!g) return;
-    const { width: w, height: hh } = cv;
-    g.clearRect(0, 0, w, hh);
-    const col = getComputedStyle(cv).color || '#4fd1c5';
-    g.lineWidth = Math.max(1.5, hh / 40); g.lineJoin = 'round'; g.lineCap = 'round';
-    g.strokeStyle = col;
-    g.beginPath();
-    const n = 160;
-    for (let k = 0; k <= n; k++) {
-      const x = (k / n) * w;
-      let y = 0;
-      if (buf && an && player && !player.paused) y = (buf[Math.floor((k / n) * (buf.length - 1))] - 128) / 128;
-      else y = Math.sin(k / 9 + phase) * 0.04; // (quiet: a slow ripple)
-      // the ends taper, so the line rests on the page
-      const edge = Math.sin((k / n) * Math.PI);
-      const py = hh / 2 + y * gain * edge * (hh / 2);
-      if (k) g.lineTo(x, py); else g.moveTo(x, py);
-    }
-    g.stroke();
-  };
   return {
     attach(p: HTMLAudioElement) {
       try {
@@ -380,74 +499,163 @@ const wave = (() => {
         if (!AC) return;
         ac = new AC();
         const src = ac.createMediaElementSource(p);
-        an = ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0.6;
+        an = ac.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.78;
         src.connect(an); an.connect(ac.destination);
-        buf = new Uint8Array(new ArrayBuffer(an.fftSize));
+        freq = new Uint8Array(new ArrayBuffer(an.frequencyBinCount));
         void ac.resume().catch(() => { /* a tap */ });
-      } catch { ac = null; an = null; buf = null; }
+      } catch { ac = null; an = null; freq = null; }
     },
-    detach() { try { void ac?.close(); } catch { /* fine */ } ac = null; an = null; buf = null; },
-    gapCanvas(cv: HTMLCanvasElement | null) { gapCv = cv; },
-    draw(gap: boolean) {
-      phase += 0.05;
-      if (an && buf) an.getByteTimeDomainData(buf);
-      paint($<HTMLCanvasElement>('songWave'), 1.6);
-      if (gap) paint(gapCv, 2.2);
+    detach() { try { void ac?.close(); } catch { /* fine */ } ac = null; an = null; freq = null; level.fill(0); },
+    draw(on: boolean) {
+      phase += 0.016;
+      const cv = document.getElementById('songViz') as HTMLCanvasElement | null;
+      if (!cv || !on || cv.offsetParent === null) return;
+      const r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(r.width * d)), hh = Math.max(1, Math.round(r.height * d));
+      if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
+      const g = cv.getContext('2d');
+      if (!g) return;
+      if (an && freq) an.getByteFrequencyData(freq);
+      const playing = !!player && !player.paused;
+      g.clearRect(0, 0, w, hh);
+      const css = getComputedStyle(cv);
+      const c1 = css.getPropertyValue('--viz-a').trim() || '#4fd1c5', c2 = css.getPropertyValue('--viz-b').trim() || '#a48bff';
+      const grad = g.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, c1); grad.addColorStop(0.5, c2); grad.addColorStop(1, c1);
+      const mid = hh / 2, gapX = w / BARS, bw = Math.max(2, gapX * 0.55);
+      // the low notes in the middle, spreading out to both sides (a mirror) — each bar eases to its level
+      for (let i = 0; i < BARS; i++) {
+        const k = Math.abs(i - (BARS - 1) / 2) / (BARS / 2); // 0 middle … 1 edge
+        const bin = freq ? Math.min(freq.length - 1, Math.floor(2 + k * k * freq.length * 0.6)) : 0;
+        const raw = freq && playing ? freq[bin] / 255 : 0.06 + 0.04 * Math.sin(phase * 3 + i * 0.5);
+        const want = raw * (1 - 0.35 * k);
+        level[i] += (want - level[i]) * (want > level[i] ? 0.5 : 0.12);
+        const bh = Math.max(bw, level[i] * hh * 0.9);
+        const x = i * gapX + (gapX - bw) / 2;
+        g.globalAlpha = 0.35 + 0.65 * (1 - k * 0.6);
+        g.fillStyle = grad;
+        g.beginPath();
+        g.roundRect(x, mid - bh / 2, bw, bh, bw / 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
     },
   };
 })();
 
-// ── 0.9.9.9.9.7 (round 3): timing a song (admins) ──
-// The song plays; Space as each line starts, N when the cut leaves the line out, Backspace to take the last one back.
-// At the end: the times to paste into shared/songs.ts (copied, and shown).
-let timing: { s: Song; times: Array<number | null>; k: number } | null = null;
-function startTiming(s: Song) {
+// ── 0.9.9.9.9.7 (round 6): the timing editor (admins) ──
+// The song plays; pick a line (click it, or ↑ ↓), then S sets its start and E its end at the moment you hear it; the
+// − / + buttons nudge by a tenth of a second; "Typed" decides whether the line has words to type; "Sung" whether the
+// cut sings it at all. The timeline above shows every line; a click on it jumps there. Save: for everyone, now.
+interface EdLine { start: number | null; end: number | null; typed: boolean }
+let editor: { s: Song; rows: EdLine[]; sel: number } | null = null;
+function openEditor(s0: Song) {
   stop();
-  timing = { s, times: [], k: 0 };
+  const s = timed(s0);
+  editor = { s: s0, sel: 0, rows: s.lines.map((l, i) => ({ start: s.times?.[i] ?? null, end: s.ends?.[i] ?? null, typed: !l.unsure })) };
   $('songList').hidden = true;
   $('songTime').hidden = false;
-  $('songTimeOut').hidden = true;
+  $('edTitle').textContent = `${s.title.jp} · ${s.title.romaji}`;
   player = new Audio(`songs/${s.id}.mp3`);
-  player.onended = () => timingDone();
-  void player.play().catch(() => { /* a tap */ });
-  drawTiming();
-  $('songTime').focus();
+  player.onplay = player.onpause = () => { $('edPlay').textContent = tr(player && !player.paused ? 'Pause' : 'Play'); };
+  drawEditor();
+  edLoop();
 }
-function drawTiming() {
-  if (!timing) return;
-  const { s, k } = timing;
-  const l = s.lines[k], next = s.lines[k + 1];
-  $('songTimeLine').replaceChildren(
-    h('p', 'hint', tr('Line {n} of {all}').replace('{n}', String(Math.min(k + 1, s.lines.length))).replace('{all}', String(s.lines.length))),
-    ...(l ? [h('p', 'sl-part', l.part ?? ''), jpLine(l.jp, 'sl-jp'), h('p', 'sl-romaji', l.romaji)] : [h('p', '', tr('All lines done'))]),
-    ...(next ? [h('p', 'sl-next', `${tr('Next')}: `), jpLine(next.jp, 'sl-next-jp')] : []),
-  );
+const fmt = (x: number | null) => (x === null ? '—' : x.toFixed(2));
+function edLoop() {
+  raf = requestAnimationFrame(edLoop);
+  if (!editor || !player) return;
+  const now = player.currentTime, dur = player.duration || editor.s.length;
+  $('edNow').textContent = `${now.toFixed(2)} / ${dur.toFixed(1)} s`;
+  const head = document.getElementById('edHead');
+  if (head) head.style.left = `${(now / dur) * 100}%`;
+  // the line being sung now, lit in the list
+  const sung = editor.rows.findIndex((r, i) => r.start !== null && now >= r.start && now < (r.end ?? nextStart(i) ?? dur));
+  for (const el of document.querySelectorAll('#edLines .ed-row')) el.classList.toggle('now', Number((el as HTMLElement).dataset.i) === sung);
 }
-function timingKey(e: KeyboardEvent) {
-  if (!timing || !player || $('songTime').hidden) return;
-  if (e.key === ' ' || e.key === 'n' || e.key === 'N' || e.key === 'Backspace' || e.key === 'Enter') e.preventDefault(); else return;
-  if (e.key === 'Enter') return timingDone();
-  if (e.key === 'Backspace') { if (timing.k > 0) { timing.k--; timing.times.length = timing.k; } return drawTiming(); }
-  if (timing.k >= timing.s.lines.length) return;
-  timing.times[timing.k++] = e.key === ' ' ? Math.round(player.currentTime * 100) / 100 : null;
-  drawTiming();
-  if (timing.k >= timing.s.lines.length) timingDone();
+const nextStart = (i: number) => { if (!editor) return null; for (let k = i + 1; k < editor.rows.length; k++) if (editor.rows[k].start !== null) return editor.rows[k].start; return null; };
+function drawEditor() {
+  if (!editor) return;
+  const { s, rows, sel } = editor;
+  const dur = player?.duration || s.length;
+  // the timeline: a block per sung line
+  const tl = $('edTimeline');
+  tl.replaceChildren(h('i', 'ed-head', undefined, { id: 'edHead' }), ...rows.map((r, i) => {
+    if (r.start === null) return h('span', 'ed-none');
+    const end = r.end ?? nextStart(i) ?? dur;
+    const b = h('span', `ed-block${r.typed ? '' : ' shown'}${i === sel ? ' sel' : ''}`, String(i + 1));
+    b.style.left = `${(r.start / dur) * 100}%`; b.style.width = `${Math.max(0.6, ((end - r.start) / dur) * 100)}%`;
+    b.onclick = (e) => { e.stopPropagation(); editor!.sel = i; drawEditor(); };
+    return b;
+  }));
+  tl.onclick = (e) => { if (!player) return; const rr = tl.getBoundingClientRect(); player.currentTime = ((e.clientX - rr.left) / rr.width) * dur; };
+  // the lines
+  $('edLines').replaceChildren(...rows.map((r, i) => {
+    const row = h('div', `ed-row${i === sel ? ' sel' : ''}${r.start === null ? ' off' : ''}`, undefined, { 'data-i': String(i) });
+    row.onclick = () => { editor!.sel = i; drawEditor(); };
+    const t0 = h('div', 'ed-text');
+    t0.append(h('b', '', String(i + 1)), jpLine(s.lines[i].jp, 'ed-jp'), h('small', '', s.lines[i].part ?? ''));
+    const time = (key: 'start' | 'end', label: string) => {
+      const c = h('div', 'ed-time');
+      const minus = h('button', 'pill', '−', { type: 'button', title: '−0.1 s' }), plus = h('button', 'pill', '+', { type: 'button', title: '+0.1 s' });
+      const set = h('button', 'pill primary', label, { type: 'button', title: key === 'start' ? 'S' : 'E' });
+      const val = h('span', 'ed-val', fmt(r[key]));
+      const bump = (dd: number) => { const v = r[key] ?? player?.currentTime ?? 0; r[key] = Math.max(0, Math.round((v + dd) * 100) / 100); drawEditor(); };
+      minus.onclick = (e) => { e.stopPropagation(); bump(-0.1); };
+      plus.onclick = (e) => { e.stopPropagation(); bump(0.1); };
+      set.onclick = (e) => { e.stopPropagation(); editor!.sel = i; setNow(key); };
+      c.append(minus, val, plus, set);
+      return c;
+    };
+    const play = h('button', 'pill', tr('Play'), { type: 'button' });
+    play.onclick = (e) => { e.stopPropagation(); if (player && r.start !== null) { player.currentTime = Math.max(0, r.start - 1); void player.play(); } };
+    const typedT = h('button', `pill ed-tog${r.typed ? ' on' : ''}`, tr(r.typed ? 'Typed' : 'Shown'), { type: 'button', title: tr('Typed: the player types its words. Shown: nothing to type in it') });
+    typedT.onclick = (e) => { e.stopPropagation(); r.typed = !r.typed; drawEditor(); };
+    const sungT = h('button', `pill ed-tog${r.start !== null ? ' on' : ''}`, tr(r.start !== null ? 'Sung' : 'Not sung'), { type: 'button', title: tr('Not sung: the cut leaves this line out') });
+    sungT.onclick = (e) => { e.stopPropagation(); r.start = r.start === null ? Math.round((player?.currentTime ?? 0) * 100) / 100 : null; if (r.start === null) r.end = null; drawEditor(); };
+    const ctl = h('div', 'ed-ctl');
+    ctl.append(time('start', tr('Start')), time('end', tr('End')), play, typedT, sungT);
+    row.append(t0, ctl);
+    return row;
+  }));
+  document.querySelector('#edLines .ed-row.sel')?.scrollIntoView({ block: 'nearest' });
 }
-function timingDone() {
-  if (!timing) return;
-  player?.pause();
-  const { s, times } = timing;
-  while (times.length < s.lines.length) times.push(null); // (lines after the cut ends: not sung)
-  const text = `times: [${times.map((x) => (x === null ? 'null' : x.toFixed(2))).join(', ')}],`;
-  $<HTMLTextAreaElement>('songTimeText').value = `// ${s.id}\n${text}`;
-  $('songTimeOut').hidden = false;
-  void navigator.clipboard?.writeText(`// ${s.id}\n${text}`).catch(() => { /* select it by hand */ });
+function setNow(key: 'start' | 'end') {
+  if (!editor || !player) return;
+  const r = editor.rows[editor.sel];
+  r[key] = Math.round(player.currentTime * 100) / 100;
+  // (a start set: on to the next line, as you would tap along with the song)
+  if (key === 'start' && editor.sel < editor.rows.length - 1) editor.sel++;
+  drawEditor();
+}
+function edKey(e: KeyboardEvent) {
+  if (!editor || $('songTime').hidden || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k === 's' || k === 'e') { e.preventDefault(); setNow(k === 's' ? 'start' : 'end'); }
+  else if (k === ' ') { e.preventDefault(); if (player) { if (player.paused) void player.play(); else player.pause(); } }
+  else if (k === 'arrowdown' || k === 'arrowup') { e.preventDefault(); editor.sel = Math.max(0, Math.min(editor.rows.length - 1, editor.sel + (k === 'arrowdown' ? 1 : -1))); drawEditor(); }
+}
+function edBody() {
+  const rows = editor!.rows;
+  return { times: rows.map((r) => r.start), ends: rows.map((r) => r.end), unsure: rows.map((r) => !r.typed) };
+}
+async function edSave() {
+  if (!editor) return;
+  try {
+    await api.songTiming(editor.s.id, edBody());
+    timing[editor.s.id] = edBody();
+    ui.toast(tr('Saved - everyone plays it with this timing now'));
+  } catch (e) { ui.toast((e as Error).message); }
+}
+async function edReset() {
+  if (!editor || !(await ui.confirmBox('Back to the built-in timing?', 'The timing saved in the editor for this song is removed.', 'Reset', 'Keep'))) return;
+  const s = editor.s;
+  try { await api.songTiming(s.id, { clear: true }); delete timing[s.id]; openEditor(s); } catch (e) { ui.toast((e as Error).message); }
 }
 
 export function initSongs() {
   const input = $<HTMLInputElement>('songInput');
   input.addEventListener('input', () => {
-    // a space or the end of the word moves on (a shorter accepted spelling, like si for shi, needs the space)
     if (/\s/.test(input.value)) { const v = input.value.replace(/\s+/g, ''); input.value = v; typed(v, true); return; }
     typed(input.value);
   });
@@ -464,18 +672,18 @@ export function initSongs() {
   $('songHint').onclick = () => hint();
   $('songShowJp').onclick = () => { showJp = !showJp; keepPrefs(); drawToggles(); draw(); input.focus(); };
   $('songShowTr').onclick = () => { showTr = !showTr; keepPrefs(); drawToggles(); draw(); input.focus(); };
-  $('songAgain').onclick = () => { if (song) start(song); };
+  $('songAgain').onclick = () => { if (song) start(SONGS.find((x) => x.id === song!.id) ?? song, mode); };
   $('songBackList').onclick = () => openSongs();
   $('songsBack').onclick = () => { if (!$('songPlay').hidden || !$('songTime').hidden) { openSongs(); return; } stop(); ui.show('games'); };
-  // (a tap anywhere on the line puts the keyboard back)
   $('songLine').onclick = () => input.focus();
-  // timing (admins)
-  addEventListener('keydown', timingKey);
-  $('songTimeTap').onclick = () => timingKey(new KeyboardEvent('keydown', { key: ' ' }));
-  $('songTimeSkip').onclick = () => timingKey(new KeyboardEvent('keydown', { key: 'n' }));
-  $('songTimeUndo').onclick = () => timingKey(new KeyboardEvent('keydown', { key: 'Backspace' }));
-  $('songTimeEnd').onclick = () => timingDone();
-  $('songTimeBack').onclick = () => openSongs();
+  // the timing editor
+  addEventListener('keydown', edKey);
+  $('edPlay').onclick = () => { if (player) { if (player.paused) void player.play(); else player.pause(); } };
+  $('edBack5').onclick = () => { if (player) player.currentTime = Math.max(0, player.currentTime - 5); };
+  $('edSave').onclick = () => void edSave();
+  $('edReset').onclick = () => void edReset();
+  $('edCopy').onclick = () => { if (editor) void navigator.clipboard?.writeText(JSON.stringify(edBody())).then(() => ui.toast(tr('Copied'))).catch(() => { /* fine */ }); };
+  $('edClose').onclick = () => openSongs();
 }
 /** main.ts: the page was left — the song stops */
 export function songsLeft() { stop(); }

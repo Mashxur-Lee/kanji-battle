@@ -6,7 +6,8 @@
 import { findMove, makeMove, outcome, parseFen, posKey, START_FEN, type Position } from '../shared/chess';
 import type { ChessRoomView, ServerMessage } from '../shared/protocol';
 
-interface Player { id: string; name: string }
+/** (0.9.9.9.9.7 round 6: a player from a room brings their character and staff — the opponent is drawn as them) */
+interface Player { id: string; name: string; avatar?: string; staff?: string }
 interface Room {
   id: string; code: string; host: Player; guest: Player | null; white: Player | null; black: Player | null; moves: string[]; times: number[];
   pos: Position; keys: string[]; clocks: { w: number; b: number }; turnSince: number; base: number; inc: number; createdAt: number;

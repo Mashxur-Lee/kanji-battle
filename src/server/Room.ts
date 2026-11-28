@@ -341,6 +341,9 @@ export class Room {
     const id = `ai-${this.code}-${++this.nextBot}`;
     const bot = new Bot(id, level, this.botHost());
     this.roster.push({ id, name: botName(this.nextBot - 1, level), levels: botLevels(level), online: true, profile: { crit: 0, xp: 0, staff: STAFFS[Math.floor(Math.random() * STAFFS.length)].id, flame: FLAMES[Math.floor(Math.random() * FLAMES.length)].id, pose: POSES.filter((x) => x !== 'none')[Math.floor(Math.random() * (POSES.length - 1))], character: CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)] }, ready: true, rtt: 1, bot }); // each AI holds a random staff (and flame colour), and is a random character
+    // 0.9.9.9.9.7 (round 6, the owner: ready alone, then Add AI — it should start, not wait for Ready again): the same
+    // check as Ready's — everyone (the AI is always ready) ready and enough of them: the game begins
+    if (this.roster.length >= this.minPlayers && this.roster.every((p) => p.ready)) { this.broadcastNet(); return this.startGame(); }
     this.broadcastLobby();
     this.broadcastNet();
   }

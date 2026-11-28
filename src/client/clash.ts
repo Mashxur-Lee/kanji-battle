@@ -220,8 +220,9 @@ function drawBoard(r: ClashView) {
     const row = h('div', `gc-row${p.id === seat() ? ' me' : ''}${p.left ? ' gone' : ''}`);
     const bar = h('span', 'gc-bar'); const fill = h('i'); fill.style.width = `${Math.max(4, (p.score / top) * 100)}%`; bar.append(fill);
     row.append(h('span', 'gc-place', String(i + 1)), avatarBox(p, 'gc-av sm'), h('b', 'gc-name', p.name), bar, h('span', 'gc-pts', String(p.score)));
-    if (p.last?.right && p.last.points) row.append(h('span', 'gc-gain', `+${p.last.points}`));
-    if (p.streak >= 2) row.append(h('span', 'gc-combo', `×${p.streak}`));
+    // (0.9.9.9.9.7 round 6, the owner: the +score messed the table up): every row has every cell, empty or not, in columns
+    // of a fixed width — the numbers stay in line whoever just scored
+    row.append(h('span', 'gc-gain', p.last?.right && p.last.points ? `+${p.last.points}` : ''), h('span', 'gc-combo', p.streak >= 2 ? `×${p.streak}` : ''));
     row.style.animationDelay = `${i * 70}ms`;
     return row;
   }));

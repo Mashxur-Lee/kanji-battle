@@ -7670,3 +7670,106 @@ dialog:not([open]) { display: none !important; }
   .sp2 .song-line { min-height: 250px; }
   .sp-gapwave { height: 140px; }
 }
+
+/* 0.9.9.9.9.7 (round 6): the Grammar Clash board between questions — fixed columns, numbers right-aligned in line */
+#clashBoardList .gc-row { grid-template-columns: 2em 34px minmax(0, 1fr) minmax(60px, 2fr) 3.4em 3.6em 2.8em; }
+#clashBoardList :is(.gc-pts, .gc-gain, .gc-combo) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 640px) { #clashBoardList .gc-row { grid-template-columns: 1.6em 30px minmax(0, 1fr) 3em 3.2em 2.4em; } }
+
+/* 0.9.9.9.9.7 (round 6): right-click marks (red squares) and arrows (orange) on the chess board, as on chess.com */
+#chessBoard { position: relative; }
+#chessBoard .csq.mark { box-shadow: inset 0 0 0 999px rgba(235, 97, 80, .78); }
+#chessBoard .chess-annot { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.chess-annot .ca-line { fill: none; stroke: rgba(255, 170, 0, .82); stroke-width: .2; stroke-linecap: butt; stroke-linejoin: round; }
+.chess-annot .ca-head { fill: rgba(255, 170, 0, .82); }
+
+/* 0.9.9.9.9.7 (round 6): Song lyrics — stars, Hard opened by a score, the visualizer between lines, the score, the editor */
+.sc-stars { display: inline-flex; gap: 1px; color: rgba(255, 255, 255, .18); }
+.sc-stars i { display: inline-flex; }
+.song-card.d1 .sc-stars i.on { color: #4ee6a6; } .song-card.d2 .sc-stars i.on { color: #9be15d; } .song-card.d3 .sc-stars i.on { color: #ffd479; }
+.song-card.d4 .sc-stars i.on { color: #ff9f5a; } .song-card.d5 .sc-stars i.on { color: #ff6b81; }
+:root[data-theme="light"] .sc-stars { color: rgba(0, 0, 0, .14); }
+.sc-hard { display: inline-flex; align-items: center; gap: 6px; }
+.sc-hard.locked { opacity: .6; }
+.sc-best { font-size: .82rem; font-weight: 800; color: var(--gold, #ffd479); }
+:root[data-theme="light"] .sc-best { color: #9a6200; }
+/* nothing to type: the words and the box step aside, the music takes the stage */
+.sp2 .sp-gapbox { display: none; }
+.sp2.gap .sp-gapbox { display: grid; justify-items: center; gap: 6px; animation: spGapIn .35s ease-out; }
+.sp2.gap .song-line, .sp2.gap .song-input, .sp2.gap .song-wait { display: none; }
+@keyframes spGapIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.sp-viz { width: 100%; height: 170px; display: block; --viz-a: #4fd1c5; --viz-b: #a48bff; filter: drop-shadow(0 0 14px rgba(140, 120, 255, .35)); }
+.sp-gapnote { margin: 0; font: 800 1rem/1.2 var(--ui, sans-serif); letter-spacing: .02em; color: #cfc9f3; font-variant-numeric: tabular-nums; }
+:root[data-theme="light"] .sp-viz { --viz-a: #1f8a80; --viz-b: #6b3fd6; filter: none; }
+:root[data-theme="light"] .sp-gapnote { color: #4a4566; }
+/* the score */
+.sd-scorebox { display: flex; align-items: baseline; gap: 6px; }
+.sd-score { font: 900 3.4rem/1 var(--brand, sans-serif); color: #cfc9f3; font-variant-numeric: tabular-nums; }
+.sd-score.great { color: var(--gold, #ffd479); text-shadow: 0 0 18px rgba(255, 212, 121, .45); }
+.sd-scorebox small { font-weight: 800; color: #8f86c4; }
+.sd-note { font-weight: 800; color: #4fd1c5; }
+/* before a song */
+.sp-prep { display: grid; gap: 14px; padding: 18px 20px; max-width: 520px; }
+.sp-prep h3 { margin: 0; }
+.sp-prep-row { display: grid; gap: 8px; }
+.sp-prep-row p { margin: 0; }
+.sp-prep-gram { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-prep-quiet { font-size: .88rem; color: var(--muted); }
+.sp-prep-acts { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.sp-prep-acts .big { margin: 0; }
+/* the timing editor */
+.song-editor { display: grid; gap: 10px; padding: 16px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+.ed-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ed-top b { font: 800 1.1rem var(--jp, serif); margin-right: auto; }
+.ed-top .big { margin: 0; padding: 8px 20px; }
+.ed-now { font: 700 .9rem ui-monospace, Consolas, monospace; min-width: 9em; }
+.ed-timeline { position: relative; height: 34px; border-radius: 8px; background: rgba(255, 255, 255, .06); cursor: pointer; overflow: hidden; }
+.ed-block { position: absolute; top: 4px; bottom: 4px; border-radius: 5px; background: rgba(79, 209, 197, .55); color: #08201d; font: 800 .7rem/26px var(--ui, sans-serif); text-align: center; overflow: hidden; border: 1px solid rgba(255, 255, 255, .25); }
+.ed-block.shown { background: rgba(164, 139, 255, .45); color: #fff; }
+.ed-block.sel { outline: 2px solid #ffd479; z-index: 2; }
+.ed-head { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff6b81; z-index: 3; pointer-events: none; }
+.ed-lines { display: grid; gap: 6px; max-height: 58vh; overflow: auto; }
+.ed-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; }
+.ed-row.sel { border-color: #ffd479; background: rgba(255, 212, 121, .07); }
+.ed-row.now { box-shadow: inset 4px 0 0 #4fd1c5; }
+.ed-row.off { opacity: .5; }
+.ed-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ed-text .ed-jp { margin: 0; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-text small { color: var(--muted); white-space: nowrap; }
+.ed-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ed-time { display: inline-flex; align-items: center; gap: 3px; }
+.ed-time .pill { padding: 4px 9px; min-width: 0; }
+.ed-val { font: 700 .85rem ui-monospace, Consolas, monospace; min-width: 3.6em; text-align: center; }
+.ed-tog { opacity: .55; } .ed-tog.on { opacity: 1; border-color: #4fd1c5; }
+@media (max-width: 760px) { .ed-row { grid-template-columns: 1fr; } .ed-ctl { justify-content: flex-start; } }
+
+/* 0.9.9.9.9.7 (round 6): the chorus preview — tap a cover: 10 seconds of the chorus, a ring round it counting them */
+.sc-cover-btn { position: relative; flex: none; padding: 0; border: 0; background: none; border-radius: 12px; cursor: pointer; line-height: 0; color: #fff; }
+.sc-cover-btn .sc-cover { display: block; transition: filter .25s, transform .25s; }
+.sc-cover-btn:focus-visible { outline: 3px solid #4fd1c5; outline-offset: 3px; }
+.sc-ring { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 12px; background: rgba(12, 8, 30, 0); transition: background .25s; pointer-events: none; }
+.sc-ring > svg { position: absolute; inset: 9%; width: 82%; height: 82%; transform: rotate(-90deg); opacity: 0; transition: opacity .25s; }
+.scr-track { fill: none; stroke: rgba(255, 255, 255, .22); stroke-width: 5; }
+.scr-fill { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(180, 140, 255, .9)); }
+.scr-icon { position: relative; width: 40%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: rgba(20, 14, 44, .55); backdrop-filter: blur(3px); opacity: 0; transform: scale(.85); transition: opacity .2s, transform .2s; }
+.scr-icon svg { width: 58%; height: 58%; grid-area: 1 / 1; }
+.scr-stop { display: none; }
+.sc-cover-btn:hover .sc-ring, .sc-cover-btn:focus-visible .sc-ring { background: rgba(12, 8, 30, .3); }
+.sc-cover-btn:hover .scr-icon, .sc-cover-btn:focus-visible .scr-icon { opacity: 1; transform: none; }
+.sc-cover-btn.on .sc-cover { filter: brightness(.62) saturate(1.15); transform: scale(.97); }
+.sc-cover-btn.on .sc-ring > svg { opacity: 1; }
+.sc-cover-btn.on .scr-icon { opacity: 1; transform: none; background: transparent; backdrop-filter: none; }
+.sc-cover-btn.on .scr-play { display: none; }
+.sc-cover-btn.on .scr-stop { display: block; }
+.sc-cover-btn.loading .scr-track { stroke-dasharray: 40 249; animation: scr-spin 1s linear infinite; transform-origin: 50% 50%; stroke: rgba(255, 255, 255, .6); }
+@keyframes scr-spin { to { transform: rotate(360deg); } }
+@media (hover: none) { .sc-cover-btn:not(.on) .scr-icon { opacity: .9; transform: scale(.7); } }
+/* 0.9.9.9.9.7 (round 6): on a phone the cover sits by the title only — the text, the study list and the buttons get the
+   card's whole width (they were squeezed into a narrow column beside the cover) */
+@media (max-width: 600px) {
+  .song-card { display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px; row-gap: 6px; align-items: start; }
+  .song-card .sc-body { display: contents; }
+  .song-card .sc-cover-btn { grid-row: 1 / span 2; }
+  .song-card .sc-head, .song-card .sc-tags { grid-column: 2; }
+  .song-card .sc-about, .song-card .sc-study, .song-card .sc-foot { grid-column: 1 / -1; margin: 0; }
+}

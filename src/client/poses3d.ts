@@ -67,13 +67,16 @@ export function applyPose(m: Character, pose: PoseId, kRaw: number, time: number
       if (yR === null) { z = sR.z + lenR * 0.25; yR = gripY(sR, lenR, x, z) ?? sR.y - lenR * 0.7; }
       let yL = gripY(sL, lenL, x, z) ?? sL.y - lenL * 0.2;
       if (yL < yR + lenR * 0.16) yL = yR + lenR * 0.2; // (never one fist inside the other)
+      // 0.9.9.9.9.7 (round 6, the owner: "in channel pose, in 3rd person view their hand is slightly weirdly holding the
+      // swords"): a sword's grip is under the right fist — the left hand there, right below it, not up on the blade
+      if (sword) yL = yR - lenR * 0.19;
       reach(m.arm, m.body, new THREE.Vector3(x, yR + lift, z), k, hR);
       reach(m.leftArm, m.body, new THREE.Vector3(x, yL + lift, z), k, m.leftHand);
     } else {
       reach(m.arm, m.body, new THREE.Vector3(0.03, 1.02 + lift, 0.3), k);
       if (m.leftArm) reach(m.leftArm, m.body, new THREE.Vector3(-0.01, 1.24 + lift, 0.32), k);
     }
-    pointStaff(m, new THREE.Vector3(0, 1, 0.04), k);
+    pointStaff(m, new THREE.Vector3(0, 1, sword ? 0.22 : 0.04), k); // (a sword's point a little forward, as held)
   };
   if (pose === 'float') {
     float(0.32);

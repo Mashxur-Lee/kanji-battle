@@ -186,7 +186,7 @@ test('0.9.9.9.9.7 round 3: Song lyrics — the owner\'s five songs, easy to hard
   for (const [a, b] of [['daijobu', 'daijoubu'], ['hontoo', 'hontou'], ['tumetai', 'tsumetai'], ['o', 'wo'], ['ha', 'wa'], ['he', 'e'], ['kiree', 'kirei'], ['daijōbu', 'daijoubu']]) assert.ok(sameWord(a, b), `${a} = ${b}`);
   assert.ok(startsWord('ts', 'tsumetai') && startsWord('o', 'wo') && !sameWord('suke', 'sake'));
   assert.ok(src('src/client/songs.ts').includes('player.pause();') && src('public/index.html').includes('data-go="songsOpen"'), 'the song waits at a line\'s end; the Games tile opens it');
-  assert.ok(src('src/client/songs.ts').includes('function startTiming(s: Song)') && src('public/index.html').includes('id="songTime"'), 'admins time a song in the game');
+  assert.ok(src('src/client/songs.ts').includes('function openEditor(s0: Song)') && src('public/index.html').includes('id="songTime"'), 'admins time a song in the game'); // (round 6: the timing editor)
   assert.ok(!src('public/index.html').includes('VOICEVOX:冥鳴ひまり') && !existsSync(join('scripts', 'songs.mts')), 'the sung public-domain songs are gone');
 });
 
@@ -375,9 +375,9 @@ test('0.9.9.9.9.7 round 4: Song lyrics — the words as the recordings sing them
   const c = src('src/client/songs.ts');
   assert.ok(c.includes("el.append(h('i', `sl ${good ? 'good' : 'bad'}`, ch));"), 'each letter green or red, in its slot');
   assert.ok(!c.includes('value.slice(0, -1)'), 'a wrong letter isn\'t refused');
-  assert.ok(c.includes("$('songLine').classList.toggle('gap', gap);") && c.includes('createMediaElementSource'), 'the wave line from the music');
+  assert.ok(c.includes("$('songPlay').classList.toggle('gap'") && c.includes('createMediaElementSource'), 'the music drawn between lines'); // (round 6: the visualizer takes the words' place)
   const html = src('public/index.html');
-  for (const id of ['songPrev', 'songToggle', 'songReplay', 'songNext', 'songHint', 'songWave', 'songClock', 'songCount']) assert.ok(html.includes(`id="${id}"`), id);
+  for (const id of ['songPrev', 'songToggle', 'songReplay', 'songNext', 'songHint', 'songViz', 'songClock', 'songCount']) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('0.9.9.9.9.7 round 4: phones get their animations back — only a phone that can\'t keep up (body.lowfx) has them stopped; tours follow their part', () => {
@@ -421,7 +421,7 @@ test('0.9.9.9.9.7 round 5: the swords — grey steel until you write, each its o
   assert.ok(src('src/client/poses3d.ts').includes("} else if (pose === 'aim' && sword) {"), 'a sword en garde');
   const a3 = src('src/client/arena3d.ts');
   assert.ok(a3.includes('const pk = pk0 * (1 - smoothstep(0, 1, swingEnv));') && a3.includes('applyPose(m, f.pose, f.poseK * (1 - swingEnv3), time, swordF)'), 'the pose steps aside for the swing');
-  assert.ok(src('src/client/study.ts').includes('const THUMBS_REV = 5;'), 'new pictures in Customize');
+  assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 5, 'new pictures in Customize');
 });
 
 test('0.9.9.9.9.7 round 5: the Goblin speaks with VOICEVOX:栗田まろん (credited), his lines recorded again', async () => {
@@ -430,4 +430,126 @@ test('0.9.9.9.9.7 round 5: the Goblin speaks with VOICEVOX:栗田まろん (cred
   assert.equal(BOT_VOICE.goblin.style, 67);
   for (const l of Object.values(LINES.goblin).flat()) assert.ok(existsSync(join('public', 'voices', 'goblin', `${lineHash(l!.jp)}.mp3`)), l!.jp);
   for (const f of ['CREDITS.md', 'public/index.html']) { assert.ok(src(f).includes('VOICEVOX:栗田まろん'), f); assert.ok(!src(f).includes('VOICEVOX:ずんだもん'), f); }
+});
+
+// ── 0.9.9.9.9.7 round 6 ──
+test('0.9.9.9.9.7 round 6: Daily — 2/10 or less moves you down a league (never below Kana)', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { DailyService, DAILY_WORDS, DEMOTE_AT, dailyWords } = await import('../src/server/study/DailyService');
+  const { ProgressService } = await import('../src/server/study/ProgressService');
+  assert.equal(DEMOTE_AT, 2);
+  const store = new MemoryStore();
+  let now = Date.parse('2026-11-29T08:00:00Z');
+  const daily = new DailyService(store, new ProgressService(store), () => now);
+  const run = async (id: string, day: string, league: string, right: number) => {
+    await daily.start((await store.findById(id))!, day);
+    const words = dailyWords(day, league as never);
+    let r;
+    for (let i = 0; i < DAILY_WORDS; i++) { r = await daily.answer((await store.findById(id))!, i < right ? words[i].reading : 'zzz'); now += 1000; }
+    return r!.done!;
+  };
+  const u = await store.create({ username: 'faller', passwordHash: 'x', role: 'user' } as never);
+  await store.update(u.id, { unlocks: ['dleague:N4'] });
+  const d = await run(u.id, '2026-11-29', 'N4', 2);
+  assert.equal(d.demoted, 'N5');
+  assert.ok((await store.findById(u.id))!.unlocks!.includes('dleague:N5'), 'tomorrow in N5');
+  const k = await store.create({ username: 'kana', passwordHash: 'x', role: 'user' } as never);
+  const d2 = await run(k.id, '2026-11-29', 'KANA', 0);
+  assert.equal(d2.demoted ?? null, null, 'nothing below Kana');
+  const m = await store.create({ username: 'middle', passwordHash: 'x', role: 'user' } as never);
+  await store.update(m.id, { unlocks: ['dleague:N3'] });
+  const d3 = await run(m.id, '2026-11-29', 'N3', 3);
+  assert.equal(d3.demoted ?? null, null, '3/10 keeps the league');
+  assert.ok(src('src/client/dailyui.ts').includes('r.done.demoted'), 'told when moved down');
+});
+
+test('0.9.9.9.9.7 round 6: Song lyrics — scores out of 100 kept per song, Hard opens at 80 on Easy, Easy hides random real words (never the last), the admin timing for everyone', async () => {
+  const { songScore, pickHidden, UNLOCK_SCORE, SONGS } = await import('../src/shared/songs');
+  assert.equal(UNLOCK_SCORE, 80);
+  assert.equal(songScore({ total: 10, right: 10, shown: 0, mistakes: 0, waitedS: 0 }), 100);
+  assert.ok(songScore({ total: 10, right: 10, shown: 0, mistakes: 0, waitedS: 5 }) < 100, 'the song waiting costs');
+  assert.ok(songScore({ total: 10, right: 10, shown: 0, mistakes: 8, waitedS: 0 }) < 100, 'wrong letters cost');
+  assert.equal(songScore({ total: 10, right: 0, shown: 10, mistakes: 99, waitedS: 99 }), 0, 'never below 0');
+  const words = ['kimi', 'no', 'koe', 'ga', 'kikoeta', 'yoru', 'ni'];
+  const seen = new Set<string>();
+  for (let r = 0; r < 40; r++) {
+    const st = pickHidden(words, 'easy', false);
+    st.forEach((s, i) => { if (s === 'todo') seen.add(words[i]); });
+    assert.equal(st[words.length - 1], 'shown', 'the last word is never to type');
+    assert.ok(st.some((s) => s === 'todo'));
+  }
+  for (const small of ['no', 'ga', 'ni']) assert.ok(!seen.has(small), `never the particle ${small}`);
+  assert.ok(seen.size >= 3, 'a different choice each time');
+  assert.ok(pickHidden(words, 'hard', false).every((s) => s === 'todo'));
+  assert.ok(pickHidden(words, 'hard', true).every((s) => s === 'shown'), 'a line not heard clearly: nothing to type');
+  // the server keeps your best and the editor's timing
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { SongStore } = await import('../src/server/songstore');
+  const ss = new SongStore(new MemoryStore(), () => 5);
+  await ss.score('u1', 'shiroi-tegami', 'easy', 70);
+  await ss.score('u1', 'shiroi-tegami', 'easy', 60);
+  assert.deepEqual(await ss.best('u1'), { 'shiroi-tegami': { easy: 70 } }, 'the best is kept');
+  assert.deepEqual(await ss.score('u1', 'nope', 'easy', 99), { 'shiroi-tegami': { easy: 70 } }, 'no such song: nothing');
+  const s = SONGS[0];
+  await assert.rejects(ss.setTiming(s.id, { times: [1, 2] }), /every line/);
+  const times = s.lines.map((_, i) => i * 1.5); // (inside the song)
+  await ss.setTiming(s.id, { times, ends: s.lines.map(() => null) });
+  assert.deepEqual((await ss.timings())[s.id].times, times, 'saved for everyone');
+  await ss.setTiming(s.id, null);
+  assert.equal((await ss.timings())[s.id], undefined, 'reset to the built-in timing');
+  const router = src('src/server/router.ts');
+  assert.ok(router.includes('/^\\/api\\/admin\\/songs\\/[a-z-]+\\/timing$/') && router.includes('requireAdmin'), 'only admins edit the timing');
+  assert.ok(src('src/client/main.ts').includes("audio.setScene(s === 'songs' ? 'silent'"), "the game's own music is off on Song lyrics");
+  const c = src('src/client/songs.ts');
+  assert.ok(c.includes('function prevLine()') && c.includes('review'), 'Back to a line keeps what you typed');
+  assert.ok(c.includes("$('songPlay').classList.toggle('gap'") && !src('public/index.html').includes('id="songWave"'), 'one visualizer, in place of the words between lines');
+  assert.ok(c.includes('function openEditor(s0: Song)') && c.includes('Not sung'), 'the timing editor');
+  assert.ok(c.includes("'Music'"), 'the Music deck offer');
+});
+
+test('0.9.9.9.9.7 round 6: the chorus preview on the song covers — 10 s from the chorus, a ring, one at a time', async () => {
+  const c = src('src/client/songs.ts');
+  assert.ok(c.includes('const PREVIEW_S = 10'), '10 seconds');
+  assert.ok(c.includes('export function chorusAt(s: Song)') && c.includes("/chorus/i.test(l.part ?? '') && !/pre/i.test(l.part ?? '')"), 'from the first sung chorus line');
+  assert.ok(c.includes("stopPreview(); // (another cover's preview stops completely first)"), 'another cover stops the first');
+  assert.ok(/function stop\(\) \{\n  stopPreview\(\);/.test(c), 'playing a song or leaving stops it');
+  assert.ok(src('public/style.css').includes('.scr-fill') && c.includes("setAttribute('stroke-dashoffset'"), 'the ring counts the 10 seconds');
+  const { SONGS } = await import('../src/shared/songs');
+  for (const s of SONGS) assert.ok(s.lines.some((l, i) => /chorus/i.test(l.part ?? '') && !/pre/i.test(l.part ?? '') && typeof s.times?.[i] === 'number'), `${s.id} has a sung chorus`);
+});
+
+test('0.9.9.9.9.7 round 6: a private lobby starts when the ready host adds an AI', async () => {
+  const { Room } = await import('../src/server/Room');
+  const room = new Room('RDYB', 'rapid', { onEmpty: () => {} });
+  room.join('a', 'Ann', { send: () => {} } as never);
+  room.setLobbyReady('a', true);
+  assert.equal(room.stage, 'lobby', 'alone and ready: no match');
+  room.addBot('a', 'N5');
+  assert.notEqual(room.stage, 'lobby', 'ready, then an AI: it starts');
+});
+
+test("0.9.9.9.9.7 round 6: chess marks and arrows (right mouse button), a friend's own picture; the Clash board in fixed columns", () => {
+  const ch = src('src/client/chess.ts');
+  assert.ok(ch.includes('initAnnot(); // (round 6: right-click marks and arrows)') && ch.includes("svg.classList.add('chess-annot')"));
+  assert.ok(ch.includes("heroSvg(hero, 'opp', them?.staff ?? null)"), 'a friend shows as their own character');
+  assert.ok(src('src/shared/protocol.ts').includes('avatar?'));
+  assert.ok(src('src/client/clash.ts').includes("row.append(h('span', 'gc-gain'"), 'the +points always in their own column');
+  assert.ok(src('public/style.css').includes('#clashBoardList .gc-row { grid-template-columns:'), 'the board never shifts');
+});
+
+test("0.9.9.9.9.7 round 6: swords — side cuts in one plane (like the reference), single-edged blades turned to show their flat, the Celestial's crescent guard, two hands on the grip, no first-person sword in a cinematic", () => {
+  const a3 = src('src/client/arena3d.ts');
+  assert.equal((a3.match(/plane: -?[\d.]+, drop: true/g) ?? []).length, 2, 'the diagonal and the flat cut');
+  assert.ok(a3.includes("staffGroup.rotation.order = 'ZXY';") && a3.includes("staffGroup.rotation.order = 'XYZ';"), 'the blade turns in its plane');
+  assert.ok(a3.includes('if (inCine && (cineW > 0.5 || performance.now() - thrustAt < SWING_MS)) fp.visible = false;') && a3.includes('if (inCine) trail.visible = false;'), 'no swing in a cinematic');
+  assert.ok(src('src/client/swords3d.ts').includes('export const swordTurn') && a3.includes('staff.group.rotation.y = swordTurn(id)'));
+  assert.ok(src('src/client/swords3d.ts').includes('moon.bezierCurveTo('), 'the crescent guard');
+  assert.ok(src('src/client/poses3d.ts').includes('if (sword) yL = yR - lenR * 0.19;'), 'the left hand on the grip, under the right');
+});
+
+test("0.9.9.9.9.7 round 6: the Goblin's voice lower (older); secrets and keys never committed", async () => {
+  const { BOT_VOICE } = await import('../src/shared/chesslines');
+  assert.ok(BOT_VOICE.goblin.pitch < 0 && /asetrate=24000\*0\.9/.test(BOT_VOICE.goblin.fx ?? ''), "lower than the voice's own");
+  const gi = src('.gitignore').split('\n');
+  for (const p of ['.env', '*.jks', '*firebase-adminsdk*.json', 'google-services.json']) assert.ok(gi.includes(p), p);
 });

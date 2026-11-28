@@ -754,15 +754,16 @@
     <div class="page-head"><h2>Song lyrics</h2></div>
     <div id="songList">
       <p class="sub">A song plays and its words show - type the hidden ones in romaji as it sings. If a line ends before you have typed it, the song waits for you. Study a song's words and grammar first - each song lists them.</p>
-      <div id="songMode" class="seg song-mode" role="tablist"><button type="button" role="tab" data-mode="easy">Easy - every other word</button><button type="button" role="tab" data-mode="hard">Hard - every word</button></div>
       <div id="songCards" class="song-cards"></div>
     </div>
-    <!-- 0.9.9.9.9.7 (round 3): timing a song (admins): Space as each line starts, N for a line the cut leaves out -->
-    <div id="songTime" class="song-play song-time" tabindex="-1" hidden>
-      <p class="sub">Press Space the moment each line starts. N - this line isn't sung in this cut. Backspace - undo. Enter - finish.</p>
-      <div id="songTimeLine" class="song-line"></div>
-      <div class="song-done-btns"><button id="songTimeTap" class="big" type="button">Line starts (Space)</button><button id="songTimeSkip" class="pill" type="button">Not sung (N)</button><button id="songTimeUndo" class="pill" type="button">Undo</button><button id="songTimeEnd" class="pill" type="button">Finish</button></div>
-      <div id="songTimeOut" hidden><p class="hint">Copied - paste it into the song in src/shared/songs.ts (or send it to the developer).</p><textarea id="songTimeText" class="song-time-text" rows="4" readonly></textarea><button id="songTimeBack" class="pill" type="button">Back to the songs</button></div>
+    <!-- 0.9.9.9.9.7 (round 6): the timing editor (admins) — each line's start and end, typed or not, sung or not; saved for everyone -->
+    <div id="songTime" class="song-editor" tabindex="-1" hidden>
+      <div class="ed-top"><b id="edTitle"></b><span id="edNow" class="ed-now">0.00 s</span>
+        <button id="edBack5" class="pill" type="button" title="Back 5 seconds">−5 s</button><button id="edPlay" class="pill primary" type="button">Play</button>
+        <button id="edSave" class="big" type="button">Save</button><button id="edCopy" class="pill" type="button">Copy JSON</button><button id="edReset" class="pill" type="button">Reset</button><button id="edClose" class="pill" type="button">Close</button></div>
+      <p class="hint">Pick a line, then press S when it starts and E when it ends (the song plays on). − / + move it by 0.1 s. Space: play / pause; ↑ ↓: another line. "Shown": nothing to type in that line. "Not sung": the cut leaves it out.</p>
+      <div id="edTimeline" class="ed-timeline" title="Click to jump there"></div>
+      <div id="edLines" class="ed-lines"></div>
     </div>
     <div id="songPlay" class="song-play sp2" hidden>
       <!-- 0.9.9.9.9.7 (round 4): the stage — the song's cover, and the music as a live wave line -->
@@ -770,7 +771,6 @@
         <img id="songCoverBg" class="sp-bg" alt="" aria-hidden="true">
         <img id="songCover" class="sp-cover" alt="">
         <div class="sp-head"><div id="songTitle" class="song-title"></div><span id="songPart" class="sp-part"></span></div>
-        <canvas id="songWave" class="sp-wave" aria-hidden="true"></canvas>
       </div>
       <div class="sp-bar">
         <div class="sp-progress"><b id="songCount">0 / 0</b><div class="song-track"><i id="songBar"></i></div></div>
@@ -784,6 +784,8 @@
         <span id="songClock" class="sp-clock">00:00 / 00:00</span>
       </div>
       <div id="songLine" class="song-line"></div>
+      <!-- 0.9.9.9.9.7 (round 6): while nothing is to be typed, the words and the box step aside for the music -->
+      <div class="sp-gapbox" aria-live="polite"><canvas id="songViz" class="sp-viz" aria-hidden="true"></canvas><p id="songGapNote" class="sp-gapnote"></p></div>
       <p id="songWait" class="song-wait" hidden>The song waits for you - type the missing words</p>
       <input id="songInput" class="song-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Type the word in romaji" aria-label="Type the word in romaji">
       <div class="sp-tools">
@@ -792,7 +794,7 @@
         <button id="songShowTr" class="pill sp-switch" type="button" aria-pressed="true">Translation</button>
         <span id="songScore" class="hint song-score"></span>
       </div>
-      <div id="songDone" class="song-done" hidden><b>Song finished!</b><span id="songDoneText"></span><div class="song-done-btns"><button id="songAgain" class="big" type="button">Sing again</button><button id="songBackList" class="pill" type="button">Other songs</button></div></div>
+      <div id="songDone" class="song-done" hidden><b>Song finished!</b><div class="sd-scorebox"><span id="songDoneScore" class="sd-score">0</span><small>/ 100</small></div><span id="songDoneNote" class="sd-note"></span><span id="songDoneText"></span><div class="song-done-btns"><button id="songAgain" class="big" type="button">Sing again</button><button id="songBackList" class="pill" type="button">Other songs</button></div></div>
     </div>
   </section>
   <section id="grammar" class="screen grammar-screen" hidden>

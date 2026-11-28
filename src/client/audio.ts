@@ -27,7 +27,8 @@ let battleBus: GainNode; // the battle theme (crossfaded)
 let ambBus: GainNode; // background ambience (owls, frogs, goblins, clashes)
 let reverb: AudioNode; // (a convolver; on phones a light room of delays — 0.9.9.9.6.3)
 /** Menus play the calm theme; battles play the tense one. They crossfade. */
-let scene: 'menu' | 'game' = 'menu';
+/** (0.9.9.9.9.7 round 6: 'silent' — Song lyrics: its song plays alone, no theme and no ambience under it) */
+let scene: 'menu' | 'game' | 'silent' = 'menu';
 
 function ensure(): AudioContext | null {
   if (ctx) return ctx;
@@ -108,7 +109,7 @@ export function unlock() {
 let recordedOnce = false;
 
 /** Tell the audio which kind of screen is showing: menu theme or battle theme. */
-export function setScene(s: 'menu' | 'game') {
+export function setScene(s: 'menu' | 'game' | 'silent') {
   scene = s;
   syncMusic();
 }
@@ -116,7 +117,7 @@ export function setScene(s: 'menu' | 'game') {
 function syncMusic() {
   if (!ctx) return;
   const on = prefs.radio && prefs.musicVol > 0 && document.visibilityState === 'visible';
-  const want = on ? (scene === 'menu' ? menuTheme : battleTheme) : null;
+  const want = on && scene !== 'silent' ? (scene === 'menu' ? menuTheme : battleTheme) : null;
   for (const t of [menuTheme, battleTheme]) t === want ? t.fadeIn() : t.fadeOut();
   syncAmbience();
 }
