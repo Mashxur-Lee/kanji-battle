@@ -597,52 +597,76 @@ function lp(pic: Pic, d: string, base: string, cell = 7, light = 0.26) {
 }
 
 // ── the Black Dragon (boss): 400 × 300, faces left towards the players ───────────────────────────
+// 0.9.9.9.9.8 (round 3, the owner: "can you make the dragon 2d design new? … they dont look alike"): drawn again after the
+// 3D model — no longer a stocky upright brute but the long, lean four-legged dragon of the 3D arena: glossy near-black
+// faceted scales with cool steel lights, a high S-curved neck and a narrow head with a crest of swept-back spikes, pale
+// grey belly plates from the chin to the belly, spikes all along the spine, wings folded up into points over the back,
+// a long spiked tail down to the ground, glowing green eyes
 export function dragonArt(): string {
   const pic = new Pic();
-  const K = '#2a2733', W = '#3a3446', belly = '#4a4452', horn = '#b8b29c', claw = '#d8d2bc';
-  pic.e(250, 290, 120, 9, '#000', 'opacity=".35"');
-  // the far wing (behind), then the tail
-  const wing = (sx: number, sy: number, tips: Array<[number, number]>, bottom: Array<[number, number]>, c: string, seed: number) => {
-    const d = `M${sx} ${sy} ` + tips.map(([x, y]) => `L${x} ${y}`).join(' ') + ' ' + bottom.map(([x, y], i) => i % 2 ? `Q${x} ${y}` : `${x} ${y}`).join(' ') + ' Z';
-    lowpoly(pic, d, [Math.min(sx, ...tips.map((t) => t[0]), ...bottom.map((t) => t[0])) - 5, Math.min(sy, ...tips.map((t) => t[1])) - 5, Math.max(sx, ...tips.map((t) => t[0]), ...bottom.map((t) => t[0])) + 5, Math.max(sy, ...bottom.map((t) => t[1])) + 5], c, 26, 0.3, seed);
-    // the wing's arm and finger bones
-    const [wx, wy] = tips[0];
-    pic.s(`M${sx} ${sy} L${wx} ${wy}`, dk(c, 0.4), 4);
-    for (let i = 1; i < tips.length; i++) pic.s(`M${wx} ${wy} L${tips[i][0]} ${tips[i][1]}`, dk(c, 0.35), 2.2);
-    for (let i = 0; i < bottom.length; i += 2) pic.s(`M${wx} ${wy} L${bottom[i][0]} ${bottom[i][1]}`, dk(c, 0.3), 1.3, 'opacity=".8"');
+  const K = '#262833', K2 = dk(K, 0.35), plate = '#8f919d', mem = '#2e2f3d', bone = '#5d6273', spike = '#3b3e4b', ivory = '#e9e6dc';
+  pic.e(218, 290, 156, 8, '#000', 'opacity=".4"');
+  // spikes along an edge: [x, y, which way it points (degrees, 0 = up), size]
+  const spikes = (list: Array<[number, number, number, number]>, c: string) => {
+    for (const [x, y, a, s] of list) pic.raw(`<path d="M${x - s * 0.42} ${y} L${x} ${y - s * 1.6} L${x + s * 0.42} ${y}Z" fill="${c}" transform="rotate(${a} ${x} ${y})"/>`);
   };
-  wing(232, 118, [[196, 30], [150, 8], [214, 10], [262, 34]], [[150, 8], [130, 70], [150, 86], [156, 110], [184, 108], [196, 140], [228, 120]], dk(W, 0.15), 3);
-  const tail = 'M268 222 Q330 228 360 250 Q392 272 384 290 Q360 296 330 288 Q352 282 354 270 Q330 252 286 252 Z';
-  lowpoly(pic, tail, [260, 215, 395, 298], K, 14, 0.25, 11);
-  for (let i = 0; i < 6; i++) { const t = i / 6, x = 300 + t * 80, y = 230 + t * 40; pic.p(`M${x} ${y} l6 -12 l5 12Z`, dk(K, 0.2)); }
-  // hind leg (far), body, hind leg (near)
-  lowpoly(pic, 'M280 220 Q300 250 296 276 L306 290 L272 292 L276 262 Q262 246 262 226Z', [255, 215, 310, 295], dk(K, 0.15), 12, 0.25, 5);
-  const body = 'M196 128 Q240 104 282 140 Q306 176 296 220 Q280 252 236 254 Q200 248 186 214 Q176 170 196 128Z';
-  lowpoly(pic, body, [170, 100, 310, 258], K, 15, 0.3, 17);
-  lowpoly(pic, 'M200 150 Q214 140 222 160 Q232 200 226 244 Q206 240 196 212 Q190 180 200 150Z', [186, 136, 236, 248], belly, 10, 0.3, 21);
-  for (let y = 158; y < 240; y += 12) pic.s(`M${200 + (y - 150) * 0.05} ${y} Q212 ${y + 4} ${226} ${y}`, dk(belly, 0.4), 1, 'opacity=".7"');
-  lowpoly(pic, 'M248 214 Q280 216 284 246 Q282 270 270 280 L288 292 L240 294 L246 270 Q232 240 248 214Z', [228, 208, 292, 296], K, 11, 0.3, 23);
-  for (const x of [242, 254, 266, 278]) pic.p(`M${x} 290 l4 -8 l4 8 q-4 4 -8 0Z`, claw);
-  // the near front leg, reaching forward
-  lowpoly(pic, 'M204 196 Q186 214 182 246 Q180 270 170 282 L196 290 L196 262 Q206 232 222 212Z', [165, 190, 226, 294], K, 10, 0.3, 29);
-  for (const x of [166, 176, 186]) pic.p(`M${x} 290 l3 -8 l4 8 q-4 4 -7 0Z`, claw);
-  // the neck: an S from the chest up to the head, spines along it
-  const neck = 'M206 140 Q178 128 168 104 Q158 80 136 70 L120 76 Q144 92 150 112 Q160 144 194 166 Z';
-  lowpoly(pic, neck, [115, 62, 212, 170], K, 10, 0.32, 31);
-  for (const [x, y, a] of [[134, 66, -10], [148, 76, 0], [160, 92, 10], [168, 108, 15], [182, 122, 20], [196, 128, 30], [214, 122, 40], [234, 116, 55], [254, 122, 70], [272, 134, 80]]) pic.raw(`<path d="M${x - 5} ${y + 4} L${x} ${y - 12} L${x + 5} ${y + 4}Z" fill="${dk(K, 0.25)}" transform="rotate(${a} ${x} ${y})"/>`);
-  // the near wing, raised high
-  wing(256, 124, [[300, 26], [266, 4], [340, 2], [392, 40], [396, 100]], [[396, 100], [372, 120], [372, 150], [350, 150], [338, 176], [312, 162], [284, 168]], W, 9);
-  // the head: angular, the snout to the left, swept-back horns, a glowing green eye, teeth
-  pic.p('M120 46 Q136 26 160 14 Q146 34 132 52Z', pic.lit(horn, 'h', 0.4));
-  pic.p('M128 54 Q150 40 176 34 Q156 50 136 60Z', pic.lit(dk(horn, 0.15), 'h', 0.4));
-  const head = 'M58 80 L76 64 L104 52 L126 50 L138 62 L136 78 L120 88 L96 92 L72 92 L60 88Z';
-  lowpoly(pic, head, [55, 45, 142, 96], K, 9, 0.35, 37);
-  lowpoly(pic, 'M64 90 L96 92 L118 88 L112 100 L86 104 L68 98Z', [60, 85, 120, 106], dk(K, 0.15), 7, 0.3, 41);
-  for (const x of [70, 78, 86, 94]) pic.p(`M${x} 91 l3 6 l3 -6Z`, claw);
-  pic.p('M86 60 L104 58 L100 64 L88 66Z', '#14101a');
-  pic.raw(`<g class="eye"><path d="M88 62 L102 59.5 L99 63.5 L89 64.5Z" fill="#39ff7a"/><path d="M94 60.5 L95.5 60.3 L95 64 L93.8 64.1Z" fill="#0b2a12"/></g>`);
-  pic.e(95, 62, 10, 6, pic.radial([[0, '#39ff7a', 0.6], [1, '#39ff7a', 0]]), 'class="eye"');
-  pic.p('M62 78 L66 77 L65 80Z', '#000', 'opacity=".6"');
-  for (const [x, y] of [[106, 50], [114, 48], [100, 52]]) pic.p(`M${x} ${y} l3 -9 l3 9Z`, dk(K, 0.2));
+  // a wing folded up over the back: the arm from the shoulder to the wrist, three fingers on from it, skin between them
+  const wing = (sh: [number, number], wr: [number, number], tips: Array<[number, number]>, back: [number, number], c: string) => {
+    const [t1, t2, t3] = tips;
+    const d = `M${sh[0]} ${sh[1]} L${wr[0]} ${wr[1]} L${t1[0]} ${t1[1]} Q${(t1[0] + t2[0]) / 2 - 12} ${(t1[1] + t2[1]) / 2 + 20} ${t2[0]} ${t2[1]} Q${(t2[0] + t3[0]) / 2 - 16} ${(t2[1] + t3[1]) / 2 + 4} ${t3[0]} ${t3[1]} Q${(t3[0] + back[0]) / 2 - 14} ${(t3[1] + back[1]) / 2 - 8} ${back[0]} ${back[1]} Z`;
+    lp(pic, d, c, 20, 0.34);
+    pic.s(`M${sh[0]} ${sh[1]} L${wr[0]} ${wr[1]}`, bone, 4.5);
+    for (const t of tips) {
+      pic.s(`M${wr[0]} ${wr[1]} L${t[0]} ${t[1]}`, mix(bone, c, 0.25), 2.2);
+      const dx = t[0] - wr[0], dy = t[1] - wr[1], l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l; // (a spike past each finger's end)
+      pic.p(`M${(t[0] - uy * 2.4).toFixed(1)} ${(t[1] + ux * 2.4).toFixed(1)} L${(t[0] + ux * 11).toFixed(1)} ${(t[1] + uy * 11).toFixed(1)} L${(t[0] + uy * 2.4).toFixed(1)} ${(t[1] - ux * 2.4).toFixed(1)}Z`, bone);
+    }
+    pic.p(`M${wr[0] - 3} ${wr[1] + 2} L${wr[0] - 10} ${wr[1] - 9} L${wr[0] + 2} ${wr[1] - 3}Z`, ivory); // (the claw at the wrist)
+  };
+  // the far wing, the far legs (behind, darker)
+  wing([214, 140], [260, 26], [[306, 12], [344, 52], [352, 116]], [308, 152], dk(mem, 0.25));
+  lp(pic, 'M296 178 Q318 172 330 190 L322 232 L334 262 L326 288 L296 288 L306 266 L300 236 Q290 208 296 178Z', K2, 11, 0.3);
+  lp(pic, 'M186 178 Q206 176 210 198 L204 232 L198 264 L204 288 L172 288 L180 264 L184 230 Q178 202 186 178Z', K2, 11, 0.3);
+  // the tail: long, down to the ground at the right, spikes along its top
+  lp(pic, 'M316 166 Q352 168 374 196 Q394 224 396 266 L388 280 Q384 252 368 230 Q348 210 320 210 Z', K, 12, 0.36);
+  pic.p('M396 262 L400 286 L384 284 L388 274Z', dk(K, 0.2));
+  spikes([[328, 166, 6, 9], [342, 170, 22, 8.5], [356, 178, 36, 8], [368, 190, 48, 7], [378, 204, 60, 6.5], [386, 220, 70, 6], [391, 236, 78, 5], [394, 252, 84, 4]], spike);
+  // the body: long and level, the chest high, plates down its belly
+  lp(pic, 'M160 166 Q186 138 244 136 Q300 136 330 162 Q344 184 330 204 Q304 222 252 222 Q204 224 180 210 Q156 194 160 166Z', K, 14, 0.48);
+  lp(pic, 'M170 196 Q206 214 252 216 Q300 216 326 202 Q318 214 296 220 Q252 228 206 222 Q182 214 170 196Z', plate, 9, 0.3);
+  for (let x = 186; x < 320; x += 13) pic.s(`M${x} ${(208 + Math.sin((x - 186) / 40) * 4).toFixed(1)} l3 12`, dk(plate, 0.45), 1.1, 'opacity=".8"');
+  // the near legs: a hind leg bent like a cat's, a front leg reaching down
+  lp(pic, 'M276 172 Q304 158 330 176 Q342 204 318 232 L334 262 Q334 278 318 286 L322 290 L284 290 L292 280 L308 266 L296 238 Q276 210 276 172Z', K, 11, 0.38);
+  lp(pic, 'M164 170 Q194 164 200 192 L194 228 L188 262 L194 282 L198 290 L156 290 L166 278 L172 262 L174 228 Q158 202 164 170Z', K, 11, 0.38);
+  for (const x of [286, 296, 306]) pic.p(`M${x} 289 l2 -9 l5 9 q-3 3 -7 0Z`, ivory);
+  for (const x of [158, 168, 178]) pic.p(`M${x} 289 l2 -9 l5 9 q-3 3 -7 0Z`, ivory);
+  // the neck: an S from the chest up to the head, plates down the throat
+  lp(pic, 'M162 192 Q138 162 130 132 Q124 110 106 94 L116 70 L138 52 Q152 82 168 106 Q186 132 214 144 Z', K, 11, 0.45);
+  lp(pic, 'M110 96 Q126 108 132 130 Q140 158 162 188 L172 198 Q148 186 136 160 Q124 130 104 104Z', plate, 7, 0.3);
+  for (const [x, y] of [[116, 106], [124, 120], [130, 136], [136, 152], [146, 168], [156, 182]]) pic.s(`M${x - 6} ${y + 3} l10 -6`, dk(plate, 0.45), 1, 'opacity=".8"');
+  // the near wing, then the spikes down the neck and the back
+  wing([198, 144], [232, 30], [[282, 14], [320, 56], [326, 120]], [292, 150], mem);
+  spikes([[142, 58, -28, 8], [150, 72, -20, 8.5], [158, 86, -12, 9], [166, 100, -4, 9], [176, 114, 4, 9], [188, 126, 12, 9], [200, 136, 20, 8]], spike);
+  spikes([[262, 138, 4, 7], [280, 140, 10, 7], [298, 146, 18, 7], [314, 154, 26, 7]], spike);
+  // the head: long and narrow, the snout to the left, jaws a little open with teeth, a crest of swept-back horns
+  const hornC = pic.linear([[0, spike], [0.65, '#5d6172'], [1, '#c4c7d3']], 1, -0.35);
+  pic.p('M114 46 Q122 32 136 20 Q128 36 122 48Z', hornC);
+  pic.p('M122 46 Q140 22 178 4 Q156 30 134 52Z', hornC);
+  pic.p('M130 50 Q160 30 200 22 Q170 42 140 58Z', hornC);
+  pic.p('M134 56 Q164 50 198 54 Q168 62 140 64Z', hornC);
+  lp(pic, 'M140 56 L124 44 L102 46 L80 54 L60 66 L44 78 L48 84 L74 84 L100 82 L118 80 L136 70Z', K, 7, 0.48);
+  pic.p('M47 85 L74 85 L100 83 L114 82 L104 89 L76 91 L52 90Z', '#5a1620');
+  lp(pic, 'M50 90 L76 92 L104 90 L116 84 L122 90 L106 100 L80 101 L58 97Z', K2, 6, 0.35);
+  for (let x = 52; x <= 100; x += 8) pic.p(`M${x} ${(84.6 - (x - 52) * 0.04).toFixed(1)} l2 4.6 l2 -4.6Z`, ivory);
+  for (let x = 58; x <= 100; x += 9) pic.p(`M${x} ${(91.4 - (x - 58) * 0.03).toFixed(1)} l1.8 -4 l1.8 4Z`, ivory);
+  pic.p('M86 57 L106 53 L102 61 L88 63Z', '#0c0a12'); // (the brow's shadow)
+  pic.p('M84 53 L110 47 L104 53 L88 57Z', dk(K, 0.2)); // (the brow ridge)
+  pic.raw('<g class="eye"><path d="M89 59 L104 55.5 L101 60.5 L90 61.5Z" fill="#39ff7a"/><path d="M96 56.4 L97.4 56.1 L96.8 60.8 L95.6 60.9Z" fill="#0b2a12"/></g>');
+  pic.e(97, 58.5, 11, 6.5, pic.radial([[0, '#39ff7a', 0.6], [1, '#39ff7a', 0]]), 'class="eye"');
+  pic.p('M50 76 L56 74 L55 78Z', '#000', 'opacity=".7"'); // (a nostril)
+  // the cool steel light along the top edges (the 3D model's glossy scales)
+  pic.s('M124 45 Q90 48 60 66', '#8a93ab', 1.4, 'opacity=".45"');
+  pic.s('M146 70 Q168 108 212 140', '#8a93ab', 1.3, 'opacity=".35"');
+  pic.s('M188 144 Q240 134 300 142', '#8a93ab', 1.3, 'opacity=".3"');
   return pic.svg(400, 300, 'art dragon-art');
 }

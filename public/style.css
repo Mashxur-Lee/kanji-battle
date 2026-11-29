@@ -8090,3 +8090,78 @@ body.has-3d #bg .art-fx { display: none; }
   .sp-cover { grid-row: 1 / span 3; align-self: start; }
   .sp-live { position: static; grid-column: 2; justify-self: end; }
 }
+
+/* ── 0.9.9.9.9.8 (round 4): Song lyrics ── */
+/* the translation waits until the line is sung (or its words typed) — its place kept, so nothing moves */
+.sp2 .sl-tr { transition: opacity .35s; }
+.sp2 .sl-tr:not(.on) { opacity: 0; }
+/* the end: where you stand among your friends; the song's words you typed (green clean, amber to look at again) */
+.sd-friend { display: block; margin-top: 4px; }
+.sd-recap { display: grid; gap: 10px; justify-items: center; padding: 12px; border-radius: 16px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(185, 160, 255, .18); }
+.sd-recap[hidden] { display: none; }
+.sr-h { margin: 0; font-size: .95rem; font-weight: 700; color: #cfc9f3; text-align: center; }
+.sr-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sr-word { display: grid; justify-items: center; gap: 1px; min-width: 64px; padding: 7px 10px; border-radius: 12px; border: 1px solid transparent; }
+.sr-word b { font: 700 1.25rem/1.2 var(--jp, serif); }
+.sr-word small { font-size: .78rem; opacity: .85; }
+.sr-word.ok { background: rgba(79, 209, 197, .16); border-color: rgba(79, 209, 197, .45); }
+.sr-word.miss { background: rgba(242, 184, 102, .16); border-color: rgba(242, 184, 102, .55); }
+.sr-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+:root[data-theme="light"] .sd-recap { background: rgba(107, 63, 214, .05); border-color: rgba(107, 63, 214, .2); }
+:root[data-theme="light"] .sr-h { color: #2b2650; }
+:root[data-theme="light"] .sr-word.ok { background: rgba(31, 138, 128, .12); border-color: rgba(31, 138, 128, .45); }
+:root[data-theme="light"] .sr-word.miss { background: rgba(184, 116, 26, .12); border-color: rgba(184, 116, 26, .5); }
+/* the 30-second quiz */
+.srq-dialog { width: min(460px, calc(100vw - 24px)); }
+.srq { display: grid; gap: 12px; }
+.srq h3 { margin: 0; }
+.srq-time { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.srq-time i { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, #f2b866, #4fd1c5); }
+.srq-count { justify-self: end; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.srq-q { display: grid; justify-items: center; gap: 2px; padding: 8px 0 4px; }
+.srq-kanji { font: 800 2.6rem/1.15 var(--jp, serif); }
+.srq-r { font-size: 1rem; color: var(--muted); }
+.srq-q small { margin-top: 6px; color: var(--muted); }
+.srq-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.srq-opt { white-space: normal; min-height: 52px; line-height: 1.25; }
+.srq-opt.ok { background: rgba(79, 209, 197, .25) !important; border-color: #4fd1c5 !important; }
+.srq-opt.bad { background: rgba(255, 107, 129, .22) !important; border-color: #ff6b81 !important; }
+.srq-opt:disabled { opacity: 1; }
+@media (max-width: 420px) { .srq-opts { grid-template-columns: 1fr; } }
+/* friends on the song's page: their best on this song, the one to beat */
+.ssl-beat { margin: 0 0 6px; padding: 8px 10px; border-radius: 12px; font-size: .88rem; font-weight: 700; background: rgba(255, 196, 120, .12); border: 1px solid rgba(255, 196, 120, .35); color: #ffd9a6; }
+.ssl-friends { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 4px; }
+.ssl-friend { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.ssl-friend.ahead b { color: #ffd479; }
+.ssl-fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+:root[data-theme="light"] .ssl-beat { background: rgba(184, 116, 26, .1); border-color: rgba(184, 116, 26, .35); color: #7a4a0c; }
+:root[data-theme="light"] .ssl-friend { background: rgba(107, 63, 214, .05); }
+:root[data-theme="light"] .ssl-friend.ahead b { color: #a26300; }
+/* a phone with its keyboard up while you sing (inbox.ts sets body.kb-up and the height left, --kbh): the song is pinned to
+   the screen above the keyboard, compact — a strip with the cover, the line and the score; the controls in one row; the
+   words and the box — so the keyboard covers nothing you need */
+body.kb-up.song-playing #songPlay { position: fixed; z-index: 900; left: 0; right: 0; top: var(--kbt, 0px); height: var(--kbh, 60vh); margin: 0; border-radius: 0;
+  padding: 8px 10px; gap: 6px; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; background: #0e0a22; }
+:root[data-theme="light"] body.kb-up.song-playing #songPlay { background: #fbfaff; }
+body.kb-up.song-playing #songPlay .sp-stage { min-height: 0; padding: 6px 8px; gap: 2px 10px; grid-template-rows: auto auto; flex: none; }
+body.kb-up.song-playing #songPlay .sp-cover { width: 42px; height: 42px; grid-row: 1 / span 2; }
+body.kb-up.song-playing #songPlay .sp-head .song-title { font-size: .8rem; }
+body.kb-up.song-playing #songPlay .sp-head .song-title b { font-size: .95rem; }
+body.kb-up.song-playing #songPlay .sp-head .song-title span, body.kb-up.song-playing #songPlay .sp-part { display: none; }
+body.kb-up.song-playing #songPlay .sp-jp { font-size: 1rem; line-height: 1.3; min-height: 1.3em; }
+body.kb-up.song-playing #songPlay .sp-live { position: absolute; top: 6px; right: 6px; padding: 2px 8px 2px 2px; gap: 5px; }
+body.kb-up.song-playing #songPlay .sp-live b { font-size: .95rem; }
+body.kb-up.song-playing #songPlay .sp-live small { display: none; }
+body.kb-up.song-playing #songPlay .spl-grade { min-width: 22px; height: 22px; font-size: .7rem; }
+body.kb-up.song-playing #songPlay .sp-bar { flex: none; gap: 4px 8px; }
+body.kb-up.song-playing #songPlay .sp-ic { width: 34px; height: 34px; }
+body.kb-up.song-playing #songPlay :is(.sp-tools, #songWait) { display: none !important; }
+body.kb-up.song-playing #songPlay .sp-swap { flex: 1; min-height: 0; overflow: hidden; }
+body.kb-up.song-playing #songPlay .sp-words { gap: 6px; }
+body.kb-up.song-playing #songPlay .song-line { min-height: 0; }
+body.kb-up.song-playing #songPlay .sl-row { font-size: 1.15rem; }
+body.kb-up.song-playing #songPlay .sl-tr { font-size: .85rem; margin: 0; }
+body.kb-up.song-playing #songPlay .sp-viz { height: 70px; }
+body.kb-up.song-playing #songPlay .song-input { padding: 10px 12px; font-size: 1.05rem; }
+.ssl-friend .ssl-mini { grid-area: auto; width: 28px; height: 28px; } /* (round 4: not the history row's named area) */
+body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (round 4: the name pill and the buttons would sit on the song) */

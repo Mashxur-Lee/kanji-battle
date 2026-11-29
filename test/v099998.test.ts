@@ -190,8 +190,53 @@ test('0.9.9.9.9.8 (round 3) the Japanese on the cover, plain, appearing as it is
   assert.ok(html.includes('<p id="songJpStage" class="sp-jp" lang="ja"></p>') && html.includes('id="songRestart"'));
   assert.ok(!c.includes("jpLine(l.jp, 'sl-jp')"), 'no furigana line under the words any more');
   assert.ok(c.includes("jpChars = Array.from(parseLine(l.jp).map((x) => x.text).join('')).map((c) => h('i', '', c));"), 'plain text, a character at a time');
-  assert.ok(c.includes('const n = Math.ceil(p * jpChars.length);') && c.includes('revealJp(); // (round 3'), 'as far as the song has got, every frame');
+  assert.ok(c.includes('const n = Math.ceil(p * jpChars.length);') && c.includes('stageJp(); revealTr(); // (round 3'), 'as far as the song has got, every frame');
   assert.ok(css.includes('.sp-jp i { font-style: normal; opacity: 0;') && css.includes('.sp-jp i.on { opacity: 1; }'));
   assert.ok(c.includes("ui.confirmBox('Start the song again?', 'Your score so far starts again from 0.', 'Restart', 'Keep singing', false)") && c.includes("$('songRestart').onclick = () => void restart();"));
   assert.ok(src('src/client/i18n.ts').includes('"Restart the song": "Начать песню заново"'));
+});
+
+// ── round 4 ──
+test('0.9.9.9.9.8 (round 4) after a song: the words you typed, the missed ones to My words, a 30-second quiz', () => {
+  const c = src('src/client/songs.ts'), html = src('public/index.html');
+  assert.ok(html.includes('<div id="songRecap" class="sd-recap" hidden></div>') && html.includes('id="songDoneFriend"'));
+  assert.ok(c.includes('function recapWords()') && c.includes("const clean = s.state[i] === 'ok' && !s.wrong[i] && !s.hinted[i];"), 'clean: typed right, no wrong letter, no help');
+  assert.ok(c.includes('mistakes++; s.wrong[i] = true;'), 'a wrong letter marks its word');
+  assert.ok(c.includes('function songQuiz(') && c.includes('const T = 30_000') && c.includes("tr('What does it mean?')"), 'thirty seconds, the meaning of each');
+  assert.ok(c.includes('const toAdd = missed.filter((w) => !knowOf(w));') && c.includes('api.addCustom({ kanji: w.w, reading: w.r'), 'only the ones not in a deck yet');
+  assert.ok(src('src/client/i18n.ts').includes('"30-second quiz": "Тест на 30 секунд"'));
+});
+
+test('0.9.9.9.9.8 (round 4) friends\' best on each song: the server route, the song page, the end', () => {
+  const r = src('src/server/router.ts'), c = src('src/client/songs.ts');
+  assert.ok(r.includes("url === '/api/songs/friends'") && r.includes(".filter((f) => f.status === 'accepted')") && r.includes('best: await songs.best(f.id)'));
+  assert.ok(src('src/client/api.ts').includes("songFriends: () => call<"));
+  assert.ok(c.includes("tr('{name} got {grade} on {song} - can you beat {n}?')") && c.includes("tr('{name} has {n} on this song - {d} more to pass')") && c.includes("tr('You passed {name} ({n})!')"));
+});
+
+test('0.9.9.9.9.8 (round 4) the translation waits for the line; the Japanese on the cover follows the music; the phone keyboard', () => {
+  const c = src('src/client/songs.ts'), css = src('public/style.css');
+  assert.ok(c.includes("trEl.classList.toggle('on', review >= 0 || trFor < li || typedAll || !player || player.currentTime >= l.end - 0.15);") && css.includes('.sp2 .sl-tr:not(.on) { opacity: 0; }'));
+  assert.ok(c.includes('function sungLine(): number {') && c.includes('for (let i = 0; i < lines.length && lines[i].start <= now; i++) k = i;') && c.includes('if (waiting && li < lines.length) return li;'), 'the line the music is on, not the one being typed');
+  assert.ok(css.includes('body.kb-up.song-playing #songPlay { position: fixed; z-index: 900;') && css.includes('body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; }'));
+});
+
+test('0.9.9.9.9.8 (round 4) the 2D Black Dragon drawn again after the 3D one', async () => {
+  const { dragonArt } = await import('../src/client/art2d');
+  const svg = dragonArt();
+  assert.ok(svg.startsWith('<svg viewBox="0 0 400 300"') && svg.includes('class="eye"'), 'the same frame and the glowing eye the game animates');
+  assert.ok(svg.includes('#8f919d') && svg.includes('#2e2f3d'), 'pale belly plates, dark wing skin');
+  assert.ok(src('src/client/art2d.ts').includes('the long, lean four-legged dragon of the 3D arena'));
+});
+
+test('0.9.9.9.9.8 (round 4) Hard: the line\'s last word or two written for you, waiting costs a third as much', async () => {
+  const { pickHidden, songScore } = await import('../src/shared/songs');
+  assert.deepEqual(pickHidden(['kimi', 'no', 'koe'], 'hard', false), ['todo', 'todo', 'shown'], 'a short line: the last word');
+  assert.deepEqual(pickHidden(['kimi', 'no', 'koe', 'ga', 'kikoeta', 'yoru'], 'hard', false), ['todo', 'todo', 'todo', 'todo', 'shown', 'shown'], 'five words or more: the last two');
+  assert.deepEqual(pickHidden(['hashire'], 'hard', false), ['shown'], 'a one-word line: written');
+  const base = { total: 20, right: 20, shown: 0, mistakes: 0, waitedS: 10 };
+  assert.equal(songScore(base), 70, 'Easy: 3 a second');
+  assert.equal(songScore({ ...base, hard: true }), 90, 'Hard: 1 a second');
+  assert.equal(songScore({ ...base, waitedS: 60, hard: true }), 80, 'at most 20');
+  assert.ok(src('src/client/songs.ts').includes("waitedS: waitedMs / 1000, hard: mode === 'hard' }"), 'the end and the live score both');
 });
