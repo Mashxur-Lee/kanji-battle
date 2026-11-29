@@ -8165,3 +8165,14 @@ body.kb-up.song-playing #songPlay .sp-viz { height: 70px; }
 body.kb-up.song-playing #songPlay .song-input { padding: 10px 12px; font-size: 1.05rem; }
 .ssl-friend .ssl-mini { grid-area: auto; width: 28px; height: 28px; } /* (round 4: not the history row's named area) */
 body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (round 4: the name pill and the buttons would sit on the song) */
+
+/* ── 0.9.9.9.9.8 (round 5): the box is no longer in the words' fade — it stays, dimmed while nothing is to be typed, so a
+   phone keeps its keyboard up from the first line to the last ── */
+.sp2 > .song-input { transition: opacity .35s; }
+.sp2.gap > .song-input { opacity: .45; }
+/* the eye among the controls is a phone's Esc ("Show the word"); a computer has Esc and the button under the box */
+@media (pointer: fine) { #songShow { display: none; } }
+
+/* ── 0.9.9.9.9.8 (round 5, the owner: "on mobile song lyrics menu, it first should show your score then under it should be
+   words to know"): on a phone your scores come before the song's words ── */
+@media (max-width: 980px) { .ss { grid-template-areas: "head" "right" "left" "mid" "foot"; } }
