@@ -3,7 +3,7 @@
 // mounds, cattails, lily pads, frogs whose eyes blink, faint far trees in the fog, fireflies.
 import * as THREE from 'three';
 import {
-  MB, additiveMat, angdiff, clamp01, dayTheme, disposeGroup, drifters, emitMat, fbm2, glowMat, lerp3, mul3, noise2, orbs, pingpong, rad, rand,
+  MB, additiveMat, angdiff, clamp01, dayTheme, disposeGroup, drifters, emitMat, fbm2, glowMat, lerp3, mul3, mushroom, noise2, orbs, pingpong, rad, rand,
   skyFn, skyRig, slabArena, sph, sstep, stoneAt, tone, vcMat, wash, type C3, type Env, type P3, type Theme,
 } from './kit';
 
@@ -176,7 +176,8 @@ export function buildSwamp(time: 'day' | 'sunset' | 'night', lite: boolean): Env
   for (let i = 0; i < nNear + nFar; i++) {
     const near = i < nNear, p = near ? spot(16, 32, true) : spot(38, 62, false);
     if (!p) continue;
-    const H = near ? R.uniform(9, 15) : R.uniform(16, 24), br = near ? R.uniform(0.28, 0.42) : R.uniform(0.5, 0.8);
+    // (0.9.9.9.9.8 round 2: swamp cypresses, not sticks — thicker, flared at the foot)
+    const H = near ? R.uniform(9, 15) : R.uniform(16, 24), br = near ? R.uniform(0.42, 0.62) : R.uniform(0.6, 0.9);
     const m = new THREE.Mesh(makeTree(p[0], p[1], H, br), barkMat); m.morphTargetInfluences = [0];
     group.add(m);
     trees.push({ m, P: R.choice([100, 120, 150, 180, 200]), flip: R.int(0, 1) });
@@ -187,7 +188,8 @@ export function buildSwamp(time: 'day' | 'sunset' | 'night', lite: boolean): Env
     const toC = new THREE.Vector3(-bx, -by, 0).normalize(), amp = R.uniform(0.6, 1.4);
     const lean = new THREE.Vector3(R.uniform(-1, 1), R.uniform(-1, 1), 0).normalize().multiplyScalar(R.uniform(0.02, 0.07)), ph = R.uniform(0, 6.28);
     const center = (z: number) => new THREE.Vector3(bx + lean.x * z + 0.25 * Math.sin(0.5 * z + ph), by + lean.y * z + 0.25 * Math.cos(0.4 * z + ph), z);
-    const RR = (z: number) => { const zz = Math.max(z, 0); return baseR * (1 - 0.55 * clamp01(zz / H)) * (1 + 0.7 * Math.exp(-zz / 0.8)); };
+    const RR = (z: number) => { const zz = Math.max(z, 0); return baseR * (1 - 0.6 * clamp01(zz / H)) * (1 + 1.25 * Math.exp(-zz / 1.15)); };
+    const lobes = R.int(4, 6), lph = R.uniform(0, 6.28); // (buttresses: ridges that flare out into the mud)
     const V = (p: THREE.Vector3, c: readonly number[], extra = 0) => { const k = amp * clamp01(Math.max(p.z, 0) / H) ** 2 + extra; return mb.v([p.x, p.y, p.z], c, [[WIND[0] * k, WIND[1] * k, 0]]); };
     const bark = (dd: THREE.Vector3, z: number): C3 => {
       const h = new THREE.Vector3(dd.x, dd.y, 0); if (h.lengthSq() > 1e-12) h.normalize();
@@ -210,7 +212,7 @@ export function buildSwamp(time: 'day' | 'sunset' | 'night', lite: boolean): Env
     const ROWS = 11, SIDES = 8;
     const rows = Array.from({ length: ROWS }, (_, k) => {
       const z = -0.4 + ((H + 0.4) * k) / (ROWS - 1), c = center(z);
-      return Array.from({ length: SIDES }, (_, s) => { const th = (2 * Math.PI * s) / SIDES, d = new THREE.Vector3(Math.cos(th), Math.sin(th), 0); return V(c.clone().addScaledVector(d, RR(z) * (1 + 0.06 * Math.sin(3 * th + z))), bark(d, z)); });
+      return Array.from({ length: SIDES }, (_, s) => { const th = (2 * Math.PI * s) / SIDES, d = new THREE.Vector3(Math.cos(th), Math.sin(th), 0); return V(c.clone().addScaledVector(d, RR(z) * (1 + 0.06 * Math.sin(3 * th + z) + 0.3 * Math.max(0, Math.cos(lobes * th + lph)) * Math.exp(-Math.max(z, 0) / 1.3))), bark(d, z)); });
     });
     for (let k = 0; k < ROWS - 1; k++) for (let s = 0; s < SIDES; s++) { const s2 = (s + 1) % SIDES; mb.f(rows[k][s], rows[k][s2], rows[k + 1][s2], rows[k + 1][s]); }
     mb.f(...rows[ROWS - 1]);
@@ -225,11 +227,17 @@ export function buildSwamp(time: 'day' | 'sunset' | 'night', lite: boolean): Env
       tube(bp, bp.map((_, i) => rb * (1 - (0.88 * i) / 5) + 0.01), 5, (i, dd) => bark(dd, bp[i].z));
       anchors.push(...bp.slice(2, 5));
     }
-    const nm = R.int(4, 8);
+    // cypress knees: knobs of root standing out of the water round the foot
+    for (let k = 0, nk = R.int(3, 6); k < nk; k++) {
+      const a = R.uniform(0, 6.28), d = baseR * R.uniform(3.2, 5), h = R.uniform(0.3, 0.75), rk = R.uniform(0.07, 0.13);
+      const kp = [0, 1, 2, 3].map((i) => new THREE.Vector3(bx + d * Math.cos(a) + 0.04 * i * Math.sin(a), by + d * Math.sin(a), -0.15 + (h + 0.15) * (i / 3)));
+      tube(kp, [rk * 1.3, rk, rk * 0.75, 0.015], 5, (i, dd) => bark(dd, kp[i].z));
+    }
+    const nm = R.int(8, 14);
     for (let k = 0; k < nm; k++) { // hanging moss strands
-      const a0 = R.choice(anchors), L = R.uniform(0.8, 2.2), pv = R.uniform(0, 6.28);
+      const a0 = R.choice(anchors), L = R.uniform(1, 2.9), pv = R.uniform(0, 6.28);
       const vp = Array.from({ length: 6 }, (_, j) => a0.clone().add(new THREE.Vector3((0.06 * Math.sin(pv + j) * j) / 5, (0.06 * Math.cos(pv + j * 0.8) * j) / 5, (-L * j) / 5)));
-      tube(vp, vp.map((_, j) => 0.022 * (1 - (0.8 * j) / 5) + 0.003), 3, (i) => lerp3(TH.vine_a, TH.vine_b, i / 5), (i) => 0.45 * (i / 5) ** 1.5);
+      tube(vp, vp.map((_, j) => 0.032 * (1 - (0.8 * j) / 5) + 0.004), 3, (i) => lerp3(TH.vine_a, TH.vine_b, i / 5), (i) => 0.45 * (i / 5) ** 1.5);
     }
     return mb.geo();
   }
@@ -247,6 +255,14 @@ export function buildSwamp(time: 'day' | 'sunset' | 'night', lite: boolean): Env
       for (let s = 0; s < 14; s++) mb.f(top, rows[rows.length - 1][s], rows[rows.length - 1][(s + 1) % 14]);
     }
     group.add(new THREE.Mesh(mb.geo(), vcMat({ surface: 'ground' })));
+    // (0.9.9.9.9.8 round 2) toadstools on the mounds — pale by day, glowing green at night
+    const caps = new MB(), RM = rand(515);
+    const capCol: C3 = time === 'night' ? [0.55, 1, 0.3] : time === 'sunset' ? [0.95, 0.6, 0.25] : [0.8, 0.75, 0.55];
+    for (const [x, y, r] of moundItems) for (let k = 0, n = RM.int(2, 5); k < n; k++) {
+      const a = RM.uniform(0, 6.28), d = r * RM.uniform(0.55, 0.95), h = RM.uniform(0.18, 0.45);
+      mushroom(caps, x + d * Math.cos(a), y + d * Math.sin(a), 0.2 + 0.3 * (1 - d / r), h, h * RM.uniform(0.5, 0.75), [0.6, 0.6, 0.5], capCol, RM.uniform(-0.3, 0.3));
+    }
+    group.add(new THREE.Mesh(caps.geo(), vcMat({ emit: time === 'night' ? 1.5 : 0.1, flat: false })));
   }
 
   // ── cattails, lily pads, frogs ──

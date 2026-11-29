@@ -107,7 +107,7 @@ test('0.9.9.9.9.2 the dragon: a steady wing beat (its own phase), wings spread w
   const g = src('src/client/glbchars.ts');
   assert.match(g, /if \(!st\.still\) wingPh \+= dt \* \(1\.8 \+ 2\.2 \* st\.inhale \* \(1 - st\.breath\)\);/);
   assert.ok(!/Math\.sin\(t \* \(2 \+ open \* 4\)\)/.test(g), 'no speed × the whole clock');
-  assert.match(g, /const spread = st\.breath;/);
+  assert.match(g, /const spread = Math\.max\(st\.breath, 0\.45 \* st\.inhale\);/); // (0.9.9.9.9.8 round 2: half open on the inhale, all the way on the fire)
 });
 
 test('0.9.9.9.9.2 fixes from the inbox: the Boss guide\'s pictures, the closed photo sheet, a stale app.js', () => {

@@ -69,7 +69,10 @@ export const isSword = (id: string | null | undefined) => !!id && id in SWORD_LO
  */
 // (round 7, the owner: "the blade is still facing its own user"): a single-edged blade's edge (+x) turned away, to the foe
 // (+0.6: forward and right — its curved flat still shows); it was -0.35, the edge right and a little towards you
-export const swordTurn = (id: string) => (SWORD_LOOKS[id]?.single ? 0.6 : -1.15);
+// (0.9.9.9.9.8 round 2, the owner: "the katana curve in 1st person is still facing us, it should face the enemy"): the
+// edge straight at the foe — the blade's outer curve (its edge side) leads, its back is towards you (+1.37: forward, a
+// sliver to the right so a little of the flat still catches the light)
+export const swordTurn = (id: string) => (SWORD_LOOKS[id]?.single ? 1.37 : -1.15);
 
 /** the steel every sword is at rest (the owner: "they all should be gray") */
 const GREY = { blade: '#a9afba', edge: '#e4e7ec', guard: '#7d828c', gem: '#9ba0aa', grip: '#2e3037', stripe: '#6f747e' };

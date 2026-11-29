@@ -16,6 +16,7 @@ import { buildCharacter, kindFor, type Character } from './models3d';
 import { buildDragon, buildGlbCharacter, onModelLoaded, preloadModels, type Dragon, type GlbKind } from './glbchars';
 import { buildStaff, GEM_Y, type Staff } from './staffs3d';
 import { createHits } from './staffhits';
+import { buildFpHand, FP_WRIST, type FpHand } from './fphands';
 import { createPost, createWeather, floorWear, roomLight, shadowsFor, type Post, type Weather, type Weather3D } from './arenalook';
 import { staffOf } from '../shared/progress';
 import { createStaffPreview } from './staffpreview';
@@ -524,33 +525,14 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   const FP_BATTLE = new THREE.Vector3(1.08, -0.52, -1.6), FP_DECK = new THREE.Vector3(1.14, -0.6, -1.6);
   fp.scale.setScalar(0.72);
   const fpBase = FP_BATTLE.clone();
-  const gold = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.3, roughness: 0.35 });
-  // (0.9.9.9.9.8, the owner: "work on 3d models … make them better without losing optimization": your arm is in every
-  // first-person frame — smooth now, the sleeve turned on a lathe with cloth folds, rounder fingers; a few hundred
-  // triangles more in all)
-  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x3d5ad6, roughness: 0.86, side: THREE.DoubleSide });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c49a, roughness: 0.62 });
-  /** the sleeve: wider at the elbow, narrowing to the wrist, a soft roll at its end, folds in the cloth */
-  const sleeveGeo = () => {
-    const pts: THREE.Vector2[] = [];
-    for (let i = 0; i <= 18; i++) {
-      const t = i / 18, y = -0.475 + t * 0.95;
-      const roll = t > 0.88 ? 0.016 * Math.sin(((t - 0.88) / 0.12) * Math.PI) : 0;
-      pts.push(new THREE.Vector2(0.165 - 0.066 * t + 0.012 * Math.sin(t * Math.PI) + roll, y));
-    }
-    const g = new THREE.LatheGeometry(pts, 30);
-    const p = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x);
-      const k = 1 + 0.045 * Math.sin(a * 3 + y * 6) * (0.35 + 0.65 * (0.475 - y) / 0.95) + 0.02 * Math.sin(a * 7 - y * 3);
-      p.setX(i, x * k); p.setZ(i, z * k);
-    }
-    g.computeVertexNormals();
-    return g;
-  };
   const staffGroup = new THREE.Group(); // pivots at the hand: the staff and the fingers around it
   const fpArm = new THREE.Group(), fpArmRest = new THREE.Quaternion();
-  let fpSleeve: THREE.Mesh | null = null;
+  // 0.9.9.9.9.8 (round 2, the owner, a picture of the hand: "the 1st person hand is weirdly attached to arm, there is an
+  // emptiness"): the hand turns with the staff (thrusts, the ∞, the Duelist's aim, a sword's cuts) and the forearm stayed
+  // where it was, so the two came apart at the wrist. The wrist — the bottom of the palm, in the hand's space — and the
+  // forearm starts there every frame.
+  const armToWrist = () => { fpArm.position.copy(FP_WRIST).applyQuaternion(staffGroup.quaternion).add(staffGroup.position); };
+  let fpSleeve: THREE.Object3D | null = null;
   fp.add(staffGroup);
   let staff: Staff = buildStaff('verdant', sparkTex);
   let staffSkin = 'verdant';
@@ -568,52 +550,35 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     gemLight.color.copy(staff.color);
     gemLight.position.y = staff.gem.position.y; // (0.9.9.9.9.5: at a sword's tip)
   }
-  {
-    // the hand: the back of the hand on the right of the staff, four fingers curled round it (tips towards
-    // you), the thumb over them
-    const part = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; };
-    const palm = part(new THREE.CapsuleGeometry(0.046, 0.075, 6, 16), skinMat, staffGroup, 0.066, -0.004, 0.014);
-    palm.scale.set(0.82, 1, 1.12); palm.rotation.set(0, 0.25, -0.08);
-    [0.052, 0.018, -0.016, -0.048].forEach((y, i) => {
-      const r = 0.05 - i * 0.002;
-      const finger = part(new THREE.TorusGeometry(r, 0.019 - i * 0.001, 10, 22, Math.PI * 1.32), skinMat, staffGroup, 0, y, 0);
-      finger.rotation.x = -Math.PI / 2; // from the palm round the far side, the tip comes back towards you
-      const a = Math.PI * 1.32;
-      part(new THREE.SphereGeometry(0.019 - i * 0.001, 12, 8), skinMat, staffGroup, Math.cos(a) * r, y, -Math.sin(a) * r); // fingertip
-    });
-    const thumb = part(new THREE.CapsuleGeometry(0.021, 0.075, 6, 12), skinMat, staffGroup, 0.022, 0.074, 0.05);
-    thumb.rotation.set(0.3, 0, 1.25);
-    // the forearm runs from the wrist down to the bottom-right corner (it doesn't turn with the staff)
-    const arm = fpArm; arm.position.set(0.09, -0.08, 0.03); arm.rotation.set(-0.55, 0, 0.62); fp.add(arm);
-    fpArmRest.copy(arm.quaternion);
-    part(new THREE.CylinderGeometry(0.048, 0.062, 0.2, 18), skinMat, arm, 0, -0.08, 0); // wrist
-    fpSleeve = part(sleeveGeo(), sleeveMat, arm, 0, -0.6, 0); // sleeve
-    part(new THREE.TorusGeometry(0.1, 0.026, 10, 30), gold, arm, 0, -0.14, 0).rotation.x = Math.PI / 2; // cuff
+  // the forearm runs from the wrist down to the bottom-right corner (it doesn't turn with the staff — but it starts where
+  // the wrist is now: see armToWrist)
+  fpArm.position.copy(FP_WRIST).applyAxisAngle(new THREE.Vector3(0, 0, 1), 0.2); fpArm.rotation.set(-0.55, 0, 0.62); fp.add(fpArm);
+  fpArmRest.copy(fpArm.quaternion);
+  // 0.9.9.7: your other hand — it comes up onto the staff in the two-handed combo poses (0.9.9.9.9.8 round 2: your hand,
+  // mirrored)
+  const fpLeft = new THREE.Group(), fpLeftM = new THREE.Group(), fpLeftFore = new THREE.Group();
+  fpLeftM.scale.x = -1; fpLeft.add(fpLeftM);
+  fpLeftFore.position.set(0.09, -0.08, 0.03); fpLeftFore.rotation.set(-0.5, 0, 0.75); fpLeftM.add(fpLeftFore);
+  fpLeft.position.set(0, 0.26, 0);
+  fpLeft.visible = false;
+  staffGroup.add(fpLeft);
+  // 0.9.9.9.9.8 (round 2, the owner: "make every character individual hands"): the hand, the sleeve and the cuff after
+  // your character — a Wizard's thin pale hand in a robe, a Witch's nails, a Goblin's veins, a Knight's gauntlet
+  // (fphands.ts); built when you change character, not each battle
+  let hands: { kind: string; right: FpHand; left: FpHand } | null = null;
+  function setHand(kind: string) {
+    if (hands?.kind === kind) return;
+    if (hands) {
+      staffGroup.remove(hands.right.hand); fpArm.remove(hands.right.forearm); fpLeftM.remove(hands.left.hand); fpLeftFore.remove(hands.left.forearm);
+      hands.right.dispose(); hands.left.dispose();
+    }
+    const right = buildFpHand(kind), left = buildFpHand(kind);
+    staffGroup.add(right.hand); fpArm.add(right.forearm); fpLeftM.add(left.hand); fpLeftFore.add(left.forearm);
+    fpSleeve = right.sleeve;
+    hands = { kind, right, left };
   }
-  // 0.9.9.7: your other hand — it comes up onto the staff in the two-handed combo poses
-  const fpLeft = new THREE.Group();
-  {
-    const part = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); fpLeft.add(o); return o; };
-    const palm = part(new THREE.CapsuleGeometry(0.046, 0.075, 6, 16), skinMat, -0.066, 0, 0.014);
-    palm.scale.set(0.82, 1, 1.12); palm.rotation.set(0, -0.25, 0.08);
-    [0.052, 0.018, -0.016, -0.048].forEach((y, i) => {
-      const finger = part(new THREE.TorusGeometry(0.05 - i * 0.002, 0.019 - i * 0.001, 10, 22, Math.PI * 1.32), skinMat, 0, y, 0);
-      finger.rotation.set(-Math.PI / 2, 0, Math.PI - Math.PI * 0.32);
-    });
-    const fore = new THREE.Group(); fore.position.set(-0.09, -0.08, 0.03); fore.rotation.set(-0.5, 0, -0.75); fpLeft.add(fore);
-    const p2 = (g: THREE.BufferGeometry, m: THREE.Material, y: number) => { const o = new THREE.Mesh(g, m); o.position.set(0, y, 0); fore.add(o); return o; };
-    p2(new THREE.CylinderGeometry(0.048, 0.062, 0.2, 18), skinMat, -0.08);
-    p2(sleeveGeo(), sleeveMat, -0.6);
-    p2(new THREE.TorusGeometry(0.1, 0.026, 10, 30), gold, -0.14).rotation.x = Math.PI / 2;
-    fpLeft.position.set(0, 0.26, 0);
-    fpLeft.visible = false;
-    staffGroup.add(fpLeft);
-  }
+  setHand('wizard');
   const handLight = new THREE.PointLight(0xffffff, 1.4, 3, 2); handLight.position.set(0.3, 0.3, -0.5); camera.add(handLight);
-  const HANDS: Record<string, { sleeve: number; skin: number }> = {
-    wizard: { sleeve: 0x3463c8, skin: 0xf2ddcf }, witch: { sleeve: 0x7a56bd, skin: 0xeedcd8 }, goblin: { sleeve: 0x7a4e2c, skin: 0x84933f },
-    knight: { sleeve: 0xd6cfbf, skin: 0xe4dece }, kid: { sleeve: 0xd8662f, skin: 0xf0c49a }, human: { sleeve: 0x8a5a33, skin: 0xf0c49a },
-  };
   // the gem: launched with each spell, then gone until you start writing / typing again, when it builds up
   let thrustAt = -1e9;
   // 0.9.9.9.9.5: a sword's three slashes — from / to: [x, y, roll, pitch(, yaw)] offsets of your hand and blade
@@ -1015,13 +980,35 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     }
   }
 
+  /**
+   * 0.9.9.9.9.8 (round 2, the owner: "sometimes when you quit and start a lot you can see the green default verdant hit
+   * animation behind the enemy in intro cinematic"): what the last battle left in the air. Leaving a battle stops the
+   * frame loop, so a spell still flying stayed where it was and flew on into the next battle's fly-in, where it landed
+   * (its hit after a caster who wasn't there any more: the green Verdant one by default) with its damage number and the
+   * screen's hit flash. All of it goes now, and a cast still waiting for its spell never goes on.
+   */
+  let fxGen = 0;
+  function clearEffects() {
+    fxGen++;
+    for (const fl of flights.splice(0)) {
+      scene.remove(fl.sprite); (fl.sprite.material as THREE.Material).dispose();
+      if (fl.gem) scene.remove(fl.gem);
+      if (fl.wave) { scene.remove(fl.wave); fl.wave.geometry.dispose(); (fl.wave.material as THREE.Material).dispose(); }
+      // (its done() is never called: the cast waiting on it was the old battle's)
+    }
+    for (const p of particles.splice(0)) { scene.remove(p.sprite); (p.sprite.material as THREE.Material).dispose(); }
+    for (const b of bolts.splice(0)) { scene.remove(b.line); b.line.geometry.dispose(); (b.line.material as THREE.Material).dispose(); }
+    for (const f of floats.splice(0)) { scene.remove(f.sprite); (f.sprite.material as THREE.SpriteMaterial).map?.dispose(); (f.sprite.material as THREE.Material).dispose(); }
+    hits.clear();
+    trailPts.length = 0; trail.visible = false;
+    shake = 0; flashUntil = 0; dragonBreathUntil = 0; inhaling = false; thrustAt = -1e9;
+  }
   function setup(s: ArenaSetup) {
+    clearEffects();
     current = s;
     layout = s.layout;
     clearFighters();
-    const hand = HANDS[kindFor(s.me.character ?? 'wizard')] ?? HANDS.wizard;
-    sleeveMat.color.set(hand.sleeve); skinMat.color.set(hand.skin);
-    skinMat.metalness = s.me.character === 'knight' ? 0.12 : 0; // a gauntlet (not too metallic: there is no environment map to reflect, so metal goes dark)
+    setHand(kindFor(s.me.character ?? 'wizard')); // (0.9.9.9.9.8 round 2: each character's own hand)
     placeHand();
     setStaffSkin(s.me.staff ?? 'verdant');
     meDown = false; fp.visible = true; gemState = 'ready';
@@ -1449,6 +1436,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       // sits on a staff's shaft); and a cut is one-handed: the left hand lets go (it floated in front of the swing)
       fpLeft.position.y = swordMe ? -0.115 : 0.26;
       if (swordMe && now - thrustAt < SWING_MS) fpLeft.visible = false;
+      armToWrist(); // (0.9.9.9.9.8 round 2: the forearm from where the wrist is now)
       if (myPose !== 'aim' || pk <= 0.001) { fpArm.quaternion.copy(fpArmRest); if (fpSleeve) { fpSleeve.scale.y = 1; fpSleeve.position.y = -0.6; } }
       if (swingW > 0.001) {
         // 0.9.9.9.9.5: mid-swing the forearm reaches back to a shoulder off the bottom-right corner, stretching as the hand
@@ -1480,6 +1468,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
           const z = new THREE.Vector3().crossVectors(x, d);
           const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, d, z));
           staffGroup.quaternion.slerp(want, pk);
+          armToWrist();
           // the forearm: from the wrist back past the bottom-right corner of the screen, long enough to leave it
           const wrist = fp.position.clone().add(fpArm.position.clone().multiplyScalar(fp.scale.x));
           const shoulder = new THREE.Vector3(fpBase.x * 0.95, fpBase.y * 2.1, -0.1);
@@ -1492,6 +1481,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
           fp.position.x += (0.62 - fpBase.x) * pk; fp.position.y += (fpBase.y - 0.12 - fpBase.y) * pk;
           staffGroup.rotation.x += (0.05 - staffGroup.rotation.x) * pk * 0.8; staffGroup.rotation.z += (0 - staffGroup.rotation.z) * pk;
           fpLeft.scale.setScalar(Math.max(0.01, pk));
+          armToWrist();
         }
       }
       let gemScale = gemState === 'ready' ? 1 : 0;
@@ -1800,7 +1790,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const height = t ? t.height * t.group.scale.y : 1.6;
     hits.impact(kind, { ground, chest, height, main, tint, seasonal: !!def.season, firstPerson, tilt }, lightning);
     // their body takes the colour of it a moment (burning, frozen) — the staff's colour
-    if (t && kind === 'ember') { t.burnTint = def.season ? main.clone() : undefined; t.burnUntil = now + 1100; for (let k = 0; k < 4; k++) setTimeout(() => flames(t, main, 2), k * 90); }
+    const g = fxGen;
+    if (t && kind === 'ember') { t.burnTint = def.season ? main.clone() : undefined; t.burnUntil = now + 1100; for (let k = 0; k < 4; k++) setTimeout(() => { if (g === fxGen) flames(t, main, 2); }, k * 90); }
     if (t && kind === 'tide') { t.frostTint = def.season ? tint.clone() : undefined; t.frostUntil = now + 1100; }
     if (to === 'me') screenHit(rgb(kind === 'tide' ? tint : main), kind === 'ember' ? 'fire' : kind === 'storm' ? 'bolt' : kind === 'tide' ? 'frost' : kind === 'void' ? 'rift' : 'leaf');
   }
@@ -1830,6 +1821,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     },
     async cast(from, to, kanji, o = {}) {
       const kind = o.kind ?? 'attack';
+      const gen = fxGen; // (0.9.9.9.9.8 round 2: a cast from a battle that has ended goes no further)
       const friendly = from === 'me' || from.startsWith('ally:');
       // (0.9.9.9.9.1: a staff's spell flies in the staff's colour — it was violet for yours, red for theirs)
       const color = kind === 'heal' ? '#5dffa8' : kind === 'mana' ? '#ffd479' : o.fx === 'bolt' ? '#bfe6ff' : o.fx === 'frost' ? '#8fdcff' : o.fx === 'fire' ? '#ff8a3a' : layout !== 'deck' && from !== 'boss' ? spellColour(from) : friendly ? '#a98bff' : '#ff6b6b';
@@ -1856,6 +1848,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
             };
             step();
           });
+          if (gen !== fxGen) return;
         }
         const at = pointOf(from);
         for (let i = 0; i < 30; i++) spark(at.clone().add(new THREE.Vector3(rnd(-0.5, 0.5), rnd(-0.8, 0.2), rnd(-0.3, 0.3))), color, { size: rnd(0.08, 0.2), vel: new THREE.Vector3(rnd(-0.2, 0.2), rnd(0.8, 1.8), 0), life: rnd(0.6, 1.1) });
@@ -1889,6 +1882,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         flights[flights.length - 1].gem = g;
       }
       await flight;
+      if (gen !== fxGen) return;
       // (at you: a small burst at the side — the red screen flash says you were hit)
       if (firstPerson) burst(end, color, o.crit ? 14 : 8, o.crit ? 1.6 : 1.1, 0.12); else burst(end, color, o.crit ? 46 : 28, o.crit ? 4.4 : 3.2, 0.2);
       const t = fighters.get(to);
@@ -2039,6 +2033,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     breath(victims, damage) {
       inhaling = false;
       dragonBreathUntil = performance.now() + 1300;
+      const g = fxGen;
       // 0.9.9.9.9.5: one wide fan over the whole party, centred on it, sweeping from side to side (it went at each victim
       // in turn — with two teammates on the left, the fire leaned left)
       const targets = (victims.length ? victims : ['me' as Who]).map((v) => pointOf(v));
@@ -2046,6 +2041,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const span = Math.max(3, ...targets.map((p) => Math.abs(p.x - centre.x) * 2 + 1.5));
       for (let i = 0; i < 160; i++) {
         setTimeout(() => {
+          if (g !== fxGen) return;
           const mo = pointOf('boss', 'mouth'); // (from the jaws, wherever the head is now)
           const sweep = Math.sin((i / 160) * Math.PI * 2.5) * 0.5; // (left to right and back)
           const target = centre.clone().add(new THREE.Vector3(sweep * span + rnd(-0.6, 0.6), rnd(-0.6, 0.6), rnd(-0.4, 0.4)));
@@ -2054,6 +2050,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         }, i * 5);
       }
       setTimeout(() => {
+        if (g !== fxGen) return;
         const bossAt = fighters.get('boss')?.group.position ?? null;
         for (const v of victims) { const f = fighters.get(v); if (f) { f.hurtUntil = performance.now() + 500; f.burnUntil = performance.now() + 900; if (v !== 'me') react(f, bossAt, 1.2); } float(v, `−${damage}`, '#ff9a3a'); }
         if (victims.includes('me')) { screenHit('255,120,30'); kick(0.16); }
@@ -2062,7 +2059,9 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     claw(victim, damage) {
       const b = fighters.get('boss');
       if (b) b.lungeUntil = performance.now() + 450;
+      const g = fxGen;
       setTimeout(() => {
+        if (g !== fxGen) return;
         const f = fighters.get(victim);
         if (f) f.hurtUntil = performance.now() + 450;
         if (f && victim !== 'me') react(f, fighters.get('boss')?.group.position ?? null, 1.3); // (0.9.9.9.7)
@@ -2079,7 +2078,10 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     setLite(on) {
       const changed = lite !== on;
       lite = on;
-      if (changed && env && current) { bgKey = ''; setup(current); } // the arena again, with less in it
+      // the arena again, with less in it — only the arena (0.9.9.9.9.8 round 2: it was the whole setup, so a battle that
+      // dropped to Lite by itself in its first seconds started its fly-in over, stood the fallen back up and dropped
+      // the spells in the air)
+      if (changed && env && current) { bgKey = ''; applyBackground(current); }
       renderer.setPixelRatio(pixelRatio());
       applyLook();
       grass.count = on ? 900 : GRASS;

@@ -467,6 +467,8 @@ export function createHits(d: HitDeps) {
         if (f.t >= f.dur) { live.splice(i, 1); f.end(); } else f.step(f.t, dt);
       }
     },
+    /** 0.9.9.9.9.8 (round 2): a new battle — every hit still playing ends at once (its objects removed) */
+    clear() { for (const f of live.splice(0)) f.end(); },
     /** how many effects are running (for the tests) */
     get running() { return live.length; },
   };
