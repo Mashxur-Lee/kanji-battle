@@ -852,7 +852,7 @@ const RU: Record<string, string> = {
   "Grades": "Оценки",
   "A score out of 100: the words you typed right, less the time the song waited for you, hints, and typos past one in five words. SS is a perfect 100.": "Оценка из 100: верно напечатанные слова минус время ожидания песни, подсказки и опечатки сверх одной на пять слов. SS — идеальные 100.",
   "Easy or Hard": "Легко или Сложно",
-  "Easy hides about half the words. Hard hides every word - it opens once you score 80 on Easy.": "«Легко» прячет примерно половину слов, «Сложно» — все. «Сложно» открывается, когда наберёте 80 на «Легко».",
+  "Easy hides about half the words - the song's words to know first, so the words you type are the words you learn. Hard hides every word - it opens once you score 80 on Easy.": "«Легко» прячет примерно половину слов — сначала слова песни из списка, чтобы вы учили те слова, которые печатаете. «Сложно» прячет все слова и открывается, когда наберёте 80 на «Легко».",
   "Start the song. Before the first time, you can put its new words in a deck and see its lessons.": "Начать песню. Перед первым разом можно добавить её новые слова в колоду и посмотреть уроки.",
   "The line": "Строка",
   "Dots are the words to type. Each letter turns green or red as you type it.": "Точки — слова, которые нужно напечатать. Каждая буква становится зелёной или красной.",
@@ -916,6 +916,8 @@ const RU: Record<string, string> = {
   "Song controls": "Управление песней",
   "Replay line": "Повторить строку",
   "Hear this line again (Tab)": "Прослушать строку ещё раз (Tab)",
+  // 0.9.9.9.9.8 (round 3): starting a song again while you sing
+  "Restart the song": "Начать песню заново", "Start the song again?": "Начать песню заново?", "Your score so far starts again from 0.": "Счёт снова начнётся с 0.", "Restart": "Заново", "Keep singing": "Петь дальше",
   "Pick a mode": "Выберите режим",
   "White to move": "Ход белых",
   "Black to move": "Ход чёрных",

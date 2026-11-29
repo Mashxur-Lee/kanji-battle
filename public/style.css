@@ -8075,3 +8075,18 @@ body.has-3d #bg .art-fx { display: none; }
   min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: var(--muted); cursor: pointer; }
 .pw-wrap > button.pw-eye:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); filter: none; }
 .pw-wrap > button.pw-eye[aria-pressed="true"] { color: var(--accent2); }
+
+/* ── 0.9.9.9.9.8 (round 3): the line in Japanese on the cover's blur, under the title — plain, no furigana ── */
+.sp-jp { grid-column: 2; align-self: start; margin: 2px 0 0; min-height: 1.45em; font: 700 1.45rem/1.45 var(--jp, serif); letter-spacing: .02em;
+  color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, .6); overflow-wrap: anywhere; transition: opacity .3s; }
+/* each character appears as it is sung (songs.ts: revealJp) — the space it takes is kept, so the line doesn't move */
+.sp-jp i { font-style: normal; opacity: 0; transition: opacity .18s; }
+.sp-jp i.on { opacity: 1; }
+@media (min-width: 900px) { .sp-jp { font-size: 1.9rem; } }
+@media (max-width: 640px) { .sp-jp { font-size: 1.12rem; line-height: 1.4; } }
+/* on a phone the score sits in its own row under the line (it covered the line's end) */
+@media (max-width: 600px) {
+  .sp-stage { grid-template-rows: auto auto auto; }
+  .sp-cover { grid-row: 1 / span 3; align-self: start; }
+  .sp-live { position: static; grid-column: 2; justify-self: end; }
+}
