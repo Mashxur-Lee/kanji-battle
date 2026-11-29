@@ -212,7 +212,7 @@ export const STAFFS: readonly StaffDef[] = [
   { id: 'longsword', name: 'Crystal Longsword', streak: 0, sword: true, league: 'N5', gem: '#5fe2ff', blurb: 'An ice-blue crystal blade with winged guards. It hums when it fills with light.' },
   { id: 'saber', name: 'Amethyst Saber', streak: 0, sword: true, league: 'N4', gem: '#b46cff', blurb: 'A violet blade with a horned guard and a ribbon of light winding up it.' },
   { id: 'katana', name: 'Halo Blade', streak: 0, sword: true, league: 'N3', gem: '#7fefff', blurb: 'A pale moonlit blade under a ring of light. Its slash is silver and cyan.' },
-  { id: 'dragonfang', name: 'Celestial Blade', streak: 0, sword: true, league: 'N2', gem: '#b48cff', blurb: 'A crown of spikes, a halo and two ribbons of starlight. The grandest blade of all.' },
+  { id: 'dragonfang', name: 'Celestial Blade', streak: 0, sword: true, league: 'N2', gem: '#b48cff', blurb: 'A wavy blade, a crescent-moon guard inlaid with enamel and gold, a halo and stars. The grandest blade of all.' }, // (0.9.9.9.9.7 round 9: the crescent guard of round 6/7)
 ];
 export type StaffId = string;
 export const isStaff = (x: unknown): x is StaffId => STAFFS.some((s) => s.id === x);
