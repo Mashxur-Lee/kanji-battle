@@ -45,6 +45,10 @@ const PATCHES: Patch[] = [
       "Swords: a single-edged blade's edge now faces your opponent in first person; its streams of light and halo appear only once you start typing; the Celestial Blade's crescent guard is inlaid with violet enamel and gold, with a sunburst round its gem; the swords outside 3D are drawn again to match their 3D looks.",
       "A guest account can be made once a day per network.",
       "Song lyrics timing editor (admins): + and - move only their own line, and Ctrl+Z / Ctrl+Y undo and redo. On phones the labels of the bottom tabs fit again in Russian.",
+      "Song lyrics has a new song select, like a rhythm game: the songs as cards on the right (tap one to hear its chorus), its cover behind the page, your best and every play of it on the left, its words and grammar in the middle, and a big Sing button that beats with the song. A perfect 100 now earns SS.",
+      "Five new songs: 稲妻を掴んで, 絶望を裂く翼, 金色の月が照らす道, 限界の先へ and 限界を笑い飛ばせ - with their words as the recordings actually sing them.",
+      "Lyrics fixed to match the singing: 運命を叩き起こせ had words missing and a line the song sings but the game skipped; 箱庭の炎 sings この胸 twice.",
+      "Swords: both side cuts now sweep their blade across the middle of the view, and the diagonal is clearly visible. Timing editor (admins): hold + or - and it keeps moving, faster the longer you hold.",
     ],
     ru: [
       "Грамматика: 210 уроков от N5 до N1 (было 96), каждый пример и вопрос читаются вслух, и поиск по всем урокам — по конструкции, значению или ромадзи.",
@@ -83,6 +87,10 @@ const PATCHES: Patch[] = [
       "Мечи: лезвие одностороннего клинка теперь от первого лица смотрит на противника; потоки света и ореол появляются, только когда вы начинаете печатать; гарда-полумесяц Небесного клинка инкрустирована фиолетовой эмалью и золотом, вокруг камня — солнечные лучи; мечи вне 3D нарисованы заново, как их 3D-модели.",
       "Гостевой аккаунт можно создать один раз в день из одной сети.",
       "Редактор разметки песен (админы): + и - двигают только свою строку, а Ctrl+Z / Ctrl+Y отменяют и возвращают. На телефонах подписи нижних вкладок снова помещаются на русском.",
+      "У «Текстов песен» новый выбор песни, как в ритм-игре: песни — карточки справа (нажмите — прозвучит припев), обложка за всей страницей, ваш рекорд и все попытки слева, слова и грамматика в центре, а большая кнопка «Петь» пульсирует в такт песне. За идеальные 100 теперь дают SS.",
+      "Пять новых песен: 稲妻を掴んで, 絶望を裂く翼, 金色の月が照らす道, 限界の先へ и 限界を笑い飛ばせ — со словами так, как их на самом деле поют.",
+      "Тексты исправлены под пение: в 運命を叩き起こせ не хватало слов и строки, которую поют, а игра пропускала; в 箱庭の炎 この胸 поётся дважды.",
+      "Мечи: оба боковых удара теперь проводят клинок через центр экрана, а диагональный хорошо виден. Редактор разметки (админы): зажмите + или - — значение меняется дальше, и чем дольше держите, тем быстрее.",
     ],
   },
   {

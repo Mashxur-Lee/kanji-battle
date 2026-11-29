@@ -162,8 +162,8 @@ test('0.9.9.9.9.7 round 2: Fumi names each lesson in Japanese; the Dictionary on
 test('0.9.9.9.9.7 round 3: Song lyrics — the owner\'s five songs, easy to hard, each with what to study first; a song plays once timed; romaji typed any common way', async () => {
   const { SONGS, songTimeline, playable, sameWord, startsWord, lineWords } = await import('../src/shared/songs');
   const { GRAMMAR } = await import('../src/shared/grammar');
-  assert.deepEqual(SONGS.map((s) => s.id), ['shiroi-tegami', 'koi-no-mahou', 'hakoniwa-no-honoo', 'unmei-wo-tatakiokose', 'aragae']);
-  assert.deepEqual(SONGS.map((s) => s.difficulty), [1, 2, 3, 4, 5], 'easy to hard');
+  assert.deepEqual(SONGS.slice(0, 5).map((s) => s.id), ['shiroi-tegami', 'koi-no-mahou', 'hakoniwa-no-honoo', 'unmei-wo-tatakiokose', 'aragae']); // (round 8: five more after them)
+  assert.deepEqual(SONGS.slice(0, 5).map((s) => s.difficulty), [1, 2, 3, 4, 5], 'easy to hard');
   for (const s of SONGS) {
     for (const ext of ['mp3', 'webp']) assert.ok(existsSync(join('public', 'songs', `${s.id}.${ext}`)), `${s.id}.${ext}`);
     assert.ok(s.words.length >= 5 && s.about.en && s.about.ru, `${s.id}: what to study, what it is`);
@@ -589,9 +589,9 @@ test('0.9.9.9.9.7 round 7: Song lyrics — typos cost less, marks S to F, the pr
   assert.equal(songScore({ total: 20, right: 20, shown: 0, mistakes: 4, waitedS: 0 }), 100, 'one typo in five words is free');
   assert.equal(songScore({ total: 20, right: 20, shown: 0, mistakes: 14, waitedS: 0 }), 94, 'then 0.6 each');
   assert.equal(songScore({ total: 20, right: 20, shown: 0, mistakes: 200, waitedS: 0 }), 85, 'at most 15');
-  assert.deepEqual([100, 95, 94, 85, 70, 55, 40, 39, 0].map(songGrade), ['S', 'S', 'A', 'A', 'B', 'C', 'D', 'F', 'F']);
+  assert.deepEqual([100, 99, 95, 94, 85, 70, 55, 40, 39, 0].map(songGrade), ['SS', 'S', 'S', 'A', 'A', 'B', 'C', 'D', 'F', 'F']); // (round 8: SS for 100)
   const c = src('src/client/songs.ts'), html = src('public/index.html'), css = src('public/style.css');
-  assert.ok(c.includes('export function gradeMedal(score: number') && html.includes('id="songDoneGrade" class="sd-medal"') && c.includes("m.innerHTML = gradeMedal(top)"), 'a medal at the end and on the cover');
+  assert.ok(c.includes('export function gradeMedal(score: number') && html.includes('id="songDoneGrade" class="sd-medal"') && c.includes("gradeMedal(top, 'mini')"), 'a medal at the end and on the song\'s card'); // (round 8: the song select)
   assert.equal(SONGS.find((s) => s.id === 'hakoniwa-no-honoo')!.preview, 38.0, '箱庭の炎 starts on the chorus\'s first word');
   assert.ok(c.includes("if (typeof s.preview === 'number') return s.preview;") && c.includes('at - 0.08'));
   assert.ok(html.includes('<div class="sp-swap">') && css.includes('.sp2.gap .sp-words { opacity: 0;') && !css.includes('.sp2.gap .song-line, .sp2.gap .song-input, .sp2.gap .song-wait { display: none; }'), 'a cross-fade, not a snap');
@@ -616,10 +616,70 @@ test('0.9.9.9.9.7 round 7: the score as a medal (its own shape and colours per m
   for (const g of ['S', 'A', 'B', 'C', 'D', 'F']) assert.ok(new RegExp(`\\b${g}: (\\[|'|\`)`).test(c), `${g}: a shape and colours`);
   assert.ok(c.includes("medal.innerHTML = gradeMedal(score, 'big', 0);") && c.includes("arc?.setAttribute('stroke-dashoffset'"), 'the ring fills as the score counts up');
   assert.ok(html.includes('id="songDoneStats"') && c.includes("chip(tr('Typos'), String(mistakes))"), 'the numbers as chips');
-  assert.ok(c.includes("const m = h('span', 'sc-medal'") && css.includes('.sc-medal { position: absolute;'), 'your best, a medal on the song\'s cover');
-  assert.ok(c.includes("el.classList.add('just')"), 'back in the list, the song just played is lit');
+  assert.ok(c.includes("const m = h('span', 'ssc-medal'"), 'your best, a medal on the song\'s card'); // (round 8: the song select)
+  assert.ok(c.includes('if (justPlayed) selId = justPlayed;'), 'back in the list, the song just played is picked and its new play lit');
   assert.ok(!/^\.g-f \{ background/m.test(css) && !css.includes('.g-a { background: #4fd1c5; }'), 'no stray mark colours painting squares');
   assert.ok(c.includes('const edSnap = () =>') && c.includes("edUndo((k === 'z' || k === 'я') && !e.shiftKey)") && (c.match(/edSnap\(\);/g) ?? []).length >= 4, 'every change can be undone (Ctrl+Z) and redone (Ctrl+Y)');
   assert.ok(html.includes('Ctrl+Z: undo · Ctrl+Y: redo'));
   assert.ok(css.includes('.app-nav .an-item span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }'), 'the tab bar\'s labels one line each');
+});
+
+// ── 0.9.9.9.9.7 round 8 ──
+test('0.9.9.9.9.7 round 8: five more songs, their words as sung — each timed, studied, linked to its lessons, its audio and cover there', async () => {
+  const { SONGS, playable, songTimeline, lineWords } = await import('../src/shared/songs');
+  const { GRAMMAR } = await import('../src/shared/grammar');
+  const lessons = new Set(GRAMMAR.map((g) => g.id));
+  const fresh = ['inazuma-wo-tsukande', 'zetsubou-wo-saku-tsubasa', 'kiniro-no-tsuki', 'genkai-no-saki-e', 'genkai-wo-waraitobase'];
+  for (const id of fresh) {
+    const s = SONGS.find((x) => x.id === id)!;
+    assert.ok(s && playable(s), id);
+    assert.equal(s.ends!.length, s.lines.length, `${id}: an end slot per line`);
+    for (const f of [`${id}.mp3`, `${id}.webp`]) assert.ok(existsSync(join('public', 'songs', f)), f);
+    for (const g of s.grammar) if (g.lesson) assert.ok(lessons.has(g.lesson), `${id}: ${g.lesson}`);
+    assert.ok(s.words.length >= 10 && s.grammar.length >= 5, `${id}: what to study`);
+    const tl = songTimeline(s);
+    for (let i = 1; i < tl.length; i++) assert.ok(tl[i].start > tl[i - 1].start, `${id}: in order at ${tl[i].start}`);
+    for (const l of s.lines) assert.ok(lineWords(l).length > 0, `${id}: ${l.jp}`);
+  }
+  // as sung, not as the texts say
+  const sung = (id: string) => songTimeline(SONGS.find((x) => x.id === id)!).map((l) => l.jp);
+  assert.ok(!sung('zetsubou-wo-saku-tsubasa').some((j) => j.includes('{目覚|めざ}めよ')), 'a line the recording leaves out is not timed');
+  assert.ok(sung('kiniro-no-tsuki').some((j) => j.includes('{信|しん}じることは')), 'the verse the text left out');
+  assert.equal(sung('genkai-wo-waraitobase').filter((j) => j.startsWith('{今|いま}しか')).length, 2, '今しかない, as many times as it is sung');
+});
+
+test('0.9.9.9.9.7 round 8: lyrics fixed to what is sung (運命を叩き起こせ, 箱庭の炎); SS for 100; holding + / − in the editor speeds up', async () => {
+  const { SONGS, songTimeline, songGrade } = await import('../src/shared/songs');
+  const unmei = songTimeline(SONGS.find((x) => x.id === 'unmei-wo-tatakiokose')!).map((l) => l.romaji);
+  for (const r of ['saa kono te de tsukamu mirai ga aru', 'mou koe wa kesasenai', 'mou moeagare']) assert.ok(unmei.includes(r), r);
+  const hk = songTimeline(SONGS.find((x) => x.id === 'hakoniwa-no-honoo')!)[7];
+  assert.equal(hk.romaji, 'moyashite moyashite kono mune kono mune wo', 'この胸, twice as sung');
+  assert.equal(songGrade(100), 'SS');
+  assert.equal(songGrade(99), 'S');
+  const c = src('src/client/songs.ts');
+  assert.ok(c.includes('const size = n > 16 ? 0.5 : n > 7 ? 0.2 : 0.1;') && c.includes('btn.onpointerdown') && c.includes('function drawTimeline()'), 'held, it repeats faster and further');
+});
+
+test('0.9.9.9.9.7 round 8: the song select — cards with no buttons on the right, your best and every play on the left, the words and grammar in the middle, Sing below; plays kept on the server', async () => {
+  const html = src('public/index.html'), c = src('src/client/songs.ts'), css = src('public/style.css');
+  for (const id of ['ssBg', 'ssHead', 'ssLeft', 'ssMid', 'songCards', 'ssEasy', 'ssHard', 'ssSing']) assert.ok(html.includes(`id="${id}"`), id);
+  assert.ok(!/function songCard[\s\S]{0,2500}h\('button'/.test(c.slice(c.indexOf('function songCard'), c.indexOf('function pick('))), 'no buttons on a song\'s card');
+  assert.ok(c.includes("c.onkeydown = (e) => {") && c.includes("e.key === 'Enter'"), '↑ ↓ and Enter');
+  assert.ok(css.includes('grid-template-areas: "head head right" "left mid right" "foot foot foot"') && css.includes('animation: ssBeat var(--beat)'), 'the layout; Sing beats with the song');
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { SongStore, HISTORY_PER_SONG } = await import('../src/server/songstore');
+  let now = 1000;
+  const ss = new SongStore(new MemoryStore(), () => now);
+  for (let i = 0; i < 15; i++) { now += 1; await ss.score('u', 'kiniro-no-tsuki', 'easy', 50 + i, { right: 10, total: 12, typos: i, waited: 1.25 }); }
+  const h = (await ss.history('u'))['kiniro-no-tsuki'];
+  assert.equal(h.length, HISTORY_PER_SONG, 'the last 12 plays');
+  assert.equal(h[0].score, 64, 'the newest first');
+  assert.equal(h[0].typos, 14);
+  assert.ok(src('src/server/router.ts').includes('history: await songs.history(u.id)'));
+});
+
+test('0.9.9.9.9.7 round 8: the side cuts cross the middle of the view — the blade does the crossing, not a long arm', () => {
+  const a3 = src('src/client/arena3d.ts');
+  assert.ok(a3.includes('plane: 2.36, drop: true') && a3.includes('plane: 1.571, drop: true'), 'a 45° cut and a flat one, each in its plane');
+  assert.ok(a3.includes('to: [-0.95, -0.2, 0.9, -0.3]') && a3.includes('to: [-0.95, 0.5, 1.25, -0.3]'), 'the hand stops right of the middle');
 });

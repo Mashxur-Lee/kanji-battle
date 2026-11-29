@@ -615,8 +615,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // dragged back across the screen. `plane`: that plane's roll (the blade's twist is kept to it whatever the arm
     // does); the 4th number turns the blade in it (−π/2: at the foe); `drop`: the arm leaves the view downwards before
     // it comes back to the guard
-    { from: [0.85, 1.25, 0.5, -1.9], to: [-2.6, -1.7, 1.2, -2.9], tilt: -0.62, wp: [0.1, -0.1], wr: [0, 0], lean: 1, plane: -0.55, drop: true },   // a diagonal cut, top right to bottom left
-    { from: [0.95, 0.85, 1.7, -2.3], to: [-3.0, 0.45, 1.95, -0.3], tilt: 0, wp: [0.1, -0.1], wr: [0, 0], lean: 1, plane: 1.5, drop: true },  // a flat sweep, right to left, out of view
+    // (round 8, the owner: "the hard left swing shows the very long hand, and is aiming to the top … the 45 degree swing
+    // goes to the right corner and the swing is not visible. Make the swings cross the center"): the hand travels a short
+    // way low on the right, its forearm rising from the corner (not laid across the screen), and the BLADE does the
+    // crossing — its length sweeps through the middle of the view
+    { from: [0.75, 1.25, 0.6, -2.3], to: [-0.95, -0.2, 0.9, -0.3], tilt: -0.62, wp: [0.1, -0.1], wr: [0, 0], lean: 1, plane: 2.36, drop: true },   // a diagonal cut, top right to bottom left
+    { from: [0.75, 0.85, 0.95, -2.3], to: [-0.95, 0.5, 1.25, -0.3], tilt: 0, wp: [0.1, -0.1], wr: [0, 0], lean: 1, plane: 1.571, drop: true },  // a flat sweep, right to left, through the middle
   ] as const;
   // the swing's beats (fractions of SWING_MS): wind-up ends, the cut starts, the cut ends (the hand off the screen), it
   // starts coming back

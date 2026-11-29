@@ -1,4 +1,6 @@
 import type { QuizStats } from '../shared/quizstats';
+/** 0.9.9.9.9.7 (round 8): one play of a song (server/songstore.ts) */
+export interface SongPlay { at: number; mode: 'easy' | 'hard'; score: number; right: number; total: number; typos: number; waited: number }
 import type { DmView, PlayerStatus } from '../shared/protocol';
 /** 0.9.9.9.6: one conversation of the messenger */
 export interface Conversation { id: string; name: string; pic: string | null; online: boolean; support: boolean; last: DmView; unread: number; friend: boolean; muted?: boolean;
@@ -216,8 +218,8 @@ export const api = {
   // 0.9.9.9.9.6 (round 4): the grammar lessons passed
   grammarPassed: () => call<{ passed: string[] }>('GET', '/api/grammar'),
   // 0.9.9.9.9.7 (round 6): Song lyrics — your best scores, the editor's timings; a finished song's score; an admin's timing
-  songs: () => call<{ best: Record<string, { easy?: number; hard?: number }>; timing: Record<string, { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[]; at: number }> }>('GET', '/api/songs'),
-  songScore: (id: string, mode: string, score: number) => call<{ best: Record<string, { easy?: number; hard?: number }> }>('POST', '/api/songs/score', { id, mode, score }),
+  songs: () => call<{ best: Record<string, { easy?: number; hard?: number }>; timing: Record<string, { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[]; at: number }>; history?: Record<string, SongPlay[]> }>('GET', '/api/songs'),
+  songScore: (id: string, mode: string, score: number, stats?: { right: number; total: number; typos: number; waited: number }) => call<{ best: Record<string, { easy?: number; hard?: number }>; history?: Record<string, SongPlay[]> }>('POST', '/api/songs/score', { id, mode, score, stats }),
   songTiming: (id: string, body: { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[] } | { clear: true }) => call<{ timing: unknown }>('PUT', `/api/admin/songs/${id}/timing`, body),
   passGrammar: (id: string, right: number) => call<{ passed: string[]; ok: boolean }>('POST', '/api/grammar/pass', { id, right, today: today() }),
   /** 0.9.9.9.9.6 (round 5): an admin writes to every player as the team */
