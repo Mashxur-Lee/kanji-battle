@@ -20,6 +20,7 @@ const PATCHES: Patch[] = [
       "The Black Dragon: no more holes through his body, and when he breathes fire his wings now open wide towards you.",
       "The arenas: ferns and glowing toadstools round the forest clearing and softer light shafts; swamp cypresses with roots, knees and hanging moss; leafy crowns round the World Tree.",
       "Fixed: your hand and forearm no longer come apart at the wrist; a spell from a battle you left no longer lands in the next one's fly-in, and the fly-in no longer starts over; a katana's edge faces the enemy; on phones the side buttons are at the bottom again; every password field has an eye to show what you typed.",
+      "Song lyrics: a Restart button while you sing; the line in Japanese is on the cover under the song's name, without furigana, and appears as it is sung (no reading ahead); Easy hides the song's words to know first - never この, は, まで or の - so the words you type are the words you learn.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -33,6 +34,7 @@ const PATCHES: Patch[] = [
       "Чёрный дракон: в теле больше нет дыр, а когда он дышит огнём, его крылья раскрываются широко, навстречу вам.",
       "Арены: папоротники и светящиеся грибы вокруг лесной поляны и мягкие лучи света; болотные кипарисы с корнями, «коленями» и свисающим мхом; лиственные кроны вокруг Мирового древа.",
       "Исправлено: кисть и предплечье больше не расходятся в запястье; заклинание из покинутого боя больше не прилетает во вступление следующего, и вступление больше не начинается заново; лезвие катаны смотрит на врага; на телефонах боковые кнопки снова внизу; у каждого поля пароля есть глаз, чтобы увидеть введённое.",
+      "Тексты песен: кнопка «Заново» во время пения; строка по-японски — на обложке под названием песни, без фуриганы, и появляется по мере пения (заранее не прочитать); «Легко» прячет сначала слова песни из списка — никогда この, は, まで или の, — чтобы вы учили те слова, которые печатаете.",
     ],
   },
   {

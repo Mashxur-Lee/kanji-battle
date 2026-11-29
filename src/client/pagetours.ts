@@ -66,7 +66,7 @@ export const PAGE_TOURS: Record<string, Step[]> = {
     { sel: '#ssMid .ssm-grammar', title: 'Grammar', text: 'The grammar the song uses, with its level. Lesson opens it, and Back brings you here again.' },
     { sel: '#ssLeft', title: 'Your scores', text: 'Your best on Easy and Hard, and every time you sang this song. How scoring works explains the grades, SS to F.' },
     { sel: '#ssLeft .ssl-how', title: 'Grades', text: 'A score out of 100: the words you typed right, less the time the song waited for you, hints, and typos past one in five words. SS is a perfect 100.' },
-    { sel: '.ss-mode', title: 'Easy or Hard', text: 'Easy hides about half the words. Hard hides every word - it opens once you score 80 on Easy.' },
+    { sel: '.ss-mode', title: 'Easy or Hard', text: "Easy hides about half the words - the song's words to know first, so the words you type are the words you learn. Hard hides every word - it opens once you score 80 on Easy." },
     { sel: '#ssSing', title: 'Sing', text: 'Start the song. Before the first time, you can put its new words in a deck and see its lessons.' },
   ],
   songplay: [

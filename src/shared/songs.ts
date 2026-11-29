@@ -11,6 +11,8 @@
 // Words in `jp`: {漢字|かんじ} gives a kanji its reading (furigana). `romaji`: the words to type, one per space, in the
 // spelling people type (ou, uu for long vowels); any common spelling is accepted (canon below).
 
+import { toRomaji } from './kana';
+
 export interface SongLine { jp: string; romaji: string; en: string; ru: string; /** the part of the song: Verse 1, Chorus… */ part?: string; /** (round 4) words heard from the recording, not checked: shown whole, nothing to type */ unsure?: boolean }
 export interface StudyWord { w: string; r: string; en: string; ru: string; level: string }
 export interface StudyGrammar { pattern: string; example: string; en: string; ru: string; /** the Grammar lesson that teaches it */ lesson?: string }
@@ -699,17 +701,55 @@ export const startsWord = (typed: string, word: string) => canon(word).startsWit
 /** a song's Hard opens with this score on its Easy */
 export const UNLOCK_SCORE = 80;
 /** small words Easy never hides (particles and such: Easy hid mostly "no", "ni", "wa") */
-const SMALL = new Set(['no', 'ni', 'wa', 'wo', 'o', 'ga', 'de', 'to', 'mo', 'e', 'ya', 'ka', 'ne', 'yo', 'na', 'sa', 'da', 'tte', 'te', 'kara', 'made', 'nara']);
+// (0.9.9.9.9.8 round 3, the owner: "not the words like kono, wa, made, no": the pointing words — この, それ, ここ… — and
+// the little linking ones — だけ, でも, のに… — are never hidden either)
+const SMALL = new Set(['no', 'ni', 'wa', 'wo', 'o', 'ga', 'de', 'to', 'mo', 'e', 'ya', 'ka', 'ne', 'yo', 'na', 'sa', 'da', 'tte', 'te', 'kara', 'made', 'nara',
+  'kono', 'sono', 'ano', 'dono', 'kore', 'sore', 'are', 'dore', 'koko', 'soko', 'asoko', 'doko', 'konna', 'sonna', 'anna', 'donna',
+  'dake', 'shika', 'demo', 'kedo', 'keredo', 'noni', 'node', 'yori', 'bakari', 'hodo', 'koso', 'sae', 'nado', 'ja', 'jaa', 'zo', 'ze', 'ha', 'he']);
 
-/** which words of a line are to be typed: Hard every one; Easy about half, at random each time, never the small words nor
- * the line's last word (sung as the line ends: the song would wait every time); a line not heard clearly: none */
-export function pickHidden(words: string[], m: 'easy' | 'hard', unsure: boolean, rnd: () => number = Math.random): Array<'shown' | 'todo'> {
+/**
+ * 0.9.9.9.9.8 (round 3, the owner: "prioritize the words from the words list, that way people will remember the words they
+ * write"): a song's words to know as a line spells them in romaji — the whole word (ame, tegami, shizuka) and, for a word
+ * that bends (a verb, an い-adjective), its stem when it says enough (kie- of kieru: kiete, kienai; ita- of itai: itakute)
+ */
+export function studyForms(words: readonly StudyWord[]): string[] {
+  const out = new Set<string>();
+  for (const w of words) {
+    const whole = canon(toRomaji(w.r));
+    if (whole.length >= 2) out.add(whole);
+    if (w.r.length >= 3 && /[うくぐすつぬぶむるい]$/.test(w.r)) { const stem = canon(toRomaji(w.r.slice(0, -1))); if (stem.length >= 3) out.add(`~${stem}`); }
+    // a verb's own forms, for the short ones whose stem says too little (呼ぶ: yobi-, yonde, yoba-…; 見る: mite, minai…)
+    const end = w.r.slice(-1), st = w.r.slice(0, -1), rows = VERB_FORMS[end];
+    if (rows && st) for (const x of rows) { const f = canon(toRomaji(st + x)); if (f.length >= 3) out.add(`~${f}`); }
+  }
+  return [...out];
+}
+/** a verb ending → what replaces it in its common forms (masu stem, te / ta, nai, the e and o rows); る takes the ichidan
+ * forms too (either kind may end in る) */
+const VERB_FORMS: Record<string, string[]> = {
+  う: ['い', 'って', 'った', 'わ', 'え', 'お'], く: ['き', 'いて', 'いた', 'か', 'け', 'こ'], ぐ: ['ぎ', 'いで', 'いだ', 'が', 'げ', 'ご'],
+  す: ['し', 'さ', 'せ', 'そ'], つ: ['ち', 'って', 'った', 'た', 'て', 'と'], ぬ: ['に', 'んで', 'んだ', 'な', 'ね', 'の'],
+  ぶ: ['び', 'んで', 'んだ', 'ば', 'べ', 'ぼ'], む: ['み', 'んで', 'んだ', 'ま', 'め', 'も'],
+  る: ['り', 'って', 'った', 'ら', 'れ', 'ろ', 'て', 'た', 'ない', 'ます', 'よう'],
+};
+/** a line's word (romaji) is one of the words to know (as it is, with な / に after it, or bent from its stem) */
+export function isStudyWord(word: string, forms: readonly string[]): boolean {
+  const c = canon(word);
+  return forms.some((f) => (f.startsWith('~') ? c.startsWith(f.slice(1)) : c === f || (c.startsWith(f) && c.length - f.length <= 3)));
+}
+
+/** which words of a line are to be typed: Hard every one; Easy about half, never the small words nor the line's last word
+ * (sung as the line ends: the song would wait every time) — the song's words to know first, every one of them, then
+ * others at random; a line not heard clearly: none */
+export function pickHidden(words: string[], m: 'easy' | 'hard', unsure: boolean, rnd: () => number = Math.random, forms: readonly string[] = []): Array<'shown' | 'todo'> {
   if (unsure) return words.map(() => 'shown');
   if (m === 'hard') return words.map(() => 'todo');
-  const can = words.map((w, i) => i < words.length - 1 && !SMALL.has(w) && w.length >= 2);
+  const can = words.map((w, i) => i < words.length - 1 && !SMALL.has(w.toLowerCase().replace(/[^a-z]/g, '')) && w.length >= 2);
   const idx = can.map((c, i) => (c ? i : -1)).filter((i) => i >= 0);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-  const take = new Set(idx.slice(0, Math.max(idx.length ? 1 : 0, Math.round(idx.length * 0.55))));
+  const first = idx.filter((i) => isStudyWord(words[i], forms)), rest = idx.filter((i) => !first.includes(i));
+  const n = Math.max(idx.length ? 1 : 0, Math.round(idx.length * 0.55), first.length);
+  const take = new Set([...first, ...rest].slice(0, n));
   return words.map((_, i) => (take.has(i) ? 'todo' : 'shown'));
 }
 

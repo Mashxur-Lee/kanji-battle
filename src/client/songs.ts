@@ -15,8 +15,9 @@
 //   · An editor for admins: each line's start and end set while the song plays (or nudged), a line made "nothing to
 //     type", saved on the server for everyone (shared/songs.ts stays the default).
 // The game's own music is silent on this page (main.ts).
-import { lineWords, sameWord, SONGS, songTimeline, startsWord, type Song, type StudyWord, type StudyGrammar, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE, SONG_GRADES } from '../shared/songs';
+import { lineWords, sameWord, SONGS, songTimeline, startsWord, studyForms, type Song, type StudyWord, type StudyGrammar, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE, SONG_GRADES } from '../shared/songs';
 import { jpLine, openGrammarLesson, patternEl } from './grammarui';
+import { parseLine } from '../shared/chesslines';
 import { DECK_LABEL } from './decks';
 import { openDictionary } from './dictui';
 import { songTour } from './tutorial';
@@ -495,13 +496,15 @@ async function beforePlay(s: Song, m: Mode) {
 }
 
 // ── playing ──
-/** Easy: a random half of the real words (never particles, never the line's last word); Hard: every word */
+/** Easy: about half the real words, the song's words to know first (never particles, never the line's last word); Hard: every word */
 
 function start(s0: Song, m: Mode) {
   stop();
   const s = timed(s0);
   song = s; mode = m; lines = songTimeline(s); li = 0; review = -1; mistakes = 0; waitedMs = 0; waiting = false; gap = false;
-  ls = lines.map((l) => { const words = lineWords(l); return { words, state: pickHidden(words, m, !!l.unsure), typed: words.map(() => ''), hinted: words.map(() => false) }; });
+  // (0.9.9.9.9.8 round 3: Easy hides the song's words to know first — the ones you type are the ones you learn)
+  const forms = studyForms(s.words);
+  ls = lines.map((l) => { const words = lineWords(l); return { words, state: pickHidden(words, m, !!l.unsure, Math.random, forms), typed: words.map(() => ''), hinted: words.map(() => false) }; });
   $('songList').hidden = true;
   $('songPlay').hidden = false;
   $('songPlay').classList.remove('gap');
@@ -526,6 +529,23 @@ function start(s0: Song, m: Mode) {
   liveOn = true; liveSig = ''; pushLive(true);
   songTour('songplay', { start: () => player?.pause(), end: () => { if (player && !watch) void player.play().catch(() => {}); } });
   loop();
+}
+
+/**
+ * 0.9.9.9.9.8 (round 3, the owner: "restart button in song lyrics while playing"): the song from the top, a fresh score —
+ * asked first once you have sung something (the song waits while you decide)
+ */
+async function restart() {
+  if (!song || watch) return;
+  const input = $<HTMLInputElement>('songInput');
+  if (countRight() + countShown() + mistakes > 0) {
+    const was = !!player && !player.paused;
+    player?.pause();
+    const ok = await ui.confirmBox('Start the song again?', 'Your score so far starts again from 0.', 'Restart', 'Keep singing', false);
+    if (!ok) { if (was && player && !waiting) void player.play().catch(() => {}); input.focus(); return; }
+    if (!song) return;
+  }
+  start(SONGS.find((x) => x.id === song!.id) ?? song, mode);
 }
 
 function stop() {
@@ -578,6 +598,7 @@ function loop() {
     $('songGapNote').textContent = l ? (left > 1.2 ? tr('Next line in {s}').replace('{s}', String(Math.ceil(left - 0.2))) : tr('Get ready')) : tr('Listen to the end');
   }
   viz.draw(g);
+  revealJp(); // (round 3: the Japanese appears as it is sung)
   // (0.9.9.9.9.8) the score so far, counting up to where you stand; your song, for friends who watch
   if (!watch) liveTarget = liveScore();
   drawLive(false);
@@ -725,6 +746,32 @@ function wordEl(lsi: LineState, i: number, current: boolean): HTMLElement {
   return el;
 }
 
+/**
+ * 0.9.9.9.9.8 (round 3, the owner: "make the lyrics in japanese pop up as they say, not full line from the bat, to prevent
+ * them typing beforehand"): the line in Japanese on the cover, each character appearing as the song reaches it (spread over
+ * the line's time) — a line heard again with Back, or one the song waits at, is shown whole
+ */
+let jpChars: HTMLElement[] = [], jpFor = -1, jpShown = -1;
+function stageJp(k: number, l: TimedLine | undefined) {
+  const el = $('songJpStage');
+  if (!l || !showJp) { el.replaceChildren(); jpChars = []; jpFor = -1; return; }
+  if (jpFor !== k || !jpChars.length) {
+    jpFor = k; jpShown = -1;
+    jpChars = Array.from(parseLine(l.jp).map((x) => x.text).join('')).map((c) => h('i', '', c));
+    el.replaceChildren(...jpChars);
+  }
+  revealJp();
+}
+function revealJp() {
+  const l = lines[jpFor];
+  if (!jpChars.length || !l || !player) return;
+  const p = review >= 0 || jpFor < li ? 1 : Math.max(0, Math.min(1, (player.currentTime - l.start + 0.1) / Math.max(0.6, (l.end - l.start) * 0.85)));
+  const n = Math.ceil(p * jpChars.length);
+  if (n === jpShown) return;
+  jpShown = n;
+  jpChars.forEach((c, i) => c.classList.toggle('on', i < n));
+}
+
 function draw() {
   if (!song) return;
   const k = review >= 0 ? review : li;
@@ -732,11 +779,15 @@ function draw() {
   const box = $('songLine');
   $('songCount').textContent = `${Math.min(k + 1, lines.length)} / ${lines.length}`;
   $('songPart').textContent = l?.part ? tr(l.part) : '';
+  stageJp(k, l);
   if (!l) { box.replaceChildren(); return; }
   const s = ls[k], cur = review >= 0 ? -1 : target();
   const row = h('p', 'sl-row');
   s.words.forEach((_, i) => { row.append(wordEl(s, i, i === cur)); if (i < s.words.length - 1) row.append(' '); });
-  box.replaceChildren(...(showJp ? [jpLine(l.jp, 'sl-jp')] : []), row, ...(showTr ? [h('p', 'sl-tr', t(l))] : []));
+  // (0.9.9.9.9.8 round 3, the owner: "put the japanese language lyrics in the blurred place under the music name, and remove
+  // the furigana"): the Japanese is on the cover, under the title, plain (stageJp); the words to type and the translation
+  // stay here
+  box.replaceChildren(row, ...(showTr ? [h('p', 'sl-tr', t(l))] : []));
   $('songScore').textContent = tr(`${countRight()} of ${countHidden()} words`) + (mistakes ? ` · ${tr(`${mistakes} mistyped`)}` : '');
 }
 const countHidden = () => ls.reduce((n, s) => n + s.state.filter((x) => x !== 'shown').length, 0);
@@ -1124,6 +1175,7 @@ export function initSongs() {
   $('songShowJp').onclick = () => { showJp = !showJp; keepPrefs(); drawToggles(); draw(); input.focus(); };
   $('songShowTr').onclick = () => { showTr = !showTr; keepPrefs(); drawToggles(); draw(); input.focus(); };
   $('songAgain').onclick = () => { if (song) start(SONGS.find((x) => x.id === song!.id) ?? song, mode); };
+  $('songRestart').onclick = () => void restart();
   $('songBackList').onclick = () => openSongs();
   // (0.9.9.9.9.8) watching a friend: Stop watching
   $('songWatchStop').onclick = () => { if (watch) watch.leave(); };

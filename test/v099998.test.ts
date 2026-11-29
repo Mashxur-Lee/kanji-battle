@@ -169,3 +169,29 @@ test('0.9.9.9.9.8 (round 2) an eye on every password field; the side buttons lif
   const css = src('public/style.css');
   assert.ok(css.includes('body[data-screen="songs"]:has(#songList:not([hidden])) :is(.rail-fab, .dict-fab):not([hidden])') && !css.includes('{ body:has(#songList:not([hidden])) :is(.rail-fab'), 'not on every screen');
 });
+
+// ── round 3 ──
+test('0.9.9.9.9.8 (round 3) Easy hides the song\'s words to know first, never この, は, まで, の', async () => {
+  const { pickHidden, studyForms, isStudyWord } = await import('../src/shared/songs');
+  const forms = studyForms([{ w: '雨', r: 'あめ', en: 'rain', ru: 'дождь', level: 'N5' }, { w: '消える', r: 'きえる', en: 'to disappear', ru: '', level: 'N4' }, { w: '呼ぶ', r: 'よぶ', en: 'to call', ru: '', level: 'N5' }]);
+  assert.ok(isStudyWord('ame', forms) && isStudyWord('kiete', forms) && isStudyWord('kienai', forms) && isStudyWord('yonde', forms) && isStudyWord('yobu', forms), 'whole, and bent from the stem');
+  assert.ok(!isStudyWord('oto', forms) && !isStudyWord('yo', forms) && !isStudyWord('kimi', forms));
+  const words = ['kono', 'ame', 'made', 'kiete', 'no', 'oto', 'ga', 'kikoeru', 'yo'];
+  for (let k = 0; k < 40; k++) {
+    const st = pickHidden(words, 'easy', false, Math.random, forms);
+    assert.equal(st[1], 'todo', 'ame, every time'); assert.equal(st[3], 'todo', 'kiete, every time');
+    for (const i of [0, 2, 4, 6, 8]) assert.equal(st[i], 'shown', `${words[i]}: never`);
+  }
+  assert.ok(src('src/client/songs.ts').includes('pickHidden(words, m, !!l.unsure, Math.random, forms)'));
+});
+
+test('0.9.9.9.9.8 (round 3) the Japanese on the cover, plain, appearing as it is sung; a Restart button that asks once you have sung', () => {
+  const html = src('public/index.html'), c = src('src/client/songs.ts'), css = src('public/style.css');
+  assert.ok(html.includes('<p id="songJpStage" class="sp-jp" lang="ja"></p>') && html.includes('id="songRestart"'));
+  assert.ok(!c.includes("jpLine(l.jp, 'sl-jp')"), 'no furigana line under the words any more');
+  assert.ok(c.includes("jpChars = Array.from(parseLine(l.jp).map((x) => x.text).join('')).map((c) => h('i', '', c));"), 'plain text, a character at a time');
+  assert.ok(c.includes('const n = Math.ceil(p * jpChars.length);') && c.includes('revealJp(); // (round 3'), 'as far as the song has got, every frame');
+  assert.ok(css.includes('.sp-jp i { font-style: normal; opacity: 0;') && css.includes('.sp-jp i.on { opacity: 1; }'));
+  assert.ok(c.includes("ui.confirmBox('Start the song again?', 'Your score so far starts again from 0.', 'Restart', 'Keep singing', false)") && c.includes("$('songRestart').onclick = () => void restart();"));
+  assert.ok(src('src/client/i18n.ts').includes('"Restart the song": "Начать песню заново"'));
+});
