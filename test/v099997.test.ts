@@ -555,3 +555,71 @@ test("0.9.9.9.9.7 round 6: the Goblin's voice lower (older); secrets and keys ne
   const wv = src('src/client/wordvoice.ts');
   assert.ok(wv.includes("const CACHE = 'kw-words-v2';") && wv.includes("if (k.startsWith('kw-words-') && k !== CACHE) await caches.delete(k);"), 'clips kept from the old voice are dropped: everyone hears the new Goblin');
 });
+
+// ── 0.9.9.9.9.7 round 7 ──
+test('0.9.9.9.9.7 round 7: one new guest per network a day — kept in the database, the address only as a keyed hash', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { AuthService } = await import('../src/server/auth/AuthService');
+  const { TokenSigner } = await import('../src/server/auth/tokens');
+  const { StudyService } = await import('../src/server/study/StudyService');
+  const { createApiRouter } = await import('../src/server/router');
+  const { createGuestGate, GUEST_WINDOW_MS } = await import('../src/server/guestgate');
+  const store = new MemoryStore();
+  let now = Date.parse('2026-11-29T10:00:00Z');
+  const route = createApiRouter(new AuthService(store, new TokenSigner('t')), new StudyService(store), { guestGate: createGuestGate(store, 'secret', () => now) });
+  const guest = (ip: string) => route({ method: 'POST', url: '/api/guest', query: new URLSearchParams(), token: '', ip, json: async () => ({}) });
+  assert.equal((await guest('203.0.113.7'))!.status, 200);
+  const again = (await guest('203.0.113.7'))!;
+  assert.equal(again.status, 429, 'a second guest from the same network the same day');
+  assert.match(String((again.body as { error?: string }).error), /already made on this network/);
+  assert.equal((await guest('198.51.100.2'))!.status, 200, 'another network is free');
+  now += GUEST_WINDOW_MS + 1000;
+  assert.equal((await guest('203.0.113.7'))!.status, 200, 'a day later, a new one');
+  const keys = [...(store as unknown as { values: Map<string, string> }).values.keys()].filter((k) => k.startsWith('guestip:'));
+  assert.ok(keys.length >= 2 && keys.every((k) => !k.includes('203.0') && /^guestip:[0-9a-f]{32}$/.test(k)), 'never the address itself');
+  // the automated tests' own server (KW_E2E, no database) and the app's offline engine don't use it
+  assert.ok(src('src/server/router.ts').includes('if (extras.guestGate && !extras.testLimits)'));
+  assert.ok(src('src/server/http.ts').includes('guestGate: createGuestGate(auth.store)'));
+  assert.ok(!src('src/server/router.ts').includes("from './guestgate'"), 'the router stays free of node:crypto (it runs offline in the app)');
+  assert.ok(src('src/client/i18n.ts').includes('"A guest account was already made on this network today. Log in, or sign up - it takes a moment."'));
+});
+
+test('0.9.9.9.9.7 round 7: Song lyrics — typos cost less, marks S to F, the preview starts on the chorus, the words and the visualizer cross-fade, the editor moves one line at a time', async () => {
+  const { songScore, songGrade, SONGS } = await import('../src/shared/songs');
+  assert.equal(songScore({ total: 20, right: 20, shown: 0, mistakes: 4, waitedS: 0 }), 100, 'one typo in five words is free');
+  assert.equal(songScore({ total: 20, right: 20, shown: 0, mistakes: 14, waitedS: 0 }), 94, 'then 0.6 each');
+  assert.equal(songScore({ total: 20, right: 20, shown: 0, mistakes: 200, waitedS: 0 }), 85, 'at most 15');
+  assert.deepEqual([100, 95, 94, 85, 70, 55, 40, 39, 0].map(songGrade), ['S', 'S', 'A', 'A', 'B', 'C', 'D', 'F', 'F']);
+  const c = src('src/client/songs.ts'), html = src('public/index.html'), css = src('public/style.css');
+  assert.ok(c.includes('export function gradeMedal(score: number') && html.includes('id="songDoneGrade" class="sd-medal"') && c.includes("m.innerHTML = gradeMedal(top)"), 'a medal at the end and on the cover');
+  assert.equal(SONGS.find((s) => s.id === 'hakoniwa-no-honoo')!.preview, 38.0, '箱庭の炎 starts on the chorus\'s first word');
+  assert.ok(c.includes("if (typeof s.preview === 'number') return s.preview;") && c.includes('at - 0.08'));
+  assert.ok(html.includes('<div class="sp-swap">') && css.includes('.sp2.gap .sp-words { opacity: 0;') && !css.includes('.sp2.gap .song-line, .sp2.gap .song-input, .sp2.gap .song-wait { display: none; }'), 'a cross-fade, not a snap');
+  assert.ok(c.includes('rows.forEach((r, i) => { if (r.start !== null && r.end === null)'), 'each line its own end in the editor');
+});
+
+test("0.9.9.9.9.7 round 7: swords — the edge turned away from you, light only when you write, the Celestial inlaid, 2D swords drawn like the 3D ones", async () => {
+  const sw = src('src/client/swords3d.ts');
+  assert.ok(sw.includes('SWORD_LOOKS[id]?.single ? 0.6 : -1.15'), 'a single edge faces the foe');
+  assert.ok(sw.includes('st.s.visible = ct > 0.04;') && sw.includes('ring.visible = ring2.visible = ct > 0.01;'), 'the streams and the halo only while you write');
+  assert.ok(sw.includes('const enamel = part(') && sw.includes('coreMat = lit(d.glow, 1.8);'), 'the inlaid crescent and the gem\'s light');
+  const { staffSvg } = await import('../src/client/art2d');
+  const svgs = ['iron', 'longsword', 'saber', 'katana', 'dragonfang'].map((id) => staffSvg(id));
+  assert.equal(new Set(svgs).size, 5, 'five different pictures');
+  for (const s of svgs) assert.ok(s.includes('class="orb"') && s.includes('class="orb-glow"'), 'the gem still flashes as you cast');
+  assert.ok(svgs[4].split('<path').length > svgs[0].split('<path').length, 'the Celestial the richest');
+  assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 7, 'new pictures in Customize');
+});
+
+test('0.9.9.9.9.7 round 7: the score as a medal (its own shape and colours per mark), your best on the cover; Ctrl+Z in the timing editor; the phone tab bar fits in Russian', () => {
+  const c = src('src/client/songs.ts'), css = src('public/style.css'), html = src('public/index.html');
+  for (const g of ['S', 'A', 'B', 'C', 'D', 'F']) assert.ok(new RegExp(`\\b${g}: (\\[|'|\`)`).test(c), `${g}: a shape and colours`);
+  assert.ok(c.includes("medal.innerHTML = gradeMedal(score, 'big', 0);") && c.includes("arc?.setAttribute('stroke-dashoffset'"), 'the ring fills as the score counts up');
+  assert.ok(html.includes('id="songDoneStats"') && c.includes("chip(tr('Typos'), String(mistakes))"), 'the numbers as chips');
+  assert.ok(c.includes("const m = h('span', 'sc-medal'") && css.includes('.sc-medal { position: absolute;'), 'your best, a medal on the song\'s cover');
+  assert.ok(c.includes("el.classList.add('just')"), 'back in the list, the song just played is lit');
+  assert.ok(!/^\.g-f \{ background/m.test(css) && !css.includes('.g-a { background: #4fd1c5; }'), 'no stray mark colours painting squares');
+  assert.ok(c.includes('const edSnap = () =>') && c.includes("edUndo((k === 'z' || k === 'я') && !e.shiftKey)") && (c.match(/edSnap\(\);/g) ?? []).length >= 4, 'every change can be undone (Ctrl+Z) and redone (Ctrl+Y)');
+  assert.ok(html.includes('Ctrl+Z: undo · Ctrl+Y: redo'));
+  assert.ok(css.includes('.app-nav .an-item span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }'), 'the tab bar\'s labels one line each');
+});

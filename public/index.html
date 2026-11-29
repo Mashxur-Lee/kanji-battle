@@ -762,6 +762,7 @@
         <button id="edBack5" class="pill" type="button" title="Back 5 seconds">−5 s</button><button id="edPlay" class="pill primary" type="button">Play</button>
         <button id="edSave" class="big" type="button">Save</button><button id="edCopy" class="pill" type="button">Copy JSON</button><button id="edReset" class="pill" type="button">Reset</button><button id="edClose" class="pill" type="button">Close</button></div>
       <p class="hint">Pick a line, then press S when it starts and E when it ends (the song plays on). − / + move it by 0.1 s. Space: play / pause; ↑ ↓: another line. "Shown": nothing to type in that line. "Not sung": the cut leaves it out.</p>
+      <p class="hint ed-undo">Ctrl+Z: undo · Ctrl+Y: redo</p>
       <div id="edTimeline" class="ed-timeline" title="Click to jump there"></div>
       <div id="edLines" class="ed-lines"></div>
     </div>
@@ -783,18 +784,23 @@
         </div>
         <span id="songClock" class="sp-clock">00:00 / 00:00</span>
       </div>
-      <div id="songLine" class="song-line"></div>
-      <!-- 0.9.9.9.9.7 (round 6): while nothing is to be typed, the words and the box step aside for the music -->
-      <div class="sp-gapbox" aria-live="polite"><canvas id="songViz" class="sp-viz" aria-hidden="true"></canvas><p id="songGapNote" class="sp-gapnote"></p></div>
-      <p id="songWait" class="song-wait" hidden>The song waits for you - type the missing words</p>
-      <input id="songInput" class="song-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Type the word in romaji" aria-label="Type the word in romaji">
+      <!-- 0.9.9.9.9.7 (round 7): the words and the visualizer in one place, cross-fading (they snapped) -->
+      <div class="sp-swap">
+        <div class="sp-words">
+        <div id="songLine" class="song-line"></div>
+        <p id="songWait" class="song-wait" hidden>The song waits for you - type the missing words</p>
+        <input id="songInput" class="song-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Type the word in romaji" aria-label="Type the word in romaji">
+        </div>
+        <!-- 0.9.9.9.9.7 (round 6): while nothing is to be typed, the words and the box step aside for the music -->
+        <div class="sp-gapbox" aria-live="polite"><canvas id="songViz" class="sp-viz" aria-hidden="true"></canvas><p id="songGapNote" class="sp-gapnote"></p></div>
+      </div>
       <div class="sp-tools">
         <button id="songSkip" class="pill" type="button">Show the word (Esc)</button>
         <button id="songShowJp" class="pill sp-switch" type="button" aria-pressed="true">Japanese</button>
         <button id="songShowTr" class="pill sp-switch" type="button" aria-pressed="true">Translation</button>
         <span id="songScore" class="hint song-score"></span>
       </div>
-      <div id="songDone" class="song-done" hidden><b>Song finished!</b><div class="sd-scorebox"><span id="songDoneScore" class="sd-score">0</span><small>/ 100</small></div><span id="songDoneNote" class="sd-note"></span><span id="songDoneText"></span><div class="song-done-btns"><button id="songAgain" class="big" type="button">Sing again</button><button id="songBackList" class="pill" type="button">Other songs</button></div></div>
+      <div id="songDone" class="song-done" hidden><b>Song finished!</b><div class="sd-result"><div id="songDoneGrade" class="sd-medal"></div><div class="sd-side"><div class="sd-scorebox"><span id="songDoneScore" class="sd-score">0</span><small>/ 100</small></div><span id="songDoneNote" class="sd-note"></span><div id="songDoneStats" class="sd-stats"></div></div></div><div class="song-done-btns"><button id="songAgain" class="big" type="button">Sing again</button><button id="songBackList" class="pill" type="button">Other songs</button></div></div>
     </div>
   </section>
   <section id="grammar" class="screen grammar-screen" hidden>

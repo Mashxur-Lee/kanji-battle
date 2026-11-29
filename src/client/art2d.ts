@@ -72,32 +72,105 @@ function staffPal(id: string): { shape: string; pal: StaffPal } {
 }
 
 /** The staff's shapes in staff space (0..50 × 0..200), to be placed by the caller. */
-/** 0.9.9.9.9.5: the swords in 2D (blade, edge, guard, grip, the light at the tip) — the same looks as swords3d */
-const SWORD2D: Record<string, { blade: string; edge: string; guard: string; grip: string; gem: string; top: number; curve: number; w: number; katana?: boolean; fang?: boolean; rune?: string }> = {
-  iron: { blade: '#c3c7d2', edge: '#eef0f6', guard: '#a3a6b6', grip: '#2b2440', gem: '#b07cff', top: 22, curve: 0, w: 10 },
-  longsword: { blade: '#a9dcff', edge: '#e9f8ff', guard: '#aab2c6', grip: '#232848', gem: '#49d6ff', top: 14, curve: 0, w: 11, rune: '#5fe2ff' },
-  saber: { blade: '#b49ae8', edge: '#efe6ff', guard: '#9893ab', grip: '#251b3a', gem: '#c08cff', top: 12, curve: 0, w: 12, rune: '#c58cff' },
-  katana: { blade: '#dce7f8', edge: '#ffffff', guard: '#aab0c6', grip: '#1f2442', gem: '#4fdcff', top: 8, curve: 0, w: 10, rune: '#8ff0ff' },
-  dragonfang: { blade: '#e8e2ff', edge: '#ffffff', guard: '#bcb7d0', grip: '#241d3c', gem: '#a8e2ff', top: 4, curve: 0, w: 13, fang: true, rune: '#b48cff' },
+/**
+ * 0.9.9.9.9.5: the swords in 2D. 0.9.9.9.9.7 (round 7, the owner: "the sword 2d versions are still old plain swords with
+ * light on the tip"): drawn again from the 3D models of round 5/6 — each its own blade, guard, grip and pommel, in its
+ * own colours: the Iron Blade's fuller and turned-down cross, the Crystal Longsword's shards and spiked crystal guard,
+ * the Amethyst Saber's widening blade and knuckle-bow, the Katana's hamon, tsuba and ring, the Celestial Blade's wavy
+ * blade, crescent guard, great gem, halo and stars. The light is the guard's gem now (`.orb`: it flashes as you cast
+ * and fades while the gem is spent), not a ball at the tip.
+ */
+interface Sword2D {
+  blade: string; edge: string; guard: string; grip: string; wrap: string; gem: string; glow: string;
+  /** the tip's height (the guard is at G), half the blade's width at its base, how far it bends at the tip (px) */
+  top: number; w: number; curve: number; single?: boolean; wave?: number; swell?: boolean; tip: number;
+  kind: 'cross' | 'crystal' | 'knuckle' | 'tsuba' | 'crescent'; pommel: 'disc' | 'crystal' | 'cap' | 'ring' | 'gem';
+}
+const SWORD2D: Record<string, Sword2D> = {
+  iron: { blade: '#c9cfdc', edge: '#f2f4f9', guard: '#8d7a5c', grip: '#4a3424', wrap: '#c9a46a', gem: '#b07cff', glow: '#d9c2ff', top: 18, w: 4.6, curve: 0, tip: 0.86, kind: 'cross', pommel: 'disc' },
+  longsword: { blade: '#9fdcff', edge: '#eafaff', guard: '#7fb2d6', grip: '#1f2c4a', wrap: '#5fe2ff', gem: '#49d6ff', glow: '#bff6ff', top: 12, w: 4.8, curve: 0, tip: 0.8, kind: 'crystal', pommel: 'crystal' },
+  saber: { blade: '#b79cf0', edge: '#f1e9ff', guard: '#c9b06a', grip: '#2b1d40', wrap: '#d9b85f', gem: '#c08cff', glow: '#e6d2ff', top: 13, w: 4.2, curve: 7, single: true, swell: true, tip: 0.88, kind: 'knuckle', pommel: 'cap' },
+  katana: { blade: '#e1eaf8', edge: '#ffffff', guard: '#2c2f3a', grip: '#1b2140', wrap: '#e8edf8', gem: '#4fdcff', glow: '#8ff0ff', top: 6, w: 3.6, curve: 5, single: true, tip: 0.9, kind: 'tsuba', pommel: 'ring' },
+  dragonfang: { blade: '#e3dcff', edge: '#ffffff', guard: '#d8c27a', grip: '#2a1d44', wrap: '#e9d38a', gem: '#a8e2ff', glow: '#d6caff', top: 3, w: 5.2, curve: 0, wave: 0.2, tip: 0.84, kind: 'crescent', pommel: 'gem' },
 };
+/** a four-pointed star centred on (x, y) */
+const star = (x: number, y: number, r: number) => `M${x} ${y - r} L${x + r * 0.28} ${y - r * 0.28} L${x + r} ${y} L${x + r * 0.28} ${y + r * 0.28} L${x} ${y + r} L${x - r * 0.28} ${y + r * 0.28} L${x - r} ${y} L${x - r * 0.28} ${y - r * 0.28} Z`;
 function swordBody(pic: Pic, id: string) {
   const d = SWORD2D[id] ?? SWORD2D.iron;
-  const G = 98, L = G - d.top, w = d.w / 2;
-  const x = (t: number) => 25 + d.curve * t * t; // the blade bends to the right as it rises
-  const pts = (side: number) => Array.from({ length: 9 }, (_, i) => { const t = i / 8, half = w * (t < 0.82 ? 1 - 0.15 * t : 0.88 * (1 - (t - 0.82) / 0.18)); return `${(x(t) + side * half * (d.katana ? (side < 0 ? 0.55 : 1.45) : 1)).toFixed(1)} ${(G - t * L).toFixed(1)}`; });
-  const left = pts(-1), right = pts(1).reverse();
-  const glow = pic.radial([[0, '#ffffff', 0.95], [0.35, d.gem, 0.55], [1, d.gem, 0]]);
-  pic.e(x(1), d.top, 12, 12, glow, 'class="orb-glow"');
-  pic.p(`M${left.join(' L')} L${right.join(' L')} Z`, pic.lit(d.blade, 'h', 0.5));
-  pic.s(`M${pts(1).join(' L')}`, d.edge, 1.3, 'opacity=".9"');
-  if (d.rune) pic.s(`M${x(0.06).toFixed(1)} ${G - 6} Q${x(0.35).toFixed(1)} ${G - L * 0.35} ${x(0.62).toFixed(1)} ${(G - L * 0.62).toFixed(1)}`, d.rune, 1.6, 'opacity=".85"');
-  if (d.katana) pic.e(25, G + 1, 7, 2.6, d.guard);
-  else if (d.fang) { pic.p(`M25 ${G + 2} L8 ${G - 12} L12 ${G - 2} Z`, d.guard); pic.p(`M25 ${G + 2} L42 ${G - 12} L38 ${G - 2} Z`, d.guard); pic.p(`M21 ${G - 2} L25 ${G + 5} L29 ${G - 2} L25 ${G - 6} Z`, lt(d.guard, 0.3)); }
-  else { pic.p(`M${id === 'iron' ? 13 : 10} ${G - 2} h${id === 'iron' ? 24 : 30} v4 h-${id === 'iron' ? 24 : 30} Z`, pic.lit(d.guard, 'h', 0.4)); if (id !== 'iron') { pic.e(10, G, 2.6, 2.6, d.guard); pic.e(40, G, 2.6, 2.6, d.guard); } }
-  pic.p(`M22 ${G + 2} L28 ${G + 2} L28 ${G + 30} L22 ${G + 30} Z`, pic.lit(d.grip, 'h', 0.4));
-  for (let k = 0; k < 6; k++) pic.s(`M22 ${G + 5 + k * 4.6} L28 ${G + 7 + k * 4.6}`, lt(d.grip, 0.25), 1, 'opacity=".7"');
-  pic.e(25, G + 34, 4, 4, d.guard);
-  pic.e(x(1), d.top + 2, 3, 3, '#ffffff', 'class="orb"');
+  const G = 96, L = G - d.top, N = 28, f = (n: number) => n.toFixed(1);
+  // the blade, from the guard (t = 0) to the tip (t = 1): its spine / left edge and its edge / right edge
+  const at = (t: number) => {
+    const point = t < d.tip ? 1 : Math.max(0, 1 - (t - d.tip) / (1 - d.tip)) ** (d.single ? 0.75 : 1.05);
+    const mid = 25 - d.curve * t * t, y = G - t * L;
+    if (d.single) {
+      const sw = d.swell ? 1 + 0.32 * Math.sin(Math.min(1, t / 0.92) * Math.PI * 0.85) : 1 - 0.12 * t;
+      return { y, l: mid - d.w * 0.5 * sw * (0.35 + 0.65 * point), r: mid + d.w * sw * point, mid };
+    }
+    const wave = d.wave ? 1 + d.wave * Math.sin(t * Math.PI * 11) * (t < d.tip ? 1 : 0.4) : 1;
+    const half = d.w * (1 - 0.16 * t) * wave * point;
+    return { y, l: mid - half, r: mid + half, mid };
+  };
+  const ts = Array.from({ length: N + 1 }, (_, i) => i / N), P = ts.map(at);
+  const left = P.map((p) => `${f(p.l)} ${f(p.y)}`), right = P.map((p) => `${f(p.r)} ${f(p.y)}`).reverse();
+  // a soft light round the gem (the casting glow), behind everything
+  pic.e(25, G, 13, 13, pic.radial([[0, '#ffffff', 0.85], [0.35, d.glow, 0.5], [1, d.gem, 0]]), 'class="orb-glow"');
+  if (d.kind === 'crescent') pic.e(25, G - 10, 15, 5, 'none', `stroke="${d.glow}" stroke-width="1.1" opacity=".55"`); // (the halo)
+  // the blade: the dark half (spine side) and the lit half, then the bright edge
+  pic.p(`M${left.join(' L')} L${right.join(' L')} Z`, pic.lit(d.blade, 'h', 0.42));
+  pic.p(`M${P.map((p) => `${f(p.mid)} ${f(p.y)}`).join(' L')} L${right.join(' L')} Z`, lt(d.blade, 0.18), 'opacity=".55"');
+  pic.s(`M${P.slice(0, N).map((p) => `${f(p.r)} ${f(p.y)}`).join(' L')}`, d.edge, 1.1, 'opacity=".95"');
+  if (!d.single) pic.s(`M${f(P[1].mid)} ${f(P[1].y)} L${f(at(d.tip * 0.97).mid)} ${f(at(d.tip * 0.97).y)}`, lt(d.blade, 0.45), 0.7, 'opacity=".8"'); // (the ridge)
+  if (id === 'iron') pic.s(`M25 ${G - 4} L25 ${f(G - L * 0.66)}`, dk(d.blade, 0.32), 1.6, 'opacity=".75"'); // (the fuller)
+  if (d.kind === 'tsuba') { // the hamon: the wavy line of hard steel along the edge, glowing
+    const hm = ts.slice(1, N - 1).map((t, i) => { const p = at(t); return `${f(p.r - 1.3 - 0.6 * Math.sin(i * 1.7))} ${f(p.y)}`; });
+    pic.s(`M${hm.join(' L')}`, d.glow, 0.9, 'opacity=".8"');
+  }
+  if (d.kind === 'crystal') for (let i = 0; i < 5; i++) { // crystal shards growing from the blade's base
+    const side = i % 2 ? 1 : -1, p = at(0.04 + i * 0.05), x = side > 0 ? p.r : p.l, y = p.y - 3;
+    pic.p(`M${f(x)} ${f(y - 7 + i)} L${f(x + side * 3.2)} ${f(y)} L${f(x)} ${f(y + 3)} L${f(x - side * 1.2)} ${f(y)} Z`, lt(d.blade, 0.3), 'opacity=".9"');
+  }
+  // the guard
+  if (d.kind === 'cross') {
+    pic.p(`M8 ${G + 3} Q9 ${G - 3} 14 ${G - 2} L36 ${G - 2} Q41 ${G - 3} 42 ${G + 3} L39 ${G + 2} Q37 ${G + 2} 35 ${G + 2} L15 ${G + 2} Q13 ${G + 2} 11 ${G + 2} Z`, pic.lit(d.guard, 'v', 0.45));
+    pic.e(25, G, 3.6, 3.6, pic.lit(d.guard, 'd', 0.4));
+  } else if (d.kind === 'crystal') {
+    for (const [dx, h] of [[-13, 8], [-8, 11], [8, 11], [13, 8]]) pic.p(`M25 ${G + 2} L${25 + dx} ${G - h} L${25 + dx * 0.55} ${G + 1} Z`, pic.lit(d.guard, 'd', 0.45), 'opacity=".95"');
+    pic.p(`M18 ${G + 1} L25 ${G - 6} L32 ${G + 1} L25 ${G + 6} Z`, pic.lit(lt(d.guard, 0.15), 'd', 0.4));
+  } else if (d.kind === 'knuckle') {
+    pic.p(`M13 ${G + 2} Q14 ${G - 3} 19 ${G - 1.5} L33 ${G - 1.5} Q35 ${G - 1.5} 36 ${G + 2} Z`, pic.lit(d.guard, 'v', 0.4));
+    pic.s(`M35 ${G + 1} C40 ${G + 10} 37 ${G + 26} 28 ${G + 36}`, d.guard, 2.2);
+  } else if (d.kind === 'tsuba') {
+    pic.e(25, G + 1, 9, 3.4, pic.lit(d.guard, 'v', 0.5));
+    pic.e(25, G + 1, 9, 3.4, 'none', `stroke="${lt(d.guard, 0.35)}" stroke-width=".7"`);
+    pic.p(`M${f(25 - d.w * 0.6)} ${G - 1} h${f(d.w * 1.9)} v-4 h-${f(d.w * 1.9)} Z`, pic.lit('#e8c86a', 'h', 0.4)); // (the habaki)
+  } else {
+    // the crescent moon, its horns up round the blade, gold, with a fine inner line
+    const moon = `M25 ${G + 7} C14 ${G + 7} 6 ${G + 1} 3 ${G - 15} C9 ${G - 6} 16 ${G - 2} 21 ${G - 1} Q25 ${G - 2} 29 ${G - 1} C34 ${G - 2} 41 ${G - 6} 47 ${G - 15} C44 ${G + 1} 36 ${G + 7} 25 ${G + 7} Z`;
+    pic.p(moon, pic.lit(d.guard, 'v', 0.5));
+    pic.s(`M8 ${G - 7} C13 ${G + 2} 20 ${G + 4} 25 ${G + 4} C30 ${G + 4} 37 ${G + 2} 42 ${G - 7}`, lt(d.guard, 0.45), 0.6, 'opacity=".8"');
+    pic.p(star(3, G - 16, 3.2), '#ffffff', 'opacity=".95"'); pic.p(star(47, G - 16, 3.2), '#ffffff', 'opacity=".95"');
+    pic.e(25, G + 1, 5.6, 5.6, 'none', `stroke="${lt(d.guard, 0.3)}" stroke-width="1.3"`); // (the gem's setting)
+  }
+  // the gem (the light of the sword)
+  const gemR = d.kind === 'crescent' ? 4.3 : d.kind === 'tsuba' ? 2 : 2.6;
+  pic.e(25, d.kind === 'tsuba' ? G + 1 : G, gemR, gemR * 1.1, pic.radial([[0, '#ffffff'], [0.35, d.glow], [1, d.gem]], 0.35, 0.3, 0.7), 'class="orb"');
+  // the grip, its wrap and the pommel
+  const g0 = G + 3, g1 = G + (id === 'katana' ? 38 : 32);
+  pic.p(`M22 ${g0} L28 ${g0} L28.6 ${g1} L21.4 ${g1} Z`, pic.lit(d.grip, 'h', 0.45));
+  const n = Math.round((g1 - g0) / 4.4);
+  for (let k = 0; k < n; k++) {
+    const y = g0 + 1.5 + k * ((g1 - g0 - 3) / n);
+    if (id === 'katana') { pic.s(`M22 ${f(y)} L28 ${f(y + 2.2)}`, d.wrap, 0.9, 'opacity=".85"'); pic.s(`M28 ${f(y)} L22 ${f(y + 2.2)}`, d.wrap, 0.9, 'opacity=".85"'); }
+    else pic.s(`M22 ${f(y)} L28 ${f(y + 2.4)}`, d.wrap, 1, 'opacity=".8"');
+  }
+  const py = g1 + 2;
+  if (d.pommel === 'disc') pic.e(25, py + 1, 4.4, 3.4, pic.lit(d.guard, 'd', 0.4));
+  else if (d.pommel === 'crystal') pic.p(`M25 ${py - 2} L28.5 ${py + 3} L25 ${py + 10} L21.5 ${py + 3} Z`, pic.lit(d.gem, 'd', 0.4));
+  else if (d.pommel === 'cap') pic.p(`M21 ${py - 2} Q25 ${py + 6} 29 ${py - 2} Z`, pic.lit(d.guard, 'v', 0.4));
+  else if (d.pommel === 'ring') pic.e(25, py + 2, 3, 3, 'none', `stroke="${d.guard}" stroke-width="1.4"`);
+  else { pic.p(`M21.5 ${py - 2} L28.5 ${py - 2} L25 ${py + 5} Z`, pic.lit(d.guard, 'v', 0.4)); pic.e(25, py + 7, 2.4, 2.8, pic.radial([[0, '#ffffff'], [0.4, d.glow], [1, d.gem]], 0.35, 0.3, 0.7)); }
+  // the Celestial's stars round the blade
+  if (d.kind === 'crescent') for (const [x, y, r] of [[12, 40, 2.2], [39, 28, 1.8], [36, 64, 1.6]] as const) pic.p(star(x, y, r), d.glow, 'opacity=".85"');
 }
 function staffBody(pic: Pic, id: string) {
   if (SWORD2D[id]) { swordBody(pic, id); return; } // (0.9.9.9.9.5)

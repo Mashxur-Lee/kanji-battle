@@ -67,7 +67,9 @@ export const isSword = (id: string | null | undefined) => !!id && id in SWORD_LO
  * sword in your hand is turned so you see its flat — a single-edged blade less (turned like the others it showed you
  * its edge and bent towards you; photographed at six turns, -0.35 shows its flat and its curve)
  */
-export const swordTurn = (id: string) => (SWORD_LOOKS[id]?.single ? -0.35 : -1.15);
+// (round 7, the owner: "the blade is still facing its own user"): a single-edged blade's edge (+x) turned away, to the foe
+// (+0.6: forward and right — its curved flat still shows); it was -0.35, the edge right and a little towards you
+export const swordTurn = (id: string) => (SWORD_LOOKS[id]?.single ? 0.6 : -1.15);
 
 /** the steel every sword is at rest (the owner: "they all should be gray") */
 const GREY = { blade: '#a9afba', edge: '#e4e7ec', guard: '#7d828c', gem: '#9ba0aa', grip: '#2e3037', stripe: '#6f747e' };
@@ -199,6 +201,7 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
   }
   // the hamon of the katana
   let hamon: THREE.MeshBasicMaterial | null = null;
+  let coreMat: THREE.MeshBasicMaterial | null = null; // (round 7: the light inside the Celestial's great gem)
   if (d.hamon) { hamon = lit(d.glow, 1.5); for (const z of [-1, 1]) add(hamonGeo(d, z), hamon); }
 
   // ── the guard ──
@@ -254,6 +257,34 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
     const great = add(new THREE.IcosahedronGeometry(0.031, 2), gemDecoMat, gy + 0.004);
     great.scale.set(1, 1.08, 0.95);
     for (const s of [-1, 1]) { const st = gem(0.016, gy + 0.165, 0); st.position.x = s * 0.226; st.scale.set(0.8, 1.6, 0.8); }
+    // (round 7, the owner: "can you do it even better? it should be visible that it is the highest quality sword"):
+    // an enamel inlay set into each face of the moon, a raised gold filigree line along it, a sunburst of gold rays
+    // behind the great gem, and the gem's own light within it
+    const inner = new THREE.Shape();
+    inner.moveTo(0, -0.03);
+    inner.bezierCurveTo(0.1, -0.03, 0.17, 0.02, 0.19, 0.125);
+    inner.bezierCurveTo(0.15, 0.065, 0.095, 0.035, 0.05, 0.034);
+    inner.quadraticCurveTo(0, 0.04, -0.05, 0.034);
+    inner.bezierCurveTo(-0.095, 0.035, -0.15, 0.065, -0.19, 0.125);
+    inner.bezierCurveTo(-0.17, 0.02, -0.1, -0.03, 0, -0.03);
+    const enamel = part('#3a3d4c', '#2b1f6e', { roughness: 0.18, metalness: 0.35, flatShading: false, emissive: new THREE.Color(d.glow), emissiveIntensity: 0 }, 0.35);
+    const ig = new THREE.ShapeGeometry(inner, 36);
+    for (const z of [-1, 1]) { const m = add(ig, enamel, gy - 0.01); m.position.z = z * 0.0222; if (z < 0) m.rotation.y = Math.PI; }
+    // the filigree: a fine raised gold line tracing the inlay, on both faces
+    const trace = new THREE.CatmullRomCurve3([[-0.2, 0.135], [-0.17, 0.05], [-0.1, -0.012], [0, -0.022], [0.1, -0.012], [0.17, 0.05], [0.2, 0.135]].map(([x, y]) => new THREE.Vector3(x, gy - 0.01 + y, 0)));
+    const filMat = part(GREY.stripe, '#fff0b8', { roughness: 0.15, metalness: 0.95, flatShading: false, emissive: new THREE.Color('#ffe7a3'), emissiveIntensity: 0 }, 0.5);
+    for (const z of [-1, 1]) { const t = add(new THREE.TubeGeometry(trace, 60, 0.0028, 6, false), filMat); t.position.z = z * 0.0235; }
+    // the sunburst: gold rays fanning out behind the gem, on both faces
+    for (const z of [-1, 1]) for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2 + Math.PI / 10, len = k % 2 ? 0.03 : 0.048;
+      const ray = add(new THREE.ConeGeometry(0.0065, len, 4), filMat, gy + 0.004);
+      ray.position.x = Math.cos(a) * (0.036 + len / 2); ray.position.y = gy + 0.004 + Math.sin(a) * (0.036 + len / 2); ray.position.z = z * 0.0245;
+      ray.rotation.z = a - Math.PI / 2;
+    }
+    // the gem's heart: a light inside it, brighter with the charge
+    coreMat = lit(d.glow, 1.8);
+    const core = add(new THREE.IcosahedronGeometry(0.016, 1), coreMat, gy + 0.004);
+    core.renderOrder = 7;
   }
 
   // ── the grip and the pommel ──
@@ -305,7 +336,7 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
   glow.visible = false; // (no light at the tip: the blade itself fills with it)
   group.add(glow);
 
-  let clock = Math.random() * 10, shown = 0;
+  let clock = Math.random() * 10, shown = 0, typed = 0; // (typed: the charge from writing alone — round 7)
   return {
     group, gem: gemPt, gemMat, glow, color, materials,
     update(_time, dt, charge, fury = 0) {
@@ -315,21 +346,26 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
       if (dt <= 0) shown = want; // (a still picture: the thumbnails)
       else shown += (want - shown) * Math.min(1, dt * (want > shown ? 5 : 12));
       const c = smooth(shown * 1.15), pulse = 0.5 + 0.5 * Math.sin(clock * 3);
+      // (round 7, the owner: "the helix around the sword should appear only when they start typing"): the streams and the
+      // halo follow what you write only — the combo flames (fury) tinted the steel and brought them out with no word typed
+      if (dt <= 0) typed = charge; else typed += (charge - typed) * Math.min(1, dt * (charge > typed ? 5 : 12));
+      const ct = smooth(typed * 1.15);
       // the colour: grey steel → the sword's own, part by part
       for (const p of tinted) {
         p.m.color.copy(p.rest).lerp(p.full, c);
         if (p.glow) p.m.emissiveIntensity = p.glow * c * (0.75 + 0.25 * pulse) + (p.m === bladeMat ? c * c * 0.18 : 0); // (round 5: its colour shows, not a white glare)
       }
       for (const m of glowing) m.opacity = 0;
+      if (coreMat) coreMat.opacity = 0.35 + 0.65 * c * (0.8 + 0.2 * pulse);
       // streams of light running up the blade — a comet each, faster as the charge grows
       for (const st of streams) {
-        st.s.visible = c > 0.04;
+        st.s.visible = ct > 0.04;
         if (!st.s.visible) continue;
-        const seg = 0.32 + 0.2 * c, head = ((clock * (0.35 + c * 0.9) + st.ph) % (1 + seg));
+        const seg = 0.32 + 0.2 * ct, head = ((clock * (0.35 + ct * 0.9) + st.ph) % (1 + seg));
         const from = Math.max(0, head - seg), to = Math.min(1, head);
         const a = Math.floor((st.n * from) / 3) * 3, b = Math.floor((st.n * to) / 3) * 3;
         st.s.geometry.setDrawRange(a, Math.max(0, b - a));
-        st.m.opacity = (0.35 + 0.6 * c) * Math.min(1, (to - from) / seg + 0.2);
+        st.m.opacity = (0.35 + 0.6 * ct) * Math.min(1, (to - from) / seg + 0.2) * Math.min(1, ct * 6);
       }
       // a band of light sweeping up the blade
       const u = (clock * (0.5 + c * 0.8)) % 1.2, su = Math.min(1, u), ss = section(d, su);
@@ -338,7 +374,7 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
       sweepMat.opacity = c * 0.7 * (u < 1 ? Math.sin(u * Math.PI) : 0);
       if (hamon) hamon.opacity = 0.15 + 0.75 * c * (0.7 + 0.3 * Math.sin(clock * 6));
       if (ring && ring2) {
-        (ring.material as THREE.MeshBasicMaterial).opacity = 0.08 + 0.5 * c; (ring2.material as THREE.MeshBasicMaterial).opacity = 0.05 + 0.35 * c;
+        (ring.material as THREE.MeshBasicMaterial).opacity = 0.55 * ct; (ring2.material as THREE.MeshBasicMaterial).opacity = 0.4 * ct; ring.visible = ring2.visible = ct > 0.01;
         ring.rotation.z = clock * (0.3 + c); ring2.rotation.y = clock * (0.8 + c * 2);
       }
       sparkMat.opacity = c * 0.95;

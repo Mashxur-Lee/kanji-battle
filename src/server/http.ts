@@ -7,6 +7,7 @@ import type { StudyService } from './study/StudyService';
 import { createApiRouter, MAX_BODY, type ApiExtras, type ApiResponse } from './router';
 import { setNowProvider } from './now';
 import { DAILY_PLAY, handles } from '../shared/offline';
+import { createGuestGate } from './guestgate';
 
 export type { ApiExtras } from './router';
 
@@ -87,7 +88,7 @@ const opOf = (h: unknown) => { const v = String(Array.isArray(h) ? h[0] : h ?? '
 export function createApiHandler(auth: AuthService, study: StudyService, extras: ApiExtras = {}) {
   // (0.9.9.9.9.6 round 7: the automated tests' own server — KW_E2E=1 and no database — may make many accounts)
   const testLimits = process.env.KW_E2E === '1' && !process.env.DATABASE_URL;
-  const route = createApiRouter(auth, study, { onError: reportServerError, ...extras, testLimits });
+  const route = createApiRouter(auth, study, { onError: reportServerError, guestGate: createGuestGate(auth.store), ...extras, testLimits }); // (round 7: one guest per network a day)
   return async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
     const [url, qs] = (req.url ?? '/').split('?');
     if (!url.startsWith('/api/')) return false;

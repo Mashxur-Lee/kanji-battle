@@ -7694,9 +7694,15 @@ dialog:not([open]) { display: none !important; }
 .sc-best { font-size: .82rem; font-weight: 800; color: var(--gold, #ffd479); }
 :root[data-theme="light"] .sc-best { color: #9a6200; }
 /* nothing to type: the words and the box step aside, the music takes the stage */
-.sp2 .sp-gapbox { display: none; }
-.sp2.gap .sp-gapbox { display: grid; justify-items: center; gap: 6px; animation: spGapIn .35s ease-out; }
-.sp2.gap .song-line, .sp2.gap .song-input, .sp2.gap .song-wait { display: none; }
+/* (round 7: they cross-fade in one place — the words and the box fade out as the visualizer fades in, and back; they
+   snapped with display: none) */
+.sp-swap { display: grid; }
+.sp-swap > * { grid-area: 1 / 1; transition: opacity .45s ease, transform .45s ease, visibility 0s linear 0s; }
+.sp-words { display: grid; gap: 14px; align-content: start; }
+.sp2 .sp-gapbox { display: grid; justify-items: center; align-content: center; gap: 6px; opacity: 0; visibility: hidden; transform: scale(.97); transition: opacity .45s ease, transform .45s ease, visibility 0s linear .45s; pointer-events: none; }
+.sp2.gap .sp-gapbox { opacity: 1; visibility: visible; transform: none; transition: opacity .45s ease, transform .45s ease, visibility 0s linear 0s; }
+.sp2.gap .sp-words { opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity .45s ease, transform .45s ease, visibility 0s linear .45s; pointer-events: none; }
+@media (max-width: 600px) { .sp-words { gap: 10px; } }
 @keyframes spGapIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
 .sp-viz { width: 100%; height: 170px; display: block; --viz-a: #4fd1c5; --viz-b: #a48bff; filter: drop-shadow(0 0 14px rgba(140, 120, 255, .35)); }
 .sp-gapnote { margin: 0; font: 800 1rem/1.2 var(--ui, sans-serif); letter-spacing: .02em; color: #cfc9f3; font-variant-numeric: tabular-nums; }
@@ -7773,3 +7779,59 @@ dialog:not([open]) { display: none !important; }
   .song-card .sc-head, .song-card .sc-tags { grid-column: 2; }
   .song-card .sc-about, .song-card .sc-study, .song-card .sc-foot { grid-column: 1 / -1; margin: 0; }
 }
+/* 0.9.9.9.9.7 (round 7): the medal — the score's mark in its own shape and colours, a ring filled to the score */
+.medal { display: block; overflow: visible; }
+.medal .md-track { fill: none; stroke: rgba(255, 255, 255, .12); stroke-width: 6; }
+.medal .md-arc { fill: none; stroke-width: 6; stroke-linecap: round; }
+.medal .md-shape { stroke: rgba(255, 255, 255, .55); stroke-width: 1.2; }
+.medal .md-shine { fill: rgba(255, 255, 255, .22); clip-path: inset(0 0 52% 0); pointer-events: none; }
+.medal .md-letter { font: 900 34px var(--brand, sans-serif); fill: #1b1534; text-anchor: middle; dominant-baseline: central; }
+.medal.g-s { filter: drop-shadow(0 0 10px rgba(255, 196, 120, .65)); }
+.medal.g-s .md-letter { fill: #3b1240; }
+.medal.g-f .md-letter, .medal.g-b .md-letter, .medal.g-c .md-letter { fill: #fff; }
+:root[data-theme="light"] .medal .md-track { stroke: rgba(40, 30, 90, .12); }
+/* the end screen: the medal beside the score, the note, and the numbers as chips */
+.sd-result { display: flex; align-items: center; justify-content: center; gap: 22px; flex-wrap: wrap; padding: 6px 0 4px; }
+.sd-medal { width: 150px; height: 150px; animation: sdMedalIn .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.sd-medal .medal { width: 100%; height: 100%; }
+@keyframes sdMedalIn { from { opacity: 0; transform: scale(.4) rotate(-18deg); } to { opacity: 1; transform: none; } }
+.sd-side { display: grid; gap: 8px; justify-items: start; text-align: left; }
+.song-done .sd-scorebox { display: flex; align-items: baseline; gap: 6px; }
+.song-done .sd-score { font: 900 4rem/1 var(--brand, sans-serif); font-variant-numeric: tabular-nums; color: #ece8ff; text-shadow: none; }
+.sd-score.g-s { background: linear-gradient(120deg, #fff0a0, #ffb347 45%, #ff7ad9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sd-score.g-a { color: #8ff7ea; } .sd-score.g-b { color: #b5d0ff; } .sd-score.g-c { color: #e2ceff; } .sd-score.g-d { color: #ffdca8; } .sd-score.g-f { color: #ffb0ba; }
+.sd-note:empty { display: none; }
+.sd-note { padding: 3px 12px; border-radius: 999px; font-weight: 800; font-size: .9rem; color: #cfc9f3; background: rgba(255, 255, 255, .08); }
+.sd-note.hot { color: #1b1534; background: linear-gradient(120deg, #ffe58a, #ffb347); box-shadow: 0 0 16px rgba(255, 196, 120, .45); }
+.sd-stats { display: flex; gap: 8px; flex-wrap: wrap; }
+.sd-chip { display: grid; gap: 1px; padding: 6px 12px; border-radius: 12px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(185, 160, 255, .22); }
+.sd-chip small { font-size: .72rem; font-weight: 700; color: #a49cd6; }
+.sd-chip b { font: 800 1.05rem var(--ui, sans-serif); color: #ece8ff; font-variant-numeric: tabular-nums; }
+:root[data-theme="light"] .song-done .sd-score { color: #1d1838; }
+:root[data-theme="light"] .sd-score.g-a { color: #138a7e; } :root[data-theme="light"] .sd-score.g-b { color: #3456c8; } :root[data-theme="light"] .sd-score.g-c { color: #7442d6; } :root[data-theme="light"] .sd-score.g-d { color: #b45f0c; } :root[data-theme="light"] .sd-score.g-f { color: #c22c47; }
+:root[data-theme="light"] .sd-chip { background: rgba(107, 63, 214, .06); border-color: rgba(107, 63, 214, .2); }
+:root[data-theme="light"] .sd-chip b { color: #1d1838; } :root[data-theme="light"] .sd-chip small { color: #5d587a; }
+:root[data-theme="light"] .sd-note { color: #4a4566; background: rgba(107, 63, 214, .08); }
+@media (max-width: 600px) { .sd-medal { width: 112px; height: 112px; } .song-done .sd-score { font-size: 3rem; } .sd-result { gap: 14px; } }
+/* the list: your best as a medal on the song's cover, and small medals by "Best" */
+.sc-medal { position: absolute; right: 5px; bottom: 9px; width: 52%; aspect-ratio: 1; pointer-events: none; z-index: 2; }
+.sc-medal .medal { width: 100%; height: 100%; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45)); }
+.sc-medal .medal.g-s { filter: drop-shadow(0 0 8px rgba(255, 196, 120, .7)) drop-shadow(0 3px 6px rgba(0, 0, 0, .4)); }
+.sc-medal .md-track { stroke: rgba(14, 10, 34, .85); stroke-width: 9; }
+.sc-medal > b { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); padding: 0 6px; border-radius: 999px; font: 900 .7rem/1.45 var(--ui, sans-serif); color: #fff; background: rgba(14, 10, 34, .92); border: 1px solid rgba(255, 255, 255, .2); font-variant-numeric: tabular-nums; }
+.sc-mini { display: inline-block; width: 22px; height: 22px; vertical-align: -6px; }
+.sc-mini .medal { width: 100%; height: 100%; }
+.sc-mini .md-track, .sc-mini .md-arc { display: none; }
+.sc-mini .md-letter { font-size: 40px; }
+.song-card .sc-best { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 6px; border-radius: 999px; background: rgba(255, 212, 121, .1); border: 1px solid rgba(255, 212, 121, .3); }
+.song-card.just { animation: scJust 2.4s ease-out; }
+@keyframes scJust { 0%, 30% { box-shadow: 0 0 0 2px #ffd479, 0 0 34px rgba(255, 212, 121, .55); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (max-width: 600px) { .sc-medal { width: 56%; right: 3px; bottom: 8px; } }
+/* 0.9.9.9.9.7 (round 7, the every-size check): on a phone the tab bar's labels were .93rem (a later rule for the side
+   bar reached them too) — in Russian on a 360 px phone "Вызов" and "Прогресс" ran together and were cut. Small again,
+   one line each, never wider than their tab */
+@media (max-width: 760px) {
+  .app-nav .an-item:not(.an-sheet .an-item) { font-size: .66rem; letter-spacing: 0; min-width: 0; }
+  .app-nav .an-item span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 380px) { .app-nav .an-item:not(.an-sheet .an-item) { font-size: .6rem; } }
