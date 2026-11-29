@@ -18,7 +18,7 @@
 import { lineWords, sameWord, SONGS, songTimeline, startsWord, type Song, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE } from '../shared/songs';
 import { jpLine, openGrammarLesson, patternEl } from './grammarui';
 import { lang, tr } from './i18n';
-import { api } from './api';
+import { api, type SongPlay } from './api';
 import * as audio from './audio';
 import * as ui from './ui';
 
@@ -78,18 +78,148 @@ export function openSongs() {
   ui.show('songs');
   for (const id of ['songPlay', 'songTime']) $(id).hidden = true;
   $('songList').hidden = false;
-  drawCards();
-  void api.songs().then((r) => { best = r.best; timing = r.timing; if (!$('songList').hidden) drawCards(); justPlayed = ''; }).catch(() => { justPlayed = ''; /* offline: the built-in timings */ });
+  drawSelect(true);
+  void api.songs().then((r) => { best = r.best; timing = r.timing; history = r.history ?? {}; if (!$('songList').hidden) drawSelect(false); justPlayed = ''; }).catch(() => { justPlayed = ''; /* offline: the built-in timings */ });
 }
-function drawCards() {
-  const list = [...SONGS].sort((a, b) => a.difficulty - b.difficulty);
-  $('songCards').replaceChildren(...list.map(card));
-  // (round 7: after a song, its card — with the new medal — is lit and in view)
-  if (justPlayed) {
-    const el = $('songCards').querySelector<HTMLElement>(`.sc-cover-btn[data-song="${justPlayed}"]`)?.closest<HTMLElement>('.song-card');
-    if (el) { el.classList.add('just'); requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' })); setTimeout(() => el.classList.remove('just'), 2600); }
+
+// ── 0.9.9.9.9.7 (round 8, the owner: "there should not be any buttons on the song window, when you press on it, on the
+// left side the stats and your history of this music should appear … in the center the required words and grammar …
+// and the music itself on the right side, make it in osu style"): a song select. The songs are cards on the right, the
+// one picked slid out and lit (its chorus plays); its cover fills the page behind, blurred; the left shows your best on
+// Easy and Hard and every play you made of it; the middle, its words and grammar to study; a bar at the bottom holds
+// Easy / Hard and a big round Sing button that beats at the song's tempo. The cards have no buttons — a tap picks one,
+// a tap on the picked one starts or stops its chorus; ↑ ↓ move, Enter sings. ──
+const SEL_KEY = 'kw:songSel';
+let selId = (() => { try { return localStorage.getItem(SEL_KEY) ?? ''; } catch { return ''; } })();
+let selMode: Mode = 'easy';
+let history: Record<string, SongPlay[]> = {};
+const songsInOrder = () => [...SONGS].sort((a, b) => a.difficulty - b.difficulty);
+const selected = () => songsInOrder().find((s) => s.id === selId) ?? songsInOrder()[0];
+const hardOpen = (s: Song) => (best[s.id]?.easy ?? 0) >= UNLOCK_SCORE;
+const mmss = (x: number) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
+
+function drawSelect(first: boolean) {
+  if (justPlayed) selId = justPlayed;
+  const s = selected();
+  selId = s.id;
+  if (!hardOpen(s)) selMode = 'easy';
+  // the cards, on the right
+  $('songCards').replaceChildren(...songsInOrder().map((x) => songCard(x, x.id === s.id)));
+  drawPicked(s);
+  if (first) requestAnimationFrame(() => $('songCards').querySelector<HTMLElement>('.ssc.on')?.scrollIntoView({ block: 'center' }));
+}
+
+/** a song's card in the list: cover, title, stars, your best — no buttons */
+function songCard(s: Song, on: boolean): HTMLElement {
+  const c = h('div', `ssc d${s.difficulty}${on ? ' on' : ''}${ready(s) ? '' : ' soon'}`, undefined, { role: 'option', tabindex: on ? '0' : '-1', 'aria-selected': String(on), 'data-song': s.id });
+  const cover = h('span', 'sc-cover-btn', undefined, { 'data-song': s.id });
+  cover.append(h('img', 'sc-cover', undefined, { src: `songs/${s.id}.webp`, alt: '', loading: 'lazy', decoding: 'async' }));
+  const ring = h('span', 'sc-ring');
+  ring.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="scr-track" cx="50" cy="50" r="${RING_R}"/><circle class="scr-fill" cx="50" cy="50" r="${RING_R}" stroke-dasharray="${RING_LEN.toFixed(2)}" stroke-dashoffset="${RING_LEN.toFixed(2)}"/></svg>`
+    + '<span class="scr-icon"><svg class="scr-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg><svg class="scr-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg></span>';
+  cover.append(ring);
+  if (preview?.id === s.id) { preview.btn = cover; cover.classList.add('on'); }
+  const text = h('span', 'ssc-text');
+  text.append(h('b', 'ssc-jp', s.title.jp, { lang: 'ja' }), h('span', 'ssc-sub', `${s.title.romaji} · ${t(s.title)}`), stars(s.difficulty, 'sc-stars ssc-stars'));
+  c.append(cover, text);
+  const my = best[s.id], top = my?.hard ?? my?.easy;
+  if (top !== undefined) { const m = h('span', 'ssc-medal', undefined, { title: `${tr('Best')}: ${top}` }); m.innerHTML = gradeMedal(top, 'mini'); c.append(m); }
+  c.onclick = () => {
+    if (selId === s.id) { if (preview?.id === s.id) stopPreview(); else startPreview(s, cover); return; }
+    pick(s.id, true);
+  };
+  c.onkeydown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const list = songsInOrder(); const i = list.findIndex((x) => x.id === selId); const nx = list[Math.max(0, Math.min(list.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; pick(nx.id, true); }
+    else if (e.key === 'Enter') { e.preventDefault(); sing(); }
+  };
+  return c;
+}
+/** pick a song: its card slides out, its page fills in, its chorus plays */
+function pick(id: string, listen: boolean) {
+  selId = id;
+  try { localStorage.setItem(SEL_KEY, id); } catch { /* private mode */ }
+  const s = selected();
+  if (!hardOpen(s)) selMode = 'easy';
+  for (const el of $('songCards').querySelectorAll<HTMLElement>('.ssc')) { const on = el.dataset.song === id; el.classList.toggle('on', on); el.setAttribute('aria-selected', String(on)); el.tabIndex = on ? 0 : -1; }
+  const el = $('songCards').querySelector<HTMLElement>('.ssc.on');
+  el?.focus({ preventScroll: true });
+  el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  drawPicked(s);
+  const cover = el?.querySelector<HTMLElement>('.sc-cover-btn');
+  if (listen && cover && ready(s)) startPreview(s, cover);
+}
+/** the picked song's page: the cover behind, the title on top, your scores on the left, what to study in the middle */
+function drawPicked(s: Song) {
+  const bg = $<HTMLImageElement>('ssBg');
+  if (!bg.src.endsWith(`songs/${s.id}.webp`)) { bg.classList.remove('in'); bg.src = `songs/${s.id}.webp`; bg.onload = () => bg.classList.add('in'); }
+  $('songList').style.setProperty('--beat', `${(60 / s.bpm).toFixed(3)}s`);
+  // the title and what kind of song it is
+  const sung = timed(s).times?.filter((x) => x !== null).length ?? 0;
+  const head = $('ssHead');
+  head.replaceChildren(h('b', 'ssh-jp', s.title.jp, { lang: 'ja' }), h('span', 'ssh-sub', `${s.title.romaji} · ${t(s.title)}`));
+  const meta = h('div', 'ssh-meta');
+  meta.append(h('span', 'sc-lvl', s.level), stars(s.difficulty), h('span', 'ssh-chip', tr(DIFFICULTY[s.difficulty])), h('span', 'ssh-chip', `${s.bpm} BPM`), h('span', 'ssh-chip', mmss(s.length)), h('span', 'ssh-chip', tr('{n} lines').replace('{n}', String(sung))));
+  head.append(meta);
+  // your scores
+  const left = $('ssLeft');
+  const my = best[s.id] ?? {};
+  const bests = h('div', 'ssl-bests');
+  for (const m of ['easy', 'hard'] as const) {
+    const box = h('div', `ssl-best ${m}${m === 'hard' && !hardOpen(s) ? ' locked' : ''}`);
+    const v = my[m];
+    const pic = h('span', 'ssl-medal');
+    if (v !== undefined) pic.innerHTML = gradeMedal(v); else pic.append(m === 'hard' && !hardOpen(s) ? lockIcon() : h('span', 'ssl-none', '—'));
+    box.append(pic, h('small', '', tr(m === 'easy' ? 'Easy' : 'Hard')), h('b', '', v !== undefined ? String(v) : m === 'hard' && !hardOpen(s) ? tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE)) : tr('Not played yet')));
+    bests.append(box);
   }
+  const plays = history[s.id] ?? [];
+  const stat = (label: string, value: string) => { const x = h('span', 'ssl-stat'); x.append(h('b', '', value), h('small', '', label)); return x; };
+  const stats = h('div', 'ssl-stats');
+  const avg = plays.length ? Math.round(plays.reduce((a, p) => a + p.score, 0) / plays.length) : null;
+  const fewest = plays.length ? Math.min(...plays.map((p) => p.typos)) : null;
+  stats.append(stat(tr('Plays'), String(plays.length)), stat(tr('Average'), avg === null ? '—' : String(avg)), stat(tr('Fewest typos'), fewest === null ? '—' : String(fewest)));
+  const list = h('ol', 'ssl-history');
+  if (!plays.length) list.append(h('li', 'ssl-empty', tr('No plays yet - sing it once and your scores show here')));
+  plays.forEach((p, i) => {
+    const row = h('li', `ssl-play${i === 0 && justPlayedAt && p.at >= justPlayedAt ? ' new' : ''}`);
+    const pic = h('span', 'ssl-mini'); pic.innerHTML = gradeMedal(p.score, 'mini');
+    const main = h('span', 'ssl-main');
+    main.append(h('b', '', String(p.score)), h('i', `ssl-mode ${p.mode}`, tr(p.mode === 'hard' ? 'Hard' : 'Easy')));
+    const sub = h('span', 'ssl-sub', `${p.right}/${p.total} · ${tr('{n} typos').replace('{n}', String(p.typos))} · ${tr('waited {s} s').replace('{s}', p.waited.toFixed(1))}`);
+    const when = h('time', 'ssl-when', new Date(p.at).toLocaleDateString(lang() === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short' }), { datetime: new Date(p.at).toISOString() });
+    row.append(pic, main, when, sub);
+    list.append(row);
+  });
+  left.replaceChildren(h('h3', 'ssl-h', tr('Your best')), bests, stats, h('h3', 'ssl-h', tr('History')), list);
+  // what to study: the words and the grammar
+  const mid = $('ssMid');
+  const words = h('div', 'ssm-words');
+  for (const w of s.words) {
+    const tile = h('div', `ssm-word lv-${w.level.toLowerCase()}`);
+    tile.append(h('b', '', w.w, { lang: 'ja' }), h('span', 'ssm-r', w.r, { lang: 'ja' }), h('span', 'ssm-m', t(w)), h('i', 'ssm-lv', w.level));
+    words.append(tile);
+  }
+  const gram = h('div', 'ssm-grammar');
+  for (const g of s.grammar) {
+    const gc = h('div', 'ssm-gram');
+    gc.append(patternEl('b', 'ssm-pat', g.pattern), jpLine(g.example, 'ssm-ex'), h('span', 'ssm-m', t(g)));
+    if (g.lesson) { const b = h('button', 'pill ssm-lesson', tr('Lesson'), { type: 'button' }) as HTMLButtonElement; b.onclick = () => { stop(); openGrammarLesson(g.lesson!); }; gc.append(b); }
+    gram.append(gc);
+  }
+  mid.replaceChildren(h('p', 'ssm-about', t(s.about)), h('h3', 'ssl-h', `${tr('Words to know')} · ${s.words.length}`), words, ...(s.grammar.length ? [h('h3', 'ssl-h', `${tr('Grammar')} · ${s.grammar.length}`), gram] : []));
+  // the bar: Easy / Hard, Sing, the editor for admins
+  const ok = ready(s);
+  const easyB = $<HTMLButtonElement>('ssEasy'), hardB = $<HTMLButtonElement>('ssHard');
+  easyB.classList.toggle('on', selMode === 'easy'); hardB.classList.toggle('on', selMode === 'hard');
+  easyB.setAttribute('aria-pressed', String(selMode === 'easy')); hardB.setAttribute('aria-pressed', String(selMode === 'hard'));
+  hardB.classList.toggle('locked', !hardOpen(s));
+  hardB.title = hardOpen(s) ? tr('Every word to type') : tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE));
+  const singB = $<HTMLButtonElement>('ssSing');
+  singB.disabled = !ok;
+  $('ssSingText').textContent = ok ? tr('Sing') : tr(s.lines.length ? 'Coming soon' : 'Lyrics coming soon');
+  $('ssEdit').hidden = !(admin && s.lines.length);
 }
+function sing() { const s = selected(); if (ready(s)) void beforePlay(s, selMode); }
 
 /** five stars, the song's difficulty filled */
 function stars(n: number, cls = 'sc-stars') {
@@ -97,75 +227,15 @@ function stars(n: number, cls = 'sc-stars') {
   for (let i = 1; i <= 5; i++) { const st = h('i', i <= n ? 'on' : ''); st.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z" fill="currentColor"/></svg>'; s.append(st); }
   return s;
 }
-
-/** a song's card: cover, title, level, stars, what it's about; Study first; Play (Easy / Hard), your best */
-function card(s: Song): HTMLElement {
-  const ok = ready(s);
-  const c = h('article', `song-card d${s.difficulty}${ok ? '' : ' soon'}`);
-  // 0.9.9.9.9.7 (round 6): the cover plays 10 seconds of the chorus, a ring round it counting them down
-  const cover = h('button', 'sc-cover-btn', undefined, { type: 'button', 'aria-label': tr('Listen to the chorus'), title: tr('Listen to the chorus'), 'data-song': s.id }) as HTMLButtonElement;
-  cover.append(h('img', 'sc-cover', undefined, { src: `songs/${s.id}.webp`, alt: '', loading: 'lazy', decoding: 'async' }));
-  const ring = h('span', 'sc-ring');
-  ring.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="scr-track" cx="50" cy="50" r="${RING_R}"/><circle class="scr-fill" cx="50" cy="50" r="${RING_R}" stroke-dasharray="${RING_LEN.toFixed(2)}" stroke-dashoffset="${RING_LEN.toFixed(2)}"/></svg>`
-    + '<span class="scr-icon"><svg class="scr-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg><svg class="scr-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg></span>';
-  cover.append(ring);
-  cover.onclick = () => { if (preview?.id === s.id) stopPreview(); else startPreview(s, cover); };
-  // (round 7) your best on this song, a medal on its cover — Hard's when you have one
-  { const my = best[s.id]; const top = my?.hard ?? my?.easy; if (top !== undefined) { const m = h('span', 'sc-medal', undefined, { title: `${tr('Best')}: ${top}` }); m.innerHTML = gradeMedal(top) + `<b>${top}</b>`; cover.append(m); } }
-  if (preview?.id === s.id) { preview.btn = cover; cover.classList.add('on'); }
-  const head = h('div', 'sc-head');
-  head.append(h('b', 'sc-jp', s.title.jp, { lang: 'ja' }), h('span', 'sc-romaji', `${s.title.romaji} · ${t(s.title)}`));
-  const tags = h('div', 'sc-tags');
-  tags.append(h('span', 'sc-lvl', s.level), stars(s.difficulty), h('span', 'sc-diff-name', tr(DIFFICULTY[s.difficulty])), h('span', 'sc-bpm', `${s.bpm} BPM`));
-  const body = h('div', 'sc-body');
-  body.append(head, tags, h('p', 'sc-about', t(s.about)));
-  const study = h('details', 'sc-study');
-  study.append(h('summary', '', tr('Study first: {w} words, {g} grammar points').replace('{w}', String(s.words.length)).replace('{g}', String(s.grammar.length))));
-  const words = h('ul', 'sc-words');
-  for (const w of s.words) { const li = h('li'); li.append(h('b', '', w.w, { lang: 'ja' }), h('span', 'sc-r', w.r, { lang: 'ja' }), h('span', 'sc-m', t(w)), h('i', 'sc-wl', w.level)); words.append(li); }
-  study.append(words);
-  if (s.grammar.length) {
-    const gl = h('ul', 'sc-grammar');
-    for (const g of s.grammar) {
-      const li = h('li');
-      li.append(patternEl('b', '', g.pattern), jpLine(g.example, 'sc-ex'), h('span', 'sc-m', t(g)));
-      if (g.lesson) { const b = h('button', 'pill sc-lesson', tr('Lesson'), { type: 'button' }) as HTMLButtonElement; b.onclick = () => { stop(); openGrammarLesson(g.lesson!); }; li.append(b); }
-      gl.append(li);
-    }
-    study.append(gl);
-  }
-  body.append(study);
-  const foot = h('div', 'sc-foot');
-  if (ok) {
-    const my = best[s.id] ?? {};
-    const easy = h('button', 'big sc-play', tr('Play'), { type: 'button' }) as HTMLButtonElement;
-    easy.onclick = () => void beforePlay(s, 'easy');
-    const open = (my.easy ?? 0) >= UNLOCK_SCORE;
-    const hard = h('button', `pill sc-hard${open ? '' : ' locked'}`, tr('Hard'), { type: 'button', title: open ? tr('Every word to type') : tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE)) }) as HTMLButtonElement;
-    if (!open) hard.prepend(lockIcon());
-    hard.onclick = () => { if (open) void beforePlay(s, 'hard'); else ui.toast(tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE))); };
-    foot.append(easy, hard);
-    if (my.easy !== undefined || my.hard !== undefined) {
-      // (round 7: with its mark, S to F)
-      const b = h('span', 'sc-best', `${tr('Best')}:`);
-      const mark = (n: number) => { const m = h('i', 'sc-mini'); m.innerHTML = gradeMedal(n, 'mini'); return m; };
-      if (my.easy !== undefined) b.append(' ', mark(my.easy), ` ${my.easy}`);
-      if (my.hard !== undefined) b.append(` · ${tr('Hard')} `, mark(my.hard), ` ${my.hard}`);
-      foot.append(b);
-    }
-  } else foot.append(h('span', 'sc-soon', tr(s.lines.length ? 'Coming soon' : 'Lyrics coming soon')));
-  if (admin && s.lines.length) { const ed = h('button', 'pill sc-time', tr('Edit timing'), { type: 'button' }) as HTMLButtonElement; ed.onclick = () => openEditor(s); foot.append(ed); }
-  body.append(foot);
-  c.append(cover, body);
-  return c;
-}
 // ── 0.9.9.9.9.7 (round 7, the owner: "make the scoring and grade more visible … give them design, colors, and shapes"):
 // a medal for a score — its mark's own shape (S a star, A a hexagon, B a shield, C a circle, D a diamond, F a square)
 // in its own colours, the letter on it, and a ring round it filled to the score ──
-const GRADE_COL: Record<string, [string, string]> = { S: ['#fff0a0', '#ff7ad9'], A: ['#8ff7ea', '#22a99c'], B: ['#b5d0ff', '#4a72f0'], C: ['#e2ceff', '#9461f5'], D: ['#ffdca8', '#ec8420'], F: ['#ffb0ba', '#d93a55'] };
+const GRADE_COL: Record<string, [string, string]> = { SS: ['#ffffff', '#62d8ff'], S: ['#fff0a0', '#ff7ad9'], A: ['#8ff7ea', '#22a99c'], B: ['#b5d0ff', '#4a72f0'], C: ['#e2ceff', '#9461f5'], D: ['#ffdca8', '#ec8420'], F: ['#ffb0ba', '#d93a55'] };
 const STAR = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 25 : 35; return `${(50 + Math.cos(a) * rr).toFixed(1)} ${(50 + Math.sin(a) * rr).toFixed(1)}`; });
 const HEX = Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2 - Math.PI / 2; return `${(50 + Math.cos(a) * 32).toFixed(1)} ${(50 + Math.sin(a) * 32).toFixed(1)}`; });
+const STAR16 = Array.from({ length: 32 }, (_, i) => { const a = (i / 32) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 28 : 37; return `${(50 + Math.cos(a) * rr).toFixed(1)} ${(50 + Math.sin(a) * rr).toFixed(1)}`; });
 const GRADE_SHAPE: Record<string, string> = {
+  SS: `M${STAR16.join(' L')} Z`, // (round 8: a perfect 100 — a sixteen-pointed star, white and ice blue)
   S: `M${STAR.join(' L')} Z`,
   A: `M${HEX.join(' L')} Z`,
   B: 'M50 17 L77 26 V49 C77 66 65 77 50 84 C35 77 23 66 23 49 V26 Z',
@@ -180,10 +250,10 @@ export function gradeMedal(score: number, cls = '', fill = score / 100) {
   const g = songGrade(score), [a, b] = GRADE_COL[g], id = `gm${++medalN}`;
   return `<svg class="medal ${cls} g-${g.toLowerCase()}" viewBox="0 0 100 100" role="img" aria-label="${g} · ${score}/100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
     + `<circle class="md-track" cx="50" cy="50" r="45"/><circle class="md-arc" cx="50" cy="50" r="45" stroke="url(#${id})" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="${(RING * (1 - fill)).toFixed(2)}" transform="rotate(-90 50 50)"/>`
-    + `<path class="md-shape" d="${GRADE_SHAPE[g]}" fill="url(#${id})"/><path class="md-shine" d="${GRADE_SHAPE[g]}"/><text class="md-letter" x="50" y="52">${g}</text></svg>`;
+    + `<path class="md-shape" d="${GRADE_SHAPE[g]}" fill="url(#${id})"/><path class="md-shine" d="${GRADE_SHAPE[g]}"/><text class="md-letter" x="50" y="52"${g.length > 1 ? ' font-size="27" letter-spacing="-1"' : ''}>${g}</text></svg>`;
 }
 /** the song just played, lit in the list when you come back to it */
-let justPlayed = '';
+let justPlayed = '', justPlayedAt = 0;
 
 // ── 0.9.9.9.9.7 (round 6): the chorus preview on the covers ──
 const PREVIEW_S = 10, RING_R = 46, RING_LEN = 2 * Math.PI * RING_R;
@@ -533,12 +603,15 @@ function finish() {
   requestAnimationFrame(count);
   const chip = (label: string, value: string) => { const x = h('span', 'sd-chip'); x.append(h('small', '', label), h('b', '', value)); return x; };
   $('songDoneStats').replaceChildren(chip(tr('Words'), `${right} / ${total}`), chip(tr('Typos'), String(mistakes)), chip(tr('Waited'), `${(waitedMs / 1000).toFixed(1)} s`));
-  justPlayed = song.id;
+  justPlayed = song.id; justPlayedAt = Date.now() - 60_000;
   const unlocked = mode === 'easy' && score >= UNLOCK_SCORE && (best[song.id]?.easy ?? 0) < UNLOCK_SCORE;
   $('songDoneNote').textContent = unlocked ? tr('Great! Hard is open for this song') : score > was ? tr('A new best!') : was >= 0 ? `${tr('Best')}: ${was}` : '';
   $('songDoneNote').classList.toggle('hot', unlocked || score > was);
   best[song.id] = { ...best[song.id], [mode]: Math.max(score, was) };
-  void api.songScore(song.id, mode, score).then((r) => { best = r.best; }).catch(() => { /* offline: kept here for now */ });
+  // (round 8) the play goes into your history on the song's page
+  const play: SongPlay = { at: Date.now(), mode, score, right, total, typos: mistakes, waited: Math.round(waitedMs / 100) / 10 };
+  history[song.id] = [play, ...(history[song.id] ?? [])].slice(0, 12);
+  void api.songScore(song.id, mode, score, { right, total, typos: mistakes, waited: play.waited }).then((r) => { best = r.best; if (r.history) history = r.history; }).catch(() => { /* offline: kept here for now */ });
   drawToggle();
   if (score >= UNLOCK_SCORE) audio.sfx.win();
 }
@@ -650,11 +723,11 @@ function edLoop() {
   for (const el of document.querySelectorAll('#edLines .ed-row')) el.classList.toggle('now', Number((el as HTMLElement).dataset.i) === sung);
 }
 const nextStart = (i: number) => { if (!editor) return null; for (let k = i + 1; k < editor.rows.length; k++) if (editor.rows[k].start !== null) return editor.rows[k].start; return null; };
-function drawEditor() {
+/** the timeline: a block per sung line (round 8: drawn on its own — holding + / − redraws it, not the whole list) */
+function drawTimeline() {
   if (!editor) return;
   const { s, rows, sel } = editor;
   const dur = player?.duration || s.length;
-  // the timeline: a block per sung line
   const tl = $('edTimeline');
   tl.replaceChildren(h('i', 'ed-head', undefined, { id: 'edHead' }), ...rows.map((r, i) => {
     if (r.start === null) return h('span', 'ed-none');
@@ -665,6 +738,12 @@ function drawEditor() {
     return b;
   }));
   tl.onclick = (e) => { if (!player) return; const rr = tl.getBoundingClientRect(); player.currentTime = ((e.clientX - rr.left) / rr.width) * dur; };
+}
+function drawEditor() {
+  if (!editor) return;
+  const { s, rows, sel } = editor;
+  drawTimeline();
+
   // the lines
   $('edLines').replaceChildren(...rows.map((r, i) => {
     const row = h('div', `ed-row${i === sel ? ' sel' : ''}${r.start === null ? ' off' : ''}`, undefined, { 'data-i': String(i) });
@@ -676,9 +755,28 @@ function drawEditor() {
       const minus = h('button', 'pill', '−', { type: 'button', title: '−0.1 s' }), plus = h('button', 'pill', '+', { type: 'button', title: '+0.1 s' });
       const set = h('button', 'pill primary', label, { type: 'button', title: key === 'start' ? 'S' : 'E' });
       const val = h('span', 'ed-val', fmt(r[key]));
-      const bump = (dd: number) => { edSnap(); const v = r[key] ?? player?.currentTime ?? 0; r[key] = Math.max(0, Math.round((v + dd) * 100) / 100); drawEditor(); };
-      minus.onclick = (e) => { e.stopPropagation(); bump(-0.1); };
-      plus.onclick = (e) => { e.stopPropagation(); bump(0.1); };
+      // (round 8, the owner: "i need to press multiple times to move the line, if you hold it it should speed up"): a press
+      // moves it 0.1 s; held, it repeats — faster and in bigger steps the longer you hold (0.1 → 0.2 → 0.5 s). Only the
+      // number and the timeline are redrawn meanwhile (the whole list was, which also ended the hold)
+      const hold = (btn: HTMLElement, dir: number) => {
+        let timer = 0, n = 0;
+        const step = () => {
+          if (n === 0) edSnap();
+          const size = n > 16 ? 0.5 : n > 7 ? 0.2 : 0.1;
+          const v = r[key] ?? player?.currentTime ?? 0;
+          r[key] = Math.max(0, Math.round((v + dir * size) * 100) / 100);
+          val.textContent = fmt(r[key]);
+          drawTimeline();
+          n++;
+          timer = window.setTimeout(step, n === 1 ? 350 : Math.max(40, 120 - n * 6));
+        };
+        const end = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+        btn.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); try { btn.setPointerCapture(e.pointerId); } catch { /* fine */ } end(); n = 0; step(); };
+        btn.onpointerup = btn.onpointercancel = btn.onlostpointercapture = end;
+        btn.onclick = (e) => e.stopPropagation();
+        btn.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); n = 0; step(); end(); } };
+      };
+      hold(minus, -1); hold(plus, 1);
       set.onclick = (e) => { e.stopPropagation(); editor!.sel = i; setNow(key); };
       c.append(minus, val, plus, set);
       return c;
@@ -753,6 +851,11 @@ export function initSongs() {
   $('songShowTr').onclick = () => { showTr = !showTr; keepPrefs(); drawToggles(); draw(); input.focus(); };
   $('songAgain').onclick = () => { if (song) start(SONGS.find((x) => x.id === song!.id) ?? song, mode); };
   $('songBackList').onclick = () => openSongs();
+  // (round 8) the song select's bar
+  $('ssEasy').onclick = () => { selMode = 'easy'; drawPicked(selected()); };
+  $('ssHard').onclick = () => { const x = selected(); if (!hardOpen(x)) { ui.toast(tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE))); return; } selMode = 'hard'; drawPicked(x); };
+  $('ssSing').onclick = () => sing();
+  $('ssEdit').onclick = () => openEditor(selected());
   $('songsBack').onclick = () => { if (!$('songPlay').hidden || !$('songTime').hidden) { openSongs(); return; } stop(); ui.show('games'); };
   $('songLine').onclick = () => input.focus();
   // the timing editor

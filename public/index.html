@@ -752,9 +752,19 @@
   <section id="songs" class="screen songs-screen" hidden>
     <button id="songsBack" class="back" type="button">← Games</button>
     <div class="page-head"><h2>Song lyrics</h2></div>
-    <div id="songList">
-      <p class="sub">A song plays and its words show - type the hidden ones in romaji as it sings. If a line ends before you have typed it, the song waits for you. Study a song's words and grammar first - each song lists them.</p>
-      <div id="songCards" class="song-cards"></div>
+    <!-- 0.9.9.9.9.7 (round 8): a song select in the manner of a rhythm game — the songs as cards on the right, the picked one's
+         cover behind the page, your scores on the left, its words and grammar in the middle, Easy / Hard and Sing below -->
+    <div id="songList" class="ss">
+      <img id="ssBg" class="ss-bg" alt="" aria-hidden="true">
+      <header id="ssHead" class="ss-head"></header>
+      <aside id="ssLeft" class="ss-left" aria-label="Your scores"></aside>
+      <section id="ssMid" class="ss-mid" aria-label="What to study first"></section>
+      <div id="songCards" class="ss-right" role="listbox" aria-label="Songs"></div>
+      <footer class="ss-foot">
+        <div class="seg ss-mode" role="group" aria-label="Difficulty"><button id="ssEasy" type="button">Easy</button><button id="ssHard" type="button">Hard</button></div>
+        <button id="ssEdit" class="pill" type="button" hidden>Edit timing</button>
+        <button id="ssSing" class="ss-sing" type="button"><span id="ssSingText">Sing</span></button>
+      </footer>
     </div>
     <!-- 0.9.9.9.9.7 (round 6): the timing editor (admins) — each line's start and end, typed or not, sung or not; saved for everyone -->
     <div id="songTime" class="song-editor" tabindex="-1" hidden>

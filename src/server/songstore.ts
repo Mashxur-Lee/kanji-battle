@@ -5,6 +5,10 @@ import type { Store } from './db/Store';
 import { SONGS } from '../shared/songs';
 
 export type SongBest = Record<string, { easy?: number; hard?: number }>;
+/** 0.9.9.9.9.7 (round 8): one play of a song, for your history on its page ('songplays:<user>': the last 12 per song) */
+export interface SongPlay { at: number; mode: 'easy' | 'hard'; score: number; right: number; total: number; typos: number; waited: number }
+export type SongHistory = Record<string, SongPlay[]>;
+export const HISTORY_PER_SONG = 12;
 export interface SongTiming { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[]; at: number }
 
 const num = (v: unknown, max: number): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v * 100) / 100 : null);
@@ -16,7 +20,11 @@ export class SongStore {
     try { return JSON.parse((await this.store.getValue(`songbest:${userId}`)) ?? '{}') as SongBest; } catch { return {}; }
   }
   /** a finished song: the best score kept (0–100) */
-  async score(userId: string, id: unknown, mode: unknown, score: unknown): Promise<SongBest> {
+  async history(userId: string): Promise<SongHistory> {
+    try { return JSON.parse((await this.store.getValue(`songplays:${userId}`)) ?? '{}') as SongHistory; } catch { return {}; }
+  }
+  /** a finished song: the best score kept (0–100); with `stats`, the play goes into your history (round 8) */
+  async score(userId: string, id: unknown, mode: unknown, score: unknown, stats?: Record<string, unknown>): Promise<SongBest> {
     const song = SONGS.find((s) => s.id === id);
     const m = mode === 'hard' ? 'hard' : mode === 'easy' ? 'easy' : null;
     const sc = typeof score === 'number' && Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : null;
@@ -24,6 +32,14 @@ export class SongStore {
     if (!song || !m || sc === null) return best;
     const was = best[song.id]?.[m] ?? -1;
     if (sc > was) { best[song.id] = { ...best[song.id], [m]: sc }; await this.store.setValue(`songbest:${userId}`, JSON.stringify(best)); }
+    if (stats) {
+      const n = (k: string, max: number) => { const v = Number(stats[k]); return Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v * 10) / 10)) : 0; };
+      const h = await this.history(userId);
+      const total = Math.round(n('total', 999));
+      const play: SongPlay = { at: this.now(), mode: m, score: sc, right: Math.min(total, Math.round(n('right', 999))), total, typos: Math.round(n('typos', 9999)), waited: n('waited', 3600) };
+      h[song.id] = [play, ...(h[song.id] ?? [])].slice(0, HISTORY_PER_SONG);
+      await this.store.setValue(`songplays:${userId}`, JSON.stringify(h));
+    }
     return best;
   }
 

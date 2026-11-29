@@ -521,11 +521,12 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
       } else if (r.method === 'GET' && url === '/api/songs') {
         // 0.9.9.9.9.7 (round 6): your best score on each song, and the timings set in the editor
         const u = await auth.authenticate(r.token);
-        return res(200, { best: await songs.best(u.id), timing: await songs.timings() });
+        return res(200, { best: await songs.best(u.id), timing: await songs.timings(), history: await songs.history(u.id) }); // (round 8: + your plays)
       } else if (r.method === 'POST' && url === '/api/songs/score') {
         const u = await auth.authenticate(r.token);
         const b = await r.json();
-        return res(200, { best: await songs.score(u.id, b.id, b.mode, b.score) });
+        const best = await songs.score(u.id, b.id, b.mode, b.score, b.stats && typeof b.stats === 'object' ? b.stats : undefined);
+        return res(200, { best, history: await songs.history(u.id) });
       } else if (r.method === 'PUT' && /^\/api\/admin\/songs\/[a-z-]+\/timing$/.test(url)) {
         // (round 6) the timing editor saves a song's timing for everyone — { clear: true } goes back to the built-in one
         await auth.requireAdmin(r.token);
