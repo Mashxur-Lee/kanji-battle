@@ -763,7 +763,7 @@
       <footer class="ss-foot">
         <div class="seg ss-mode" role="group" aria-label="Difficulty"><button id="ssEasy" type="button">Easy</button><button id="ssHard" type="button">Hard</button></div>
         <button id="ssEdit" class="pill" type="button" hidden>Edit timing</button>
-        <button id="ssSing" class="ss-sing" type="button"><span id="ssSingText">Sing</span></button>
+        <button id="ssSing" class="ss-sing" type="button"><span class="ss-seal" lang="ja" aria-hidden="true">歌</span><span id="ssSingText">Sing</span></button>
       </footer>
     </div>
     <!-- 0.9.9.9.9.7 (round 6): the timing editor (admins) — each line's start and end, typed or not, sung or not; saved for everyone -->
@@ -777,11 +777,15 @@
       <div id="edLines" class="ed-lines"></div>
     </div>
     <div id="songPlay" class="song-play sp2" hidden>
+      <!-- 0.9.9.9.9.8: watching a friend sing -->
+      <div id="songWatchBar" class="sp-watchbar" hidden><span id="songWatchName"></span><button id="songWatchStop" class="pill" type="button">Stop watching</button></div>
       <!-- 0.9.9.9.9.7 (round 4): the stage — the song's cover, and the music as a live wave line -->
       <div class="sp-stage">
         <img id="songCoverBg" class="sp-bg" alt="" aria-hidden="true">
         <img id="songCover" class="sp-cover" alt="">
         <div class="sp-head"><div id="songTitle" class="song-title"></div><span id="songPart" class="sp-part"></span></div>
+        <!-- 0.9.9.9.9.8: the score so far, rising from 0 as you sing, with its mark -->
+        <div id="songLive" class="sp-live" aria-live="off"><span id="songLiveGrade" class="spl-grade g-f">F</span><b id="songLiveScore">0</b><small>/ 100</small></div>
       </div>
       <div class="sp-bar">
         <div class="sp-progress"><b id="songCount">0 / 0</b><div class="song-track"><i id="songBar"></i></div></div>

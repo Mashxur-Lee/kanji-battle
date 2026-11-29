@@ -51,7 +51,7 @@ export function liveStarted(m: Msg<'watching'>) {
   stopReplay();
   kind = 'live';
   const target = m.target ?? m.players?.find((p) => !p.bot)?.id ?? '';
-  feed({ type: 'joined', code: m.code ?? '', you: target, mode: m.mode ?? 'reading' });
+  feed({ type: 'joined', code: m.code ?? '', you: target, mode: m.mode && m.mode !== 'songs' ? m.mode : 'reading' }); // (0.9.9.9.9.8: a song is watched on its own page — main.ts sends it there)
   setBar(`${tr('Watching')} ${m.name ?? ''}`.trim(), false);
 }
 export function liveEnded() { if (kind === 'live') end(); }

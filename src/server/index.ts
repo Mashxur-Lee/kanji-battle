@@ -27,6 +27,8 @@ import { DailyService, secretSeed } from './study/DailyService';
 import { SocialService } from './study/SocialService';
 import { RoomManager } from './RoomManager';
 import { deviceOf, Session, SessionHub, setServerBuild } from './Session';
+import { SongHub } from './SongHub';
+import { songById } from '../shared/songs';
 import { Push, type PushNote } from './push';
 import { Bucket, clientIp, inlineScriptHashes, isPublicServer, originAllowed, securityHeaders, viaHttps } from './security';
 import { Matchmaker } from './Matchmaker';
@@ -68,11 +70,14 @@ const store = makeStore();
 const tokens = new TokenSigner();
 const auth = new AuthService(store, tokens);
 const study = new StudyService(store);
+/** 0.9.9.9.9.8: a friend in a game — a challenge or an invite would pop up in the middle of it */
+function busyReason(to: string): string | null { return hub.presence(to).activity?.startsWith('Playing') ? 'Your friend is in a game right now - invite them when it\'s over' : null; }
 const hub = new SessionHub((userId, at) => { void store.update(userId, { lastSeen: at }).catch(() => { /* not important */ }); });
 // 0.9.9.9.9.6: Kanji chess with friends (round 4: challenges from a profile, the games kept in match history)
 hub.chess = new ChessHub((id, m) => { hub.sendTo(id, m); }, Date.now, Math.random, {
   invite: (friendId, from, code) => hub.sendTo(friendId, { type: 'chess_invite', from, code }),
   mayInvite: async (fromId, toId) => (await social.list(fromId)).some((f) => f.id === toId && f.status === 'accepted'),
+  busy: (to) => busyReason(to), // (0.9.9.9.9.8)
   record: (userId, game) => { void study.addChessGame(userId, game).catch(() => { /* not important */ }); },
   // (round 5) a ranked game from the online queue moves both ratings (the ladder's 1v1 rule)
   rate: (w, b, winner) => ranked.settle([{ id: w, outcome: winner === null ? 'draw' : winner === 'w' ? 'win' : 'loss', ranked: true }, { id: b, outcome: winner === null ? 'draw' : winner === 'b' ? 'win' : 'loss', ranked: true }] as never, 'chess'),
@@ -81,10 +86,14 @@ hub.chess = new ChessHub((id, m) => { hub.sendTo(id, m); }, Date.now, Math.rando
 const grammarHub = new GrammarHub((id, m) => { hub.sendTo(id, m); }, Date.now, Math.random, undefined, {
   settle: (order) => ranked.settleField(order, 'clash'),
   invite: (friendId, from, code) => hub.sendTo(friendId, { type: 'clash_invite', from, code }),
+  busy: (to) => busyReason(to), // (0.9.9.9.9.8)
   record: (userId, game) => { void study.addClashGame(userId, game).catch(() => { /* not important */ }); }, // (round 7)
   passed: (userId) => study.grammarPassed(userId), // (0.9.9.9.9.7 round 2)
 });
 hub.grammar = grammarHub;
+// 0.9.9.9.9.8: Song lyrics sung live — friends see "Playing Song lyrics" and can watch
+hub.songs = new SongHub((id, m) => { hub.sendTo(id, m as never); }, (id) => !!songById(id));
+setInterval(() => hub.songs?.sweep(), 60_000).unref();
 setInterval(() => grammarHub.sweep(), 10 * 60_000).unref();
 // 0.9.9.9.7.1: the Daily challenge's words from a secret (the code is public: without it anyone can work out any
 // day's ten words). At least 16 characters; set it once and keep it (see docs/SETUP.md).

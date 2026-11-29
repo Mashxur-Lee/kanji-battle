@@ -184,13 +184,13 @@ export const SONGS: Song[] = [
   },
   {
     id: 'hakoniwa-no-honoo',
-    preview: 38.0, // (round 7: the chorus's first word — whisper: 38.0; at 37.2 the held end of the pre-chorus played first)
+    preview: 37.9, // (round 7: the chorus's first word — whisper: 37.6–38.0; at 37.2 the held end of the pre-chorus played first)
     title: { jp: '箱庭の炎', reading: 'はこにわのほのお', romaji: 'Hakoniwa no Honoo', en: 'Flame in the Miniature Garden', ru: 'Пламя в саду-миниатюре' },
-    difficulty: 3, level: 'N3', bpm: 150, length: 83.5,
+    difficulty: 3, level: 'N3', bpm: 150, length: 82.5,
     // (round 4: heard with whisper — the cut sings the intro, verse 1, the pre-chorus, the chorus's first half, then the
     // final chorus from 明日が来なくても, and the outro)
-    times: [5.0, 15.4, 19.4, 22.6, 25.2, 28.6, 31.6, 37.6, 42.2, 45.3, 48.3, ...Array(20).fill(null), 52.4, 61.1, 64.8, 67.5, 71.4],
-    ends: [...Array(35).fill(null), 79.2],
+    times: [5.0, 15.4, 19.4, 22.6, 25.2, 28.6, 31.6, 37.6, 41.2, 44.3, 47.3, ...Array(20).fill(null), 51.4, 60.1, 63.8, 66.5, 70.4],
+    ends: [...Array(35).fill(null), 78.2],
     about: {
       en: 'Fast, dark, theatrical rock about breaking out of the box called "normal". N3 words and grammar, sung with sudden stops - you will need quick fingers.',
       ru: 'Быстрый, мрачный, театральный рок о том, как вырваться из коробки под названием «нормально». Слова и грамматика N3, с резкими остановками - нужны быстрые пальцы.',
@@ -213,8 +213,8 @@ export const SONGS: Song[] = [
       { pattern: '〜そう', example: '{忘|わす}れそうで', en: 'about to ~', ru: 'вот-вот ~', lesson: 'n4-sou-look' },
       { pattern: '〜たびに', example: '{叫|さけ}ぶたびに', en: 'every time ~', ru: 'каждый раз, когда ~', lesson: 'n3-tabi-ni' },
       { pattern: '〜という', example: '「{普通|ふつう}」という{箱|はこ}', en: 'a ~ called ~', ru: '~ под названием ~', lesson: 'n4-to-iu' },
-      { pattern: '〜ふりをする', example: '{花|はな}のふりをしていた', en: 'to pretend to be ~', ru: 'притворяться ~' },
-      { pattern: '〜ずに', example: '{触|ふ}れずに', en: 'without ~ing', ru: 'не ~я' },
+      { pattern: '〜ふりをする', example: '{花|はな}のふりをしていた', en: 'to pretend to be ~', ru: 'притворяться ~', lesson: 'n3-furi-o-suru' },
+      { pattern: '〜ずに', example: '{触|ふ}れずに', en: 'without ~ing', ru: 'не ~я', lesson: 'n4-naide' },
       { pattern: '〜こそ', example: 'この{炎|ほのお}こそ', en: 'this, above all', ru: 'именно это', lesson: 'n2-koso' },
     ],
     lines: [
@@ -225,8 +225,9 @@ export const SONGS: Song[] = [
       L('Verse 1', '{壊|こわ}してしまえば いいでしょう', 'kowashite shimaeba ii deshou', 'Then I might as well just break it, right?', 'То можно просто всё разбить, правда?'),
       L('Pre-Chorus', '{優|やさ}しい {嘘|うそ}に {包|つつ}まれて', 'yasashii uso ni tsutsumarete', 'Wrapped up in gentle lies', 'Окутанная нежной ложью'),
       L('Pre-Chorus', '{本当|ほんとう}の {声|こえ}を {忘|わす}れそうで', 'hontou no koe wo wasuresou de', 'I feel like I\'m forgetting my real voice', 'Я будто забываю свой настоящий голос'),
-      // (round 8, the owner: "it says kono mune twice, even though it's once in the lyrics" — the recording sings it twice)
-      L('Chorus', '{燃|も}やして {燃|も}やして この{胸|むね} この{胸|むね}を', 'moyashite moyashite kono mune kono mune wo', 'Burn it, burn it, this heart, this heart of mine', 'Сожги, сожги это сердце, это сердце'),
+      // (0.9.9.9.9.8, the owner: "remove 2nd kono mune from 箱庭の炎 in both music and lyrics" — the recording's second この胸
+      // (41.145–42.18 s, one phrase: two beats) was cut out of the mp3; every line after it is 1.035 s earlier)
+      L('Chorus', '{燃|も}やして {燃|も}やして この{胸|むね}を', 'moyashite moyashite kono mune wo', 'Burn it, burn it, this heart of mine', 'Сожги, сожги это сердце'),
       L('Chorus', '{灰|はい}になるまで {愛|あい}してよ', 'hai ni naru made aishite yo', 'Love me until I turn to ash', 'Люби меня, пока я не стану пеплом'),
       L('Chorus', '{誰|だれ}にも{消|け}せない {火|ひ}のように', 'dare ni mo kesenai hi no you ni', 'Like a fire no one can put out', 'Как огонь, который никому не потушить'),
       L('Chorus', '{叫|さけ}ぶたびに {生|い}きていると {分|わ}かるから', 'sakebu tabi ni ikite iru to wakaru kara', 'Because every time I scream, I know I\'m alive', 'Ведь каждый крик напоминает, что я жива'),
@@ -279,9 +280,9 @@ export const SONGS: Song[] = [
     ],
     grammar: [
       { pattern: '〜させる (make / let)', example: 'この{声|こえ}は{消|け}させない', en: 'won\'t let ~ happen', ru: 'не дам ~', lesson: 'n4-causative' },
-      { pattern: '〜なんて', example: '{限界|げんかい}なんて', en: 'something like ~ (dismissive)', ru: 'какой-то там ~' },
-      { pattern: '〜ごと', example: '{魂|たましい}ごと', en: '~ and all, with all of ~', ru: 'вместе с ~, всем ~' },
-      { pattern: '〜よりも', example: '{誰|だれ}よりも{高|たか}く', en: 'more than ~', ru: 'больше, чем ~' },
+      { pattern: '〜なんて', example: '{限界|げんかい}なんて', en: 'something like ~ (dismissive)', ru: 'какой-то там ~', lesson: 'n3-nante' },
+      { pattern: '〜ごと', example: '{魂|たましい}ごと', en: '~ and all, with all of ~', ru: 'вместе с ~, всем ~', lesson: 'n2-goto' },
+      { pattern: '〜よりも', example: '{誰|だれ}よりも{高|たか}く', en: 'more than ~', ru: 'больше, чем ~', lesson: 'n5-yori' },
     ],
     // (round 4: the words as the recording sings them — heard with whisper and checked against the production guide that
     // came with the song; the English shouts and a line not heard clearly are shown, nothing in them to type)
@@ -337,12 +338,12 @@ export const SONGS: Song[] = [
       { pattern: '〜だらけ', example: '{綻|ほころ}びだらけ', en: 'full of ~ (bad)', ru: 'сплошь ~', lesson: 'n1-mamire' },
       { pattern: '〜ままではいられない', example: '{曖昧|あいまい}なままじゃいられない', en: 'can\'t stay ~', ru: 'нельзя оставаться ~', lesson: 'n3-mama' },
       { pattern: '〜ざるを得ない', example: '{選|えら}ばざるを{得|え}ない', en: 'have no choice but to ~', ru: 'приходится ~', lesson: 'n2-zaru-o-enai' },
-      { pattern: '〜なんて', example: '{宿命|しゅくめい}なんて', en: 'something like ~ (dismissive)', ru: 'какой-то там ~' },
-      { pattern: '〜に過ぎない', example: '{戯言|ざれごと}に{過|す}ぎない', en: 'nothing more than ~', ru: 'не более чем ~' },
+      { pattern: '〜なんて', example: '{宿命|しゅくめい}なんて', en: 'something like ~ (dismissive)', ru: 'какой-то там ~', lesson: 'n3-nante' },
+      { pattern: '〜に過ぎない', example: '{戯言|ざれごと}に{過|す}ぎない', en: 'nothing more than ~', ru: 'не более чем ~', lesson: 'n1-ni-suginai' },
       { pattern: '〜たまま', example: '{背負|せお}ったまま', en: 'while still ~', ru: 'всё ещё ~', lesson: 'n3-mama' },
-      { pattern: '〜くらいなら', example: '{立|た}ち{止|ど}まるくらいなら', en: 'rather than ~', ru: 'чем ~, лучше' },
-      { pattern: '〜ようが', example: '{朽|く}ち{果|は}てようが', en: 'no matter if ~', ru: 'даже если ~' },
-      { pattern: '〜てやる', example: '{生|い}きてやる', en: 'I\'ll ~, just watch (defiant)', ru: 'вот увидишь, я ~' },
+      { pattern: '〜くらいなら', example: '{立|た}ち{止|ど}まるくらいなら', en: 'rather than ~', ru: 'чем ~, лучше', lesson: 'n2-kurai-nara' },
+      { pattern: '〜ようが', example: '{朽|く}ち{果|は}てようが', en: 'no matter if ~', ru: 'даже если ~', lesson: 'n1-you-ga' },
+      { pattern: '〜てやる', example: '{生|い}きてやる', en: 'I\'ll ~, just watch (defiant)', ru: 'вот увидишь, я ~', lesson: 'n3-te-yaru' },
     ],
     lines: [
       L('Intro', '{誰|た}そ{彼|かれ}の {街|まち}に {鐘|かね}が{鳴|な}る', 'tasogare no machi ni kane ga naru', 'In the twilight city, a bell is ringing', 'В сумеречном городе звонит колокол'),
@@ -424,7 +425,7 @@ export const SONGS: Song[] = [
       { pattern: '〜られる', example: '{飲|の}み{込|こ}まれる', en: 'to be ~ed (passive)', ru: 'быть ~ым (пассив)', lesson: 'n4-passive' },
       { pattern: '〜ていく', example: '{沈|しず}んでゆく', en: 'to go on ~ing (away)', ru: '~, удаляясь', lesson: 'n4-te-iku-kuru' },
       { pattern: '〜だけ', example: '{魂|たましい}だけは', en: 'only, just ~', ru: 'только ~', lesson: 'n5-dake' },
-      { pattern: '〜ろ・〜え', example: '{叫|さけ}べ・{上|あ}げろ・{裂|さ}け', en: 'do ~! (command form)', ru: '~! (повелительная форма)' },
+      { pattern: '〜ろ・〜え', example: '{叫|さけ}べ・{上|あ}げろ・{裂|さ}け', en: 'do ~! (command form)', ru: '~! (повелительная форма)', lesson: 'n4-meireikei' },
     ],
     lines: [
       L('Intro', '{波|なみ}の{音|おと}に {隠|かく}れて {誰|だれ}かが {泣|な}いている', 'nami no oto ni kakurete dareka ga naite iru', 'Hidden in the sound of the waves, someone is crying', 'Скрываясь в шуме волн, кто-то плачет'),
@@ -474,7 +475,7 @@ export const SONGS: Song[] = [
       { pattern: '〜なら', example: '{試|ため}すのなら', en: 'if ~', ru: 'если ~', lesson: 'n4-nara' },
       { pattern: '〜たことがない', example: '{見|み}たことのない{空|そら}', en: 'never ~ed', ru: 'никогда не ~', lesson: 'n4-ta-koto' },
       { pattern: 'たとえ〜ようとも', example: 'たとえ{羽根|はね}が{折|お}れようとも', en: 'even if ~', ru: 'даже если ~', lesson: 'n4-temo' },
-      { pattern: '〜てみせる', example: '{受|う}け{止|と}めてみせる', en: 'I\'ll show I can ~', ru: 'я докажу, что ~' },
+      { pattern: '〜てみせる', example: '{受|う}け{止|と}めてみせる', en: 'I\'ll show I can ~', ru: 'я докажу, что ~', lesson: 'n3-te-miseru' },
     ],
     lines: [
       L('Verse', '{凍|い}てついた {空|そら}を {見上|みあ}げては', 'itetsuita sora wo miagete wa', 'Looking up at the frozen sky', 'Глядя вверх на застывшее небо'),
@@ -526,7 +527,7 @@ export const SONGS: Song[] = [
       { pattern: '〜ていく', example: '{走|はし}っていこう', en: 'to go on ~ing', ru: 'продолжать ~', lesson: 'n4-te-iku-kuru' },
       { pattern: '〜ている', example: '{待|ま}っている', en: 'is ~ing', ru: '~ (сейчас)', lesson: 'n5-te-iru' },
       { pattern: '〜から', example: '{描|えが}くから', en: 'because, so ~', ru: 'потому что ~', lesson: 'n5-kara' },
-      { pattern: '〜気がする', example: '{呼|よ}んでいる{気|き}がした', en: 'to feel like ~', ru: 'кажется, что ~' },
+      { pattern: '〜気がする', example: '{呼|よ}んでいる{気|き}がした', en: 'to feel like ~', ru: 'кажется, что ~', lesson: 'n3-ki-ga-suru' },
     ],
     lines: [
       L('Intro', '{夜|よ}が {明|あ}ける{前|まえ}の {一番|いちばん} {暗|くら}い {空|そら}', 'yo ga akeru mae no ichiban kurai sora', 'The darkest sky, just before dawn', 'Самое тёмное небо — перед самым рассветом'),
@@ -581,8 +582,8 @@ export const SONGS: Song[] = [
       { pattern: '〜まで', example: '{追|お}いつけない{場所|ばしょ}まで', en: 'as far as, until ~', ru: 'до ~', lesson: 'n5-kara-made' },
       { pattern: '〜ような', example: '{燃|も}えるような', en: 'like ~', ru: 'словно ~', lesson: 'n4-you-da' },
       { pattern: '〜ていく (〜てく)', example: '{塗|ぬ}り{替|か}えてく', en: 'to go on ~ing', ru: 'продолжать ~', lesson: 'n4-te-iku-kuru' },
-      { pattern: '〜なんて', example: 'ブレーキなんて', en: 'things like ~ (dismissive)', ru: 'какие-то там ~' },
-      { pattern: '〜ろ', example: '{走|はし}り{抜|ぬ}けろ', en: 'do ~! (command form)', ru: '~! (повелительная форма)' },
+      { pattern: '〜なんて', example: 'ブレーキなんて', en: 'things like ~ (dismissive)', ru: 'какие-то там ~', lesson: 'n3-nante' },
+      { pattern: '〜ろ', example: '{走|はし}り{抜|ぬ}けろ', en: 'do ~! (command form)', ru: '~! (повелительная форма)', lesson: 'n4-meireikei' },
     ],
     lines: [
       { ...L('Intro', 'Night drive!', 'night drive', 'Night drive!', 'Ночная гонка!'), unsure: true },
@@ -640,7 +641,7 @@ export const SONGS: Song[] = [
       { pattern: '〜でしょう', example: '{聞|き}こえるでしょう', en: 'right? / probably', ru: 'правда? / наверное', lesson: 'n5-deshou' },
       { pattern: '〜ていく', example: '{置|お}いてゆく', en: 'to leave ~ behind, go on', ru: 'оставить и уйти', lesson: 'n4-te-iku-kuru' },
       { pattern: '〜(よ)う', example: '{飛|と}び{越|こ}えてゆこう', en: 'let\'s ~', ru: 'давай ~', lesson: 'n4-volitional' },
-      { pattern: '〜なんて', example: '「{無理|むり}だよ」なんて', en: 'things like ~ (dismissive)', ru: 'какие-то там ~' },
+      { pattern: '〜なんて', example: '「{無理|むり}だよ」なんて', en: 'things like ~ (dismissive)', ru: 'какие-то там ~', lesson: 'n3-nante' },
     ],
     lines: [
       L('Intro', '{行|い}くぞ！ Ready, go!', 'iku zo ready go', 'Here we go! Ready, go!', 'Поехали! Готовы — вперёд!'),

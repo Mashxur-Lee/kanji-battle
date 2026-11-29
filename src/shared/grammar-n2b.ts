@@ -244,4 +244,27 @@ export const N2B: GrammarPoint[] = [
     ['{経験|けいけん}に{基|もと}づいた＿＿。', ['アドバイス', 'こと', 'ので', 'から'], 'Advice based on experience.', 'Совет, основанный на опыте.'],
     ['データに＿＿、レポートを{書|か}いた。', ['基づいて', '比べて', '応じて', '伴って'], 'I wrote the report based on the data.', 'Я написал отчёт на основе данных.'],
   ]),
+  // ── 0.9.9.9.9.8: taught by the songs (Song lyrics links each grammar point to its lesson) ──
+  p('goto', '〜ごと', ['~ and all, together with ~', 'вместе с ~, целиком'], [
+    ['Noun + ごと: the whole thing, that part included ({皮|かわ}ごと{食|た}べる - eat it skin and all).', 'Существительное + ごと — целиком, вместе с этим (皮ごと食べる — есть вместе с кожурой).'],
+    ['Not the same as 〜ごとに (every ~): ごと alone means "including".', 'Не путать с 〜ごとに (каждые ~): одно ごと значит «вместе с».'],
+  ], [
+    ['りんごを{皮|かわ}ごと{食|た}べた。', 'I ate the apple, skin and all.', 'Я съел яблоко вместе с кожурой.'],
+    ['{叫|さけ}べ、{魂|たましい}ごと！', 'Shout with your whole soul!', 'Кричи всей душой!'],
+  ], [
+    ['{魚|さかな}を{骨|ほね}＿＿{食|た}べられますか。', ['ごと', 'ずつ', 'おき', 'ごろ'], 'Can you eat the fish bones and all?', 'Можно есть рыбу вместе с костями?'],
+    ['{強|つよ}い{風|かぜ}で{木|き}が{根|ね}＿＿{倒|たお}れた。', ['ごと', 'ずつ', 'おき', 'ごろ'], 'The strong wind knocked the tree down, roots and all.', 'Сильный ветер повалил дерево вместе с корнями.'],
+    ['かばん＿＿{盗|ぬす}まれてしまった。', ['ごと', 'ずつ', 'おきに', 'ごろ'], 'My bag was stolen, with everything in it.', 'У меня украли сумку вместе со всем содержимым.'],
+  ]),
+  p('kurai-nara', '〜くらいなら', ['rather than ~ (I\'d sooner…)', 'чем ~, лучше уж…'], [
+    ['Plain form + くらいなら + the better choice: rejecting the first as the worst option ({謝|あやま}るくらいなら、{黙|だま}っていたほうがいい).', 'Простая форма + くらいなら + лучший вариант: «чем ~, лучше уж…» (謝るくらいなら、黙っていたほうがいい).'],
+    ['It often ends with 〜ほうがいい / 〜ほうがましだ. ぐらいなら means the same.', 'Часто заканчивается на 〜ほうがいい / 〜ほうがましだ. ぐらいなら — то же самое.'],
+  ], [
+    ['{立|た}ち{止|ど}まるくらいなら、{倒|たお}れても{進|すす}みたい。', 'Rather than stand still, I\'d keep going even if I fall.', 'Чем стоять на месте, лучше идти вперёд, даже падая.'],
+    ['{嘘|うそ}をつくくらいなら、{何|なに}も{言|い}わないほうがいい。', 'Rather than lie, it\'s better to say nothing.', 'Чем врать, лучше ничего не говорить.'],
+  ], [
+    ['あんな{店|みせ}で{食|た}べる＿＿、{家|いえ}で{作|つく}ったほうがいい。', ['くらいなら', 'うちに', 'ところに', 'あいだに'], 'Rather than eat at a place like that, I\'d sooner cook at home.', 'Чем есть в таком месте, лучше приготовить дома.'],
+    ['{途中|とちゅう}でやめる＿＿、{最初|さいしょ}からやらないほうがいい。', ['くらいなら', 'ばかりに', 'ついでに', 'ように'], 'Rather than quit halfway, better not to start at all.', 'Чем бросать на полпути, лучше вообще не начинать.'],
+    ['{後悔|こうかい}する＿＿、{今|いま}{言|い}ってしまおう。', ['くらいなら', 'からには', 'ものの', 'ように'], 'Rather than regret it later, let\'s just say it now.', 'Чем потом жалеть, скажу сейчас.'],
+  ]),
 ];
