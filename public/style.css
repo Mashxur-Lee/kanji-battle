@@ -7993,8 +7993,9 @@ dialog:not([open]) { display: none !important; }
 .sp2.watching :is(.song-input, .sp-tools, .sp-ctrls, #songAgain) { display: none !important; }
 /* while a song plays (or is watched), the side panels step away */
 body.song-playing :is(#railFab, #dictFab, #friendRail, #dictRail) { display: none !important; }
-/* the song select: the round side buttons sit above the Sing bar on phones */
-@media (max-width: 980px) { body:has(#songList:not([hidden])) :is(.rail-fab, .dict-fab):not([hidden]) { bottom: calc(190px + env(safe-area-inset-bottom)); } }
+/* the song select: the round side buttons sit above the Sing bar on phones (0.9.9.9.9.8 round 2: only there — the song list
+   is in the page on every screen, so they floated halfway up every phone screen) */
+@media (max-width: 980px) { body[data-screen="songs"]:has(#songList:not([hidden])) :is(.rail-fab, .dict-fab):not([hidden]) { bottom: calc(190px + env(safe-area-inset-bottom)); } }
 /* words: a card each — a button now; green once you're learning it, its words still clear */
 button.ssm-word { font: inherit; color: inherit; text-align: left; cursor: pointer; transition: transform .12s, border-color .2s, background .2s; }
 button.ssm-word:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .3); }
@@ -8066,3 +8067,11 @@ body.has-3d #bg * { animation-play-state: paused !important; }
 body.has-3d #bg .art-fx { display: none; }
 /* (0.9.9.9.9.8: on a phone the live score sat over the song's title — it takes the stage's bottom corner there) */
 @media (max-width: 600px) { .sp-live { top: auto; bottom: 8px; right: 8px; } }
+
+/* ── 0.9.9.9.9.8 (round 2): an eye at the end of every password field — shows what you typed, hides it again ── */
+.pw-wrap, .field .pw-wrap { position: relative; display: flow-root; font-size: inherit; color: inherit; }
+.pw-wrap > input { padding-right: 48px; }
+.pw-wrap > button.pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 38px; height: 38px;
+  min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: var(--muted); cursor: pointer; }
+.pw-wrap > button.pw-eye:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent); filter: none; }
+.pw-wrap > button.pw-eye[aria-pressed="true"] { color: var(--accent2); }

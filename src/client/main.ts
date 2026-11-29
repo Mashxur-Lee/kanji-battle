@@ -31,6 +31,7 @@ initPerf(); // 0.9.9.9.9.5: light effects on weaker phones
 import { writeTargets, writeTemplate } from '../shared/kana';
 import { initI18n, lang, setLang, tr } from './i18n';
 import { applyUiZoom, centerScreens, setUiZoomPref, UI_ZOOMS, uiZoomPref } from './zoom';
+import { passwordEyes } from './passeye';
 import * as voice from './voice';
 import { setPlayAi, initQueue, onQueue, openQueue, resetQueue, searchOnly } from './queue';
 import { brushCursor } from './cursor';
@@ -81,6 +82,7 @@ const startLink = (() => {
 })();
 
 applyUiZoom(); // before anything is laid out
+passwordEyes(); // 0.9.9.9.9.8 (round 2): an eye on every password field, to see what you typed
 centerScreens();
 initReminders();
 

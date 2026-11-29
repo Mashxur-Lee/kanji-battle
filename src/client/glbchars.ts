@@ -354,14 +354,19 @@ export function buildDragon(): Dragon | null {
       // wings: folded, breathing with it; rearing up for fire: a few slow, heavy beats; breathing fire: spread wide open
       // and held. (0.9.9.9.9.2: the beat had its speed multiplied by the whole clock — sin(t × speed) — so as the
       // speed rose the wings jumped about frantically; they keep a phase of their own now)
-      const open = Math.max(st.inhale, st.breath);
+      // (0.9.9.9.9.8 round 2, the owner: "when he opens his wings when he fire breathes, to the player it looks like he
+      // is just pointing at him instead of opening the wings to the max". At rest the wings stand folded up over the
+      // back, their skin running front to back; "open" only tipped them sideways, so you still saw them edge on — less
+      // wing than at rest. Open now, they swing round on the shoulder until their skin faces you (the bone's upright
+      // axis), unfold at the elbow and fan the fingers: twice the wing on screen, found by measuring how much of the
+      // view the wings cover over a grid of poses, none reaching out towards you)
       if (!st.still) wingPh += dt * (1.8 + 2.2 * st.inhale * (1 - st.breath));
       const beat = Math.sin(wingPh) * (0.05 + 0.24 * st.inhale) * (1 - st.breath);
-      const spread = st.breath;
+      const spread = Math.max(st.breath, 0.45 * st.inhale); // (half open as it rears back and beats, all the way on the fire)
       for (const w of wings) {
-        w.arm.rotation.set(-0.15 * open - 0.1 * spread, 0, w.s * (beat - 0.25 * open - 0.45 * spread));
-        w.fore.rotation.set(0, 0, w.s * (0.12 * open + 0.3 * spread + beat * 0.5));
-        w.f.forEach((f, i) => { f.rotation.z = w.s * (open * 0.15 * (i - 1) + spread * 0.22 * (i - 1) + beat * 0.3); });
+        w.arm.rotation.set(-0.4 * spread, w.s * -1.2 * spread, w.s * (beat - 0.1 * spread));
+        w.fore.rotation.set(0, 0, w.s * (-0.6 * spread + beat * 0.5));
+        w.f.forEach((f, i) => { f.rotation.z = w.s * (0.45 * spread * (i - 1) + beat * 0.3); });
       }
       // a claw strike: the front legs and the chest lunge
       for (const [i, f] of fronts.entries()) f.rotation.x = -0.9 * st.lunge * (i === 0 ? 1 : 0.6);

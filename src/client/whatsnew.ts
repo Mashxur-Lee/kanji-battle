@@ -16,6 +16,10 @@ const PATCHES: Patch[] = [
       "Every action button now has the same round-ended shape; the round side buttons and the Sing seal match.",
       "Smoother in rain: the painted background's weather no longer keeps animating behind the 3D arena, and the rain itself falls on the graphics card. Your first-person arm is smoother and rounder, and the characters have a soft rim of light.",
       "A sword's hit now cuts along the line its wave flew, instead of an X.",
+      "Your hand in first person is now your character's own: the Wizard's thin, pale hand in a wide robe sleeve, the Witch's long dark nails and silver ring, the Goblin's veins, knuckles and leather bracer, the Knight's plate gauntlet.",
+      "The Black Dragon: no more holes through his body, and when he breathes fire his wings now open wide towards you.",
+      "The arenas: ferns and glowing toadstools round the forest clearing and softer light shafts; swamp cypresses with roots, knees and hanging moss; leafy crowns round the World Tree.",
+      "Fixed: your hand and forearm no longer come apart at the wrist; a spell from a battle you left no longer lands in the next one's fly-in, and the fly-in no longer starts over; a katana's edge faces the enemy; on phones the side buttons are at the bottom again; every password field has an eye to show what you typed.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -25,6 +29,10 @@ const PATCHES: Patch[] = [
       "У всех кнопок действий теперь одна форма — со скруглёнными концами; круглые боковые кнопки и печать «Петь» — в том же стиле.",
       "Плавнее в дождь: погода нарисованного фона больше не анимируется за 3D-ареной, а сам дождь падает на видеокарте. Рука от первого лица стала глаже и округлее, а персонажей обводит мягкий свет.",
       "Удар мечом теперь режет по той же линии, по которой летела волна, а не крестом.",
+      "Рука от первого лица теперь у каждого персонажа своя: тонкая бледная рука Волшебника в широком рукаве мантии, длинные тёмные ногти и серебряное кольцо Ведьмы, вены, костяшки и кожаный наруч Гоблина, латная перчатка Рыцаря.",
+      "Чёрный дракон: в теле больше нет дыр, а когда он дышит огнём, его крылья раскрываются широко, навстречу вам.",
+      "Арены: папоротники и светящиеся грибы вокруг лесной поляны и мягкие лучи света; болотные кипарисы с корнями, «коленями» и свисающим мхом; лиственные кроны вокруг Мирового древа.",
+      "Исправлено: кисть и предплечье больше не расходятся в запястье; заклинание из покинутого боя больше не прилетает во вступление следующего, и вступление больше не начинается заново; лезвие катаны смотрит на врага; на телефонах боковые кнопки снова внизу; у каждого поля пароля есть глаз, чтобы увидеть введённое.",
     ],
   },
   {

@@ -591,7 +591,7 @@ const RU: Record<string, string> = {
   'That code is wrong or has expired - ask for a new one': 'Код неверный или устарел — попросите новый',
   // 0.9.9.9.6.5: invites in the chat
   'Remove the group picture?': 'Убрать фото группы?', 'removed the group picture': 'убрал(а) фото группы',
-  'Change password': 'Сменить пароль', 'Current password': 'Текущий пароль', 'New password': 'Новый пароль', 'New password again': 'Новый пароль ещё раз',
+  'Change password': 'Сменить пароль', 'Show password': 'Показать пароль', 'Hide password': 'Скрыть пароль', 'Current password': 'Текущий пароль', 'New password': 'Новый пароль', 'New password again': 'Новый пароль ещё раз',
   'You stay signed in here; every other device is signed out.': 'Здесь вы останетесь в аккаунте, а на всех других устройствах — выйдете.',
   'The new passwords don’t match': 'Новые пароли не совпадают', 'Password changed': 'Пароль изменён',
   'Your current password is wrong': 'Текущий пароль неверный', 'Your password was changed - log in again': 'Пароль был изменён — войдите снова',

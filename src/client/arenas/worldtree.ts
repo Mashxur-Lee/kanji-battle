@@ -171,6 +171,21 @@ export function buildWorldTree(time: 'day' | 'sunset' | 'night', lite: boolean):
   const bushM = bushes(items, TH.bush_lo, TH.bush_hi, 12, 3);
   const hedge: Array<[number, number, number, number]> = Array.from({ length: 30 }, (_, i) => { const a = (2 * Math.PI * (i + R2.uniform(-0.3, 0.3))) / 30, r = PR - 0.6 + R2.uniform(-0.8, 0.8); return [r * Math.cos(a), r * Math.sin(a), R2.uniform(2, 3.5), 2]; });
   const hedgeM = bushes(hedge, TH.hedge_lo, TH.hedge_hi, 16, 4);
+  /** 0.9.9.9.9.8 (round 2): a far tree's crown — a rounded mass of leafy lumps (bumps in its outline), lit from the sun */
+  const crown = (mb: MB, c: P3, rx: number, rz: number, seed: number, col: (t: number, lit: number) => readonly number[]) => {
+    const SEG = 22, ROWS = 9;
+    const bump = (th: number, el: number) => 1 + 0.13 * Math.max(0, Math.sin(6 * th + seed) * Math.sin(5 * el + seed * 0.7)) + 0.09 * (noise2(th * 2.2 + seed, el * 3) - 0.5);
+    const rings = Array.from({ length: ROWS }, (_, i) => {
+      const el = ((Math.PI / 2) * i) / ROWS, t = i / ROWS;
+      return Array.from({ length: SEG }, (_, j) => {
+        const th = (2 * Math.PI * j) / SEG, b = bump(th, el), lit = clamp01(0.5 + 0.5 * Math.cos(th - MA) * Math.cos(el) + 0.35 * Math.sin(el));
+        return mb.v([c[0] + rx * b * Math.cos(el) * Math.cos(th), c[1] + rx * b * Math.cos(el) * Math.sin(th), c[2] + rz * (0.25 + 0.75 * b) * Math.sin(el) + rz * 0.12 * (b - 1) * 4], col(t, lit));
+      });
+    });
+    const apex = mb.v([c[0], c[1], c[2] + rz], col(1, 0.9));
+    for (let i = 0; i < ROWS - 1; i++) for (let j = 0; j < SEG; j++) { const j2 = (j + 1) % SEG; mb.f(rings[i][j], rings[i][j2], rings[i + 1][j2], rings[i + 1][j]); }
+    for (let j = 0; j < SEG; j++) mb.f(rings[ROWS - 1][j], rings[ROWS - 1][(j + 1) % SEG], apex);
+  };
   {
     const mb = new MB();
     ([62, 85, 112, 140] as const).forEach((radius, idx) => {
@@ -181,8 +196,10 @@ export function buildWorldTree(time: 'day' | 'sunset' | 'night', lite: boolean):
         if (ad > 62 && ad < 118) continue; // (0.9.9.9.9.5: the World Tree stands there)
         for (let p = 0; p < 2; p++) {
           const off = p ? R.uniform(-9, 9) : 0, cx = r * Math.cos(a) - off * Math.sin(a), cy = r * Math.sin(a) + off * Math.cos(a);
-          const rr = R.uniform(9, 16) * k_ * (p ? 0.7 : 1), rz = R.uniform(28, 46) * k_ * (p ? 0.75 : 1), hz = 0.35 + 0.15 * idx, tint = R.uniform(0.85, 1.15);
-          dome(mb, [cx, cy, -30], rr, rr, rz, 14, 7, (t) => lerp3(mul3(TH.can_col, tint), mul3(HAZE_C, 0.7), clamp01(hz + 0.25 * t)), false);
+          // (0.9.9.9.9.8 round 2: crowns, not cones — they stood as smooth grey peaks; rounder, in leafy lumps, lit on
+          // the sun's side)
+          const rr = R.uniform(11, 18) * k_ * (p ? 0.7 : 1), rz = R.uniform(20, 32) * k_ * (p ? 0.75 : 1), hz = 0.35 + 0.15 * idx, tint = R.uniform(0.85, 1.15);
+          crown(mb, [cx, cy, -22], rr, rz, R.uniform(0, 50), (t, lit) => lerp3(mul3(TH.can_col, tint * (0.8 + 0.45 * lit)), mul3(HAZE_C, 0.7), clamp01(hz + 0.25 * t)));
         }
       }
     });

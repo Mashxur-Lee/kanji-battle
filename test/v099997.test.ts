@@ -600,7 +600,7 @@ test('0.9.9.9.9.7 round 7: Song lyrics — typos cost less, marks S to F, the pr
 
 test("0.9.9.9.9.7 round 7: swords — the edge turned away from you, light only when you write, the Celestial inlaid, 2D swords drawn like the 3D ones", async () => {
   const sw = src('src/client/swords3d.ts');
-  assert.ok(sw.includes('SWORD_LOOKS[id]?.single ? 0.6 : -1.15'), 'a single edge faces the foe');
+  assert.ok(sw.includes('SWORD_LOOKS[id]?.single ? 1.37 : -1.15'), 'a single edge faces the foe (0.9.9.9.9.8 round 2: straight at it)');
   assert.ok(sw.includes('st.s.visible = ct > 0.04;') && sw.includes('ring.visible = ring2.visible = ct > 0.01;'), 'the streams and the halo only while you write');
   assert.ok(sw.includes('const enamel = part(') && sw.includes('coreMat = lit(d.glow, 1.8);'), 'the inlaid crescent and the gem\'s light');
   const { staffSvg } = await import('../src/client/art2d');

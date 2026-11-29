@@ -927,3 +927,47 @@ export function dayTheme(s: Theme): Theme {
   out.daylight = true;
   return out;
 }
+
+// ── 0.9.9.9.9.8 (round 2, the owner: "can you work on arenas design, make them look better"): ground cover for the edge of
+// the clearing — what fills the empty ground between the floor and the trees, in view in every battle ──
+/** a fern: fronds arching out of a crown, each a tapering strip with serrated leaflets (vertex colours base → tip) */
+export function fern(mb: MB, r: Rand, x: number, y: number, z: number, s: number, base: readonly number[], tip: readonly number[]) {
+  const n = r.int(6, 9), a0 = r.uniform(0, 6.28);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * 2 * Math.PI + r.uniform(-0.25, 0.25), L = s * r.uniform(0.75, 1.2), lift = r.uniform(0.55, 0.95), droop = r.uniform(0.2, 0.45);
+    const d = [Math.cos(a), Math.sin(a)], side = [-Math.sin(a), Math.cos(a)];
+    const STEPS = 8;
+    let prev: [number, number, number] | null = null;
+    for (let k = 0; k <= STEPS; k++) {
+      const u = k / STEPS;
+      const cx = x + d[0] * L * u, cy = y + d[1] * L * u, cz = z + L * (lift * Math.sin(u * Math.PI * 0.75) - droop * u * u);
+      const w = s * 0.2 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (k % 2 ? 1 : 0.72); // (serrated: wide, narrow, wide…)
+      const c = lerp3(base, tip, u);
+      const row: [number, number, number] = [
+        mb.v([cx - side[0] * w, cy - side[1] * w, cz - w * 0.15], c),
+        mb.v([cx, cy, cz + w * 0.12], mul3(c, 1.12)),
+        mb.v([cx + side[0] * w, cy + side[1] * w, cz - w * 0.15], c),
+      ];
+      if (prev) { mb.f(prev[0], prev[1], row[1], row[0]); mb.f(prev[1], prev[2], row[2], row[1]); }
+      prev = row;
+    }
+  }
+}
+/** a toadstool: a stem and a domed cap (the cap's colour can glow — give the mesh an emissive vcMat) */
+export function mushroom(mb: MB, x: number, y: number, z: number, h: number, capR: number, stem: readonly number[], cap: readonly number[], lean = 0) {
+  const S = 7, top: P3 = [x + lean * h, y, z + h];
+  const ring = (cx: number, cy: number, cz: number, rr: number, c: readonly number[]) => Array.from({ length: S }, (_, k) => { const a = (2 * Math.PI * k) / S; return mb.v([cx + rr * Math.cos(a), cy + rr * Math.sin(a), cz], c); });
+  const b0 = ring(x, y, z, capR * 0.28, mul3(stem, 0.7)), b1 = ring(top[0], top[1], top[2], capR * 0.22, stem);
+  for (let k = 0; k < S; k++) { const k2 = (k + 1) % S; mb.f(b0[k], b0[k2], b1[k2], b1[k]); }
+  // the cap: underside (gills, darker), a dome of two rings and a top
+  const rim = ring(top[0], top[1], top[2] - capR * 0.05, capR, mul3(cap, 0.85));
+  const mid = ring(top[0], top[1], top[2] + capR * 0.4, capR * 0.72, cap);
+  const peak = mb.v([top[0], top[1], top[2] + capR * 0.62], mul3(cap, 1.15));
+  const under = mb.v([top[0], top[1], top[2]], mul3(stem, 0.5));
+  for (let k = 0; k < S; k++) {
+    const k2 = (k + 1) % S;
+    mb.f(rim[k], rim[k2], mid[k2], mid[k]);
+    mb.f(mid[k], mid[k2], peak);
+    mb.f(under, rim[k2], rim[k]);
+  }
+}

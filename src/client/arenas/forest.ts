@@ -2,7 +2,7 @@
 // sway — some with red eyes that blink — bushes, flowers, grass, far trunks in the haze, light shafts.
 import * as THREE from 'three';
 import {
-  MB, additiveMat, backdropLayer, beam, clamp01, dayTheme, disposeGroup, drifters, fbm2, glowMat, grass, ground, lerp3, mul3, noise2, pingpong, rad, rand,
+  MB, additiveMat, backdropLayer, beam, clamp01, dayTheme, disposeGroup, drifters, fbm2, fern, glowMat, grass, ground, lerp3, mul3, mushroom, noise2, pingpong, rad, rand,
   skyFn, skyRig, slabArena, sph, sstep, vcMat, wash, type C3, type Env, type P3, type Theme,
 } from './kit';
 
@@ -272,10 +272,33 @@ export function buildForest(time: 'day' | 'sunset' | 'night', lite: boolean): En
     }
     group.add(new THREE.Mesh(mb.geo(), vcMat({ surface: 'rock' })));
   }
+  // 0.9.9.9.9.8 (round 2): ferns and toadstools round the edge of the clearing (they glow at night), where the ground was bare
+  {
+    const RF = rand(808), mb = new MB(), caps = new MB();
+    const tipC = mul3(TH.grass_tip[1], time === 'night' ? 0.9 : 0.75), baseC = TH.grass_base;
+    const capCols: C3[] = time === 'night' ? [[0.3, 0.8, 1], [0.7, 0.45, 1], [0.35, 1, 0.75]] : [[0.85, 0.2, 0.12], [0.95, 0.55, 0.15], [0.75, 0.35, 0.6]];
+    const outFront = (a: number) => { const d = ((a * 180) / Math.PI + 360) % 360; return d > 240 && d < 300; }; // (not in front of you)
+    for (let i = 0; i < (lite ? 16 : 30); i++) {
+      const a = RF.uniform(0, 6.283); if (outFront(a)) continue;
+      const rr = RF.uniform(10.7, 17), x = rr * Math.cos(a), y = rr * Math.sin(a);
+      fern(mb, RF, x, y, gh(x, y), RF.uniform(0.9, 1.7), baseC, tipC);
+    }
+    for (let i = 0; i < (lite ? 7 : 12); i++) {
+      const a = RF.uniform(0, 6.283); if (outFront(a)) continue;
+      const rr = RF.uniform(10.6, 15), cap = RF.choice(capCols);
+      for (let k = 0; k < RF.int(2, 4); k++) {
+        const x = rr * Math.cos(a) + RF.uniform(-0.6, 0.6), y = rr * Math.sin(a) + RF.uniform(-0.6, 0.6), h = RF.uniform(0.25, 0.6);
+        mushroom(caps, x, y, gh(x, y), h, h * RF.uniform(0.45, 0.7), [0.75, 0.72, 0.65], cap, RF.uniform(-0.25, 0.25));
+      }
+    }
+    group.add(new THREE.Mesh(mb.geo(), vcMat({ emit: TH.grass_emit, double: true, flat: false })));
+    group.add(new THREE.Mesh(caps.geo(), vcMat({ emit: time === 'night' ? 1.4 : 0.12, flat: false })));
+  }
   { // far trunks in the haze
     const mb = new MB();
     ([[52, 70, 110, 150], [59, 80, 120, 160], [66, 90, 130, 170]] as const).forEach(([radius, count, hmin, hmax], idx) => backdropLayer(mb, { r: R, idx, radius, count: lite ? Math.round(count * 0.6) : count, hmin, hmax, th: TH, sky, sunAz: SUN_AZ }));
-    const back = glowMat({ fog: false, gain: time === 'night' ? 0.45 : 0.6 }); back.toneMapped = false;
+    // (0.9.9.9.9.8 round 2: darker — between the near trees they read as pale curtains, not trunks far off in the haze)
+    const back = glowMat({ fog: false, gain: time === 'night' ? 0.26 : 0.4 }); back.toneMapped = false;
     group.add(new THREE.Mesh(mb.geo(), back));
   }
   // 0.9.9.9.9.5: the canopy — leaves closing overhead round the clearing, as in the painting (the sky only through the
@@ -303,7 +326,8 @@ export function buildForest(time: 'day' | 'sunset' | 'night', lite: boolean): En
   }
   // light: soft shafts and the wash over the arena
   const beams = new MB(true);
-  BEAMS.forEach(([top, tgt]) => { for (const [sc, gn] of [[1, 0.45], [0.7, 0.6], [0.4, 0.8]]) beam(beams, top, tgt, sc, gn, TH.beam_col, 0.35 * TH.beam_gain, 2.6); });
+  // (0.9.9.9.9.8 round 2: much softer — at full strength the shafts covered the trees in big flat pale triangles)
+  BEAMS.forEach(([top, tgt]) => { for (const [sc, gn] of [[1, 0.45], [0.7, 0.6], [0.4, 0.8]]) beam(beams, top, tgt, sc, gn, TH.beam_col, 0.35 * 0.26 * TH.beam_gain, 2.6); });
   const washMb = new MB(true);
   wash(washMb, 9.4, 0.7, (x, y) => { const g = TARGETS.reduce((s, [tx, ty]) => s + Math.exp(-((Math.hypot(x - tx, y - ty) / 5.5) ** 2)), 0); return (0.55 + 0.45 * Math.min(1, g)) * sstep(0, 3, 9.4 - Math.hypot(x, y)); }, TH.beam_col, 0.3 * 0.5 * TH.beam_gain);
   const beamMesh = new THREE.Mesh(beams.geo(), additiveMat());
