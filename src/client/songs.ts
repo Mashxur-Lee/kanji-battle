@@ -224,14 +224,18 @@ function drawPicked(s: Song) {
     box.append(pic, h('small', '', tr(m === 'easy' ? 'Easy' : 'Hard')), h('b', '', v !== undefined ? String(v) : m === 'hard' && !hardOpen(s) ? tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE)) : tr('Not played yet')));
     bests.append(box);
   }
-  const plays = history[s.id] ?? [];
+  // (0.9.9.9.9.8 round 5, the owner: "the hard and easy results should be separate, because if someone plays a lot they can
+  // confuse the results"): the plays, and their numbers, of the mode picked in the bar below (Easy / Hard)
+  const allPlays = history[s.id] ?? [];
+  const plays = allPlays.filter((p) => p.mode === selMode);
+  const modeName = tr(selMode === 'hard' ? 'Hard' : 'Easy');
   const stat = (label: string, value: string) => { const x = h('span', 'ssl-stat'); x.append(h('b', '', value), h('small', '', label)); return x; };
   const stats = h('div', 'ssl-stats');
   const avg = plays.length ? Math.round(plays.reduce((a, p) => a + p.score, 0) / plays.length) : null;
   const fewest = plays.length ? Math.min(...plays.map((p) => p.typos)) : null;
   stats.append(stat(tr('Plays'), String(plays.length)), stat(tr('Average'), avg === null ? '—' : String(avg)), stat(tr('Fewest typos'), fewest === null ? '—' : String(fewest)));
   const list = h('ol', 'ssl-history');
-  if (!plays.length) list.append(h('li', 'ssl-empty', tr('No plays yet - sing it once and your scores show here')));
+  if (!plays.length) list.append(h('li', 'ssl-empty', allPlays.length ? tr('No plays on {mode} yet').replace('{mode}', modeName) : tr('No plays yet - sing it once and your scores show here')));
   plays.forEach((p, i) => {
     const row = h('li', `ssl-play${i === 0 && justPlayedAt && p.at >= justPlayedAt ? ' new' : ''}`);
     const pic = h('span', 'ssl-mini'); pic.innerHTML = gradeMedal(p.score, 'mini');
@@ -263,7 +267,7 @@ function drawPicked(s: Song) {
     if (top.v > mine) friends.push(h('p', 'ssl-beat', tr('{name} got {grade} on {song} - can you beat {n}?').replace('{name}', top.name).replace('{grade}', songGrade(top.v)).replace('{song}', s.title.jp).replace('{n}', String(top.v))));
     friends.push(fl);
   }
-  left.replaceChildren(bestHead, bests, ...friends, stats, h('h3', 'ssl-h', tr('History')), list);
+  left.replaceChildren(bestHead, bests, ...friends, h('h3', 'ssl-h', `${tr('History')} · ${modeName}`), stats, list);
   // what to study: the words and the grammar
   const mid = $('ssMid');
   // (0.9.9.9.9.8: N5 first; a tap opens the word — add it to a deck; green once you're learning it, its words still clear)
@@ -1328,6 +1332,12 @@ async function edReset() {
 
 export function initSongs() {
   const input = $<HTMLInputElement>('songInput');
+  // 0.9.9.9.9.8 (round 5, the owner: "on mobile, while playing song lyrics, the keyboard keeps popping up and out … make it so
+  // that it is always on"): a tap on the song's buttons (pause, back, the hint, Japanese…) no longer takes the focus from
+  // the box — the phone closed its keyboard for the button, and opened it again as the box got the focus back
+  const keep = (e: Event) => { if ((e.target as Element).closest('button') && document.activeElement === input && !input.disabled) e.preventDefault(); };
+  $('songPlay').addEventListener('pointerdown', keep);
+  $('songPlay').addEventListener('mousedown', keep);
   input.addEventListener('input', () => {
     if (/\s/.test(input.value)) { const v = input.value.replace(/\s+/g, ''); input.value = v; typed(v, true); return; }
     typed(input.value);
@@ -1338,6 +1348,7 @@ export function initSongs() {
     else if (e.key === 'Enter') { e.preventDefault(); typed(input.value, true); }
   });
   $('songSkip').onclick = () => { skipWord(); input.focus(); };
+  $('songShow').onclick = () => { skipWord(); input.focus(); }; // (round 5, the owner: "on mobile there is no such thing" as Esc)
   $('songReplay').onclick = () => { replayLine(); input.focus(); };
   $('songPrev').onclick = () => { prevLine(); input.focus(); };
   $('songNext').onclick = () => { nextLine(); input.focus(); };

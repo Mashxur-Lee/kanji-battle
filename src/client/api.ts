@@ -181,7 +181,9 @@ export const api = {
   addCustom: (w: { vocabId?: string; kanji?: string; reading?: string; meaning?: string }) => call<{ added: boolean; word: WordHit }>('POST', '/api/study/custom', { ...w, id: `u:${uuid().slice(0, 13)}` }),
   /** 0.9.9.9.5: the Android app's push token (friends' invites while the app is closed) */
   pushRegister: (token: string, lang?: string) => call<{ ok: boolean }>('PUT', '/api/push', { token, lang }),
-  pushUnregister: (token: string) => call<{ ok: boolean }>('DELETE', '/api/push', { token }),
+  // (0.9.9.9.9.8 round 5: sent with keepalive — at log out the page reloads at once, and the call still reaches the server)
+  pushUnregister: (token: string) => fetch('/api/push', { method: 'DELETE', keepalive: true, headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) }, body: JSON.stringify({ token }) })
+    .then((r) => { if (!r.ok) throw new ApiError('Could not turn notifications off', r.status); return { ok: true }; }),
   /** 0.9.9.9.5.2: a test push to this account's phones, and what happened */
   quiz: (n = 10, deck?: string, levels?: string[]) => call<{ questions: QuizQuestion[] }>('GET', `/api/study/quiz?n=${n}${deck ? `&deck=${deck}` : ''}${levels?.length ? `&levels=${levels.join(',')}` : ''}`),
   /** 0.9.9.4.4.1: one story with these words (null when the AI is off or failed) */

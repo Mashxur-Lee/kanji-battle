@@ -454,8 +454,14 @@ function logout(message = '') {
   socket.stop();
   // 0.9.9.6: start the page afresh, so nothing of this account (study plan, story limit, stars, settings
   // from the server) carries over to the next one who signs in
-  try { sessionStorage.setItem('kw:auth-msg', message); } catch { /* private mode */ }
-  void Promise.allSettled([reminders, push, offline.signedOut()]).finally(() => location.reload());
+  // 0.9.9.9.9.8 (round 5, the owner: "when you press log out … it takes a while to actually log out"): the page waited for the
+  // server (handing back the phone's notification token: seconds on a weak connection, or with the server still waking
+  // up) and showed nothing meanwhile. You're out at once now: the sign-in page shows straight away, the clean-up gets at
+  // most a second (the server call is sent so that it finishes even as the page starts again), then the page reloads
+  showAuth(message);
+  try { sessionStorage.setItem('kw:auth-msg', message); } catch { /* private mode */ } // (showAuth used it up; for after the reload)
+  const cap = new Promise<void>((done) => setTimeout(done, 1000));
+  void Promise.race([Promise.allSettled([reminders, push, offline.signedOut()]), cap]).finally(() => location.reload());
 }
 
 function backToMenu() {

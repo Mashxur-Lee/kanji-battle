@@ -240,3 +240,28 @@ test('0.9.9.9.9.8 (round 4) Hard: the line\'s last word or two written for you, 
   assert.equal(songScore({ ...base, waitedS: 60, hard: true }), 80, 'at most 20');
   assert.ok(src('src/client/songs.ts').includes("waitedS: waitedMs / 1000, hard: mode === 'hard' }"), 'the end and the live score both');
 });
+
+// ── round 5 ──
+test('0.9.9.9.9.8 (round 5) a phone keeps its keyboard up through a song; an eye to show the word you don\'t know', () => {
+  const html = src('public/index.html'), c = src('src/client/songs.ts'), css = src('public/style.css');
+  const words = html.slice(html.indexOf('<div class="sp-words">'), html.indexOf('<div class="sp-gapbox"'));
+  assert.ok(!words.includes('id="songInput"') && html.includes('id="songInput"'), 'the box is out of the fade between lines (a hidden box lost its focus, and the keyboard closed)');
+  assert.ok(css.includes('.sp2.gap > .song-input { opacity: .45; }'), 'dimmed, still there');
+  assert.ok(c.includes("const keep = (e: Event) => { if ((e.target as Element).closest('button') && document.activeElement === input && !input.disabled) e.preventDefault(); };") && c.includes("$('songPlay').addEventListener('pointerdown', keep);"), 'the song\'s buttons don\'t take the focus');
+  assert.ok(html.includes('<button id="songShow" class="sp-ic"') && c.includes("$('songShow').onclick = () => { skipWord(); input.focus(); };") && css.includes('@media (pointer: fine) { #songShow { display: none; } }'), 'Esc for a phone');
+});
+
+test('0.9.9.9.9.8 (round 5) logging out at once: the sign-in page straight away, the music recorded in steps', () => {
+  const m = src('src/client/main.ts'), a = src('src/client/audio.ts'), api = src('src/client/api.ts');
+  assert.ok(m.includes('  showAuth(message);\n') && m.includes('const cap = new Promise<void>((done) => setTimeout(done, 1000));') && m.includes('void Promise.race([Promise.allSettled([reminders, push, offline.signedOut()]), cap]).finally(() => location.reload());'));
+  // the real cause: a page being left waited for the music's recording (~18 s of work for one theme) to finish
+  assert.ok(a.includes("if (typeof off.suspend === 'function') for (let t = 2; t < end; t += 2) off.suspend(t).then(() => off.resume())"), 'paused every 2 s of music, resumed only by a page still here');
+  assert.ok(api.includes("pushUnregister: (token: string) => fetch('/api/push', { method: 'DELETE', keepalive: true,"), 'the phone\'s token handed back even as the page reloads');
+});
+
+test('0.9.9.9.9.8 (round 5) the song menu: your scores before the words on a phone; Easy and Hard plays apart', () => {
+  const c = src('src/client/songs.ts'), css = src('public/style.css');
+  assert.ok(css.includes('@media (max-width: 980px) { .ss { grid-template-areas: "head" "right" "left" "mid" "foot"; } }'));
+  assert.ok(c.includes('const plays = allPlays.filter((p) => p.mode === selMode);') && c.includes("h('h3', 'ssl-h', `${tr('History')} · ${modeName}`)"));
+  assert.ok(src('src/client/i18n.ts').includes('"No plays on {mode} yet": "На «{mode}» вы ещё не пели"'));
+});

@@ -528,6 +528,12 @@ function recordLoop(STEP: number, intro: number, cycle: number, play: (step: num
     } finally {
       ({ ctx, reverb, menuBus, battleBus, sfxBus, sfxSend, musicSend } = saved);
     }
+    // 0.9.9.9.9.8 (round 5, the owner: "when you press log out on mobile, maybe on pc too, it takes a while to actually log
+    // out"): a recording can't be stopped, and a page that is left (log out, a reload, a new language) waited for it to be
+    // finished first — ~9 s on a computer, longer on a phone, in the first seconds after the game opens. It is made in
+    // steps now: it pauses every 2 s of music and goes on when this page says so — a page being left never does
+    const end = (loopEnd + REC_TAIL) - 0.5;
+    if (typeof off.suspend === 'function') for (let t = 2; t < end; t += 2) off.suspend(t).then(() => off.resume()).catch(() => { /* the page is gone */ });
     let rendered: AudioBuffer;
     try { rendered = await off.startRendering(); } catch { return null; }
     if (!ctx) return null;
