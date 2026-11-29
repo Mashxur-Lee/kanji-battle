@@ -64,7 +64,7 @@ The chess wizards' spoken lines and the Grammar page's (Master Fumi, the example
 
 ## Songs (Song lyrics)
 
-The five songs — 白い手紙, 恋の魔法と放課後, 箱庭の炎, 運命を叩き起こせ and 抗え、宿命なんて — are Kanji Wizards' own: made
+The ten songs — 白い手紙, 恋の魔法と放課後, 箱庭の炎, 運命を叩き起こせ, 抗え、宿命なんて, 稲妻を掴んで, 絶望を裂く翼, 金色の月が照らす道, 限界の先へ and 限界を笑い飛ばせ — are Kanji Wizards' own: made
 for the game by its owner, with original lyrics. All rights reserved, like the rest of the game. Their recordings
 (`public/songs/`) and cover pictures come from the owner's files; their study notes (words, grammar, translations) are the
 game's own. The words shown are the ones the recordings sing, heard with [whisper.cpp](https://github.com/ggml-org/whisper.cpp)

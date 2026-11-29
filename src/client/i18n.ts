@@ -125,7 +125,7 @@ const RU: Record<string, string> = {
   'An ice-blue crystal blade with winged guards. It hums when it fills with light.': 'Ледяной кристальный клинок с крылатой гардой. Он гудит, наполняясь светом.',
   'A violet blade with a horned guard and a ribbon of light winding up it.': 'Фиолетовый клинок с рогатой гардой, вокруг которого вьётся лента света.',
   'A pale moonlit blade under a ring of light. Its slash is silver and cyan.': 'Бледный лунный клинок под кольцом света. Его взмах — серебро и бирюза.',
-  'A crown of spikes, a halo and two ribbons of starlight. The grandest blade of all.': 'Корона шипов, нимб и две ленты звёздного света. Самый величественный клинок.',
+  'A wavy blade, a crescent-moon guard inlaid with enamel and gold, a halo and stars. The grandest blade of all.': 'Волнистый клинок, гарда-полумесяц с эмалью и золотом, нимб и звёзды. Самый величественный клинок из всех.',
   'Carved from an ancient tree. It channels the natural energy of the earth and life.': 'Вырезан из древнего дерева. Проводит природную силу земли и жизни.',
   'Forged from volcanic rock and blessed by fire spirits.': 'Выкован из вулканического камня и благословлён духами огня.',
   'Crafted from crystal and oceanic runes. It flows with the tides.': 'Создан из кристалла и океанских рун. Движется вместе с приливами.',
