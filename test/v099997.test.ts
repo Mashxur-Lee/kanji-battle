@@ -10,7 +10,7 @@ import { lineHash } from '../src/shared/chesslines';
 const src = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 test('0.9.9.9.9.7 version and patch notes (and the older notes are whole again)', () => {
-  assert.equal(VERSION, '0.9.9.9.9.7');
+  assert.ok(['0.9.9.9.9.7', '0.9.9.9.9.8'].includes(VERSION)); // (0.9.9.9.9.8: the next one is checked in v099998.test.ts)
   const wn = src('src/client/whatsnew.ts');
   assert.ok(wn.indexOf("v: '0.9.9.9.9.7'") < wn.indexOf("v: '0.9.9.9.9.6'"), 'the newest first');
   // (round 5's edit script had cut the first letter off nearly a thousand older lines: "our own decks")
@@ -592,7 +592,7 @@ test('0.9.9.9.9.7 round 7: Song lyrics — typos cost less, marks S to F, the pr
   assert.deepEqual([100, 99, 95, 94, 85, 70, 55, 40, 39, 0].map(songGrade), ['SS', 'S', 'S', 'A', 'A', 'B', 'C', 'D', 'F', 'F']); // (round 8: SS for 100)
   const c = src('src/client/songs.ts'), html = src('public/index.html'), css = src('public/style.css');
   assert.ok(c.includes('export function gradeMedal(score: number') && html.includes('id="songDoneGrade" class="sd-medal"') && c.includes("gradeMedal(top, 'mini')"), 'a medal at the end and on the song\'s card'); // (round 8: the song select)
-  assert.equal(SONGS.find((s) => s.id === 'hakoniwa-no-honoo')!.preview, 38.0, '箱庭の炎 starts on the chorus\'s first word');
+  assert.equal(SONGS.find((s) => s.id === 'hakoniwa-no-honoo')!.preview, 37.9, '箱庭の炎 starts on the chorus\'s first word'); // (0.9.9.9.9.8: 37.9)
   assert.ok(c.includes("if (typeof s.preview === 'number') return s.preview;") && c.includes('at - 0.08'));
   assert.ok(html.includes('<div class="sp-swap">') && css.includes('.sp2.gap .sp-words { opacity: 0;') && !css.includes('.sp2.gap .song-line, .sp2.gap .song-input, .sp2.gap .song-wait { display: none; }'), 'a cross-fade, not a snap');
   assert.ok(c.includes('rows.forEach((r, i) => { if (r.start !== null && r.end === null)'), 'each line its own end in the editor');
@@ -653,7 +653,7 @@ test('0.9.9.9.9.7 round 8: lyrics fixed to what is sung (運命を叩き起こ�
   const unmei = songTimeline(SONGS.find((x) => x.id === 'unmei-wo-tatakiokose')!).map((l) => l.romaji);
   for (const r of ['saa kono te de tsukamu mirai ga aru', 'mou koe wa kesasenai', 'mou moeagare']) assert.ok(unmei.includes(r), r);
   const hk = songTimeline(SONGS.find((x) => x.id === 'hakoniwa-no-honoo')!)[7];
-  assert.equal(hk.romaji, 'moyashite moyashite kono mune kono mune wo', 'この胸, twice as sung');
+  assert.equal(hk.romaji, 'moyashite moyashite kono mune wo', 'この胸 once — the second was cut from the recording (0.9.9.9.9.8)');
   assert.equal(songGrade(100), 'SS');
   assert.equal(songGrade(99), 'S');
   const c = src('src/client/songs.ts');

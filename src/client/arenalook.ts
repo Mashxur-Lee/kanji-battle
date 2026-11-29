@@ -116,26 +116,42 @@ export function createWeather(scene: THREE.Scene, kind: Weather3D, lite: boolean
   const disposers: Array<() => void> = [];
   let step: (dt: number, t: number) => void = () => {};
   if (kind === 'rain' || kind === 'storm') {
-    const n = Math.round((kind === 'storm' ? 1600 : 1000) * k);
-    const pos = new Float32Array(n * 6), speed = new Float32Array(n);
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    // 0.9.9.9.9.8 (the owner: "in the 3d arena if there is rain, there is a severe fps drop"): the drops fall on the graphics
+    // card — their places are sent once and a small shader moves them with the time — instead of moving every drop on the
+    // CPU and sending them all again each frame; and fewer of them (1000 / 1600 → 600 / 950, still a downpour)
+    const n = Math.round((kind === 'storm' ? 950 : 600) * k);
     const len = kind === 'storm' ? 0.55 : 0.4, wind = kind === 'storm' ? 0.22 : 0.08;
-    const reset = (i: number, y = Math.random() * box.y) => {
-      const x = (Math.random() * 2 - 1) * box.x, z = box.z0 + Math.random() * (box.z1 - box.z0);
-      pos.set([x, y, z, x + wind * len, y + len, z], i * 6); speed[i] = 14 + Math.random() * 8;
-    };
-    for (let i = 0; i < n; i++) reset(i);
-    const mat = new THREE.LineBasicMaterial({ color: 0xb8cdf5, transparent: true, opacity: kind === 'storm' ? 0.42 : 0.34, depthWrite: false });
+    const pos = new Float32Array(n * 6), top = new Float32Array(n * 2), speed = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const x = (Math.random() * 2 - 1) * box.x, y = Math.random() * box.y, z = box.z0 + Math.random() * (box.z1 - box.z0), v = 14 + Math.random() * 8;
+      pos.set([x, y, z, x, y, z], i * 6);
+      top.set([0, 1], i * 2); speed.set([v, v], i * 2);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aTop', new THREE.BufferAttribute(top, 1));
+    geo.setAttribute('aSpeed', new THREE.BufferAttribute(speed, 1));
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uTime: { value: 0 }, uBoxY: { value: box.y }, uLen: { value: len }, uWind: { value: wind }, uColor: { value: new THREE.Color(0xb8cdf5) }, uOpacity: { value: kind === 'storm' ? 0.42 : 0.34 } },
+      vertexShader: `
+        attribute float aTop; attribute float aSpeed;
+        uniform float uTime, uBoxY, uLen, uWind;
+        void main() {
+          float fall = aSpeed * uTime;
+          float y = mod(position.y - fall, uBoxY);
+          vec3 p = vec3(position.x - uWind * (position.y - y) + aTop * uWind * uLen, y + aTop * uLen, position.z);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 uColor; uniform float uOpacity;
+        void main() { gl_FragColor = vec4(uColor, uOpacity); }`,
+    });
     const lines = new THREE.LineSegments(geo, mat); lines.frustumCulled = false; group.add(lines);
     disposers.push(() => { geo.dispose(); mat.dispose(); });
     let nextFlash = 3 + Math.random() * 6;
-    step = (dt, t) => {
-      for (let i = 0; i < n; i++) {
-        const dy = speed[i] * dt;
-        pos[i * 6 + 1] -= dy; pos[i * 6 + 4] -= dy; pos[i * 6] -= dy * wind; pos[i * 6 + 3] -= dy * wind;
-        if (pos[i * 6 + 1] < 0) reset(i, box.y);
-      }
-      geo.attributes.position.needsUpdate = true;
+    step = (_dt, t) => {
+      mat.uniforms.uTime.value = t % 1000; // (kept small: float precision on phones)
       if (kind === 'storm' && t > nextFlash) { nextFlash = t + 6 + Math.random() * 8; flash(1); setTimeout(() => flash(0.6), 140); }
     };
   } else if (kind === 'snow' || kind === 'seeds' || kind === 'spores') {

@@ -79,6 +79,21 @@ function hangDown(b: THREE.Object3D, child: THREE.Object3D, k = 1) {
   b.quaternion.copy(new THREE.Quaternion().slerp(q, k));
 }
 
+/**
+ * 0.9.9.9.9.8 (the owner: "work on 3d models … the characters … without losing optimization"): a soft rim light — a cool
+ * glow along the figure's edge, strongest where the surface turns away from you — so the sculpted shapes read and the
+ * characters stand out from the arena behind them, in every light. One line of shader: no extra lights, no extra pass.
+ */
+function rimLight(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.kwRimColor = { value: new THREE.Color(0xbfd4ff) };
+    sh.uniforms.kwRimK = { value: 0.32 };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 kwRimColor;\nuniform float kwRimK;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float kwRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0); totalEmissiveRadiance += kwRimColor * kwRim * kwRimK; }');
+  };
+  m.customProgramCacheKey = () => 'kw-rim';
+}
 /** the model's own materials (each fighter tints and fades its own), a little self-light so dark cloth reads at night */
 function ownMaterials(scene: THREE.Object3D, tweak: (name: string, m: THREE.MeshStandardMaterial) => void) {
   const materials: Character['materials'] = [];
@@ -94,6 +109,7 @@ function ownMaterials(scene: THREE.Object3D, tweak: (name: string, m: THREE.Mesh
       m = src.clone();
       m.transparent = true; // (Frost fades a model: transparent from the start, no shader recompile then)
       tweak(src.name, m);
+      rimLight(m);
       copies.set(src, m);
       materials.push({ mat: m, color: m.color.clone(), emissive: m.emissive.clone() });
     }

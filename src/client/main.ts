@@ -1,8 +1,8 @@
 import { characterOf } from '../shared/progress';
 import { prefetchWords, setWordCharacter } from './wordvoice';
 import { knowPlayer, setMentionSelf } from './mentions';
-import { initSongs, openSongs, setSongsAdmin, songsLeft } from './songs';
-import { openGrammar } from './grammarui';
+import { initSongs, openSongs, setSongsAdmin, songsLeft, setSongLink, watchSong, songLive, unwatchSong, songWatching } from './songs';
+import { openGrammar, takeGrammarReturn } from './grammarui';
 import { showClashHistory, clashReconnected, clashSpectate, initClash, onClashError, onClashInvite, onClashQueue, onClashRoom, setClashUser } from './clash';
 import { chessLeft, chessReconnected, chessSpectate, initChess, onChessError, onChessInvite, onChessRoom, openChess, setChessUser, showChessHistory } from './chess';
 import { setGifUser } from './gifpicker';
@@ -168,7 +168,7 @@ function tellWhere() {
   if (inRoom || !user) return;
   // (0.9.9.9.9.5: a replay or a friend's game plays on the battle screen — friends see "Watching a replay")
   const w = watching();
-  const where = w === 'replay' ? 'replay' : w === 'live' ? 'watching' : ui.currentScreen() === 'quiz' && quizMode() === 'ono' ? 'onoquiz' : ui.currentScreen() ?? '';
+  const where = w === 'replay' ? 'replay' : w === 'live' || songWatching() ? 'watching' : ui.currentScreen() === 'quiz' && quizMode() === 'ono' ? 'onoquiz' : ui.currentScreen() ?? '';
   if (where === lastWhere) return;
   lastWhere = where;
   socket.send({ type: 'where', screen: where });
@@ -563,12 +563,17 @@ function onMessage(msg: ServerMessage) {
       break;
     case 'watching': // 0.9.9.9.9: watching a friend's game (or not any more)
       // (0.9.9.9.9.7 round 3: a friend's Kanji chess or Grammar Clash — their own screens, read-only; the game comes next)
+      // (0.9.9.9.9.8: a friend singing — their song plays on the Song lyrics page, read-only)
+      if (msg.on && msg.mode === 'songs') { watchSong(msg.target ?? watchedFriend, msg.name ?? '', () => { watchedFriend = ''; socket.send({ type: 'unwatch' }); unwatchSong(); }); break; }
       if (msg.on && (msg.mode === 'chess' || msg.mode === 'clash')) { (msg.mode === 'chess' ? chessSpectate : clashSpectate)(msg.target ?? watchedFriend, msg.name ?? ''); break; }
       if (msg.on) liveStarted(msg);
-      else { watchedFriend = ''; liveEnded(); chessSpectate('', ''); clashSpectate('', ''); if (msg.reason) ui.toast(tr(msg.reason)); }
+      else { watchedFriend = ''; liveEnded(); chessSpectate('', ''); clashSpectate('', ''); unwatchSong(); if (msg.reason) ui.toast(tr(msg.reason)); }
       break;
     case 'watch_wait': // 0.9.9.9.9.5: they're still studying — the battle opens here when it starts
       ui.toast(tr('They are studying their spells - the battle opens here when it starts ({s} s)').replace('{s}', String(Math.max(1, Math.round(msg.leftMs / 1000)))), 6000);
+      break;
+    case 'song_live': // 0.9.9.9.9.8: the friend you watch, singing
+      songLive(msg);
       break;
     case 'watchers': // 0.9.9.9.9: how many are watching your game
       ui.setWatchers(msg.count);
@@ -1133,6 +1138,7 @@ ui.$('gamesBtn').onclick = () => { ui.setError(''); ui.show('games'); };
 ui.$('gamesBack').onclick = () => ui.show('menu');
 for (const t of document.querySelectorAll<HTMLElement>('#games .game-tile[data-go]')) t.onclick = () => (t.dataset.go === 'chessOpen' ? openChess() : t.dataset.go === 'songsOpen' ? openSongs() : document.getElementById(t.dataset.go!)?.click());
 initSongs(); // 0.9.9.9.9.7 (round 2): Song lyrics
+setSongLink((m) => socket.send(m)); // (0.9.9.9.9.8: your song, live, for friends who watch)
 // 0.9.9.9.9.6: Kanji chess
 initChess((m) => socket.send(m));
 initClash((m) => socket.send(m)); // 0.9.9.9.9.6 (round 4): Grammar Clash
@@ -1287,7 +1293,7 @@ ui.$('grammarBtn').onclick = () => openGrammar(); // 0.9.9.9.9.6 (round 4)
     b.closest('button')?.addEventListener('click', () => { try { localStorage.setItem(`kw:seen:${k}`, '1'); } catch { /* private mode */ } b.hidden = true; });
   }
 }
-ui.$('grammarBack').onclick = () => ui.show('menu');
+ui.$('grammarBack').onclick = () => { const r = takeGrammarReturn(); if (r) r.back(); else ui.show('menu'); }; // (0.9.9.9.9.8: a lesson opened from Song lyrics goes back there)
 ui.$('quizzesBack').onclick = () => ui.show('menu');
 // 0.9.9.9.5: the Kana section (a kana mastered for the first time gives XP: the level bar follows)
 ui.$('kanaBtn').onclick = () => openKana();

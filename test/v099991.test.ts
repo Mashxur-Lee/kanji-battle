@@ -89,7 +89,7 @@ test('0.9.9.9.9.1 a staff feels its enemy nearly down (from 45% HP), and every s
 test('0.9.9.9.9.1 hits in the staff\'s colours: the spell flies in it, the screen flash uses it, every staff\'s hit remade', () => {
   const a3 = src('src/client/arena3d.ts');
   assert.match(a3, /layout !== 'deck' && from !== 'boss' \? spellColour\(from\)/);
-  assert.match(a3, /hits\.impact\(kind, \{ ground, chest, height, main, tint, seasonal: !!def\.season, firstPerson \}, lightning\);/);
+  assert.match(a3, /hits\.impact\(kind, \{ ground, chest, height, main, tint, seasonal: !!def\.season, firstPerson(, tilt)? \}, lightning\);/); // (0.9.9.9.9.8: + a sword wave's tilt)
   const css = src('public/style.css');
   for (const k of ['bolt', 'frost', 'fire']) assert.match(css, new RegExp(`\\.arena3d-hit\\.${k} \\{[^}]*var\\(--hit`), `${k} uses the staff's colour`);
   const hits = src('src/client/staffhits.ts');

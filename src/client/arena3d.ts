@@ -524,9 +524,30 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   const FP_BATTLE = new THREE.Vector3(1.08, -0.52, -1.6), FP_DECK = new THREE.Vector3(1.14, -0.6, -1.6);
   fp.scale.setScalar(0.72);
   const fpBase = FP_BATTLE.clone();
-  const gold = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.3, roughness: 0.35, flatShading: true });
-  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x3d5ad6, roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c49a, roughness: 0.75, flatShading: true });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.3, roughness: 0.35 });
+  // (0.9.9.9.9.8, the owner: "work on 3d models … make them better without losing optimization": your arm is in every
+  // first-person frame — smooth now, the sleeve turned on a lathe with cloth folds, rounder fingers; a few hundred
+  // triangles more in all)
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x3d5ad6, roughness: 0.86, side: THREE.DoubleSide });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c49a, roughness: 0.62 });
+  /** the sleeve: wider at the elbow, narrowing to the wrist, a soft roll at its end, folds in the cloth */
+  const sleeveGeo = () => {
+    const pts: THREE.Vector2[] = [];
+    for (let i = 0; i <= 18; i++) {
+      const t = i / 18, y = -0.475 + t * 0.95;
+      const roll = t > 0.88 ? 0.016 * Math.sin(((t - 0.88) / 0.12) * Math.PI) : 0;
+      pts.push(new THREE.Vector2(0.165 - 0.066 * t + 0.012 * Math.sin(t * Math.PI) + roll, y));
+    }
+    const g = new THREE.LatheGeometry(pts, 30);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x);
+      const k = 1 + 0.045 * Math.sin(a * 3 + y * 6) * (0.35 + 0.65 * (0.475 - y) / 0.95) + 0.02 * Math.sin(a * 7 - y * 3);
+      p.setX(i, x * k); p.setZ(i, z * k);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
   const staffGroup = new THREE.Group(); // pivots at the hand: the staff and the fingers around it
   const fpArm = new THREE.Group(), fpArmRest = new THREE.Quaternion();
   let fpSleeve: THREE.Mesh | null = null;
@@ -551,39 +572,39 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // the hand: the back of the hand on the right of the staff, four fingers curled round it (tips towards
     // you), the thumb over them
     const part = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; };
-    const palm = part(new THREE.CapsuleGeometry(0.046, 0.075, 4, 10), skinMat, staffGroup, 0.066, -0.004, 0.014);
+    const palm = part(new THREE.CapsuleGeometry(0.046, 0.075, 6, 16), skinMat, staffGroup, 0.066, -0.004, 0.014);
     palm.scale.set(0.82, 1, 1.12); palm.rotation.set(0, 0.25, -0.08);
     [0.052, 0.018, -0.016, -0.048].forEach((y, i) => {
       const r = 0.05 - i * 0.002;
-      const finger = part(new THREE.TorusGeometry(r, 0.019 - i * 0.001, 6, 14, Math.PI * 1.32), skinMat, staffGroup, 0, y, 0);
+      const finger = part(new THREE.TorusGeometry(r, 0.019 - i * 0.001, 10, 22, Math.PI * 1.32), skinMat, staffGroup, 0, y, 0);
       finger.rotation.x = -Math.PI / 2; // from the palm round the far side, the tip comes back towards you
       const a = Math.PI * 1.32;
-      part(new THREE.SphereGeometry(0.019 - i * 0.001, 6, 5), skinMat, staffGroup, Math.cos(a) * r, y, -Math.sin(a) * r); // fingertip
+      part(new THREE.SphereGeometry(0.019 - i * 0.001, 12, 8), skinMat, staffGroup, Math.cos(a) * r, y, -Math.sin(a) * r); // fingertip
     });
-    const thumb = part(new THREE.CapsuleGeometry(0.021, 0.075, 4, 8), skinMat, staffGroup, 0.022, 0.074, 0.05);
+    const thumb = part(new THREE.CapsuleGeometry(0.021, 0.075, 6, 12), skinMat, staffGroup, 0.022, 0.074, 0.05);
     thumb.rotation.set(0.3, 0, 1.25);
     // the forearm runs from the wrist down to the bottom-right corner (it doesn't turn with the staff)
     const arm = fpArm; arm.position.set(0.09, -0.08, 0.03); arm.rotation.set(-0.55, 0, 0.62); fp.add(arm);
     fpArmRest.copy(arm.quaternion);
-    part(new THREE.CylinderGeometry(0.05, 0.062, 0.2, 10), skinMat, arm, 0, -0.08, 0); // wrist
-    fpSleeve = part(new THREE.CylinderGeometry(0.1, 0.16, 0.95, 10, 1, true), sleeveMat, arm, 0, -0.6, 0); // sleeve
-    part(new THREE.TorusGeometry(0.1, 0.028, 6, 14), gold, arm, 0, -0.14, 0).rotation.x = Math.PI / 2; // cuff
+    part(new THREE.CylinderGeometry(0.048, 0.062, 0.2, 18), skinMat, arm, 0, -0.08, 0); // wrist
+    fpSleeve = part(sleeveGeo(), sleeveMat, arm, 0, -0.6, 0); // sleeve
+    part(new THREE.TorusGeometry(0.1, 0.026, 10, 30), gold, arm, 0, -0.14, 0).rotation.x = Math.PI / 2; // cuff
   }
   // 0.9.9.7: your other hand — it comes up onto the staff in the two-handed combo poses
   const fpLeft = new THREE.Group();
   {
     const part = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); fpLeft.add(o); return o; };
-    const palm = part(new THREE.CapsuleGeometry(0.046, 0.075, 4, 10), skinMat, -0.066, 0, 0.014);
+    const palm = part(new THREE.CapsuleGeometry(0.046, 0.075, 6, 16), skinMat, -0.066, 0, 0.014);
     palm.scale.set(0.82, 1, 1.12); palm.rotation.set(0, -0.25, 0.08);
     [0.052, 0.018, -0.016, -0.048].forEach((y, i) => {
-      const finger = part(new THREE.TorusGeometry(0.05 - i * 0.002, 0.019 - i * 0.001, 6, 14, Math.PI * 1.32), skinMat, 0, y, 0);
+      const finger = part(new THREE.TorusGeometry(0.05 - i * 0.002, 0.019 - i * 0.001, 10, 22, Math.PI * 1.32), skinMat, 0, y, 0);
       finger.rotation.set(-Math.PI / 2, 0, Math.PI - Math.PI * 0.32);
     });
     const fore = new THREE.Group(); fore.position.set(-0.09, -0.08, 0.03); fore.rotation.set(-0.5, 0, -0.75); fpLeft.add(fore);
     const p2 = (g: THREE.BufferGeometry, m: THREE.Material, y: number) => { const o = new THREE.Mesh(g, m); o.position.set(0, y, 0); fore.add(o); return o; };
-    p2(new THREE.CylinderGeometry(0.05, 0.062, 0.2, 10), skinMat, -0.08);
-    p2(new THREE.CylinderGeometry(0.1, 0.16, 0.95, 10, 1, true), sleeveMat, -0.6);
-    p2(new THREE.TorusGeometry(0.1, 0.028, 6, 14), gold, -0.14).rotation.x = Math.PI / 2;
+    p2(new THREE.CylinderGeometry(0.048, 0.062, 0.2, 18), skinMat, -0.08);
+    p2(sleeveGeo(), sleeveMat, -0.6);
+    p2(new THREE.TorusGeometry(0.1, 0.026, 10, 30), gold, -0.14).rotation.x = Math.PI / 2;
     fpLeft.position.set(0, 0.26, 0);
     fpLeft.visible = false;
     staffGroup.add(fpLeft);
@@ -1765,7 +1786,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   /** the colour a staff's spell flies in (its gem), as a CSS colour */
   const spellColour = (who: Who) => `#${new THREE.Color(staffOf(staffIdOf(who)).gem).getHexString()}`;
   /** the impact of a normal attack, after the caster's staff (not Deck Duel, not the dragon) */
-  function staffImpact(from: Who, to: Who, at: THREE.Vector3) {
+  function staffImpact(from: Who, to: Who, at: THREE.Vector3, tilt?: number) {
     if (layout === 'deck' || from === 'boss') return;
     const def = staffOf(staffIdOf(from));
     const kind = def.base ?? def.id;
@@ -1777,7 +1798,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const ground = t ? t.group.position.clone().setY(0) : new THREE.Vector3(at.x, 0, at.z);
     const chest = firstPerson ? at.clone().add(new THREE.Vector3(0, 0.2, 0)) : pointOf(to, 'chest');
     const height = t ? t.height * t.group.scale.y : 1.6;
-    hits.impact(kind, { ground, chest, height, main, tint, seasonal: !!def.season, firstPerson }, lightning);
+    hits.impact(kind, { ground, chest, height, main, tint, seasonal: !!def.season, firstPerson, tilt }, lightning);
     // their body takes the colour of it a moment (burning, frozen) — the staff's colour
     if (t && kind === 'ember') { t.burnTint = def.season ? main.clone() : undefined; t.burnUntil = now + 1100; for (let k = 0; k < 4; k++) setTimeout(() => flames(t, main, 2), k * 90); }
     if (t && kind === 'tide') { t.frostTint = def.season ? tint.clone() : undefined; t.frostUntil = now + 1100; }
@@ -1858,6 +1879,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         startCine({ kind: 'impact', t: 0, dur: 1.9, who: to });
       }
       flights[flights.length - 1].target = to;
+      const waveTilt = swordCast ? flights[flights.length - 1].tilt : undefined; // (0.9.9.9.9.8: the hit cuts along the wave)
       if (from === 'me') {
         // your staff thrusts and its gem launches forward with the spell; a new one builds up when you next write
         // (0.9.9.9.9.5: a sword slashes — a different one from last time — and its light leaves as the wave)
@@ -1873,7 +1895,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (t) t.hurtUntil = performance.now() + 450;
       if (t && to !== 'me' && (o.kind ?? 'attack') === 'attack') react(t, start, o.crit ? 1.5 : myFlame && from === 'me' ? 1.25 : 1); // (0.9.9.9.7)
       cardEffect(to, o.fx, end);
-      if (!o.fx) staffImpact(from, to, end);
+      if (!o.fx) staffImpact(from, to, end, waveTilt);
       if (to === 'me') { if (!o.fx && (layout === 'deck' || from === 'boss')) screenHit(); kick(o.crit ? 0.16 : 0.09); }
       else kick(o.crit ? 0.07 : 0.035);
       if (o.damage) float(to, `−${o.damage}${o.crit ? '!' : ''}`, to === 'me' ? '#ff6b81' : o.crit ? '#ff9a3a' : '#ffd479');
@@ -2080,6 +2102,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     /** 0.9.9.9.7.3: hold a fighter at `ms` into a hit's reaction (null lets go) — screenshots of a moment */
     /** 0.9.9.9.9.7 (round 6): your sword's swing `n` at `u` (0..1) of the way through — with a frozen clock, a picture of a moment */
     swingAt: (n: number, u: number) => { swingNo = n; thrustAt = performance.now() - u * SWING_MS; },
+    /** 0.9.9.9.9.8: the weather by hand (frame-rate checks: rain, storm, snow…) */
+    weatherNow: (w: string) => setWeather(w),
     holdHit: (who: string | null, ms = 0, leg = 0) => { heldHit = who ? { who, ms } : null; const f = who ? fighters.get(who as Who) : undefined; if (f) { f.hitPow = 1; f.hitLeg = leg; f.hitDir.set(0, 0, -1); } }, scene, camera, renderer, setStaff: (who: Who, id: string) => { if (who === 'me') setStaffSkin(id); else { const f = fighters.get(who); if (f) f.staffId = id; } } };
   resize();
   // compile every shader now (while you're in the menu), not in the first second of your first battle

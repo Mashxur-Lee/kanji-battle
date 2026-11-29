@@ -172,6 +172,9 @@ export type ClientMessage =
   /** 0.9.9.9.9: watch a friend's game (live), and stop */
   | { type: 'watch'; userId: string }
   | { type: 'unwatch' }
+  /** 0.9.9.9.9.8: Song lyrics, sung live — the state (see server/SongHub.ts) now and then, and its end */
+  | { type: 'song_live'; state: unknown }
+  | { type: 'song_end'; score?: number }
   /** 0.9.9.9.9.6: Kanji chess with a friend — a room by code; moves in UCI (e2e4, e7e8q); times in ms */
   | { type: 'chess_new'; base: number; inc: number; /** round 4: a friend challenged from their profile */ invite?: string }
   | { type: 'chess_join'; code: string }
@@ -383,9 +386,11 @@ export type ServerMessage =
       replay?: string; rating?: RatingChange }
   | { type: 'notice'; message: string }
   /** 0.9.9.9.9: you're watching a game (on) — its room, mode and players; or not any more */
-  | { type: 'watching'; on: boolean; code?: string; mode?: GameMode; players?: PlayerView[]; name?: string; reason?: string; /** whose side you see */ target?: PlayerId }
+  | { type: 'watching'; on: boolean; code?: string; mode?: GameMode | 'songs'; players?: PlayerView[]; name?: string; reason?: string; /** whose side you see */ target?: PlayerId }
   /** 0.9.9.9.9: how many are watching your game */
   | { type: 'watchers'; count: number }
+  /** 0.9.9.9.9.8: the friend you watch, singing (state null: the song ended — with their score, or left) */
+  | { type: 'song_live'; from: string; name: string; state: unknown; score?: number | null }
   | { type: 'deck_state'; view: DeckView }
   | { type: 'deck_event'; event: DeckEvent }
   | { type: 'deck_ink'; castId: number; strokes: DrawnChar; cells: number }

@@ -37,6 +37,8 @@ export interface HitAt {
   seasonal: boolean;
   /** at you, in first person: smaller, in front of the camera (nothing grows through it) */
   firstPerson: boolean;
+  /** 0.9.9.9.9.8: a sword's wave — the angle it flew at (the cut on the target follows it; it was always a cross) */
+  tilt?: number;
 }
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -171,7 +173,9 @@ export function createHits(d: HitDeps) {
   })();
   function slash(h: HitAt) {
     const col = h.main.clone();
-    const cuts = h.firstPerson ? [0.55] : [0.7, -0.7];
+    // (0.9.9.9.9.8, the owner: "the sword swing wave flies but the hit animation is always a cross, it should hit the way the
+    // wave was"): one cut, along the wave — it faces the camera while the wave faced away, so its turn is the other way
+    const cuts = h.tilt !== undefined ? [-h.tilt] : h.firstPerson ? [0.55] : [0.7, -0.7];
     cuts.forEach((ang, i) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.16), additive(streak(), col.clone().lerp(new THREE.Color(0xffffff), 0.45)));
       m.position.copy(h.chest); m.lookAt(d.camera.position); m.rotateZ(ang);

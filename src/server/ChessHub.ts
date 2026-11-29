@@ -41,6 +41,8 @@ export interface ChessHooks {
   invite?: (friendId: string, from: Player, code: string) => boolean;
   /** may this player challenge that one (friends only) */
   mayInvite?: (fromId: string, toId: string) => Promise<boolean>;
+  /** 0.9.9.9.9.8: is that friend in a game right now (a challenge would pop up in the middle of it): why not, or null */
+  busy?: (toId: string) => string | null;
   /** a game finished: kept in a player's history */
   record?: (userId: string, game: ChessRecord) => void;
   /** (round 5) a ranked game ended: the ratings move (winner: 'w' / 'b' / null for a draw) */
@@ -66,6 +68,7 @@ export class ChessHub {
         const { base, inc } = cleanTime(msg.base, msg.inc);
         const invite = typeof msg.invite === 'string' ? msg.invite : '';
         if (invite && this.hooks.mayInvite && !(await this.hooks.mayInvite(user.id, invite))) return err('You can challenge your friends');
+        { const why = invite ? this.hooks.busy?.(invite) : null; if (why) return err(why); }
         let code = '';
         do code = Array.from({ length: 4 }, () => LETTERS[Math.floor(this.rnd() * LETTERS.length)]).join(''); while (this.byCode.has(code));
         const r: Room = { id: `c${Math.floor(this.rnd() * 1e12).toString(36)}${this.now().toString(36)}`, code, host: user, guest: null, white: null, black: null, moves: [], times: [], pos: parseFen(START_FEN), keys: [], clocks: { w: base, b: base }, turnSince: 0, base, inc, createdAt: this.now(), status: 'waiting', drawOffer: null, ready: new Set(), chat: [], lastChat: new Map() };

@@ -1,6 +1,7 @@
 import { reportServerError } from './errors';
 import type { ChessHub } from './ChessHub';
 import type { GrammarHub } from './GrammarHub';
+import type { SongHub } from './SongHub';
 import { CHAT_MAX_LENGTH, LEVELS, MODE_LABEL, MODES, type ClientMessage, type Device, type GameMode, type Level, type PublicUser, type ServerMessage } from '../shared/protocol';
 import type { AuthService } from './auth/AuthService';
 import { AuthError, toSelf } from './auth/AuthService';
@@ -55,6 +56,8 @@ export class SessionHub {
   chess?: ChessHub;
   /** 0.9.9.9.9.6 (round 4): Grammar Clash */
   grammar?: GrammarHub;
+  /** 0.9.9.9.9.8: Song lyrics, sung live (friends see it, and can watch) */
+  songs?: SongHub;
   /** 0.9.9.9.6.5: an invite or a challenge also goes into your conversation with the friend, as a card with Join */
   onInviteSent?: (fromId: string, friendId: string, mode: GameMode, code: string, challenge: boolean) => void;
   /** Admin → Users: is this player connected right now, and what are they doing? */
@@ -159,6 +162,8 @@ export const SCREEN_ACTIVITY: Record<string, string> = {
   replay: 'Watching a replay', watching: 'Watching a game',
   // 0.9.9.9.9.6 (round 5): chess against a wizard, the grammar lessons (games in a room say their mode by themselves)
   chess: 'Playing Kanji chess', grammar: 'Learning grammar',
+  // 0.9.9.9.9.8: Song lyrics — the song select (a song being sung says "Playing Song lyrics", from the song hub)
+  songs: 'Choosing a song',
 };
 export function inviteRefusal(o: { inRoom: boolean; activity?: string; lastAt?: number; declinedAt?: number; now: number }): string | null {
   if (o.inRoom) return 'Your friend is already in this room';
@@ -187,9 +192,9 @@ export class Session implements Client {
   /** 0.9.9.9.9: the game you're watching (a friend's) */
   private watched?: Room;
   /** 0.9.9.9.9.7 (round 3): a friend's Kanji chess / Grammar Clash game being watched (their hubs keep it) */
-  private watchedHub?: 'chess' | 'clash';
+  private watchedHub?: 'chess' | 'clash' | 'songs'; // (0.9.9.9.9.8: + a friend's song)
   private stopWatching(tell = true) {
-    if (this.watchedHub && this.user) { if (this.watchedHub === 'chess') this.hub.chess?.unwatch(this.user.id); else this.hub.grammar?.unwatch(this.user.id); }
+    if (this.watchedHub && this.user) { if (this.watchedHub === 'chess') this.hub.chess?.unwatch(this.user.id); else if (this.watchedHub === 'songs') this.hub.songs?.unwatch(this.user.id); else this.hub.grammar?.unwatch(this.user.id); }
     const was = !!this.watched || !!this.watchedHub;
     this.watchedHub = undefined;
     if (!this.watched || !this.user) { if (was && tell) this.send({ type: 'watching', on: false }); return; }
@@ -293,11 +298,24 @@ export class Session implements Client {
       })();
       return;
     }
+    // 0.9.9.9.9.8: Song lyrics — your song, as you sing it (for friends who watch), and its end
+    if (msg.type === 'song_live') { this.hub.songs?.update(user.id, user.name ?? user.username, msg.state); return; }
+    if (msg.type === 'song_end') { this.hub.songs?.end(user.id, msg.score); return; }
     if (msg.type === 'unwatch') return this.stopWatching();
     if (msg.type === 'watch') {
       const friendId = String(msg.userId ?? '');
       if (this.room) return this.send({ type: 'watching', on: false, reason: 'Leave your room first' });
       if (!this.social || !(await this.social.areFriends(user.id, friendId))) return this.send({ type: 'watching', on: false, reason: 'You can watch your friends’ games' });
+      // 0.9.9.9.9.8: a friend singing — no room, the song hub relays their song
+      if (this.hub.songs?.playing(friendId)) {
+        this.stopWatching(false);
+        this.matchmaker?.cancel(user.id, false);
+        const friend = await this.auth.store.findById(friendId);
+        const name = friend?.nickname || friend?.username || '';
+        const why = this.hub.songs.watch(user.id, friendId, () => { this.watchedHub = 'songs'; this.send({ type: 'watching', on: true, code: '', mode: 'songs', players: [], name, target: friendId }); });
+        if (why !== null) return this.send({ type: 'watching', on: false, reason: why });
+        return;
+      }
       const target = this.rooms.roomOf(friendId);
       // 0.9.9.9.9.7 (round 4): a game against a chess wizard — no room, the chess hub has its moves
       if ((!target || target.stage === 'lobby') && this.hub.chess?.playingLocal(friendId)) {
@@ -485,6 +503,7 @@ export class Session implements Client {
     if (this.user) this.matchmaker?.cancel(this.user.id, false);
     if (this.user && this.room) this.room.disconnect(this.user.id, this);
     if (this.user) this.hub.grammar?.disconnect(this.user.id); // (0.9.9.9.9.6 round 4: out of the Grammar Clash queue)
+    if (this.user) this.hub.songs?.end(this.user.id); // (0.9.9.9.9.8: a song left mid-way — its watchers hear it ended)
     this.stopWatching(false); // (0.9.9.9.9)
     if (this.user) this.hub.release(this.user.id, this);
   }
@@ -538,6 +557,7 @@ export class Session implements Client {
     // 0.9.9.9.9.7 (round 3): in a Kanji chess / Grammar Clash game — what the game's hub says, whatever the room's lobby says
     if (this.user && this.hub.grammar?.playing(this.user.id)) return `Playing ${MODE_LABEL.clash}`;
     if (this.user && this.hub.chess?.playing(this.user.id)) return `Playing ${MODE_LABEL.chess}`;
+    if (this.user && this.hub.songs?.playing(this.user.id)) return 'Playing Song lyrics'; // (0.9.9.9.9.8)
     if (this.room) {
       const mode = MODE_LABEL[this.room.mode] ?? this.room.mode;
       return this.room.stage === 'game' ? `Playing ${mode}` : this.room.stage === 'results' ? `Results · ${mode}` : `Lobby · ${mode}`;

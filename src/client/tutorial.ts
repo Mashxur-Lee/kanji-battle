@@ -188,19 +188,22 @@ function toured(): string[] { try { return JSON.parse(localStorage.getItem(PAGE_
 function markToured(...pages: string[]) { try { localStorage.setItem(PAGE_KEY, JSON.stringify([...new Set([...toured(), ...pages])])); } catch { /* private mode */ } }
 let pageTourTimer = 0, pageTouring = false;
 /** a page opened: its tour, the first time (not during the tutorial, a game, or another tour) */
-function pageTour(screen: string) {
+function pageTour(screen: string, onScreen = screen, hooks?: { start?: () => void; end?: () => void }) {
   clearTimeout(pageTourTimer);
   const steps = PAGE_TOURS[screen];
   if (!steps || stage !== 'off' || tourAbort || toured().includes(screen)) return;
   pageTourTimer = window.setTimeout(() => {
-    if (stage !== 'off' || tourAbort || ui.currentScreen() !== screen || document.querySelector('dialog[open]')) return;
+    if (stage !== 'off' || tourAbort || ui.currentScreen() !== onScreen || document.querySelector('dialog[open]')) return;
     if (!steps.some((s) => pick(s.sel))) return;
     markToured(screen);
     pageTouring = true;
+    hooks?.start?.();
     // (Skip: no more page tours at all; Settings → "Show the page tours again" brings them back)
-    void spotlight(steps, { finalLabel: 'Got it', onSkip: () => markToured(...Object.keys(PAGE_TOURS)) }).finally(() => { pageTouring = false; });
+    void spotlight(steps, { finalLabel: 'Got it', onSkip: () => markToured(...Object.keys(PAGE_TOURS)) }).finally(() => { pageTouring = false; hooks?.end?.(); });
   }, 900);
 }
+/** 0.9.9.9.9.8: a tour of part of a page, started by the page (Song lyrics: the first song you play — paused while it runs) */
+export function songTour(key: string, hooks?: { start?: () => void; end?: () => void }) { pageTour(key, 'songs', hooks); }
 /** settings: the page tours again */
 export function resetPageTours() { try { localStorage.removeItem(PAGE_KEY); } catch { /* fine */ } }
 let tourAbort: (() => void) | null = null;

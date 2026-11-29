@@ -7,6 +7,27 @@ interface Patch { v: string; date: string; en: string[]; ru: string[] }
 
 const PATCHES: Patch[] = [
   {
+    v: '0.9.9.9.9.8', date: '2026-11',
+    en: [
+      "Song lyrics: your score now counts up live as you sing, from 0, with its grade beside it. Master Fumi shows you round the song menu and your first song, and How scoring works explains every grade from SS to F.",
+      "Song lyrics: friends see you \"Playing Song lyrics\" and can watch you sing - the same song plays for them in time, with your letters and score as you type. Invites no longer pop up in the middle of a song (or any game).",
+      "Song lyrics: a song's words go from N5 to N1; tap one to add it to My words or one of your decks; the words you are already learning are green. Every grammar point shows its level and has a lesson - nine new lessons (〜なんて, 〜ふりをする, 〜てみせる, 〜てやる, 〜気がする, the command form, 〜ごと, 〜くらいなら, 〜ようが) - and Back from a lesson returns to the song.",
+      "Song lyrics, fixed: 運命を叩き起こせ and 限界の先へ no longer stay on their first line; Sing opens at once and only once; 箱庭の炎 sings この胸 once; the dictionary and friends panels are on the song menu.",
+      "Every action button now has the same round-ended shape; the round side buttons and the Sing seal match.",
+      "Smoother in rain: the painted background's weather no longer keeps animating behind the 3D arena, and the rain itself falls on the graphics card. Your first-person arm is smoother and rounder, and the characters have a soft rim of light.",
+      "A sword's hit now cuts along the line its wave flew, instead of an X.",
+    ],
+    ru: [
+      "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
+      "Тексты песен: друзья видят, что вы «Поёте в „Словах песен“», и могут смотреть — у них в такт играет та же песня, с вашими буквами и счётом. Приглашения больше не всплывают посреди песни (и любой игры).",
+      "Тексты песен: слова песни идут от N5 к N1; нажмите на слово, чтобы добавить его в свои слова или колоду; слова, которые вы уже учите, — зелёные. У каждой грамматики есть уровень и урок — девять новых уроков (〜なんて, 〜ふりをする, 〜てみせる, 〜てやる, 〜気がする, повелительная форма, 〜ごと, 〜くらいなら, 〜ようが), а «Назад» из урока возвращает к песне.",
+      "Тексты песен, исправлено: 運命を叩き起こせ и 限界の先へ больше не застревают на первой строке; «Петь» открывается сразу и один раз; в 箱庭の炎 この胸 звучит один раз; в меню песен есть панели словаря и друзей.",
+      "У всех кнопок действий теперь одна форма — со скруглёнными концами; круглые боковые кнопки и печать «Петь» — в том же стиле.",
+      "Плавнее в дождь: погода нарисованного фона больше не анимируется за 3D-ареной, а сам дождь падает на видеокарте. Рука от первого лица стала глаже и округлее, а персонажей обводит мягкий свет.",
+      "Удар мечом теперь режет по той же линии, по которой летела волна, а не крестом.",
+    ],
+  },
+  {
     v: '0.9.9.9.9.7', date: '2026-11',
     en: [
       "Grammar: 210 lessons from N5 to N1 (there were 96), every example and question read aloud, and a search over all of them - by pattern, meaning or romaji.",

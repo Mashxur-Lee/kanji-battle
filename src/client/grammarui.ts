@@ -33,6 +33,8 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify([...passed])
 
 let searchWired = false;
 export function openGrammar() {
+  returnTo = null; // (from the menu: back to the menu — 0.9.9.9.9.8)
+  $('grammarBack').textContent = tr('← Menu');
   ui.show('grammar');
   if (!searchWired) { searchWired = true; // (0.9.9.9.9.7 round 4: the dictionary is the side panel's, as on the other pages)
     let t = 0; ($('grammarSearch') as HTMLInputElement).oninput = () => { clearTimeout(t); t = window.setTimeout(showList, 120); }; }
@@ -101,9 +103,18 @@ function haystack(g: GrammarPoint): string {
   return x;
 }
 /** 0.9.9.9.9.7 (round 3): straight into one lesson (a song's grammar) */
-export function openGrammarLesson(id: string) {
+/**
+ * 0.9.9.9.9.8 (the owner: "when you press lesson from song lyrics grammar … if you press back, it should return you to
+ * your song lyrics music menu"): a lesson opened from another page (`from`) goes back there — its own button says
+ * where, and Back (the page's and the navigation's) returns to it
+ */
+let returnTo: { label: string; back: () => void } | null = null;
+export function takeGrammarReturn() { const r = returnTo; returnTo = null; $('grammarBack').textContent = tr('← Menu'); return r; }
+export function openGrammarLesson(id: string, from?: { label: string; back: () => void }) {
   const g = GRAMMAR.find((x) => x.id === id);
   openGrammar();
+  returnTo = from ?? null;
+  $('grammarBack').textContent = from ? `← ${tr(from.label)}` : tr('← Menu');
   if (g) openLesson(g);
 }
 function openLesson(g: GrammarPoint) {
@@ -138,6 +149,7 @@ function openLesson(g: GrammarPoint) {
   top.append(guide, talk);
   const foot = h('div', 'gr-foot');
   foot.append(back, ask);
+  if (returnTo) { const r = returnTo; const home = h('button', 'pill', `← ${tr(r.label)}`, { type: 'button' }); home.onclick = () => { takeGrammarReturn(); r.back(); }; foot.prepend(home); } // (0.9.9.9.9.8)
   box.replaceChildren(top, main, foot);
   window.scrollTo({ top: 0 });
   // (0.9.9.9.9.7 round 2: the lesson's own name, in Japanese — it was the same words every time)

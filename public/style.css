@@ -7971,3 +7971,98 @@ dialog:not([open]) { display: none !important; }
   .ss > .ss-foot { position: fixed; z-index: 30; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); max-width: 760px; margin: 0 auto; box-shadow: 0 8px 26px rgba(0, 0, 0, .4); } /* (as specific as the rule that lifts every part above the cover) */
   body.has-nav .ss > .ss-foot { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
+
+/* ── 0.9.9.9.9.8: Song lyrics ── */
+/* the score so far, on the song's stage: its mark and the number, counting up from 0 */
+.sp-stage { position: relative; }
+.sp-live { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px;
+  background: rgba(10, 6, 26, .72); border: 1px solid rgba(255, 255, 255, .18); backdrop-filter: blur(6px); color: #fff; }
+.sp-live b { font: 900 1.6rem/1 var(--ui, sans-serif); font-variant-numeric: tabular-nums; min-width: 2.2ch; text-align: right; } /* (the display font's 0 read as a dot) */
+.sp-live small { font-weight: 800; color: #b9b2e6; }
+.spl-grade { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 999px; font: 900 1rem var(--brand, sans-serif); color: #1b1534; transition: background .3s; }
+.spl-grade.g-ss { background: linear-gradient(135deg, #ffffff, #62d8ff); box-shadow: 0 0 12px rgba(120, 220, 255, .7); }
+.spl-grade.g-s { background: linear-gradient(135deg, #fff0a0, #ff7ad9); box-shadow: 0 0 12px rgba(255, 196, 120, .6); }
+.spl-grade.g-a { background: linear-gradient(135deg, #8ff7ea, #22a99c); } .spl-grade.g-b { background: linear-gradient(135deg, #b5d0ff, #4a72f0); color: #fff; }
+.spl-grade.g-c { background: linear-gradient(135deg, #e2ceff, #9461f5); color: #fff; } .spl-grade.g-d { background: linear-gradient(135deg, #ffdca8, #ec8420); }
+.spl-grade.g-f { background: linear-gradient(135deg, #ffb0ba, #d93a55); color: #fff; }
+@media (max-width: 600px) { .sp-live { top: 8px; right: 8px; padding: 4px 10px 4px 4px; } .sp-live b { font-size: 1.25rem; } .spl-grade { min-width: 28px; height: 28px; font-size: .85rem; } }
+/* watching a friend: their song, read-only */
+.sp-watchbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 14px;
+  background: linear-gradient(100deg, rgba(79, 209, 197, .22), rgba(122, 92, 255, .22)); border: 1px solid rgba(79, 209, 197, .4); font-weight: 800; }
+.sp-watchbar[hidden] { display: none; }
+.sp2.watching :is(.song-input, .sp-tools, .sp-ctrls, #songAgain) { display: none !important; }
+/* while a song plays (or is watched), the side panels step away */
+body.song-playing :is(#railFab, #dictFab, #friendRail, #dictRail) { display: none !important; }
+/* the song select: the round side buttons sit above the Sing bar on phones */
+@media (max-width: 980px) { body:has(#songList:not([hidden])) :is(.rail-fab, .dict-fab):not([hidden]) { bottom: calc(190px + env(safe-area-inset-bottom)); } }
+/* words: a card each — a button now; green once you're learning it, its words still clear */
+button.ssm-word { font: inherit; color: inherit; text-align: left; cursor: pointer; transition: transform .12s, border-color .2s, background .2s; }
+button.ssm-word:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .3); }
+button.ssm-word:focus-visible { outline: 3px solid #4fd1c5; outline-offset: 2px; }
+.ssm-word.known { background: linear-gradient(160deg, rgba(61, 220, 132, .3), rgba(61, 220, 132, .14)); border-color: rgba(61, 220, 132, .65); border-left-color: #3ddc84; }
+.ssm-word.in-deck { border-color: rgba(61, 220, 132, .45); border-style: dashed; }
+.ssm-state { justify-self: start; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: .66rem; font-weight: 800; color: #062b18; background: #3ddc84; }
+.ssm-word.in-deck .ssm-state { color: #bff5d6; background: rgba(61, 220, 132, .2); }
+:root[data-theme="light"] .ssm-word.known { background: linear-gradient(160deg, rgba(18, 137, 90, .2), rgba(18, 137, 90, .08)); border-color: rgba(18, 137, 90, .55); }
+:root[data-theme="light"] .ssm-word.in-deck .ssm-state { color: #0b5e3c; background: rgba(18, 137, 90, .14); }
+/* grammar: the level beside the pattern; passed ones ticked */
+.ssm-gtop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ssm-glv { flex: none; font-style: normal; font-size: .66rem; font-weight: 900; padding: 1px 7px; border-radius: 999px; color: #1b1534; background: var(--lv, #c7a6ff); }
+.ssm-glv.lv-n5 { --lv: #4fd1c5; } .ssm-glv.lv-n4 { --lv: #7fb2ff; } .ssm-glv.lv-n3 { --lv: #c7a6ff; } .ssm-glv.lv-n2 { --lv: #f2b866; } .ssm-glv.lv-n1 { --lv: #ff6b81; }
+.ssm-gram.passed { border-color: rgba(61, 220, 132, .5); }
+.ssm-gram.passed .ssm-lesson { border-color: rgba(61, 220, 132, .6); color: #8ff0b8; }
+/* "How scoring works" beside Your best */
+.ssl-headrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ssl-how { padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(185, 160, 255, .35); background: rgba(255, 255, 255, .06); color: #cfc9f3; font: 800 .7rem var(--ui, sans-serif); cursor: pointer; }
+.ssl-how:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+/* Sing, while its window gets ready */
+.ss-sing.busy { animation: none; filter: brightness(.85); cursor: progress; }
+/* a word's card: where it is in your decks, and Add to a deck */
+.ssw { display: grid; gap: 10px; min-width: min(360px, 82vw); }
+.ssw-head { position: relative; display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; background: rgba(255, 255, 255, .06); border-left: 5px solid var(--lv, #8f86c4); }
+.ssw-head.lv-n5 { --lv: #4fd1c5; } .ssw-head.lv-n4 { --lv: #7fb2ff; } .ssw-head.lv-n3 { --lv: #c7a6ff; } .ssw-head.lv-n2 { --lv: #f2b866; } .ssw-head.lv-n1 { --lv: #ff6b81; }
+.ssw-head.known { background: linear-gradient(160deg, rgba(61, 220, 132, .26), rgba(61, 220, 132, .1)); }
+.ssw-w { font: 700 2rem/1.15 var(--jp, serif); }
+.ssw-r { color: var(--muted); }
+.ssw-m { margin: 2px 0 0; }
+.ssw-lv { position: absolute; top: 12px; right: 14px; font-style: normal; font-weight: 900; font-size: .75rem; color: var(--lv); }
+.ssw-state { margin: 0; font-weight: 700; color: #8ff0b8; }
+.ssw-h { font-weight: 800; color: var(--muted); }
+.ssw-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ssw-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.ssw-foot .big { margin: 0; }
+:root[data-theme="light"] .ssw-state { color: #12895a; }
+/* how scoring works */
+.ssg { display: grid; gap: 10px; max-width: 460px; }
+.ssg h3 { margin: 0; }
+.ssg p { margin: 0; line-height: 1.5; }
+.ssg-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; line-height: 1.45; }
+.ssg-grades { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.ssg-grade { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+.ssg-medal { width: 36px; height: 36px; } .ssg-medal .medal { width: 100%; height: 100%; }
+.ssg-medal .md-track, .ssg-medal .md-arc, .ssg-medal .md-letter { display: none; }
+.ssg-grade b { font: 900 .95rem var(--brand, sans-serif); }
+.ssg-grade small { font-size: .68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ssg-note { color: var(--muted); font-size: .88rem; }
+.ssg .big { justify-self: end; margin: 0; }
+@media (max-width: 420px) { .ssg-grades { grid-template-columns: repeat(4, 1fr); } }
+
+/* 0.9.9.9.9.8 (the owner: "most of the buttons are either oval or square with rounded corners, make them all 1 type"): every
+   action button has round ends (the pill most of them already were) — the big ones too — and a small icon button is a circle.
+   Cards and tiles (menu cards, game tiles, kana, the progress grid, slots, lists) keep their rounded-square shape. */
+button { border-radius: 999px; }
+:is(button.big, button.alt, button.primary, button.danger, .pill, .how-btn, .mc-nav-btn, .deck-open, .qz-go, .fr-btn, .lp-btn, #msgSend, .sp-ic, .ssl-how, .seg > button, .an-back) { border-radius: 999px !important; }
+/* 0.9.9.9.9.8: Sing is a Kanji Wizards seal — 歌 over the word, our purple and gold (it was a pink ball with a white ring) */
+.ss-sing { display: grid; place-content: center; gap: 0; border: 3px solid #e9c46a; color: #fff8e6;
+  background: radial-gradient(circle at 35% 28%, #9b7bff, #6b3fd6 55%, #3a1f8a); text-shadow: 0 2px 6px rgba(20, 0, 60, .55);
+  box-shadow: 0 0 0 4px rgba(233, 196, 106, .18), 0 10px 28px rgba(80, 40, 200, .55), inset 0 -6px 14px rgba(20, 0, 70, .45); font-size: .95rem; letter-spacing: .02em; }
+.ss-seal { font: 900 2.1rem/1 var(--jp, serif); color: #ffe7a3; text-shadow: 0 0 10px rgba(255, 210, 120, .5); }
+@keyframes ssBeat { 0% { transform: scale(1.05); box-shadow: 0 0 0 0 rgba(233, 196, 106, .55), 0 10px 28px rgba(80, 40, 200, .55); } 70% { transform: scale(1); box-shadow: 0 0 0 16px rgba(233, 196, 106, 0), 0 10px 28px rgba(80, 40, 200, .55); } 100% { transform: scale(1); } }
+@media (max-width: 980px) { .ss-seal { font-size: 1.45rem; } .ss-sing { font-size: .75rem; } }
+/* 0.9.9.9.9.8 (the owner: "in the 3d arena if there is rain, there is a severe fps drop"): behind the 3D arena the painted
+   background was only made invisible — its weather went on animating (a rain of ~90 drops, a full-screen dim, blended
+   lightning) under the arena every frame. In a 3D battle it stops and leaves the page, as Settings already did */
+body.has-3d #bg * { animation-play-state: paused !important; }
+body.has-3d #bg .art-fx { display: none; }
+/* (0.9.9.9.9.8: on a phone the live score sat over the song's title — it takes the stage's bottom corner there) */
+@media (max-width: 600px) { .sp-live { top: auto; bottom: 8px; right: 8px; } }

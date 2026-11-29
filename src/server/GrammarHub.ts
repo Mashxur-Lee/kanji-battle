@@ -20,6 +20,8 @@ export interface ClashHooks {
   settle?: (order: string[]) => Promise<Record<string, { before: number; after: number; games: number }>>;
   /** a friend asked to a room */
   invite?: (to: string, from: { id: string; name: string }, code: string) => boolean;
+  /** 0.9.9.9.9.8: is that friend in a game right now: why not (no invite pops up mid-game), or null */
+  busy?: (to: string) => string | null;
   /** (0.9.9.9.9.7 round 2) the grammar lessons a player has passed — each game has at least one question from them */
   passed?: (userId: string) => Promise<string[]>;
   /** (round 7) a game over: kept in each player's Match history (its rounds and the standings — no replay) */
@@ -92,7 +94,7 @@ export class GrammarHub {
         this.leaveAll(user.id);
         const r = this.make(user, false, false, cleanLevel(m.level), cleanCount(m.count));
         this.push(r);
-        if (typeof m.invite === 'string' && this.hooks.invite && !this.hooks.invite(m.invite, user, r.code)) err('Your friend isn\'t online right now - send them the code');
+        { const why = typeof m.invite === 'string' ? this.hooks.busy?.(m.invite) : null; if (why) err(why); else if (typeof m.invite === 'string' && this.hooks.invite && !this.hooks.invite(m.invite, user, r.code)) err('Your friend isn\'t online right now - send them the code'); }
         return;
       }
       case 'clash_join': {

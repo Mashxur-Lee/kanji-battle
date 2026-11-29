@@ -1,0 +1,103 @@
+// 0.9.9.9.9.8: Song lyrics (a first line that never moved on, Sing once, words to add and green when known, grammar
+// levels and nine new lessons, Back from a lesson, the tours, the live score, watching a friend sing, invites kept out of
+// games, 箱庭の炎 cut), the sword's hit along its wave, rain that costs less, one button shape, a smoother arm
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { VERSION } from '../src/shared/version';
+
+const src = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+
+test('0.9.9.9.9.8 version and patch notes', () => {
+  assert.equal(VERSION, '0.9.9.9.9.8');
+  const wn = src('src/client/whatsnew.ts');
+  assert.ok(wn.indexOf("v: '0.9.9.9.9.8'") < wn.indexOf("v: '0.9.9.9.9.7'"), 'the newest first');
+  for (const f of ['package.json', 'README.md']) assert.ok(src(f).includes('0.9.9.9.9.8'), f);
+});
+
+test('0.9.9.9.9.8 Song lyrics: a line with nothing to type gives way to the next; Sing opens once, at once', () => {
+  const c = src('src/client/songs.ts');
+  assert.ok(c.includes('while (li < lines.length - 1 && lineDone(li) && now >= lines[li + 1].start - LEAD) { li++; moved = true; }'), 'the first line of 運命を叩き起こせ / 限界の先へ moves on');
+  assert.ok(c.includes('if (li < lines.length && lineDone(li)) li++;'), 'one line on after typing (a "Ready, go!" line is shown in its turn)');
+  assert.ok(c.includes("if (prepping || !$('songPlay').hidden || document.querySelector('dialog.song-prep[open]')) return;"), 'a second press waits');
+  assert.ok(c.includes('mm = mineNow ?? await Promise.race([loadMine()'), 'what it needs is loaded with the songs');
+});
+
+test('0.9.9.9.9.8 Song lyrics: words N5 first, a card to add each to a deck, green once learning; grammar with its level and a lesson that comes back', async () => {
+  const c = src('src/client/songs.ts');
+  assert.ok(c.includes('[...s.words].sort((a, b) => (LV_ORDER[a.level] ?? 5) - (LV_ORDER[b.level] ?? 5))'));
+  assert.ok(c.includes("k.rank >= 1 ? ' known' : ' in-deck'") && src('public/style.css').includes('.ssm-word.known {'), 'green, the words still clear');
+  assert.ok(c.includes('function wordCard(w: StudyWord)') && c.includes('api.addCustom({ kanji: w.w, reading: w.r, meaning })') && c.includes('api.userDeckAddRows(dk.id'), 'add to My words or a deck');
+  assert.ok(c.includes("h('i', `ssm-glv lv-${lv.toLowerCase()}`, lv)"), 'the grammar level');
+  assert.ok(c.includes('openGrammarLesson(g.lesson!, FROM_SONGS)') && src('src/client/grammarui.ts').includes('export function takeGrammarReturn()') && src('src/client/main.ts').includes('const r = takeGrammarReturn(); if (r) r.back();'), 'Back from the lesson returns to the song');
+  const { SONGS } = await import('../src/shared/songs');
+  const { GRAMMAR } = await import('../src/shared/grammar');
+  const ids = new Set(GRAMMAR.map((g) => g.id));
+  for (const s of SONGS) for (const g of s.grammar) assert.ok(g.lesson && ids.has(g.lesson), `${s.id}: ${g.pattern} has a lesson`);
+  for (const id of ['n4-meireikei', 'n3-nante', 'n3-furi-o-suru', 'n3-te-miseru', 'n3-te-yaru', 'n3-ki-ga-suru', 'n2-goto', 'n2-kurai-nara', 'n1-you-ga']) {
+    const g = GRAMMAR.find((x) => x.id === id)!;
+    assert.ok(g && g.examples.length >= 2 && g.questions.length === 3 && g.rules.length === 2, id);
+    for (const q of g.questions) assert.ok(q.jp.includes('＿＿') && q.options.length === 4, `${id}: a gap and four choices`);
+  }
+});
+
+test('0.9.9.9.9.8 Song lyrics: the tours (grading explained), the live score from 0, the side panels on the song menu', async () => {
+  const { PAGE_TOURS } = await import('../src/client/pagetours');
+  assert.ok(PAGE_TOURS.songs.some((s) => /SS is a perfect 100/.test(s.text)) && PAGE_TOURS.songplay.some((s) => /starts at 0/.test(s.text)));
+  const c = src('src/client/songs.ts');
+  assert.ok(c.includes('function liveScore(): number') && c.includes('liveShown = 0; liveTarget = 0; drawLive(true);'), 'it rises from 0');
+  assert.ok(src('public/index.html').includes('id="songLive"') && c.includes('function scoringGuide()'));
+  assert.ok(src('src/client/dictrail.ts').includes("new Set(['songs',") && src('src/client/friendrail.ts').includes("new Set(['songs',"));
+  assert.ok(src('public/style.css').includes('body.song-playing :is(#railFab, #dictFab, #friendRail, #dictRail) { display: none !important; }'), 'not over a song being sung');
+});
+
+test('0.9.9.9.9.8 watching a friend sing: the song hub relays, friends see "Playing Song lyrics", invites wait', async () => {
+  const { SongHub, cleanSongState, SONG_LIVE_MS } = await import('../src/server/SongHub');
+  const sent: Array<[string, { type: string; state: unknown; score?: number | null }]> = [];
+  let now = 1000;
+  const hub = new SongHub((id, m) => sent.push([id, m as never]), (id) => id === 'shiroi-tegami', () => now);
+  assert.equal(cleanSongState({ song: 'nope' }, (id) => id === 'shiroi-tegami'), null, 'an unknown song is no state');
+  assert.equal(hub.watch('w', 'singer'), 'Your friend isn’t singing right now');
+  hub.update('singer', 'Ann', { song: 'shiroi-tegami', mode: 'easy', t: 12.345, waiting: false, li: 2, states: ['ok', 'todo'], typed: ['ame', 'n'], score: 37, typos: 1 });
+  assert.ok(hub.playing('singer'));
+  assert.equal(hub.watch('w', 'singer'), null);
+  assert.deepEqual(sent.at(-1)![0], 'w', 'the watcher gets where the song is at once');
+  hub.update('singer', 'Ann', { song: 'shiroi-tegami', mode: 'easy', t: 13, waiting: true, li: 2, states: ['ok', 'ok'], typed: ['ame', 'no'], score: 41, typos: 1 });
+  assert.equal((sent.at(-1)![1].state as { score: number }).score, 41);
+  now += SONG_LIVE_MS + 1;
+  assert.ok(!hub.playing('singer'), 'a silent singer is no longer live');
+  now = 1000; hub.update('singer', 'Ann', { song: 'shiroi-tegami', mode: 'hard', t: 80, waiting: false, li: 21, states: [], typed: [], score: 88, typos: 2 });
+  hub.end('singer', 92);
+  assert.deepEqual([sent.at(-1)![1].state, sent.at(-1)![1].score], [null, 92], 'the watchers hear the end and the score');
+  const s = src('src/server/Session.ts');
+  assert.ok(s.includes("if (this.user && this.hub.songs?.playing(this.user.id)) return 'Playing Song lyrics';") && s.includes("songs: 'Choosing a song'"));
+  assert.ok(s.includes("if (msg.type === 'song_live') { this.hub.songs?.update(") && s.includes('this.hub.songs?.end(this.user.id)'), 'a closed tab ends the song for its watchers');
+  // invites: refused while the friend is "Playing …" — rooms already, now chess challenges and Grammar Clash too
+  assert.ok(src('src/server/ChessHub.ts').includes('this.hooks.busy?.(invite)') && src('src/server/GrammarHub.ts').includes('this.hooks.busy?.(m.invite)'));
+  assert.ok(src('src/server/index.ts').includes("hub.presence(to).activity?.startsWith('Playing')"));
+  const c = src('src/client/songs.ts');
+  assert.ok(c.includes('export function watchSong(') && c.includes('export function songLive(') && c.includes("if (Math.abs(player.currentTime - st.t) > 0.8) player.currentTime = st.t;"), 'played in time with theirs');
+  assert.ok(src('src/client/main.ts').includes("if (msg.on && msg.mode === 'songs') { watchSong("));
+});
+
+test('0.9.9.9.9.8 箱庭の炎: the second この胸 cut from the recording, the lines after it 1.035 s earlier', async () => {
+  const { SONGS, songTimeline } = await import('../src/shared/songs');
+  const s = SONGS.find((x) => x.id === 'hakoniwa-no-honoo')!;
+  assert.equal(s.length, 82.5);
+  const tl = songTimeline(s);
+  assert.equal(tl[7].romaji, 'moyashite moyashite kono mune wo');
+  assert.equal(tl[8].start, 41.2, 'was 42.2');
+  assert.equal(tl.at(-1)!.end, 78.2, 'was 79.2');
+});
+
+test('0.9.9.9.9.8 a sword hit cuts along its wave; rain costs less; one button shape; a smoother arm and a rim of light', () => {
+  assert.ok(src('src/client/staffhits.ts').includes('const cuts = h.tilt !== undefined ? [-h.tilt] : h.firstPerson ? [0.55] : [0.7, -0.7];'));
+  assert.ok(src('src/client/arena3d.ts').includes('if (!o.fx) staffImpact(from, to, end, waveTilt);'));
+  const look = src('src/client/arenalook.ts');
+  assert.ok(look.includes('mat.uniforms.uTime.value = t % 1000;') && !look.includes('geo.attributes.position.needsUpdate = true;\n      if (kind === \'storm\''), 'the rain falls on the graphics card');
+  const css = src('public/style.css');
+  assert.ok(css.includes('body.has-3d #bg * { animation-play-state: paused !important; }') && css.includes('body.has-3d #bg .art-fx { display: none; }'), 'the painted weather stops behind the 3D arena');
+  assert.ok(css.includes(':is(button.big, button.alt, button.primary, button.danger, .pill,') && css.includes('button { border-radius: 999px; }'), 'every action button round-ended');
+  assert.ok(src('public/index.html').includes('<span class="ss-seal" lang="ja" aria-hidden="true">歌</span>'), 'Sing is our seal');
+  assert.ok(src('src/client/arena3d.ts').includes('const sleeveGeo = () => {') && src('src/client/glbchars.ts').includes('function rimLight(m: THREE.MeshStandardMaterial)'));
+});
