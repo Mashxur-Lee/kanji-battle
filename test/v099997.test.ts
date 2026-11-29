@@ -480,7 +480,7 @@ test('0.9.9.9.9.7 round 6: Song lyrics — scores out of 100 kept per song, Hard
   }
   for (const small of ['no', 'ga', 'ni']) assert.ok(!seen.has(small), `never the particle ${small}`);
   assert.ok(seen.size >= 3, 'a different choice each time');
-  assert.ok(pickHidden(words, 'hard', false).every((s) => s === 'todo'));
+  assert.ok(pickHidden(words, 'hard', false).slice(0, -2).every((s) => s === 'todo'), 'Hard: every word but the last one or two (0.9.9.9.9.8 round 4)');
   assert.ok(pickHidden(words, 'hard', true).every((s) => s === 'shown'), 'a line not heard clearly: nothing to type');
   // the server keeps your best and the editor's timing
   const { MemoryStore } = await import('../src/server/db/Store');

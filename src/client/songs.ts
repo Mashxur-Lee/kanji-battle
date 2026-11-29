@@ -15,7 +15,7 @@
 //   · An editor for admins: each line's start and end set while the song plays (or nudged), a line made "nothing to
 //     type", saved on the server for everyone (shared/songs.ts stays the default).
 // The game's own music is silent on this page (main.ts).
-import { lineWords, sameWord, SONGS, songTimeline, startsWord, studyForms, type Song, type StudyWord, type StudyGrammar, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE, SONG_GRADES } from '../shared/songs';
+import { isStudyWord, lineWords, sameWord, SONGS, songTimeline, startsWord, studyForms, type Song, type StudyWord, type StudyGrammar, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE, SONG_GRADES } from '../shared/songs';
 import { jpLine, openGrammarLesson, patternEl } from './grammarui';
 import { parseLine } from '../shared/chesslines';
 import { DECK_LABEL } from './decks';
@@ -49,7 +49,7 @@ const LEAD = 0.5;
 type Mode = 'easy' | 'hard';
 type WordState = 'shown' | 'todo' | 'ok' | 'hint';
 export { pickHidden, songScore, UNLOCK_SCORE };
-interface LineState { words: string[]; state: WordState[]; typed: string[]; hinted: boolean[] }
+interface LineState { words: string[]; state: WordState[]; typed: string[]; hinted: boolean[]; /** (round 4) a wrong letter on it */ wrong: boolean[] }
 let song: Song | null = null;
 let lines: TimedLine[] = [];
 let ls: LineState[] = [];
@@ -129,7 +129,10 @@ export function openSongs() {
   $('songList').hidden = false;
   drawSelect(true);
   void api.songs().then((r) => { best = r.best; timing = r.timing; history = r.history ?? {}; if (!$('songList').hidden) drawSelect(false); justPlayed = ''; }).catch(() => { justPlayed = ''; /* offline: the built-in timings */ });
+  void api.songFriends().then((r) => { friendBest = r.friends; if (!$('songList').hidden) drawPicked(selected()); }).catch(() => { /* offline, a guest: none */ });
 }
+/** (round 4) your friends' best on each song ("Ann got S on 白い手紙 — can you beat 96?") */
+let friendBest: Array<{ id: string; name: string; best: Record<string, { easy?: number; hard?: number }> }> = [];
 
 // ── 0.9.9.9.9.7 (round 8, the owner: "there should not be any buttons on the song window, when you press on it, on the
 // left side the stats and your history of this music should appear … in the center the required words and grammar …
@@ -243,7 +246,24 @@ function drawPicked(s: Song) {
   how.onclick = () => scoringGuide();
   const bestHead = h('div', 'ssl-headrow');
   bestHead.append(h('h3', 'ssl-h', tr('Your best')), how);
-  left.replaceChildren(bestHead, bests, stats, h('h3', 'ssl-h', tr('History')), list);
+  // (round 4, the owner agreed: "per-song leaderboards … 'Your friend Ann got S on 白い手紙. Beat her?'"): your friends' best on
+  // this song and mode, the best first, and the one to beat
+  const fr = friendBest.map((f) => ({ name: f.name, v: f.best[s.id]?.[selMode] })).filter((x): x is { name: string; v: number } => x.v !== undefined).sort((a, b) => b.v - a.v);
+  const friends: HTMLElement[] = [];
+  if (fr.length) {
+    const mine = my[selMode] ?? -1, top = fr[0];
+    const fl = h('ol', 'ssl-friends');
+    for (const f of fr.slice(0, 5)) {
+      const row = h('li', `ssl-friend${f.v > mine ? ' ahead' : ''}`);
+      const pic = h('span', 'ssl-mini'); pic.innerHTML = gradeMedal(f.v, 'mini');
+      row.append(pic, h('span', 'ssl-fname', f.name), h('b', '', String(f.v)));
+      fl.append(row);
+    }
+    friends.push(h('h3', 'ssl-h', tr('Friends')));
+    if (top.v > mine) friends.push(h('p', 'ssl-beat', tr('{name} got {grade} on {song} - can you beat {n}?').replace('{name}', top.name).replace('{grade}', songGrade(top.v)).replace('{song}', s.title.jp).replace('{n}', String(top.v))));
+    friends.push(fl);
+  }
+  left.replaceChildren(bestHead, bests, ...friends, stats, h('h3', 'ssl-h', tr('History')), list);
   // what to study: the words and the grammar
   const mid = $('ssMid');
   // (0.9.9.9.9.8: N5 first; a tap opens the word — add it to a deck; green once you're learning it, its words still clear)
@@ -275,7 +295,7 @@ function drawPicked(s: Song) {
   easyB.classList.toggle('on', selMode === 'easy'); hardB.classList.toggle('on', selMode === 'hard');
   easyB.setAttribute('aria-pressed', String(selMode === 'easy')); hardB.setAttribute('aria-pressed', String(selMode === 'hard'));
   hardB.classList.toggle('locked', !hardOpen(s));
-  hardB.title = hardOpen(s) ? tr('Every word to type') : tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE));
+  hardB.title = hardOpen(s) ? tr('Every word but the last one or two of each line') : tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE));
   const singB = $<HTMLButtonElement>('ssSing');
   singB.disabled = !ok;
   $('ssSingText').textContent = ok ? tr('Sing') : tr(s.lines.length ? 'Coming soon' : 'Lyrics coming soon');
@@ -326,7 +346,7 @@ function scoringGuide() {
   box.append(h('h3', '', tr('How scoring works')));
   box.append(h('p', '', tr('Your score is out of 100: the share of the hidden words you typed right, less:')));
   const ul = h('ul', 'ssg-list');
-  for (const line of ['the time the song waited for you - 3 points a second, at most 40', 'words you asked to see (the hint, or Esc) - 4 points each, at most 30', 'typos past one in five words - 0.6 points each, at most 15']) ul.append(h('li', '', tr(line)));
+  for (const line of ['the time the song waited for you - 3 points a second, at most 40 (on Hard 1 point, at most 20)', 'words you asked to see (the hint, or Esc) - 4 points each, at most 30', 'typos past one in five words - 0.6 points each, at most 15']) ul.append(h('li', '', tr(line)));
   box.append(ul);
   const grades = h('div', 'ssg-grades');
   for (const [g, min] of SONG_GRADES) {
@@ -504,7 +524,7 @@ function start(s0: Song, m: Mode) {
   song = s; mode = m; lines = songTimeline(s); li = 0; review = -1; mistakes = 0; waitedMs = 0; waiting = false; gap = false;
   // (0.9.9.9.9.8 round 3: Easy hides the song's words to know first — the ones you type are the ones you learn)
   const forms = studyForms(s.words);
-  ls = lines.map((l) => { const words = lineWords(l); return { words, state: pickHidden(words, m, !!l.unsure, Math.random, forms), typed: words.map(() => ''), hinted: words.map(() => false) }; });
+  ls = lines.map((l) => { const words = lineWords(l); return { words, state: pickHidden(words, m, !!l.unsure, Math.random, forms), typed: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false) }; });
   $('songList').hidden = true;
   $('songPlay').hidden = false;
   $('songPlay').classList.remove('gap');
@@ -546,6 +566,124 @@ async function restart() {
     if (!song) return;
   }
   start(SONGS.find((x) => x.id === song!.id) ?? song, mode);
+}
+
+// ── 0.9.9.9.9.8 (round 4, the owner agreed: "Nothing makes the words stick after the song … a short recap at the end: 'You
+// typed 雨, 消える, 涙', with one button to add the missed ones to your review deck and a 30-second quiz on them") ──
+/** the song's words you had to type this time: clean (typed right, no wrong letter, no help) or to look at again */
+function recapWords(): Array<{ w: StudyWord; clean: boolean }> {
+  if (!song) return [];
+  const per = song.words.map((w) => ({ w, f: studyForms([w]) }));
+  const out = new Map<string, { w: StudyWord; clean: boolean }>();
+  for (const s of ls) s.words.forEach((word, i) => {
+    if (s.state[i] === 'shown') return;
+    const hit = per.find((p) => isStudyWord(word, p.f));
+    if (!hit) return;
+    const clean = s.state[i] === 'ok' && !s.wrong[i] && !s.hinted[i];
+    out.set(hit.w.w, { w: hit.w, clean: (out.get(hit.w.w)?.clean ?? true) && clean });
+  });
+  return [...out.values()].sort((a, b) => Number(a.clean) - Number(b.clean));
+}
+/** the missed ones into My words (those not in a deck yet): how many went in */
+async function addToMine(words: StudyWord[]): Promise<number> {
+  let n = 0;
+  for (const w of words) if ((await api.addCustom({ kanji: w.w, reading: w.r, meaning: t(w).slice(0, 120) })).added) n++;
+  reloadMine();
+  return n;
+}
+function addMissedButton(missed: StudyWord[]): HTMLElement | null {
+  const toAdd = missed.filter((w) => !knowOf(w));
+  if (!toAdd.length) return null;
+  const b = h('button', 'pill', tr('Add the {n} missed to My words').replace('{n}', String(toAdd.length)), { type: 'button' }) as HTMLButtonElement;
+  b.onclick = async () => {
+    b.disabled = true;
+    try { const n = await addToMine(toAdd); b.textContent = tr('Added {n} to My words').replace('{n}', String(n)); } catch (e) { ui.toast((e as Error).message); b.disabled = false; }
+  };
+  return b;
+}
+function drawRecap() {
+  const box = $('songRecap'), list = recapWords();
+  box.hidden = !list.length;
+  if (!list.length) { box.replaceChildren(); return; }
+  const missed = list.filter((x) => !x.clean).map((x) => x.w);
+  const chips = h('div', 'sr-words');
+  for (const { w, clean } of list) {
+    const c = h('span', `sr-word ${clean ? 'ok' : 'miss'}`, undefined, { title: t(w) });
+    c.append(h('b', '', w.w, { lang: 'ja' }), h('small', '', w.r, { lang: 'ja' }));
+    chips.append(c);
+  }
+  const btns = h('div', 'sr-btns');
+  const add = addMissedButton(missed);
+  if (add) btns.append(add);
+  const quiz = h('button', 'pill sr-quiz', tr('30-second quiz'), { type: 'button' }) as HTMLButtonElement;
+  quiz.onclick = () => songQuiz(list);
+  btns.append(quiz);
+  box.replaceChildren(h('h4', 'sr-h', tr(missed.length ? 'You typed these - the amber ones need another look' : 'You typed these - every one clean')), chips, btns);
+}
+/** 30 seconds: what does each word mean? Four choices, the ones you missed first (then more of the song's words) */
+function songQuiz(list: Array<{ w: StudyWord; clean: boolean }>) {
+  if (!song) return;
+  const s = song;
+  const qs = list.map((x) => x.w);
+  for (const w of s.words) if (qs.length < 6 && !qs.includes(w)) qs.push(w);
+  qs.splice(8);
+  const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const d = h('dialog', 'friend-dialog srq-dialog') as HTMLDialogElement;
+  const box = h('div', 'srq');
+  const bar = h('div', 'srq-time'), fill = h('i');
+  bar.append(fill);
+  const count = h('span', 'srq-count'), q = h('div', 'srq-q'), opts = h('div', 'srq-opts');
+  box.append(h('h3', '', tr('30-second quiz')), bar, count, q, opts);
+  d.append(box);
+  document.body.append(d);
+  d.showModal();
+  const T = 30_000, t0 = performance.now();
+  const results = new Map<StudyWord, boolean>();
+  let i = 0, raf2 = 0, done = false, wait = 0;
+  const end = () => {
+    if (done) return;
+    done = true; cancelAnimationFrame(raf2); clearTimeout(wait);
+    const right = [...results.values()].filter(Boolean).length;
+    const rows = h('div', 'sr-words');
+    for (const w of qs) { const ok = results.get(w) === true; const c = h('span', `sr-word ${ok ? 'ok' : 'miss'}`); c.append(h('b', '', w.w, { lang: 'ja' }), h('small', '', t(w))); rows.append(c); }
+    const btns = h('div', 'sr-btns');
+    const add = addMissedButton(qs.filter((w) => results.get(w) !== true));
+    if (add) btns.append(add);
+    const close = h('button', 'big', tr('Close'), { type: 'button' }) as HTMLButtonElement;
+    close.onclick = () => d.close();
+    btns.append(close);
+    box.replaceChildren(h('h3', '', tr('{r} of {n} right').replace('{r}', String(right)).replace('{n}', String(qs.length))), rows, btns);
+    if (right === qs.length) audio.sfx.win();
+  };
+  const tick = () => {
+    const left = Math.max(0, T - (performance.now() - t0));
+    fill.style.width = `${(left / T) * 100}%`;
+    if (left <= 0) { end(); return; }
+    raf2 = requestAnimationFrame(tick);
+  };
+  const next = () => {
+    if (done) return;
+    if (i >= qs.length) { end(); return; }
+    const w = qs[i];
+    count.textContent = `${i + 1} / ${qs.length}`;
+    q.replaceChildren(h('b', 'srq-kanji', w.w, { lang: 'ja' }), h('span', 'srq-r', w.r, { lang: 'ja' }), h('small', '', tr('What does it mean?')));
+    const others = [...new Set(s.words.filter((x) => x !== w).map((x) => t(x)).filter((m) => m !== t(w)))];
+    const choices = shuffle([t(w), ...shuffle(others).slice(0, 3)]);
+    opts.replaceChildren(...choices.map((c) => {
+      const b = h('button', 'pill srq-opt', c, { type: 'button' }) as HTMLButtonElement;
+      b.onclick = () => {
+        const ok = c === t(w);
+        results.set(w, ok);
+        for (const x of opts.querySelectorAll<HTMLButtonElement>('button')) { x.disabled = true; if (x.textContent === t(w)) x.classList.add('ok'); }
+        if (!ok) { b.classList.add('bad'); audio.sfx.zap(); }
+        wait = window.setTimeout(() => { i++; next(); }, ok ? 450 : 1000);
+      };
+      return b;
+    }));
+  };
+  d.addEventListener('close', () => { done = true; cancelAnimationFrame(raf2); clearTimeout(wait); d.remove(); });
+  next();
+  tick();
 }
 
 function stop() {
@@ -598,7 +736,7 @@ function loop() {
     $('songGapNote').textContent = l ? (left > 1.2 ? tr('Next line in {s}').replace('{s}', String(Math.ceil(left - 0.2))) : tr('Get ready')) : tr('Listen to the end');
   }
   viz.draw(g);
-  revealJp(); // (round 3: the Japanese appears as it is sung)
+  stageJp(); revealTr(); // (round 3: the Japanese appears as it is sung; round 4: the line the music is on)
   // (0.9.9.9.9.8) the score so far, counting up to where you stand; your song, for friends who watch
   if (!watch) liveTarget = liveScore();
   drawLive(false);
@@ -612,7 +750,7 @@ function liveScore(): number {
   const total = countHidden();
   if (!total) return 0;
   const waited = waitedMs + (waiting ? performance.now() - waitFrom : 0);
-  return songScore({ total, right: countRight(), shown: countShown(), mistakes, waitedS: waited / 1000 });
+  return songScore({ total, right: countRight(), shown: countShown(), mistakes, waitedS: waited / 1000, hard: mode === 'hard' });
 }
 function drawLive(now: boolean) {
   liveShown = now ? liveTarget : liveShown + (liveTarget - liveShown) * 0.12;
@@ -672,7 +810,7 @@ export function songLive(m: { from: string; name: string; state: unknown; score?
     cancelAnimationFrame(raf); raf = 0;
     const s = timed(s0);
     song = s; mode = st.mode === 'hard' ? 'hard' : 'easy'; lines = songTimeline(s); li = 0; review = -1; mistakes = 0; waiting = false; gap = false;
-    ls = lines.map((l) => { const words = lineWords(l); return { words, state: words.map(() => 'shown' as WordState), typed: words.map(() => ''), hinted: words.map(() => false) }; });
+    ls = lines.map((l) => { const words = lineWords(l); return { words, state: words.map(() => 'shown' as WordState), typed: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false) }; });
     $('songDone').hidden = true;
     $('songTitle').replaceChildren(h('b', '', s.title.jp, { lang: 'ja' }), h('span', '', `${s.title.romaji} · ${tr(mode === 'hard' ? 'Hard' : 'Easy')}`));
     for (const id of ['songCover', 'songCoverBg']) $<HTMLImageElement>(id).src = `songs/${s.id}.webp`;
@@ -749,12 +887,26 @@ function wordEl(lsi: LineState, i: number, current: boolean): HTMLElement {
 /**
  * 0.9.9.9.9.8 (round 3, the owner: "make the lyrics in japanese pop up as they say, not full line from the bat, to prevent
  * them typing beforehand"): the line in Japanese on the cover, each character appearing as the song reaches it (spread over
- * the line's time) — a line heard again with Back, or one the song waits at, is shown whole
+ * the line's time) — a line the song waits at is shown whole
+ * (round 4, the owner: "the japanese lyrics … disappear when you finish writing the line, they should be independent from
+ * you finishing and should switch along the line with the music"): the line on the cover is the one the music is on — the
+ * last one started by the song's clock — not the one being typed (typing a line early moved it on to the next, still
+ * unsung, so the cover went blank); it stays whole after it is sung until the next one starts
  */
 let jpChars: HTMLElement[] = [], jpFor = -1, jpShown = -1;
-function stageJp(k: number, l: TimedLine | undefined) {
+/** the line the music is on: the last one whose start the song has reached (-1 before the first) */
+function sungLine(): number {
+  if (!player) return -1;
+  if (waiting && li < lines.length) return li; // (the song waits for this line's words: it stays on the cover, whole)
+  const now = player.currentTime + 0.05;
+  let k = -1;
+  for (let i = 0; i < lines.length && lines[i].start <= now; i++) k = i;
+  return k;
+}
+function stageJp() {
   const el = $('songJpStage');
-  if (!l || !showJp) { el.replaceChildren(); jpChars = []; jpFor = -1; return; }
+  const k = sungLine(), l = lines[k];
+  if (!l || !showJp) { if (jpFor !== -1 || el.firstChild) { el.replaceChildren(); jpChars = []; jpFor = -1; } return; }
   if (jpFor !== k || !jpChars.length) {
     jpFor = k; jpShown = -1;
     jpChars = Array.from(parseLine(l.jp).map((x) => x.text).join('')).map((c) => h('i', '', c));
@@ -762,10 +914,18 @@ function stageJp(k: number, l: TimedLine | undefined) {
   }
   revealJp();
 }
+let trEl: HTMLElement | null = null, trFor = -1;
+function revealTr() {
+  const l = lines[trFor];
+  if (!trEl || !l) return;
+  const st = ls[trFor]?.state ?? [];
+  const typedAll = st.some((x) => x !== 'shown') && st.every((x) => x !== 'todo');
+  trEl.classList.toggle('on', review >= 0 || trFor < li || typedAll || !player || player.currentTime >= l.end - 0.15);
+}
 function revealJp() {
   const l = lines[jpFor];
   if (!jpChars.length || !l || !player) return;
-  const p = review >= 0 || jpFor < li ? 1 : Math.max(0, Math.min(1, (player.currentTime - l.start + 0.1) / Math.max(0.6, (l.end - l.start) * 0.85)));
+  const p = Math.max(0, Math.min(1, (player.currentTime - l.start + 0.1) / Math.max(0.6, (l.end - l.start) * 0.85)));
   const n = Math.ceil(p * jpChars.length);
   if (n === jpShown) return;
   jpShown = n;
@@ -779,7 +939,7 @@ function draw() {
   const box = $('songLine');
   $('songCount').textContent = `${Math.min(k + 1, lines.length)} / ${lines.length}`;
   $('songPart').textContent = l?.part ? tr(l.part) : '';
-  stageJp(k, l);
+  stageJp();
   if (!l) { box.replaceChildren(); return; }
   const s = ls[k], cur = review >= 0 ? -1 : target();
   const row = h('p', 'sl-row');
@@ -787,7 +947,11 @@ function draw() {
   // (0.9.9.9.9.8 round 3, the owner: "put the japanese language lyrics in the blurred place under the music name, and remove
   // the furigana"): the Japanese is on the cover, under the title, plain (stageJp); the words to type and the translation
   // stay here
-  box.replaceChildren(row, ...(showTr ? [h('p', 'sl-tr', t(l))] : []));
+  // (round 4, the owner: "the English translation shows in full from the start, which hints at meaning … it could appear after
+  // the line is sung"): it waits — its place kept — until the line has been sung or its words typed (revealTr)
+  trEl = showTr ? h('p', 'sl-tr', t(l)) : null; trFor = k;
+  box.replaceChildren(row, ...(trEl ? [trEl] : []));
+  revealTr();
   $('songScore').textContent = tr(`${countRight()} of ${countHidden()} words`) + (mistakes ? ` · ${tr(`${mistakes} mistyped`)}` : '');
 }
 const countHidden = () => ls.reduce((n, s) => n + s.state.filter((x) => x !== 'shown').length, 0);
@@ -813,7 +977,7 @@ function typed(raw: string, submit = false) {
   const v = raw.toLowerCase().replace(/[^a-zāīūēō'-]/g, '');
   const before = s.typed[i];
   s.typed[i] = v;
-  if (v.length > before.length && !startsWord(v, word) && !(v.length <= word.length && v === word.slice(0, v.length))) { mistakes++; audio.sfx.zap(); }
+  if (v.length > before.length && !startsWord(v, word) && !(v.length <= word.length && v === word.slice(0, v.length))) { mistakes++; s.wrong[i] = true; audio.sfx.zap(); }
   const complete = v === word || (v.length >= word.length && sameWord(v, word)) || (submit && sameWord(v, word));
   if (complete) {
     s.state[i] = s.hinted[i] ? 'hint' : 'ok';
@@ -903,7 +1067,7 @@ function finish() {
   cancelAnimationFrame(raf); raf = 0;
   if (waiting) { waitedMs += performance.now() - waitFrom; waiting = false; }
   const total = countHidden(), right = countRight(), shown = countShown();
-  const score = songScore({ total, right, shown, mistakes, waitedS: waitedMs / 1000 });
+  const score = songScore({ total, right, shown, mistakes, waitedS: waitedMs / 1000, hard: mode === 'hard' });
   const was = best[song.id]?.[mode] ?? -1;
   $('songDone').hidden = false;
   $('songWait').hidden = true;
@@ -937,6 +1101,13 @@ function finish() {
   const play: SongPlay = { at: Date.now(), mode, score, right, total, typos: mistakes, waited: Math.round(waitedMs / 100) / 10 };
   history[song.id] = [play, ...(history[song.id] ?? [])].slice(0, 12);
   void api.songScore(song.id, mode, score, { right, total, typos: mistakes, waited: play.waited }).then((r) => { best = r.best; if (r.history) history = r.history; }).catch(() => { /* offline: kept here for now */ });
+  drawRecap();
+  // (round 4) where you stand among your friends on this song
+  const theirs = friendBest.map((f) => ({ name: f.name, v: f.best[song!.id]?.[mode] })).filter((x): x is { name: string; v: number } => x.v !== undefined);
+  const next = theirs.filter((f) => f.v > score).sort((a, b) => a.v - b.v)[0], passed = theirs.filter((f) => f.v < score && f.v >= was).sort((a, b) => b.v - a.v)[0];
+  const fn = $('songDoneFriend');
+  fn.textContent = passed ? tr('You passed {name} ({n})!').replace('{name}', passed.name).replace('{n}', String(passed.v)) : next ? tr('{name} has {n} on this song - {d} more to pass').replace('{name}', next.name).replace('{n}', String(next.v)).replace('{d}', String(next.v - score)) : theirs.length ? tr('The best of your friends on this song!') : '';
+  fn.hidden = !fn.textContent; fn.classList.toggle('hot', !!passed || (!next && theirs.length > 0));
   drawToggle();
   if (score >= UNLOCK_SCORE) audio.sfx.win();
 }

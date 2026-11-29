@@ -522,6 +522,12 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         // 0.9.9.9.9.7 (round 6): your best score on each song, and the timings set in the editor
         const u = await auth.authenticate(r.token);
         return res(200, { best: await songs.best(u.id), timing: await songs.timings(), history: await songs.history(u.id) }); // (round 8: + your plays)
+      } else if (r.method === 'GET' && url === '/api/songs/friends') {
+        // 0.9.9.9.9.8 (round 4): your friends' best on each song — the song page shows who to beat
+        const u = await auth.authenticate(r.token);
+        const links = (await auth.store.friends(u.id)).filter((f) => f.status === 'accepted').slice(0, 200);
+        const friends = await Promise.all(links.map(async (f) => ({ id: f.id, name: f.name ?? f.username, best: await songs.best(f.id) })));
+        return res(200, { friends: friends.filter((f) => Object.keys(f.best).length) });
       } else if (r.method === 'POST' && url === '/api/songs/score') {
         const u = await auth.authenticate(r.token);
         const b = await r.json();

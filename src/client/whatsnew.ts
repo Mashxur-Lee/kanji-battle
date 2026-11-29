@@ -21,6 +21,7 @@ const PATCHES: Patch[] = [
       "The arenas: ferns and glowing toadstools round the forest clearing and softer light shafts; swamp cypresses with roots, knees and hanging moss; leafy crowns round the World Tree.",
       "Fixed: your hand and forearm no longer come apart at the wrist; a spell from a battle you left no longer lands in the next one's fly-in, and the fly-in no longer starts over; a katana's edge faces the enemy; on phones the side buttons are at the bottom again; every password field has an eye to show what you typed.",
       "Song lyrics: a Restart button while you sing; the line in Japanese is on the cover under the song's name, without furigana, and appears as it is sung (no reading ahead); Easy hides the song's words to know first - never この, は, まで or の - so the words you type are the words you learn.",
+      "Song lyrics: after a song, the song's words you typed - one tap adds the missed ones to My words - and a 30-second quiz on them; your friends' best on each song, and who to beat; the translation shows once the line is sung; the Japanese on the cover follows the music, not your typing; on phones the song fits above the keyboard; Hard writes the last word or two of each line for you, and the song waiting costs a third as much there. The Black Dragon's 2D picture is drawn again to match the 3D one.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -35,6 +36,7 @@ const PATCHES: Patch[] = [
       "Арены: папоротники и светящиеся грибы вокруг лесной поляны и мягкие лучи света; болотные кипарисы с корнями, «коленями» и свисающим мхом; лиственные кроны вокруг Мирового древа.",
       "Исправлено: кисть и предплечье больше не расходятся в запястье; заклинание из покинутого боя больше не прилетает во вступление следующего, и вступление больше не начинается заново; лезвие катаны смотрит на врага; на телефонах боковые кнопки снова внизу; у каждого поля пароля есть глаз, чтобы увидеть введённое.",
       "Тексты песен: кнопка «Заново» во время пения; строка по-японски — на обложке под названием песни, без фуриганы, и появляется по мере пения (заранее не прочитать); «Легко» прячет сначала слова песни из списка — никогда この, は, まで или の, — чтобы вы учили те слова, которые печатаете.",
+      "Тексты песен: после песни — слова из неё, которые вы печатали (пропущенные одним нажатием добавляются в «Мои слова»), и тест на 30 секунд по ним; лучшие результаты друзей в каждой песне — и кого обойти; перевод появляется, когда строка спета; японский текст на обложке идёт за музыкой, а не за вашим вводом; на телефоне песня помещается над клавиатурой; на «Сложно» последнее слово или два в строке уже написаны, а ожидание песни стоит втрое меньше. Чёрный дракон в 2D нарисован заново, как в 3D.",
     ],
   },
   {

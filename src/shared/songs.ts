@@ -738,12 +738,15 @@ export function isStudyWord(word: string, forms: readonly string[]): boolean {
   return forms.some((f) => (f.startsWith('~') ? c.startsWith(f.slice(1)) : c === f || (c.startsWith(f) && c.length - f.length <= 3)));
 }
 
-/** which words of a line are to be typed: Hard every one; Easy about half, never the small words nor the line's last word
+/** which words of a line are to be typed: Hard every one but the last one or two (round 4); Easy about half, never the small words nor the line's last word
  * (sung as the line ends: the song would wait every time) — the song's words to know first, every one of them, then
  * others at random; a line not heard clearly: none */
 export function pickHidden(words: string[], m: 'easy' | 'hard', unsure: boolean, rnd: () => number = Math.random, forms: readonly string[] = []): Array<'shown' | 'todo'> {
   if (unsure) return words.map(() => 'shown');
-  if (m === 'hard') return words.map(() => 'todo');
+  // (0.9.9.9.9.8 round 4, the owner: "the hard mode … is insanely hard because you cant write as they sing … the last 1 or
+  // 2 words depending on the line length should be pre written"): the words sung as the line ends are written for you —
+  // the last one, the last two in a line of five words or more
+  if (m === 'hard') { const keep = words.length >= 5 ? 2 : 1; return words.map((_, i) => (i < words.length - keep ? 'todo' : 'shown')); }
   const can = words.map((w, i) => i < words.length - 1 && !SMALL.has(w.toLowerCase().replace(/[^a-z]/g, '')) && w.length >= 2);
   const idx = can.map((c, i) => (c ? i : -1)).filter((i) => i >= 0);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
@@ -754,13 +757,15 @@ export function pickHidden(words: string[], m: 'easy' | 'hard', unsure: boolean,
 }
 
 /** a finished song's score out of 100: the words typed, less the time the song waited, the wrong letters and the words shown */
-export function songScore(o: { total: number; right: number; shown: number; mistakes: number; waitedS: number }) {
+// (round 4, the owner: "the waited time should penalize less" on Hard — typing every word is slower than the singing):
+// on Hard the song waiting costs 1 point a second, at most 20 (Easy: 3, at most 40)
+export function songScore(o: { total: number; right: number; shown: number; mistakes: number; waitedS: number; hard?: boolean }) {
   if (!o.total) return 100;
   const base = 100 * (o.right / o.total);
   // (round 7, the owner: "the typos are too harsh, it is common for a player to mistype": one typo in five words is
   // free, each one past that costs 0.6, at most 15 — it was 1.5 each, up to 30)
   const typos = Math.max(0, o.mistakes - Math.ceil(o.total / 5));
-  return Math.max(0, Math.min(100, Math.round(base - Math.min(40, o.waitedS * 3) - Math.min(15, typos * 0.6) - Math.min(30, o.shown * 4))));
+  return Math.max(0, Math.min(100, Math.round(base - (o.hard ? Math.min(20, o.waitedS) : Math.min(40, o.waitedS * 3)) - Math.min(15, typos * 0.6) - Math.min(30, o.shown * 4))));
 }
 /** 0.9.9.9.9.7 (round 7): a score's mark, S (the best) to F */
 // (round 8: SS for a perfect 100)
