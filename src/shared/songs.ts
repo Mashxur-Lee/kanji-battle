@@ -31,6 +31,8 @@ export interface Song {
   ends?: Array<number | null>;
   /** the recording's length (s) */
   length: number;
+  /** 0.9.9.9.9.7 (round 7): where the cover's 10-second preview starts (s), when the chorus line's own time is off */
+  preview?: number;
 }
 
 const L = (part: string, jp: string, romaji: string, en: string, ru: string): SongLine => ({ part, jp, romaji, en, ru });
@@ -182,6 +184,7 @@ export const SONGS: Song[] = [
   },
   {
     id: 'hakoniwa-no-honoo',
+    preview: 38.0, // (round 7: the chorus's first word — whisper: 38.0; at 37.2 the held end of the pre-chorus played first)
     title: { jp: '箱庭の炎', reading: 'はこにわのほのお', romaji: 'Hakoniwa no Honoo', en: 'Flame in the Miniature Garden', ru: 'Пламя в саду-миниатюре' },
     difficulty: 3, level: 'N3', bpm: 150, length: 83.5,
     // (round 4: heard with whisper — the cut sings the intro, verse 1, the pre-chorus, the chorus's first half, then the
@@ -436,5 +439,11 @@ export function pickHidden(words: string[], m: 'easy' | 'hard', unsure: boolean,
 export function songScore(o: { total: number; right: number; shown: number; mistakes: number; waitedS: number }) {
   if (!o.total) return 100;
   const base = 100 * (o.right / o.total);
-  return Math.max(0, Math.min(100, Math.round(base - Math.min(40, o.waitedS * 3) - Math.min(30, o.mistakes * 1.5) - Math.min(30, o.shown * 4))));
+  // (round 7, the owner: "the typos are too harsh, it is common for a player to mistype": one typo in five words is
+  // free, each one past that costs 0.6, at most 15 — it was 1.5 each, up to 30)
+  const typos = Math.max(0, o.mistakes - Math.ceil(o.total / 5));
+  return Math.max(0, Math.min(100, Math.round(base - Math.min(40, o.waitedS * 3) - Math.min(15, typos * 0.6) - Math.min(30, o.shown * 4))));
 }
+/** 0.9.9.9.9.7 (round 7): a score's mark, S (the best) to F */
+export const SONG_GRADES = [['S', 95], ['A', 85], ['B', 70], ['C', 55], ['D', 40], ['F', 0]] as const;
+export const songGrade = (score: number) => SONG_GRADES.find(([, min]) => score >= min)![0];

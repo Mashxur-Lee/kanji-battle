@@ -805,6 +805,14 @@ const RU: Record<string, string> = {
   "Not sung (N)": "Не поётся (N)",
   "Copied - paste it into the song in src/shared/songs.ts (or send it to the developer).": "Скопировано — вставьте в песню в src/shared/songs.ts (или отправьте разработчику).",
   "Back to the songs": "К песням",
+  // 0.9.9.9.9.7 (round 7)
+  "Grade": "Оценка",
+  "Typos": "Опечатки",
+  "Waited": "Ожидание",
+  "Ctrl+Z: undo · Ctrl+Y: redo": "Ctrl+Z: отменить · Ctrl+Y: вернуть",
+  "Nothing to undo": "Нечего отменять",
+  "Nothing to redo": "Нечего возвращать",
+  "A guest account was already made on this network today. Log in, or sign up - it takes a moment.": "Гостевой аккаунт в этой сети сегодня уже создан. Войдите или зарегистрируйтесь — это быстро.",
   // 0.9.9.9.9.7 (round 6): Song lyrics (stars, scores, Hard, the visualizer, the study offer, the editor), Daily demotion
   "Listen to the chorus": "Послушать припев",
   "The song could not be loaded": "Не удалось загрузить песню",

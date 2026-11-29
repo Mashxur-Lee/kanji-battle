@@ -89,6 +89,8 @@ export interface ApiExtras {
   /** 0.9.9.9.9.6 (round 7): the automated tests' server (npm run test:e2e) makes many accounts — index.ts sets this only
    *  with KW_E2E=1 and no database (a local file), never in production */
   testLimits?: boolean;
+  /** 0.9.9.9.9.7 (round 7): one new guest per network a day (server only — see guestgate.ts) */
+  guestGate?: { check(ip: string): Promise<void>; made(ip: string): Promise<void> };
 }
 
 /** Routes one /api/* call; null for any other path. */
@@ -130,7 +132,11 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
       if (r.method === 'POST' && url === '/api/guest') {
         // 0.9.9.9.6.9: play at once, no account
         if (!limiter.allow(ip) || !signupLimiter.allow(ip)) throw new AuthError('Too many new accounts from here - try again later', 429);
+        if (extras.guestGate && !extras.testLimits) {
+          try { await extras.guestGate.check(ip); } catch (e) { throw new AuthError((e as Error).message, 429); }
+        }
         const result = await auth.guest();
+        if (extras.guestGate && !extras.testLimits) await extras.guestGate.made(ip).catch(() => { /* the guest is made anyway */ });
         void insights?.event(result.user.id, 'guest');
         return res(200, result);
       }

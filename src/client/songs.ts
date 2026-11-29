@@ -15,7 +15,7 @@
 //   · An editor for admins: each line's start and end set while the song plays (or nudged), a line made "nothing to
 //     type", saved on the server for everyone (shared/songs.ts stays the default).
 // The game's own music is silent on this page (main.ts).
-import { lineWords, sameWord, SONGS, songTimeline, startsWord, type Song, type TimedLine, pickHidden, songScore, UNLOCK_SCORE } from '../shared/songs';
+import { lineWords, sameWord, SONGS, songTimeline, startsWord, type Song, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE } from '../shared/songs';
 import { jpLine, openGrammarLesson, patternEl } from './grammarui';
 import { lang, tr } from './i18n';
 import { api } from './api';
@@ -79,11 +79,16 @@ export function openSongs() {
   for (const id of ['songPlay', 'songTime']) $(id).hidden = true;
   $('songList').hidden = false;
   drawCards();
-  void api.songs().then((r) => { best = r.best; timing = r.timing; if (!$('songList').hidden) drawCards(); }).catch(() => { /* offline: the built-in timings */ });
+  void api.songs().then((r) => { best = r.best; timing = r.timing; if (!$('songList').hidden) drawCards(); justPlayed = ''; }).catch(() => { justPlayed = ''; /* offline: the built-in timings */ });
 }
 function drawCards() {
   const list = [...SONGS].sort((a, b) => a.difficulty - b.difficulty);
   $('songCards').replaceChildren(...list.map(card));
+  // (round 7: after a song, its card — with the new medal — is lit and in view)
+  if (justPlayed) {
+    const el = $('songCards').querySelector<HTMLElement>(`.sc-cover-btn[data-song="${justPlayed}"]`)?.closest<HTMLElement>('.song-card');
+    if (el) { el.classList.add('just'); requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' })); setTimeout(() => el.classList.remove('just'), 2600); }
+  }
 }
 
 /** five stars, the song's difficulty filled */
@@ -105,6 +110,8 @@ function card(s: Song): HTMLElement {
     + '<span class="scr-icon"><svg class="scr-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg><svg class="scr-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg></span>';
   cover.append(ring);
   cover.onclick = () => { if (preview?.id === s.id) stopPreview(); else startPreview(s, cover); };
+  // (round 7) your best on this song, a medal on its cover — Hard's when you have one
+  { const my = best[s.id]; const top = my?.hard ?? my?.easy; if (top !== undefined) { const m = h('span', 'sc-medal', undefined, { title: `${tr('Best')}: ${top}` }); m.innerHTML = gradeMedal(top) + `<b>${top}</b>`; cover.append(m); } }
   if (preview?.id === s.id) { preview.btn = cover; cover.classList.add('on'); }
   const head = h('div', 'sc-head');
   head.append(h('b', 'sc-jp', s.title.jp, { lang: 'ja' }), h('span', 'sc-romaji', `${s.title.romaji} · ${t(s.title)}`));
@@ -138,22 +145,56 @@ function card(s: Song): HTMLElement {
     if (!open) hard.prepend(lockIcon());
     hard.onclick = () => { if (open) void beforePlay(s, 'hard'); else ui.toast(tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE))); };
     foot.append(easy, hard);
-    if (my.easy !== undefined || my.hard !== undefined) foot.append(h('span', 'sc-best', `${tr('Best')}: ${my.easy ?? '-'}${my.hard !== undefined ? ` · ${tr('Hard')} ${my.hard}` : ''}`));
+    if (my.easy !== undefined || my.hard !== undefined) {
+      // (round 7: with its mark, S to F)
+      const b = h('span', 'sc-best', `${tr('Best')}:`);
+      const mark = (n: number) => { const m = h('i', 'sc-mini'); m.innerHTML = gradeMedal(n, 'mini'); return m; };
+      if (my.easy !== undefined) b.append(' ', mark(my.easy), ` ${my.easy}`);
+      if (my.hard !== undefined) b.append(` · ${tr('Hard')} `, mark(my.hard), ` ${my.hard}`);
+      foot.append(b);
+    }
   } else foot.append(h('span', 'sc-soon', tr(s.lines.length ? 'Coming soon' : 'Lyrics coming soon')));
   if (admin && s.lines.length) { const ed = h('button', 'pill sc-time', tr('Edit timing'), { type: 'button' }) as HTMLButtonElement; ed.onclick = () => openEditor(s); foot.append(ed); }
   body.append(foot);
   c.append(cover, body);
   return c;
 }
+// ── 0.9.9.9.9.7 (round 7, the owner: "make the scoring and grade more visible … give them design, colors, and shapes"):
+// a medal for a score — its mark's own shape (S a star, A a hexagon, B a shield, C a circle, D a diamond, F a square)
+// in its own colours, the letter on it, and a ring round it filled to the score ──
+const GRADE_COL: Record<string, [string, string]> = { S: ['#fff0a0', '#ff7ad9'], A: ['#8ff7ea', '#22a99c'], B: ['#b5d0ff', '#4a72f0'], C: ['#e2ceff', '#9461f5'], D: ['#ffdca8', '#ec8420'], F: ['#ffb0ba', '#d93a55'] };
+const STAR = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 25 : 35; return `${(50 + Math.cos(a) * rr).toFixed(1)} ${(50 + Math.sin(a) * rr).toFixed(1)}`; });
+const HEX = Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2 - Math.PI / 2; return `${(50 + Math.cos(a) * 32).toFixed(1)} ${(50 + Math.sin(a) * 32).toFixed(1)}`; });
+const GRADE_SHAPE: Record<string, string> = {
+  S: `M${STAR.join(' L')} Z`,
+  A: `M${HEX.join(' L')} Z`,
+  B: 'M50 17 L77 26 V49 C77 66 65 77 50 84 C35 77 23 66 23 49 V26 Z',
+  C: 'M50 19 A31 31 0 1 1 49.9 19 Z',
+  D: 'M50 15 L84 50 L50 85 L16 50 Z',
+  F: 'M29 22 H71 Q78 22 78 29 V71 Q78 78 71 78 H29 Q22 78 22 71 V29 Q22 22 29 22 Z',
+};
+const RING = 2 * Math.PI * 45;
+let medalN = 0;
+/** a score's medal as SVG; `fill`: the ring's share (0..1) — the end screen starts it at 0 and fills it */
+export function gradeMedal(score: number, cls = '', fill = score / 100) {
+  const g = songGrade(score), [a, b] = GRADE_COL[g], id = `gm${++medalN}`;
+  return `<svg class="medal ${cls} g-${g.toLowerCase()}" viewBox="0 0 100 100" role="img" aria-label="${g} · ${score}/100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
+    + `<circle class="md-track" cx="50" cy="50" r="45"/><circle class="md-arc" cx="50" cy="50" r="45" stroke="url(#${id})" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="${(RING * (1 - fill)).toFixed(2)}" transform="rotate(-90 50 50)"/>`
+    + `<path class="md-shape" d="${GRADE_SHAPE[g]}" fill="url(#${id})"/><path class="md-shine" d="${GRADE_SHAPE[g]}"/><text class="md-letter" x="50" y="52">${g}</text></svg>`;
+}
+/** the song just played, lit in the list when you come back to it */
+let justPlayed = '';
+
 // ── 0.9.9.9.9.7 (round 6): the chorus preview on the covers ──
 const PREVIEW_S = 10, RING_R = 46, RING_LEN = 2 * Math.PI * RING_R;
 let preview: { id: string; a: HTMLAudioElement; btn: HTMLElement; from: number; raf: number } | null = null;
 /** where a song's chorus starts: its first sung Chorus line (the editor's timing first), a beat before it */
 export function chorusAt(s: Song): number {
   const x = timed(s);
+  if (typeof s.preview === 'number') return s.preview;
   const i = x.lines.findIndex((l, k) => /chorus/i.test(l.part ?? '') && !/pre/i.test(l.part ?? '') && typeof x.times?.[k] === 'number');
   const at = i >= 0 ? (x.times![i] as number) : x.length * 0.4;
-  return Math.max(0, Math.min(at - 0.4, x.length - PREVIEW_S));
+  return Math.max(0, Math.min(at - 0.08, x.length - PREVIEW_S)); // (round 7: right on its first word — 0.4 s early caught the held end of the line before it, which sounded like a second start)
 }
 function startPreview(s: Song, btn: HTMLElement) {
   stopPreview(); // (another cover's preview stops completely first)
@@ -175,7 +216,7 @@ function startPreview(s: Song, btn: HTMLElement) {
     p.raf = requestAnimationFrame(tick);
     const el = Math.max(0, a.currentTime - from), k = a.paused && el === 0 ? 0 : Math.min(1, el / PREVIEW_S);
     // a soft start and end
-    a.volume = VOLUME * Math.min(1, el / 0.5, Math.max(0, PREVIEW_S - el) / 0.9);
+    a.volume = VOLUME * Math.min(1, el / 0.2, Math.max(0, PREVIEW_S - el) / 0.9);
     p.btn.querySelector<SVGCircleElement>('.scr-fill')?.setAttribute('stroke-dashoffset', (RING_LEN * (1 - k)).toFixed(2));
     if (el >= PREVIEW_S || a.ended) stopPreview();
   };
@@ -475,11 +516,27 @@ function finish() {
   $('songWait').hidden = true;
   $('songPlay').classList.remove('gap');
   $<HTMLInputElement>('songInput').disabled = true;
-  $('songDoneScore').textContent = String(score);
-  $('songDoneScore').className = `sd-score${score >= UNLOCK_SCORE ? ' great' : ''}`;
-  $('songDoneText').textContent = tr(`${right} of ${total} words · ${mistakes} mistyped`) + ` · ${tr('waited {s} s').replace('{s}', (waitedMs / 1000).toFixed(1))}`;
+  // (round 7) the medal: it appears, its ring fills to the score as the number counts up
+  const g = songGrade(score);
+  $('songDoneScore').className = `sd-score g-${g.toLowerCase()}`;
+  const medal = $('songDoneGrade');
+  medal.className = `sd-medal g-${g.toLowerCase()}`;
+  medal.innerHTML = gradeMedal(score, 'big', 0);
+  const arc = medal.querySelector<SVGCircleElement>('.md-arc');
+  const t0 = performance.now();
+  const count = () => {
+    const k = Math.min(1, (performance.now() - t0) / 1300), e = 1 - (1 - k) ** 3;
+    $('songDoneScore').textContent = String(Math.round(score * e));
+    arc?.setAttribute('stroke-dashoffset', (RING * (1 - (score / 100) * e)).toFixed(2));
+    if (k < 1 && !$('songDone').hidden) requestAnimationFrame(count);
+  };
+  requestAnimationFrame(count);
+  const chip = (label: string, value: string) => { const x = h('span', 'sd-chip'); x.append(h('small', '', label), h('b', '', value)); return x; };
+  $('songDoneStats').replaceChildren(chip(tr('Words'), `${right} / ${total}`), chip(tr('Typos'), String(mistakes)), chip(tr('Waited'), `${(waitedMs / 1000).toFixed(1)} s`));
+  justPlayed = song.id;
   const unlocked = mode === 'easy' && score >= UNLOCK_SCORE && (best[song.id]?.easy ?? 0) < UNLOCK_SCORE;
   $('songDoneNote').textContent = unlocked ? tr('Great! Hard is open for this song') : score > was ? tr('A new best!') : was >= 0 ? `${tr('Best')}: ${was}` : '';
+  $('songDoneNote').classList.toggle('hot', unlocked || score > was);
   best[song.id] = { ...best[song.id], [mode]: Math.max(score, was) };
   void api.songScore(song.id, mode, score).then((r) => { best = r.best; }).catch(() => { /* offline: kept here for now */ });
   drawToggle();
@@ -549,10 +606,29 @@ const viz = (() => {
 // cut sings it at all. The timeline above shows every line; a click on it jumps there. Save: for everyone, now.
 interface EdLine { start: number | null; end: number | null; typed: boolean }
 let editor: { s: Song; rows: EdLine[]; sel: number } | null = null;
+// (round 7, the owner: "can you also add ctrl+z function to timing editor?"): every change saves the lines first —
+// Ctrl+Z steps back, Ctrl+Y / Ctrl+Shift+Z forward again
+let undoStack: string[] = [], redoStack: string[] = [];
+const edSnap = () => { if (!editor) return; undoStack.push(JSON.stringify(editor.rows)); if (undoStack.length > 200) undoStack.shift(); redoStack = []; };
+function edUndo(back: boolean) {
+  if (!editor) return;
+  const from = back ? undoStack : redoStack, to = back ? redoStack : undoStack;
+  const prev = from.pop();
+  if (prev === undefined) { ui.toast(tr(back ? 'Nothing to undo' : 'Nothing to redo')); return; }
+  to.push(JSON.stringify(editor.rows));
+  editor.rows = JSON.parse(prev) as EdLine[];
+  drawEditor();
+}
 function openEditor(s0: Song) {
   stop();
   const s = timed(s0);
   editor = { s: s0, sel: 0, rows: s.lines.map((l, i) => ({ start: s.times?.[i] ?? null, end: s.ends?.[i] ?? null, typed: !l.unsure })) };
+  // (round 7, the owner: "when you press + or - it affects the line before as well, they all should be individual"): a
+  // line without its own end ended where the next one starts — so moving a start moved the line before's end too. Each
+  // line gets its own end here (the same moment it had), and from then on every line moves alone
+  undoStack = []; redoStack = [];
+  const rows = editor.rows;
+  rows.forEach((r, i) => { if (r.start !== null && r.end === null) { let nx: number | null = null; for (let k = i + 1; k < rows.length && nx === null; k++) nx = rows[k].start; r.end = Math.round((nx ?? s.length) * 100) / 100; } });
   $('songList').hidden = true;
   $('songTime').hidden = false;
   $('edTitle').textContent = `${s.title.jp} · ${s.title.romaji}`;
@@ -600,7 +676,7 @@ function drawEditor() {
       const minus = h('button', 'pill', '−', { type: 'button', title: '−0.1 s' }), plus = h('button', 'pill', '+', { type: 'button', title: '+0.1 s' });
       const set = h('button', 'pill primary', label, { type: 'button', title: key === 'start' ? 'S' : 'E' });
       const val = h('span', 'ed-val', fmt(r[key]));
-      const bump = (dd: number) => { const v = r[key] ?? player?.currentTime ?? 0; r[key] = Math.max(0, Math.round((v + dd) * 100) / 100); drawEditor(); };
+      const bump = (dd: number) => { edSnap(); const v = r[key] ?? player?.currentTime ?? 0; r[key] = Math.max(0, Math.round((v + dd) * 100) / 100); drawEditor(); };
       minus.onclick = (e) => { e.stopPropagation(); bump(-0.1); };
       plus.onclick = (e) => { e.stopPropagation(); bump(0.1); };
       set.onclick = (e) => { e.stopPropagation(); editor!.sel = i; setNow(key); };
@@ -610,9 +686,9 @@ function drawEditor() {
     const play = h('button', 'pill', tr('Play'), { type: 'button' });
     play.onclick = (e) => { e.stopPropagation(); if (player && r.start !== null) { player.currentTime = Math.max(0, r.start - 1); void player.play(); } };
     const typedT = h('button', `pill ed-tog${r.typed ? ' on' : ''}`, tr(r.typed ? 'Typed' : 'Shown'), { type: 'button', title: tr('Typed: the player types its words. Shown: nothing to type in it') });
-    typedT.onclick = (e) => { e.stopPropagation(); r.typed = !r.typed; drawEditor(); };
+    typedT.onclick = (e) => { e.stopPropagation(); edSnap(); r.typed = !r.typed; drawEditor(); };
     const sungT = h('button', `pill ed-tog${r.start !== null ? ' on' : ''}`, tr(r.start !== null ? 'Sung' : 'Not sung'), { type: 'button', title: tr('Not sung: the cut leaves this line out') });
-    sungT.onclick = (e) => { e.stopPropagation(); r.start = r.start === null ? Math.round((player?.currentTime ?? 0) * 100) / 100 : null; if (r.start === null) r.end = null; drawEditor(); };
+    sungT.onclick = (e) => { e.stopPropagation(); edSnap(); r.start = r.start === null ? Math.round((player?.currentTime ?? 0) * 100) / 100 : null; r.end = r.start === null ? null : Math.round((r.start + 3) * 100) / 100; drawEditor(); }; // (round 7: a line put back gets its own end)
     const ctl = h('div', 'ed-ctl');
     ctl.append(time('start', tr('Start')), time('end', tr('End')), play, typedT, sungT);
     row.append(t0, ctl);
@@ -622,6 +698,7 @@ function drawEditor() {
 }
 function setNow(key: 'start' | 'end') {
   if (!editor || !player) return;
+  edSnap();
   const r = editor.rows[editor.sel];
   r[key] = Math.round(player.currentTime * 100) / 100;
   // (a start set: on to the next line, as you would tap along with the song)
@@ -631,6 +708,8 @@ function setNow(key: 'start' | 'end') {
 function edKey(e: KeyboardEvent) {
   if (!editor || $('songTime').hidden || (e.target as HTMLElement)?.tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y' || k === 'я' || k === 'н')) { e.preventDefault(); edUndo((k === 'z' || k === 'я') && !e.shiftKey); return; } // (я, н: the same keys on a Russian layout)
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (k === 's' || k === 'e') { e.preventDefault(); setNow(k === 's' ? 'start' : 'end'); }
   else if (k === ' ') { e.preventDefault(); if (player) { if (player.paused) void player.play(); else player.pause(); } }
   else if (k === 'arrowdown' || k === 'arrowup') { e.preventDefault(); editor.sel = Math.max(0, Math.min(editor.rows.length - 1, editor.sel + (k === 'arrowdown' ? 1 : -1))); drawEditor(); }

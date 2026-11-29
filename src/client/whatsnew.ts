@@ -41,6 +41,10 @@ const PATCHES: Patch[] = [
       "Kanji chess: right-click a square to mark it, right-drag to draw an arrow (as on chess sites); a left click clears them. A friend now shows as their own character, not the blue wizard.",
       "A private room starts as soon as the ready host adds an AI. Grammar Clash: the points you just scored have their own column, so the results table no longer shifts.",
       "Swords: the side cuts are new - the blade stays in one plane and sweeps across the screen like a real cut; the katana and the saber show their flat in first person; the Celestial Blade has a new crescent-moon guard; in the Channel pose both hands hold the grip; your sword no longer appears in cinematic shots. The Goblin's voice is lower and older.",
+      "Song lyrics: every song now ends with a medal - its mark from S to F in its own shape and colours, a ring filled to your score - and your best shows as a medal on the song's cover; typos cost much less - one in five words is free; the words and the visualizer fade into each other instead of jumping; the preview of 箱庭の炎 starts right on the chorus.",
+      "Swords: a single-edged blade's edge now faces your opponent in first person; its streams of light and halo appear only once you start typing; the Celestial Blade's crescent guard is inlaid with violet enamel and gold, with a sunburst round its gem; the swords outside 3D are drawn again to match their 3D looks.",
+      "A guest account can be made once a day per network.",
+      "Song lyrics timing editor (admins): + and - move only their own line, and Ctrl+Z / Ctrl+Y undo and redo. On phones the labels of the bottom tabs fit again in Russian.",
     ],
     ru: [
       "Грамматика: 210 уроков от N5 до N1 (было 96), каждый пример и вопрос читаются вслух, и поиск по всем урокам — по конструкции, значению или ромадзи.",
@@ -75,6 +79,10 @@ const PATCHES: Patch[] = [
       "Кандзи-шахматы: правый клик по клетке отмечает её, протяжка правой кнопкой рисует стрелку (как на шахматных сайтах); левый клик убирает их. Друг теперь показан своим персонажем, а не синим волшебником.",
       "Частная комната начинает игру, как только готовый хозяин добавляет ИИ. Грамматическая дуэль: только что набранные очки стоят в своей колонке, и таблица результатов больше не съезжает.",
       "Мечи: новые боковые удары — клинок идёт в одной плоскости и проносится через экран, как настоящий удар; катана и сабля видны плашмя от первого лица; у Небесного клинка новая гарда-полумесяц; в позе «Канал» обе руки держат рукоять; меч больше не виден в кинематографичных кадрах. Голос Гоблина ниже и взрослее.",
+      "Тексты песен: каждая песня теперь заканчивается медалью — оценка от S до F своей формы и цвета, кольцо заполнено до вашего счёта, — а лучший результат виден медалью на обложке песни; опечатки стоят гораздо меньше — одна на пять слов бесплатно; слова и визуализатор плавно сменяют друг друга; превью 箱庭の炎 начинается прямо с припева.",
+      "Мечи: лезвие одностороннего клинка теперь от первого лица смотрит на противника; потоки света и ореол появляются, только когда вы начинаете печатать; гарда-полумесяц Небесного клинка инкрустирована фиолетовой эмалью и золотом, вокруг камня — солнечные лучи; мечи вне 3D нарисованы заново, как их 3D-модели.",
+      "Гостевой аккаунт можно создать один раз в день из одной сети.",
+      "Редактор разметки песен (админы): + и - двигают только свою строку, а Ctrl+Z / Ctrl+Y отменяют и возвращают. На телефонах подписи нижних вкладок снова помещаются на русском.",
     ],
   },
   {
