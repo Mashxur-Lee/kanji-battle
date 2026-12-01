@@ -500,3 +500,14 @@ test('0.9.9.9.9.8 (round 7) About: all ten songs, the voices of the words you ca
   assert.ok(credits.includes('- **GIPHY** supplies the GIFs'));
   assert.ok(src('src/client/i18n.ts').includes('"GIFs in messages:": "GIF в сообщениях:"'));
 });
+
+test('0.9.9.9.9.8 (round 7, QA) a phone\'s tab bar lights one tab; the admin page and its stats count people, the AI players apart', () => {
+  const css = src('public/style.css');
+  const fix = css.slice(css.indexOf('(round 7, QA): on a phone the tab bar\'s Home is a tab like the others'));
+  assert.ok(fix.includes('.app-nav .an-item[data-nav="home"], :root[data-theme="light"] .app-nav .an-item[data-nav="home"] { color: var(--muted); background: transparent;'), 'Home not filled on every page');
+  assert.ok(fix.includes('.app-nav .an-item[data-nav="home"].on {'), 'lit on the menu');
+  const ui = src('src/client/ui.ts'), router = src('src/server/router.ts');
+  assert.ok(ui.includes('const people = users.filter((u) => !u.ai), ais = users.length - people.length;') && ui.includes("if (onDelete && !u.ai && u.role !== 'admin'"));
+  assert.ok(router.includes('const users = (await auth.store.list()).filter((u) => !isAiId(u.id));'), 'sign-ups and returning players: people only');
+  assert.ok(router.includes("const ai = isAiId(u.id) ? { ai: true } : {};"));
+});

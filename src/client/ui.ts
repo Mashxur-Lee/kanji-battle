@@ -442,8 +442,10 @@ function ago(t: number) {
 }
 export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: string; persistent: boolean }, onToggle: (u: AdminUserRow) => void, onRole?: (u: AdminUserRow) => void, onDelete?: (u: AdminUserRow) => void) {
   const banned = users.filter((u) => u.banned).length;
-  const online = users.filter((u) => u.online).length;
-  $('adminInfo').textContent = `${online} online now · ${users.length} accounts · ${banned} banned`;
+  // (0.9.9.9.9.8 round 7: people and the AI players counted apart)
+  const people = users.filter((u) => !u.ai), ais = users.length - people.length;
+  const online = people.filter((u) => u.online).length;
+  $('adminInfo').textContent = `${online} online now · ${people.length} accounts · ${banned} banned` + (ais ? ` · ${tr('{n} AI players').replace('{n}', String(ais))}` : '');
   // online players first, then everyone else by when they were last around
   users = [...users].sort((a, b) => Number(!!b.online) - Number(!!a.online) || (b.lastSeen ?? 0) - (a.lastSeen ?? 0) || String(b.loginDay ?? '').localeCompare(String(a.loginDay ?? '')));
   const st = $('adminStorage');
@@ -456,19 +458,19 @@ export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: 
   $('userRows').replaceChildren(
     ...users.map((u) => {
       const action = h('td');
-      if (u.role !== 'admin' && u.id !== me.id) {
+      if (u.ai) { /* (round 7) an AI player: nothing to ban, promote or delete (it comes back at the next start) */ } else if (u.role !== 'admin' && u.id !== me.id) {
         const b = h('button', 'pill' + (u.banned ? '' : ' danger'), u.banned ? 'Unban' : 'Ban') as HTMLButtonElement;
         b.onclick = () => onToggle(u);
         action.append(b);
       }
       // promote / demote (not yourself, not the main "admin" account, not a banned player)
-      if (onRole && u.id !== me.id && u.username.toLowerCase() !== 'admin' && !u.banned) {
+      if (onRole && !u.ai && u.id !== me.id && u.username.toLowerCase() !== 'admin' && !u.banned) {
         const r = h('button', 'pill' + (u.role === 'admin' ? '' : ' promote'), u.role === 'admin' ? 'Remove admin' : 'Make admin') as HTMLButtonElement;
         r.onclick = () => onRole(u);
         action.append(r);
       }
       // delete the account for good (test accounts): not yourself, not an admin
-      if (onDelete && u.role !== 'admin' && u.id !== me.id) {
+      if (onDelete && !u.ai && u.role !== 'admin' && u.id !== me.id) {
         const d = h('button', 'pill danger del-user', 'Delete', { title: 'Delete this account and all its progress' }) as HTMLButtonElement;
         d.onclick = () => onDelete(u);
         action.append(d);
@@ -478,7 +480,7 @@ export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: 
           h('small', '', u.online ? `${u.activity ?? ''}${u.onlineSince ? ` · ${ago(u.onlineSince)}` : ''}` : u.lastSeen ? `seen ${ago(u.lastSeen)} ago` : u.loginDay ? `last day: ${u.loginDay}` : 'never logged in')));
       return append(h('tr', u.online ? 'is-online' : ''),
         presence,
-        append(h('td', 'au-who'), u.username + (u.nickname ? ` (${u.nickname})` : '') + (u.id === me.id ? ' (you)' : ''), h('small', 'au-mail', u.email ?? tr('no email yet'))), // (0.9.9.9.6.6: the email — admins only)
+        append(h('td', 'au-who'), u.username + (u.nickname ? ` (${u.nickname})` : '') + (u.id === me.id ? ' (you)' : ''), ...(u.ai ? [aiChip()] : []), h('small', 'au-mail', u.ai ? tr('An AI player') : u.email ?? tr('no email yet'))), // (0.9.9.9.6.6: the email — admins only)
         h('td', '', u.role),
         h('td', 'num', `Lv ${u.level ?? 0}`),
         h('td', 'num', (u.xp ?? 0).toLocaleString()),

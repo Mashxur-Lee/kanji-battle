@@ -60,7 +60,7 @@ export interface PublicUser { id: string; username: string; role: Role; name?: s
   /** 0.9.9.9.6.9: playing as a guest (no account saved yet) — only to yourself */ guest?: boolean;
   /** 0.9.9.9.7: your email was confirmed with a code (only to yourself) */ emailVerified?: boolean }
 export interface AdminUserRow extends PublicUser {
-  banned: boolean; createdAt: string;
+  banned: boolean; createdAt: string; /** 0.9.9.9.9.8 (round 7): one of the AI players */ ai?: boolean;
   xp?: number; level?: number; crit?: number; learned?: number; cards?: number;
   /** connected right now; what they're doing; since when (or, offline: last seen since the server started) */
   online?: boolean; away?: boolean; activity?: string; onlineSince?: number; lastSeen?: number; loginDay?: string | null;

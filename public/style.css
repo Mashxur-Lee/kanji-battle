@@ -8187,3 +8187,11 @@ body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (
 .mf-friendly { opacity: .8; }
 .pp-ai { margin: .4rem 0 0; font-size: .85rem; }
 .fr-name .ai-chip, .db-name .ai-chip, .fl-name .ai-chip { font-size: .62em; }
+
+/* ── 0.9.9.9.9.8 (round 7, QA): on a phone the tab bar's Home is a tab like the others — lit only on the menu. Its filled
+   purple (the PC rail's home button) read as a second selected tab on every page ── */
+@media (max-width: 760px) {
+  .app-nav .an-item[data-nav="home"], :root[data-theme="light"] .app-nav .an-item[data-nav="home"] { color: var(--muted); background: transparent; border-color: transparent; box-shadow: none; }
+  .app-nav .an-item[data-nav="home"]:hover { filter: none; color: var(--text); }
+  .app-nav .an-item[data-nav="home"].on { color: var(--accent2); background: rgba(110, 231, 255, .08); border-color: rgba(110, 231, 255, .5); }
+}
