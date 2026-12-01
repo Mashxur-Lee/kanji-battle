@@ -38,6 +38,8 @@ The same list is shown in the game under **About** (main menu).
 ## Services
 
 - **Google Firebase Cloud Messaging** delivers notifications to the Android app (an invite, a message) when it is closed.
+- **GIPHY** supplies the GIFs you can send in messages. The search and the pictures go through the game's server, and the picker
+  shows "Powered by GIPHY" as GIPHY's terms ask.
 - **AI stories** (optional, only when the server has a key): the reading passage can ask Google Gemini, Anthropic
   Claude or an OpenAI-compatible service for a short story built from the player's study words. Only the words are
   sent — no name or account details.

@@ -957,6 +957,7 @@ const RU: Record<string, string> = {
   "Chess sounds:": "Звуки шахмат:",
   // 0.9.9.9.9.6 (round 7): Grammar Clash's sides and its Match history; the voices' credit
   "Voices (the chess wizards, Grammar):": "Голоса (шахматные волшебники, грамматика):",
+  "Voices (the chess wizards, Grammar, the words you cast):": "Голоса (шахматные волшебники, грамматика, слова заклинаний):", "GIFs in messages:": "GIF в сообщениях:", // (0.9.9.9.9.8 round 7: About)
   "Your mistake": "Ваша ошибка",
   "Omnipotence!": "Всемогущество!",
   "No Grammar Clash games yet - play one from the online queue or a private room.": "Пока нет игр в Грамматической битве — сыграйте в онлайн-очереди или в частной комнате.",

@@ -491,3 +491,12 @@ test('0.9.9.9.9.8 (round 7) the "AI" tag wherever an AI player shows; its card h
   assert.ok(css.includes('.ai-chip {') && css.includes(':root[data-theme="light"] .ai-chip'));
   for (const k of ['"An AI player - it plays at its own hours and never writes"', '"a friendly match"', `"AI players don't read messages"`]) assert.ok(i18n.includes(k), k);
 });
+
+test('0.9.9.9.9.8 (round 7) About: all ten songs, the voices of the words you cast, GIPHY', () => {
+  const html = src('public/index.html'), credits = src('CREDITS.md');
+  const about = html.slice(html.indexOf('<dialog id="aboutDialog"'), html.indexOf('</dialog>', html.indexOf('<dialog id="aboutDialog"')));
+  for (const song of ['白い手紙', '稲妻を掴んで', '絶望を裂く翼', '金色の月が照らす道', '限界の先へ', '限界を笑い飛ばせ']) assert.ok(about.includes(song), song);
+  assert.ok(about.includes('Voices (the chess wizards, Grammar, the words you cast)') && about.includes('>GIPHY</a>'));
+  assert.ok(credits.includes('- **GIPHY** supplies the GIFs'));
+  assert.ok(src('src/client/i18n.ts').includes('"GIFs in messages:": "GIF в сообщениях:"'));
+});
