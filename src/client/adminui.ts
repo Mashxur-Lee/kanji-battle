@@ -3,7 +3,7 @@
 
 import { openInbox } from './inbox';
 import { api, type AdminReport, type AdminStats, type Profile } from './api';
-import { dateTime } from './ui';
+import { confirmBox, dateTime } from './ui';
 import * as ui from './ui';
 
 const $ = ui.$;
@@ -55,7 +55,9 @@ function renderInbox() {
     const done = el('button', 'pill', r.done ? 'Reopen' : '✓ Done') as HTMLButtonElement;
     done.onclick = async () => { await api.inboxDone(r.id, !r.done); r.done = !r.done; renderInbox(); void refreshInboxBadge(); };
     const del = el('button', 'pill danger', 'Delete') as HTMLButtonElement;
-    del.onclick = async () => { await api.inboxDelete(r.id); reports = reports.filter((x) => x.id !== r.id); renderInbox(); void refreshInboxBadge(); };
+    del.onclick = async () => {
+      if (!(await confirmBox('Delete this report?', 'It is removed for good.', 'Delete', 'Keep'))) return; // (0.9.9.9.9.8 round 6)
+      await api.inboxDelete(r.id); reports = reports.filter((x) => x.id !== r.id); renderInbox(); void refreshInboxBadge(); };
     head.append(el('span', 'ii-sp'));
     // 0.9.9.9.6: answer the player — in their conversation with the team (Messages)
     if (r.userId && r.kind !== 'error') {

@@ -24,6 +24,7 @@ const PATCHES: Patch[] = [
       "Song lyrics: after a song, the song's words you typed - one tap adds the missed ones to My words - and a 30-second quiz on them; your friends' best on each song, and who to beat; the translation shows once the line is sung; the Japanese on the cover follows the music, not your typing; on phones the song fits above the keyboard; Hard writes the last word or two of each line for you, and the song waiting costs a third as much there. The Black Dragon's 2D picture is drawn again to match the 3D one.",
       "Song lyrics on a phone: the keyboard stays up from the first line to the last (it closed and opened again between lines and at every button), and an eye among the controls shows a word you don't know - a computer's Esc. On a phone the song menu shows your scores before the words; a song's history shows Easy and Hard plays apart.",
       "Logging out (and changing the language) is quick again: the page waited for the menu music to finish being made - up to half a minute on a phone in the first moments after the game opened.",
+      "Log out, deleting your account, removing a friend or your picture now ask once more. \"Add to…\" lists your own decks by name everywhere (a passage's word, a quiz's misses, the words you missed in a battle, a song's words) - words no longer go to the Custom spells deck you can't see.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -41,6 +42,7 @@ const PATCHES: Patch[] = [
       "Тексты песен: после песни — слова из неё, которые вы печатали (пропущенные одним нажатием добавляются в «Мои слова»), и тест на 30 секунд по ним; лучшие результаты друзей в каждой песне — и кого обойти; перевод появляется, когда строка спета; японский текст на обложке идёт за музыкой, а не за вашим вводом; на телефоне песня помещается над клавиатурой; на «Сложно» последнее слово или два в строке уже написаны, а ожидание песни стоит втрое меньше. Чёрный дракон в 2D нарисован заново, как в 3D.",
       "Тексты песен на телефоне: клавиатура остаётся открытой от первой строки до последней (она закрывалась и открывалась между строками и при каждой кнопке), а глаз среди кнопок показывает слово, которого вы не знаете, — как Esc на компьютере. На телефоне меню песен показывает сначала ваши результаты, потом слова; история песни показывает игры на «Легко» и «Сложно» отдельно.",
       "Выход из аккаунта (и смена языка) снова быстрые: страница ждала, пока будет создана музыка меню, — на телефоне до полуминуты в первые моменты после запуска игры.",
+      "Выход из аккаунта, удаление аккаунта, друга или фото теперь переспрашивают. «Добавить в…» везде показывает ваши колоды по названию (слово из текста, ошибки теста, слова, пропущенные в бою, слова песни) — слова больше не уходят в невидимую колоду «Свои слова».",
     ],
   },
   {

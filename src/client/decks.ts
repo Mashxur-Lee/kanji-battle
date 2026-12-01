@@ -222,23 +222,57 @@ export function tickCards(cards: Array<{ card: HTMLElement; id: string }>, onTog
   return (id, on) => setters.get(id)?.(on);
 }
 
+/**
+ * 0.9.9.9.9.8 (round 6, the owner: "when you press add to a word, it still shows custom words, even tho we dont have them
+ * anymore, instead of custom words there should be a name of the users own custom decks"): the decks a word can go to —
+ * the game's own, then yours by name (Custom spells has been out of sight since 0.9.9.9.9.6: words put there were lost to
+ * you). A deck of yours is 'set:<id>'.
+ */
+export function deckChoices(sel: HTMLSelectElement, builtins: DeckId[]) {
+  for (const d of builtins) sel.append(Object.assign(el('option', '', tr(DECK_LABEL[d])), { value: d }));
+  void api.userDecks().then((r) => { for (const d of r.decks) { sel.append(Object.assign(el('option', '', d.name), { value: `set:${d.id}` })); } }).catch(() => { /* offline: the game's decks */ });
+}
+const isSet = (v: string) => v.startsWith('set:');
+/** your deck's own word ids for these written words (to take back out what was put in) */
+async function setIds(set: string, kanji: string[]) {
+  const want = new Set(kanji);
+  return (await api.userDeckWords(set.slice(4))).words.filter((w) => want.has(w.kanji)).map((w) => w.vocabId);
+}
+
 /** After a battle: the red "struggled" cards get their ticks; a line above picks the deck they go to. */
 export function showMissedSave(missed: MissedWord[]) {
   const box = $('missedSave');
   if (!missed.length) { box.hidden = true; return; }
-  let deck: DeckId = 'struggling';
+  let deck = 'struggling'; // (a game deck, or 'set:<id>': one of yours)
   const ticked = new Set(missed.map((m) => m.id));
+  const byId = new Map(missed.map((m) => [m.id, m]));
+  const sel = el('select', 'ms-deck', undefined, { 'aria-label': 'Save to' }) as HTMLSelectElement;
+  deckChoices(sel, ['struggling', 'all']);
+  const deckName = () => sel.selectedOptions[0]?.textContent ?? tr(DECK_LABEL.struggling);
+  /** into a deck: the ids that went in */
+  const put = async (to: string, ids: string[]): Promise<string[]> => {
+    if (!isSet(to)) return (await api.deckAdd(to as DeckId, ids)).added;
+    const rows = ids.map((id) => byId.get(id)).filter((m): m is MissedWord => !!m).map((m) => ({ kanji: m.kanji, reading: m.reading, meaning: m.meaning }));
+    const r = await api.userDeckAddRows(to.slice(4), rows);
+    const skipped = new Set(r.skipped.map((x) => x.word));
+    return ids.filter((id) => !skipped.has(byId.get(id)?.kanji ?? ''));
+  };
+  const take = async (from: string, ids: string[]) => {
+    if (!isSet(from)) { await api.deckRemove(from as DeckId, ids); return; }
+    const own = await setIds(from, ids.map((id) => byId.get(id)?.kanji ?? ''));
+    if (own.length) await api.userDeckRemove(from.slice(4), own);
+  };
   let ours = new Set(missed.filter((m) => m.added).map((m) => m.id)); // put in `deck` by this game (safe to take out again)
   const status = el('span', 'ms-status hint');
-  const say = () => { status.textContent = `${ticked.size} / ${missed.length} → ${tr(DECK_LABEL[deck])}`; };
+  const say = () => { status.textContent = `${ticked.size} / ${missed.length} → ${deckName()}`; };
   const sync = async (id: string, on: boolean) => {
     on ? ticked.add(id) : ticked.delete(id);
     say();
     try {
-      if (on) { const r = await api.deckAdd(deck, [id]); r.added.forEach((x) => ours.add(x)); }
+      if (on) (await put(deck, [id])).forEach((x) => ours.add(x));
       // untick: out of the deck again — always for Struggling (that is the point of unticking), and for the
       // other decks only if this game put it there (never delete a word you had studied before)
-      else if (ours.has(id) || deck === 'struggling') { await api.deckRemove(deck, [id]); ours.delete(id); }
+      else if (ours.has(id) || deck === 'struggling') { await take(deck, [id]); ours.delete(id); }
     } catch (e) { status.textContent = (e as Error).message; }
   };
   // the cards the results screen drew (ui.ts); a missed word without one gets a card of its own
@@ -254,16 +288,14 @@ export function showMissedSave(missed: MissedWord[]) {
     return { card, id: m.id };
   });
   tickCards(cards, (id, on) => void sync(id, on));
-  const sel = el('select', 'ms-deck', undefined, { 'aria-label': 'Save to' }) as HTMLSelectElement;
-  for (const d of ['struggling', 'all', 'custom'] as DeckId[]) sel.append(Object.assign(el('option', '', DECK_LABEL[d]), { value: d }));
   sel.value = deck;
   sel.onchange = async () => {
-    const to = sel.value as DeckId;
+    const to = sel.value;
     sel.disabled = true;
     try {
-      if (ours.size) await api.deckRemove(deck, [...ours]);
+      if (ours.size) await take(deck, [...ours]);
       deck = to;
-      ours = new Set((await api.deckAdd(deck, [...ticked])).added);
+      ours = new Set(await put(deck, [...ticked]));
       say();
     } catch (e) { status.textContent = (e as Error).message; }
     sel.disabled = false;
@@ -460,11 +492,17 @@ function nextQuestion() {
   const words = wrong.filter((q) => !/^(kana|kata):/.test(q.vocabId));
   if (!words.length) { box.replaceChildren(); return; }
   const sel = el('select', 'ms-deck') as HTMLSelectElement;
-  for (const d of (mode === 'ono' ? ['ono', 'struggling', 'custom'] : ['struggling', 'all', 'custom']) as DeckId[]) sel.append(Object.assign(el('option', '', DECK_LABEL[d]), { value: d }));
+  deckChoices(sel, mode === 'ono' ? ['ono', 'struggling'] : ['struggling', 'all']); // (round 6: and your decks)
   const save = el('button', 'pill', 'Add the ones I missed') as HTMLButtonElement;
   const msg = el('span', 'hint');
   save.onclick = async () => {
-    try { const r = await api.deckAdd(sel.value as DeckId, words.map((q) => q.vocabId)); msg.textContent = `${r.added.length} added to ${tr(DECK_LABEL[sel.value as DeckId])}.`; save.disabled = true; onChanged(); }
+    const to = sel.value, name = sel.selectedOptions[0]?.textContent ?? '';
+    try {
+      const n = isSet(to)
+        ? (await api.userDeckAddRows(to.slice(4), words.filter((q) => q.word).map((q) => ({ kanji: q.word!.kanji, reading: q.word!.reading.split(' · ')[0], meaning: q.word!.meaning })))).added
+        : (await api.deckAdd(to as DeckId, words.map((q) => q.vocabId))).added.length;
+      msg.textContent = `${n} ${tr('added to')} ${name}.`; save.disabled = true; onChanged();
+    }
     catch (e) { msg.textContent = (e as Error).message; }
   };
   const head = el('div', 'ms-head');
@@ -628,12 +666,21 @@ async function glossWord(base: string, reading: string, after: string, at: HTMLE
 function addToDeck(word: string, id?: string) {
   const sel = el('select', 'p-add', undefined, { 'aria-label': 'Add to a deck' }) as HTMLSelectElement;
   sel.append(Object.assign(el('option', '', '+ Add to…'), { value: '' }));
-  for (const d of ['struggling', 'all', 'custom'] as DeckId[]) sel.append(Object.assign(el('option', '', DECK_LABEL[d]), { value: d }));
+  deckChoices(sel, ['struggling', 'all']); // (round 6: and your decks, by name)
   sel.onchange = async () => {
     const deck = sel.value as DeckId;
     if (!deck) return;
     sel.disabled = true;
     try {
+      if (isSet(deck)) {
+        const name = sel.selectedOptions[0]?.textContent ?? '';
+        const hits = (await api.searchWords(word)).words, hit = hits.find((w) => w.kanji === word) ?? hits[0];
+        if (!hit) throw new Error(tr('That word is not in the dictionary'));
+        const r = await api.userDeckAddRows(deck.slice(4), [{ kanji: hit.kanji, reading: hit.reading, meaning: hit.meaning }]);
+        ui.toast(r.added ? `${word} → ${name}` : `${word}: ${tr('already in')} ${name}`);
+        sel.value = ''; sel.disabled = false;
+        return;
+      }
       let vid = id;
       if (!vid) { const hits = (await api.searchWords(word)).words; vid = (hits.find((w) => w.kanji === word) ?? hits[0])?.id; }
       if (!vid) throw new Error(tr('That word is not in the dictionary'));
