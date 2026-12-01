@@ -30,6 +30,7 @@ const PATCHES: Patch[] = [
       "Achievements: 24 new ones for Song lyrics, Grammar, Grammar Clash, Kanji chess, Ranked, the Daily leagues and more; every badge redrawn as a medal on a ribbon, with Sapphire (4 stars) and Ruby (5 stars, the five hardest).",
       "AI players join a queued mode a few seconds after you start searching, study between games, and count in the online number. Admins have an AI players tab to turn each one (or all) off and on, and can turn a song off for everyone.",
       "The light theme checked screen by screen: the Reading passage, Song lyrics, the private game, the queue and more were too pale to read. Russian checked through: everything still in English is translated (arenas, swords, flames, the emoji picker, About, Match history and more).",
+      "Kanji chess: a Game review - every move judged (Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder), an evaluation bar, the best move as an arrow, each side's accuracy, and Master Fumi saying what each move did. Open a game in Match history, or press Game review when a game ends.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -53,6 +54,7 @@ const PATCHES: Patch[] = [
       "Достижения: 24 новых — за «Слова песен», грамматику, «Грамматическую схватку», шахматы кандзи, рейтинговые игры, лиги ежедневного испытания и не только; все значки перерисованы — медаль на ленте; Сапфир (4 звезды) и Рубин (5 звёзд — пять самых трудных).",
       "ИИ-игроки заходят в выбранный режим через пару секунд после начала поиска, учатся между играми и учитываются в числе игроков в сети. У админов есть вкладка «ИИ-игроки», где каждого (или всех) можно выключить и включить, а песню — отключить для всех.",
       "Светлая тема проверена на каждом экране: «Чтение», «Слова песен», приватная игра, очередь и другие были слишком бледными. Русский перевод проверен целиком: переведено всё, что оставалось на английском (арены, мечи, пламя, выбор эмодзи, «О игре», история матчей и другое).",
+      "Шахматы кандзи: разбор партии — каждый ход оценён (блестящий, отличный, лучший, превосходный, хороший, дебют, неточность, ошибка, упущение, зевок), шкала оценки, лучший ход стрелкой, точность каждой стороны, и Мастер Фуми объясняет, что сделал каждый ход. Откройте партию в истории матчей или нажмите «Разбор партии» после игры.",
     ],
   },
   {

@@ -702,3 +702,28 @@ test('0.9.9.9.9.8 (round 8) the characters live: blinks and smiles (morph target
   assert.ok(c.includes("const gripL = scene.getObjectByName('GripL'), dirL = scene.getObjectByName('GripDirL');") && c.includes('function alignGrip('));
   assert.ok(a.includes('if (!f.ko) m.face?.(time);') && a.includes("caster.model?.smile?.(1.6)"), 'every frame (previews too); a smile with a spell');
 });
+
+import { reviewGame, winChance, evalLabel, analysePosition } from '../src/shared/chessreview';
+import { replay as chessReplay } from '../src/shared/chess';
+
+test('0.9.9.9.9.8 (round 8) the chess Game review: each move judged, a mate carried back, the bar, Master Fumi', () => {
+  assert.equal(Math.round(winChance(0)), 50);
+  assert.ok(winChance(300) > 70 && winChance(-300) < 30);
+  assert.equal(evalLabel(150), '+1.5');
+  // Scholar's mate: Black's Nf6 lets Qxf7 mate
+  const moves = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'];
+  const an = chessReplay(moves).positions.map((p) => analysePosition(p, 3, 250));
+  const r = reviewGame(moves, an);
+  assert.equal(r.moves[5].cls, 'blunder');
+  assert.equal(r.moves[5].say.text, 'This walks into mate in {n} - {reply}.');
+  assert.deepEqual(r.moves[5].say.vars, { n: '1', reply: 'Qxf7#' });
+  assert.equal(r.moves[6].say.text, 'Checkmate!');
+  assert.equal(r.moves[6].labelAfter, '1-0');
+  assert.ok(r.moves.slice(0, 4).every((m) => m.cls === 'book'), 'the opening');
+  assert.ok(r.accuracy.w > r.accuracy.b);
+  const c = src('src/client/chessreview.ts'), ch = src('src/client/chess.ts'), w = src('src/client/chessworker.ts');
+  assert.ok(w.includes('if (analyse) {') && c.includes("w.postMessage({ id: i, fen: toFen(g.positions[i]), bot: 'wizard', analyse: { depth: DEPTH, ms: MS_PER_POSITION } });"), 'searched in the worker');
+  assert.ok(c.includes("svg.innerHTML = m && !['best', 'book', 'brilliant', 'great'].includes(m.cls) ? arrow(m.best, hooks.flipped) : '';"), 'the best move as an arrow');
+  assert.ok(ch.includes("review = startReview(g.moves, g.color,") && ch.includes("$('chessReview').onclick = () => {"), 'in the replay, and from a game just ended');
+  assert.ok(src('src/shared/chess.ts').includes('export function analyseMoves(') && src('src/shared/chessreview.ts').includes('const up = (v: number) =>'), 'a deeper search; the game judged from its end back');
+});

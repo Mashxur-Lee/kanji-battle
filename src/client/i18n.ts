@@ -988,6 +988,16 @@ const RU: Record<string, string> = {
   "by David Gouveia (MIT); the parts of each kanji from": "от David Gouveia (MIT); части каждого кандзи — из",
   "(CC BY-SA 3.0). The memory stories and Russian meanings were written for this game.": "(CC BY-SA 3.0). Истории для запоминания и русские значения написаны для этой игры.",
   // (the N5-N1 leagues already have their names)
+  // 0.9.9.9.9.8 (round 8): the chess Game review
+  "Game review": "Разбор партии", "Analysing…": "Анализ…",
+  "Brilliant": "Блестящий", "Great move": "Отличный ход", "Excellent": "Превосходный", "Good": "Хороший", "Book": "Дебют", "Inaccuracy": "Неточность", "Mistake": "Ошибка", "Miss": "Упущение", "Blunder": "Зевок",
+  "Step through the game - I will tell you what each move did.": "Пройдите партию ход за ходом — я расскажу, что сделал каждый ход.", "Here is how it went.": "Вот как всё прошло.",
+  "Checkmate!": "Мат!", "There was mate in {n}: {best}.": "Был мат в {n} хода: {best}.", "This walks into mate in {n} - {reply}.": "Это ведёт к мату в {n} хода — {reply}.",
+  "A brilliant sacrifice: the {piece} is offered, and it works.": "Блестящая жертва: {piece} отдан(а) — и это работает.", "The only good move here - well found!": "Единственный хороший ход — отлично найдено!",
+  "The best move - mate is coming.": "Лучший ход — мат близко.", "The best move.": "Лучший ход.", "A sound opening move.": "Хороший дебютный ход.",
+  "Excellent - nearly as good as {best}.": "Превосходно — почти так же хорошо, как {best}.", "A good move; {best} was a little better.": "Хороший ход; {best} был чуть лучше.",
+  "You missed {best} - it wins the {piece}.": "Вы упустили {best} — он выигрывает {piece}.", "You missed {best} - your opponent had just slipped.": "Вы упустили {best} — соперник только что ошибся.",
+  "Now {reply} wins your {piece}. {best} was better.": "Теперь {reply} выигрывает вашего {piece}. Лучше было {best}.", "Not the best: {best} was better.": "Не лучший ход: {best} был лучше.", "{best} was much stronger.": "{best} был намного сильнее.",
   // 0.9.9.9.9.8 (round 8): the new achievements
   "First Song": "Первая песня", "Finish a song in Song lyrics.": "Допойте песню в «Словах песен».",
   "Setlist": "Сет-лист", "Finish 5 different songs.": "Допойте 5 разных песен.",

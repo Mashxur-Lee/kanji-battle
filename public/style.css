@@ -8263,3 +8263,61 @@ body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (
 /* (round 8) the song page's coloured tags (Easy / Hard, a word's level, a grammar point's level) — drawn for the dark
    theme, near-invisible on the light panel: the same colours, deeper */
 :root[data-theme="light"] :is(.ss-left, .ss-mid) :is(.ssl-mode, .ssm-lv, .ssm-glv) { filter: brightness(.5) saturate(1.6); }
+
+/* ── 0.9.9.9.9.8 (round 8): the chess Game review — the evaluation bar by the board, the moves marked in their colours, the best
+   move's arrow, Master Fumi's word, each side's accuracy ── */
+.chess-replay { --c-brilliant: #1fc7c0; --c-great: #5c8bdc; --c-best: #81b64c; --c-excellent: #81b64c; --c-good: #95b776; --c-book: #a88865;
+  --c-inaccuracy: #f7c631; --c-mistake: #ffa459; --c-miss: #ff7769; --c-blunder: #fa412d; }
+.chess-replay .crp-body { display: grid; grid-template-columns: auto minmax(230px, 1fr); grid-template-areas: "board panel" "board moves"; gap: 12px 16px; align-items: start; }
+.chess-replay .crp-boardcol { grid-area: board; }
+.chess-replay #chessReplayMoves { grid-area: moves; }
+.crv-panel { grid-area: panel; display: flex; flex-direction: column; gap: 10px; }
+.crv-h { margin: 0; font-size: 1rem; }
+.crv-row { display: flex; gap: 8px; align-items: stretch; } /* (the bar beside the board's frame: inside it, the board lost its width) */
+.crv-bar { position: relative; flex: none; width: 22px; border-radius: 6px; overflow: hidden; background: #2a2730; border: 1px solid rgba(255, 255, 255, .18); }
+.crv-bar .crv-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: linear-gradient(180deg, #ffffff, #e7e3f3); transition: height .45s cubic-bezier(.3, .8, .3, 1); }
+.crv-bar.flipped .crv-fill { bottom: auto; top: 0; }
+.crv-bar .crv-label { position: absolute; left: 0; right: 0; text-align: center; font: 800 .62rem/1 var(--ui, sans-serif); writing-mode: horizontal-tb; z-index: 1; padding: 3px 0; }
+.crv-bar.white-ahead .crv-label { bottom: 2px; color: #2a2730; }
+.crv-bar:not(.white-ahead) .crv-label { top: 2px; color: #fff; }
+.crv-bar.flipped.white-ahead .crv-label { bottom: auto; top: 2px; }
+.crv-bar.flipped:not(.white-ahead) .crv-label { top: auto; bottom: 2px; }
+.crv-bar.waiting { opacity: .55; }
+.crv-sum { display: flex; flex-direction: column; gap: 6px; }
+.crv-side { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
+.crv-side.me { border-color: rgba(129, 182, 76, .55); }
+.crv-who { font-weight: 700; font-size: .85rem; }
+.crv-acc { font: 900 1.05rem/1 var(--ui, sans-serif); }
+.crv-counts { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.crv-cnt { font-style: normal; font-size: .72rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; color: #fff; }
+.crv-coach { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: start; }
+.crv-fumi { width: 74px; height: 74px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #3b2f6e, #15102e); border: 2px solid rgba(255, 212, 121, .55); }
+.crv-fumi svg { width: 100%; height: 100%; }
+.crv-say { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .07); border: 1px solid var(--line); line-height: 1.4; }
+.crv-say::before { content: ""; position: absolute; left: -7px; top: 22px; width: 12px; height: 12px; background: inherit; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+.crv-cls { font-weight: 900; }
+.crv-prog { opacity: .7; }
+.crv-mark { font-style: normal; font-weight: 900; font-size: .7rem; min-width: 1.6em; padding: 0 3px; margin-right: 3px; border-radius: 999px; color: #fff; text-align: center; display: inline-block; }
+.crv-mark.c-brilliant, .crv-cnt.c-brilliant { background: var(--c-brilliant); } .crv-cls.c-brilliant { color: var(--c-brilliant); } #chessReplayBoard[data-cls="brilliant"] .csq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-brilliant) 45%, transparent); }
+.crv-mark.c-great, .crv-cnt.c-great { background: var(--c-great); } .crv-cls.c-great { color: var(--c-great); } #chessReplayBoard[data-cls="great"] .csq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-great) 45%, transparent); }
+.crv-mark.c-best, .crv-cnt.c-best { background: var(--c-best); } .crv-cls.c-best { color: var(--c-best); } #chessReplayBoard[data-cls="best"] .csq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-best) 45%, transparent); }
+.crv-mark.c-excellent, .crv-cnt.c-excellent { background: var(--c-excellent); } .crv-cls.c-excellent { color: var(--c-excellent); } #chessReplayBoard[data-cls="excellent"] .csq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-excellent) 45%, transparent); }
+.crv-mark.c-good, .crv-cnt.c-good { background: var(--c-good); } .crv-cls.c-good { color: var(--c-good); } #chessReplayBoard[data-cls="good"] .csq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-good) 45%, transparent); }
+.crv-mark.c-book, .crv-cnt.c-book { background: var(--c-book); } .crv-cls.c-book { color: var(--c-book); } #chessReplayBoard[data-cls="book"] .csq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-book) 45%, transparent); }
+.crv-mark.c-inaccuracy, .crv-cnt.c-inaccuracy { background: var(--c-inaccuracy); } .crv-cls.c-inaccuracy { color: var(--c-inaccuracy); } #chessReplayBoard[data-cls="inaccuracy"] .csq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-inaccuracy) 45%, transparent); }
+.crv-mark.c-mistake, .crv-cnt.c-mistake { background: var(--c-mistake); } .crv-cls.c-mistake { color: var(--c-mistake); } #chessReplayBoard[data-cls="mistake"] .csq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-mistake) 45%, transparent); }
+.crv-mark.c-miss, .crv-cnt.c-miss { background: var(--c-miss); } .crv-cls.c-miss { color: var(--c-miss); } #chessReplayBoard[data-cls="miss"] .csq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-miss) 45%, transparent); }
+.crv-mark.c-blunder, .crv-cnt.c-blunder { background: var(--c-blunder); } .crv-cls.c-blunder { color: var(--c-blunder); } #chessReplayBoard[data-cls="blunder"] .csq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--c-blunder) 45%, transparent); }
+.crv-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.crv-arrows .crv-line { fill: none; stroke: rgba(129, 182, 76, .9); stroke-width: .2; stroke-linecap: round; stroke-linejoin: round; }
+.crv-arrows .crv-head { fill: rgba(129, 182, 76, .95); }
+#chessReplayBoard { position: relative; }
+.crv-go { border-color: rgba(129, 182, 76, .6); }
+@media (max-width: 760px) {
+  .chess-replay .crp-body { grid-template-columns: 1fr; grid-template-areas: "board" "panel" "moves"; }
+  .crv-coach { grid-template-columns: 54px 1fr; } .crv-fumi { width: 54px; height: 54px; }
+}
+:root[data-theme="light"] .crv-say, :root[data-theme="light"] .crv-side { background: rgba(255, 255, 255, .85); color: #1d1838; }
+/* (round 8) the review's bar takes room beside the board: the board a bar narrower, so the pair fits the window on a phone */
+.crv-row .chess-boardwrap.crp-wrap { --size: min(520px, calc(100vw - 112px), calc(100dvh - 260px)); }
+@media (max-width: 640px) { .crv-row .chess-boardwrap.crp-wrap { --size: calc(100 * var(--vw, 1vw) - 92px); } }

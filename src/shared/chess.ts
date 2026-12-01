@@ -274,6 +274,38 @@ export function scoreMoves(p: Position, depth: number, maxNodes = 200_000, maxMs
 }
 export const isMateScore = (s: number) => Math.abs(s) > MATE - 1000;
 
+// ── 0.9.9.9.9.8 (round 8): the search the Game review uses (the bots keep theirs) — a check doesn't use up depth (twice in a
+// line at most), and it goes deeper while there is time, keeping the deepest search it finished ──
+function negamaxX(p: Position, depth: number, alpha: number, beta: number, ply: number, bud: Budget, ext: number): number {
+  bud.nodes++;
+  const moves = legalMoves(p);
+  if (!moves.length) return inCheck(p) ? -MATE + ply : 0;
+  if (p.half >= 100) return 0;
+  if (ext > 0 && inCheck(p)) { depth++; ext--; }
+  if (depth <= 0 || spent(bud)) return quiesce(p, alpha, beta, 4, bud);
+  for (const m of ordered(p, moves)) {
+    const sc = -negamaxX(makeMove(p, m), depth - 1, -beta, -alpha, ply + 1, bud, ext);
+    if (sc >= beta) return beta;
+    if (sc > alpha) alpha = sc;
+  }
+  return alpha;
+}
+/** every move with its worth for the side to move, as deep as `maxMs` allows (2 plies at least), best first */
+export function analyseMoves(p: Position, maxMs = 600, maxNodes = 2_000_000, maxDepth = 6): Array<{ move: Move; score: number }> {
+  const until = Date.now() + maxMs;
+  const root = ordered(p, legalMoves(p));
+  if (!root.length) return [];
+  let best: Array<{ move: Move; score: number }> | null = null;
+  for (let d = 2; d <= maxDepth; d++) {
+    const bud: Budget = { nodes: 0, max: maxNodes, until: best ? until : Date.now() + Math.max(maxMs, 400) };
+    const res = root.map((m) => ({ move: m, score: -negamaxX(makeMove(p, m), d - 1, -MATE, MATE, 1, bud, 2) }));
+    if (bud.max === 0 && best) break; // (ran out part way: the last whole depth stands)
+    best = res.sort((x, y) => y.score - x.score);
+    if (Date.now() > until || isMateScore(best[0].score)) break;
+  }
+  return best ?? [];
+}
+
 // ── the bot wizards ───────────────────────────────────────────────────────────────────────────────────────────────
 export type BotId = 'goblin' | 'knight' | 'witch' | 'wizard' | 'dragon';
 export interface BotDef { id: BotId; elo: number; name: string; jp: string; reading: string }
