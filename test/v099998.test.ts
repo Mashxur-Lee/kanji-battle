@@ -700,7 +700,7 @@ test('0.9.9.9.9.8 (round 8) the characters live: blinks and smiles (morph target
   assert.ok(c.includes('nextBlink = t + (Math.random() < 0.16 ? 0.3 : 2 + Math.random() * 4)'), 'every 2-6 s, now and then twice');
   assert.ok(c.includes('spine.rotation.z = 0.022 * Math.sin(t * 0.42 + sway);'), 'the weight from foot to foot');
   assert.ok(c.includes("const gripL = scene.getObjectByName('GripL'), dirL = scene.getObjectByName('GripDirL');") && c.includes('function alignGrip('));
-  assert.ok(a.includes('if (!f.ko) m.face?.(time);') && a.includes("caster.model?.smile?.(1.6)"), 'every frame (previews too); a smile with a spell');
+  assert.ok(a.includes('if (!f.ko) m.face?.(time, ') && a.includes("caster.model?.smile?.(1.6)"), 'every frame (previews too); a smile with a spell');
 });
 
 import { reviewGame, winChance, evalLabel, analysePosition } from '../src/shared/chessreview';
