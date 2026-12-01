@@ -74,6 +74,8 @@ export interface ApiExtras {
   onlineCount?: () => number;
   /** 0.9.9.9.9.8 (round 8): the AI players online now (the menu's count includes them) */
   aiOnline?: () => number;
+  /** (round 8) the admin's AI players tab */
+  aiAdmin?: { list: () => unknown[]; setOff: (id: string, off: boolean) => Promise<unknown[]> };
   /** 0.9.9.4.4.1: AI-written reading passage stories (off without an API key) */
   stories?: StoryService;
   /** server errors (500s) are reported here */
@@ -535,7 +537,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         const u = await auth.authenticate(r.token);
         const b = await r.json();
         const best = await songs.score(u.id, b.id, b.mode, b.score, b.stats && typeof b.stats === 'object' ? b.stats : undefined);
-        return res(200, { best, history: await songs.history(u.id) });
+        return res(200, { best, history: await songs.history(u.id), achievements: await study.grantAchievements(u.id) }); // (round 8: the song achievements)
       } else if (r.method === 'PUT' && /^\/api\/admin\/songs\/[a-z-]+\/hidden$/.test(url)) {
         // 0.9.9.9.9.8 (round 8): an admin turns a song off for everyone (out of the list) — or on again
         await auth.requireAdmin(r.token);
@@ -553,7 +555,8 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
       } else if (r.method === 'POST' && url === '/api/grammar/pass') {
         const u = await auth.authenticate(r.token);
         const b = (await r.json()) as Record<string, unknown>;
-        return res(200, await study.passGrammar(u.id, b.id, b.right, resolveToday(b.today)));
+        const passed = await study.passGrammar(u.id, b.id, b.right, resolveToday(b.today));
+        return res(200, { ...passed, achievements: passed.ok ? await study.grantAchievements(u.id) : [] }); // (round 8: First Lesson, Grammarian, Grammar Sage)
       } else if (r.method === 'GET' && url === '/api/clash/games') {
         // 0.9.9.9.9.6 (round 7): your Grammar Clash games, round by round
         const u = await auth.authenticate(r.token);
@@ -579,7 +582,10 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         const result = end.over ? (end.winner === null ? 'draw' : end.winner === color ? 'win' : 'loss') : reason === 'time' && b.result === 'win' ? 'win' : 'loss';
         const times = Array.isArray(b.times) ? (b.times as unknown[]).map((x) => Math.max(0, Math.min(3_600_000, Math.round(Number(x) || 0)))).slice(0, moves.length) : [];
         await study.addChessGame(u.id, { at: Date.now(), vs: String(b.bot), vsBot: String(b.bot), color, result, reason, moves, times, base: Number(b.base) || 0, inc: Number(b.inc) || 0 });
-        return res(200, { ok: true });
+        // (0.9.9.9.9.8 round 8) a wizard beaten — checkmate read from the moves themselves (a clock or a resignation alone isn't one)
+        const mated = end.over && end.winner === color;
+        const achievements = mated ? await study.feat(u.id, { chessWins: 1, ...(b.bot === 'wizard' ? { chessWizard: 1 } : {}), ...(b.bot === 'dragon' ? { chessDragon: 1 } : {}) }) : [];
+        return res(200, { ok: true, achievements });
       } else if (r.method === 'GET' && url === '/api/decks') {
         // 0.9.9.9.9.6: decks of your own — each with its words, how many are due and how many new
         const u = await auth.authenticate(r.token);
@@ -756,6 +762,14 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
       } else if (r.method === 'PUT' && url === '/api/me/badges') {
         const u = await auth.authenticate(r.token);
         return res(200, { badges: await study.setBadges(u, (await r.json()).badges) });
+      } else if (extras.aiAdmin && r.method === 'GET' && url === '/api/admin/ai') {
+        // 0.9.9.9.9.8 (round 8): the AI players, apart from people — each one on or off
+        await auth.requireAdmin(r.token);
+        return res(200, { ai: extras.aiAdmin.list() });
+      } else if (extras.aiAdmin && r.method === 'PUT' && /^\/api\/admin\/ai\/[\w-]+$/.test(url)) {
+        await auth.requireAdmin(r.token);
+        const b = await r.json();
+        try { return res(200, { ai: await extras.aiAdmin.setOff(url.split('/')[4], b.off === true) }); } catch (e) { return res(400, { error: (e as Error).message }); }
       } else if (r.method === 'GET' && url === '/api/admin/users') {
         await auth.requireAdmin(r.token);
         const stats = await study.adminStats(await auth.listUsers());

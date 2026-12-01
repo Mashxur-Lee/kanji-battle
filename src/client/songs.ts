@@ -26,6 +26,7 @@ import { lang, tr } from './i18n';
 import { api, type SongPlay } from './api';
 import * as audio from './audio';
 import * as ui from './ui';
+import { celebrate } from './achievements';
 
 const $ = ui.$;
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string, attrs: Record<string, string> = {}) => {
@@ -1126,7 +1127,7 @@ function finish() {
   // (round 8) the play goes into your history on the song's page
   const play: SongPlay = { at: Date.now(), mode, score, right, total, typos: mistakes, waited: Math.round(waitedMs / 100) / 10 };
   history[song.id] = [play, ...(history[song.id] ?? [])].slice(0, 12);
-  void api.songScore(song.id, mode, score, { right, total, typos: mistakes, waited: play.waited }).then((r) => { best = r.best; if (r.history) history = r.history; }).catch(() => { /* offline: kept here for now */ });
+  void api.songScore(song.id, mode, score, { right, total, typos: mistakes, waited: play.waited }).then((r) => { best = r.best; if (r.history) history = r.history; for (const a of r.achievements ?? []) celebrate(a); /* (round 8) */ }).catch(() => { /* offline: kept here for now */ });
   drawRecap();
   // (round 4) where you stand among your friends on this song
   const theirs = friendBest.map((f) => ({ name: f.name, v: f.best[song!.id]?.[mode] })).filter((x): x is { name: string; v: number } => x.v !== undefined);

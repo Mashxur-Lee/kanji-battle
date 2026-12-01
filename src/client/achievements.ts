@@ -47,6 +47,15 @@ const GLYPH: Record<AchIcon, string> = {
   kata: '<text x="12" y="17.5" text-anchor="middle" font-size="15" font-weight="900" stroke="none" fill="currentColor" font-family="sans-serif">ア</text>',
   infinity: '<path d="M7.2 8.5a3.5 3.5 0 1 0 0 7c2.4 0 3.4-1.8 4.8-3.5s2.4-3.5 4.8-3.5a3.5 3.5 0 1 1 0 7c-2.4 0-3.4-1.8-4.8-3.5S9.6 8.5 7.2 8.5z"/>',
   wand: '<path d="M4 20L14.5 9.5"/><path d="M14.5 9.5l2-2M18 2.5v2.5M21.5 6H19M20.2 3.8l-1.6 1.6M12.5 4.5l1 1M18.5 10.5l1 1"/>',
+  // 0.9.9.9.9.8 (round 8)
+  note: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5M12 18.5A6.5 6.5 0 0 1 5.5 12"/>',
+  chess: '<path d="M6.5 20.5h11M8 20.5c0-3.5 2.5-5.5 2.5-8-1.8.2-3.3 1.2-4.3 2.6L4.6 13.4 7 8.6 8.6 4l2.2 2.2c4.2.2 6.7 3.4 6.7 7.6v6.7"/><circle cx="10.4" cy="8.8" r=".9"/>',
+  eye: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"/>',
+  peak: '<path d="M2 20l7-11 4 6 2.5-3L22 20z"/><path d="M15.5 12V3.5l4 2-4 2"/>',
+  chat: '<path d="M4 5h16v11H9.5L5 20v-4H4z"/><path d="M8 9h8M8 12.5h5"/>',
+  prism: '<path d="M12 3l9.5 16.5h-19z"/><path d="M12 3v16.5M7.2 11.2h9.6"/>',
 };
 
 /**
@@ -61,7 +70,11 @@ export const TIERS = [
   { name: 'Silver', hi: '#ffffff', mid: '#c4ccd8', lo: '#6e7787', star: '#eef2f8', ink: '#d6dde8' },
   { name: 'Gold', hi: '#fff6c2', mid: '#ffc93c', lo: '#a86a00', star: '#ffe066', ink: '#ffd34d' },
   { name: 'Ruby', hi: '#ffb3c9', mid: '#e0115f', lo: '#6b0026', star: '#ff5c8d', ink: '#ff6b98' },
+  // 0.9.9.9.9.8 (round 8): the five hardest — a rainbow frame, five stars in its colours (the frame is drawn with RAINBOW)
+  { name: 'Prismatic', hi: '#ffffff', mid: '#c9a8ff', lo: '#3b2a7a', star: '#ffffff', ink: '#f1e6ff' },
 ] as const;
+/** (round 8) Prismatic: the frame's colours, and each of its five stars in one of them */
+const RAINBOW = ['#ff4d6d', '#ffa53d', '#ffe14d', '#5ee38a', '#4dc8ff', '#8a7dff', '#e36bff'];
 const STAR = 'M0-4.2l1.23 2.5 2.77.4-2 1.95.47 2.75L0 2.1l-2.47 1.3.47-2.75-2-1.95 2.77-.4z';
 
 /** A hexagon badge with the achievement's icon, a metal frame and its stars (or grey and locked). */
@@ -72,15 +85,20 @@ export function badgeSvg(a: AchievementDef, locked: boolean): string {
   // 0.9.9.9.5.5: a gradient id of its own for every copy — with one id per achievement, the profile's badge used
   // the gradient of the copy in a hidden screen (Progress / Customize), which draws nothing: only the thin inner line was left
   const id = `g${a.id.replace(/\W/g, '')}${locked ? 'l' : ''}${++svgSeq}`;
-  const stars = Math.min(3, a.tier);
+  const stars = a.tier; // (round 8: Ruby has four, Prismatic five — they were all capped at three)
+  const prism = a.tier === 5;
+  const metal = prism
+    ? `<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1">${RAINBOW.map((c, i) => `<stop offset="${(i / (RAINBOW.length - 1)).toFixed(2)}" stop-color="${c}"/>`).join('')}</linearGradient>`
+    : `<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.hi}"/><stop offset=".5" stop-color="${t.mid}"/><stop offset="1" stop-color="${t.hi}"/></linearGradient>`;
+  const gap = stars >= 5 ? 7.6 : stars === 4 ? 8.4 : 9;
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs>`
     + `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${locked ? '#2a2840' : '#2b2160'}"/><stop offset="1" stop-color="${locked ? '#16152a' : '#120c34'}"/></linearGradient>`
-    + `<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.hi}"/><stop offset=".5" stop-color="${t.mid}"/><stop offset="1" stop-color="${t.hi}"/></linearGradient>`
+    + metal
     + `</defs>`
     + `<path d="M32 3l25 14.5v29L32 61 7 46.5v-29z" fill="url(#${id})" stroke="url(#${id}m)" stroke-width="4.2" stroke-linejoin="round"/>`
     + `<path d="M32 8.6l20.2 11.7v23.4L32 55.4 11.8 43.7V20.3z" fill="none" stroke="${t.mid}" stroke-opacity=".6" stroke-width="1.4"/>`
     + `<g transform="translate(20 17)" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="${c}">${GLYPH[a.icon]}</g>`
-    + Array.from({ length: stars }, (_, i) => `<path transform="translate(${32 + (i - (stars - 1) / 2) * 9} 49.5)" d="${STAR}" fill="${t.star}" stroke="${t.lo}" stroke-width=".6"/>`).join('')
+    + Array.from({ length: stars }, (_, i) => `<path transform="translate(${(32 + (i - (stars - 1) / 2) * gap).toFixed(1)} 49.5)${stars >= 4 ? ' scale(.88)' : ''}" d="${STAR}" fill="${prism ? RAINBOW[i + 1] : t.star}" stroke="${prism ? '#2a1d5c' : t.lo}" stroke-width=".6"/>`).join('')
     + `</svg>`;
 }
 
@@ -139,7 +157,7 @@ export function renderAchievements(box: HTMLElement, unlocks: readonly string[] 
     const t = document.createElement('b'); t.textContent = a.name;
     const s = document.createElement('span'); s.textContent = a.how;
     const pinned = badges.includes(a.id);
-    const tn = document.createElement('small'); tn.className = `ach-tier t${a.tier}`; tn.textContent = `${TIERS[a.tier]!.name} ${'★'.repeat(Math.min(3, a.tier))}`;
+    const tn = document.createElement('small'); tn.className = `ach-tier t${a.tier}`; tn.textContent = `${TIERS[a.tier]!.name} ${'★'.repeat(a.tier)}`;
     const st = document.createElement('small'); st.textContent = locked ? 'Locked' : pinned && other ? 'On their profile ✓' : pinned ? 'On your profile ✓ - click to remove' : onBadges ? 'Unlocked ✓ - click to show on your profile' : 'Unlocked ✓';
     tip.append(tn, t, s);
     const goal = locked ? ACH_GOALS[a.id] : undefined;

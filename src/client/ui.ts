@@ -443,9 +443,10 @@ function ago(t: number) {
 export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: string; persistent: boolean }, onToggle: (u: AdminUserRow) => void, onRole?: (u: AdminUserRow) => void, onDelete?: (u: AdminUserRow) => void) {
   const banned = users.filter((u) => u.banned).length;
   // (0.9.9.9.9.8 round 7: people and the AI players counted apart)
-  const people = users.filter((u) => !u.ai), ais = users.length - people.length;
+  const people = users.filter((u) => !u.ai);
   const online = people.filter((u) => u.online).length;
-  $('adminInfo').textContent = `${online} online now · ${people.length} accounts · ${banned} banned` + (ais ? ` · ${tr('{n} AI players').replace('{n}', String(ais))}` : '');
+  $('adminInfo').textContent = `${online} online now · ${people.length} accounts · ${banned} banned`;
+  users = people; // (round 8: the AI players have a tab of their own — AI players)
   // online players first, then everyone else by when they were last around
   users = [...users].sort((a, b) => Number(!!b.online) - Number(!!a.online) || (b.lastSeen ?? 0) - (a.lastSeen ?? 0) || String(b.loginDay ?? '').localeCompare(String(a.loginDay ?? '')));
   const st = $('adminStorage');

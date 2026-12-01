@@ -20,9 +20,13 @@ import { now as clockNow } from '../now';
 import { seededRng } from '../../shared/rng';
 import { UserDecks } from './UserDecks';
 /** a finished game of Kanji chess, as kept for one player */
+/** 0.9.9.9.9.8 (round 8): what the achievements count that no record keeps for good */
+export interface Feats { clashWins?: number; chessWins?: number; chessWizard?: number; chessDragon?: number; chessPeople?: number; bossWins?: number; watched?: number; peak?: number }
 export interface ChessGameRecord { at: number; vs: string; vsBot?: string; ranked?: boolean; color: 'w' | 'b'; result: 'win' | 'loss' | 'draw'; reason: string; moves: string[]; times: number[]; base: number; inc: number }
 import { addPlay, cleanStats, isQuizKind, mergeStats, type QuizStats } from '../../shared/quizstats';
 import { aiLearned } from '../AiPlayers';
+import { isAiId } from '../AiPlayers';
+const LEAGUE_ORDER = ['KANA', 'N5', 'N4', 'N3', 'N2', 'N1'];
 
 export const DAILY_NEW = 25; // default new words a day in "All spells"
 export const DAILY_NEW_MIN = 10, DAILY_NEW_MAX = 150;
@@ -723,6 +727,7 @@ export class StudyService {
     // 0.9.9.9.5: the feats — your HP at the end, how fast, who you beat
     const me = record?.players.find((p) => p.id === userId);
     const won = outcome === 'win';
+    if (won && mode === 'boss' && !forfeited) { const f = await this.feats(userId); await this.store.setValue(`feats:${userId}`, JSON.stringify({ ...f, bossWins: (f.bossWins ?? 0) + 1 })); } // (round 8: Dragonbane)
     const achievements = await this.grantAchievements(userId, {
       mode, outcome, accuracy, attempts: st?.attempts ?? 0, bestCombo: st?.bestCombo ?? 0, forfeited, beatAdmin,
       hpLeft: me && me.maxHp > 0 ? Math.max(0, me.hp) / me.maxHp : undefined, avgMs: st?.avgResponseMs ?? null, correct: st?.correct ?? 0,
@@ -739,10 +744,16 @@ export class StudyService {
     const unlocks = u.unlocks ?? [];
     // 0.9.9.6: lifetime totals from the daily activity, mastered and custom words, stars, a nickname
     // (0.9.9.9.7.3: added up by the store — this loaded the whole history, every card and every friend, on each profile)
-    const [s, learned] = await Promise.all([this.store.achStats(userId, MASTERED_DAYS), this.store.learnedCount(userId)]);
+    const [s, learned, feats, songBest, grammar, replays, groups, friendList] = await Promise.all([this.store.achStats(userId, MASTERED_DAYS), this.store.learnedCount(userId),
+      this.feats(userId), this.store.getValue(`songbest:${userId}`).catch(() => null), this.grammarPassed(userId), this.store.savedReplays(userId).catch(() => []),
+      this.store.groupsOf(userId).catch(() => []), this.store.friends(userId)]);
+    // (round 8) songs: different ones finished, an S (95), an S in Hard
+    let best: Record<string, { easy?: number; hard?: number }> = {};
+    try { best = JSON.parse(songBest ?? '{}') ?? {}; } catch { /* none */ }
+    const songs = Object.values(best);
     return {
       wins: u.wins, level: levelOf(u.xp), bestStreak: u.bestStreak ?? 0, learned,
-      friends: s.friends,
+      friends: friendList.filter((f) => f.status === 'accepted' && !isAiId(f.id)).length, // (round 8: people — an AI player accepts anyone)
       seasonal: unlocks.filter((x) => x.startsWith('flame:') || x.startsWith('staff:')).length, match,
       reviews: s.reviews, games: s.games, quizzes: s.quizzes, passages: s.passages, challenges: s.challenges,
       activeDays: s.activeDays,
@@ -751,7 +762,25 @@ export class StudyService {
       // 0.9.9.9.5: the Kana section, and the most study cards answered in one day
       kanaBasic: masteredCount(u.kana ?? {}, kanaCells('hira', 'basic')), kanaHira: masteredCount(u.kana ?? {}, kanaCells('hira')),
       kanaKata: masteredCount(u.kana ?? {}, kanaCells('kata')), bestDay: s.bestDay,
+      // 0.9.9.9.9.8 (round 8): the newer modes and features
+      songs: songs.length, songS: songs.filter((b) => Math.max(b.easy ?? 0, b.hard ?? 0) >= 95).length, songHardS: songs.filter((b) => (b.hard ?? 0) >= 95).length,
+      grammar: grammar.length, clashWins: feats.clashWins ?? 0, chessWins: feats.chessWins ?? 0, chessWizard: feats.chessWizard ?? 0, chessDragon: feats.chessDragon ?? 0,
+      chessPeople: feats.chessPeople ?? 0, rankedGames: u.rated ?? 0, rating: (u.rated ?? 0) > 0 ? Math.max(u.rating ?? 0, feats.peak ?? 0) : 0,
+      league: Math.max(0, LEAGUE_ORDER.indexOf(leagueIn(unlocks) ?? 'KANA')), bossWins: feats.bossWins ?? 0, watched: feats.watched ?? 0,
+      replays: replays.length, groups: groups.length,
     };
+  }
+
+  /** 0.9.9.9.9.8 (round 8): feats counted for the achievements that no record keeps for good ('feats:<user>') */
+  async feats(userId: string): Promise<Feats> {
+    try { const v = JSON.parse((await this.store.getValue(`feats:${userId}`)) ?? '{}') as Feats; return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+  }
+  /** one more (or the best so far, for 'peak') — then the achievements are checked; the new ones come back */
+  async feat(userId: string, add: Partial<Record<keyof Feats, number>>): Promise<string[]> {
+    const f = await this.feats(userId);
+    for (const [k, v] of Object.entries(add) as Array<[keyof Feats, number]>) f[k] = k === 'peak' ? Math.max(f[k] ?? 0, v) : (f[k] ?? 0) + v;
+    await this.store.setValue(`feats:${userId}`, JSON.stringify(f));
+    return this.grantAchievements(userId);
   }
 
   async grantAchievements(userId: string, match?: AchFacts['match'], extra: string[] = []): Promise<string[]> {

@@ -507,7 +507,7 @@ test('0.9.9.9.9.8 (round 7, QA) a phone\'s tab bar lights one tab; the admin pag
   assert.ok(fix.includes('.app-nav .an-item[data-nav="home"], :root[data-theme="light"] .app-nav .an-item[data-nav="home"] { color: var(--muted); background: transparent;'), 'Home not filled on every page');
   assert.ok(fix.includes('.app-nav .an-item[data-nav="home"].on {'), 'lit on the menu');
   const ui = src('src/client/ui.ts'), router = src('src/server/router.ts');
-  assert.ok(ui.includes('const people = users.filter((u) => !u.ai), ais = users.length - people.length;') && ui.includes("if (onDelete && !u.ai && u.role !== 'admin'"));
+  assert.ok(ui.includes('const people = users.filter((u) => !u.ai);') && ui.includes("if (onDelete && !u.ai && u.role !== 'admin'"));
   assert.ok(router.includes('const users = (await auth.store.list()).filter((u) => !isAiId(u.id));'), 'sign-ups and returning players: people only');
   assert.ok(router.includes("const ai = isAiId(u.id) ? { ai: true } : {};"));
 });
@@ -564,4 +564,93 @@ test('0.9.9.9.9.8 (round 8) an admin turns a song off for everyone: out of the l
   assert.ok(r.slice(r.indexOf('/hidden$/.test(url)')).slice(0, 300).includes('await auth.requireAdmin(r.token);'), 'admins only');
   assert.ok(src('public/index.html').includes('<button id="ssHide" class="pill" type="button" hidden>'));
   assert.ok(src('src/client/i18n.ts').includes('"Turn off for everyone": "Отключить для всех"'));
+});
+
+import { ACHIEVEMENTS, ACH_GOALS, earnedAchievements, EMPEROR_AT, GRAMMAR_LESSONS, type AchFacts } from '../src/shared/achievements';
+import { GRAMMAR } from '../src/shared/grammar';
+import { StudyService } from '../src/server/study/StudyService';
+
+test('0.9.9.9.9.8 (round 8) 24 new achievements for the newer modes; Ruby with four stars; five Prismatic (rainbow, five stars) for the hardest', () => {
+  assert.equal(ACHIEVEMENTS.length, 74);
+  assert.equal(new Set(ACHIEVEMENTS.map((a) => a.id)).size, 74, 'no id twice');
+  const prism = ACHIEVEMENTS.filter((a) => a.tier === 5).map((a) => a.id).sort();
+  assert.deepEqual(prism, ['dragon-tamer', 'grand-sage', 'kanji-emperor', 'platinum-album', 'year-of-fire']);
+  assert.equal(GRAMMAR_LESSONS, GRAMMAR.length, 'Grammar Sage: every lesson there is');
+  // looked at again: luck down, long grinds up
+  const tier = (id: string) => ACHIEVEMENTS.find((a) => a.id === id)!.tier;
+  assert.deepEqual([tier('kingslayer'), tier('all-schools'), tier('deep-roots'), tier('tireless'), tier('unbreakable'), tier('marathon')], [3, 3, 4, 4, 4, 3]);
+  // every counted one has a goal, every new one is counted or made of others
+  for (const a of ACHIEVEMENTS.slice(50)) assert.ok(ACH_GOALS[a.id] || a.id === 'kanji-emperor', a.id);
+  const base: AchFacts = { wins: 0, level: 1, bestStreak: 0, learned: 0, friends: 0, seasonal: 0 };
+  const got = earnedAchievements({ ...base, songs: 5, songS: 1, songHardS: 10, grammar: GRAMMAR_LESSONS, clashWins: 1, chessWins: 1, chessDragon: 1, rankedGames: 10, rating: 1700, league: 5, bossWins: 10, watched: 1, replays: 1, groups: 1 });
+  for (const id of ['first-song', 'setlist', 'gold-record', 'virtuoso', 'platinum-album', 'first-lesson', 'grammarian', 'grammar-sage', 'clash-victor', 'checkmate', 'dragon-tamer', 'contender', 'ranked-sage', 'grand-sage', 'climber', 'summit', 'dragonbane', 'spectator', 'archivist', 'guild']) assert.ok(got.includes(id), id);
+  assert.ok(!got.includes('spellbreaker') && !got.includes('over-the-board') && !got.includes('clash-champion'));
+  // Kanji Emperor: 50 others
+  const others = ACHIEVEMENTS.filter((a) => a.id !== 'kanji-emperor').slice(0, EMPEROR_AT).map((a) => a.id);
+  assert.ok(earnedAchievements(base, others).includes('kanji-emperor'));
+  assert.ok(!earnedAchievements(base, others.slice(1)).includes('kanji-emperor'));
+  // the badges: as many stars as the tier, a rainbow frame
+  const c = src('src/client/achievements.ts'), css = src('public/style.css');
+  assert.ok(c.includes('const stars = a.tier;') && c.includes("{ name: 'Prismatic',") && c.includes("tn.textContent = `${TIERS[a.tier]!.name} ${'★'.repeat(a.tier)}`;"));
+  assert.ok(css.includes('.ach:not(.locked).tier-5 svg, .ach-badge.tier-5 svg { animation: achPrism'));
+  assert.ok(!/prefers-reduced-motion/.test(css.slice(css.indexOf('(round 8, the owner: "make the rainbow 5 star'))));
+  assert.ok(src('src/client/i18n.ts').includes("Ruby: 'Рубин', Prismatic: 'Радуга'") && src('src/client/i18n.ts').includes('"Kanji Emperor": "Император кандзи"'));
+});
+
+test('0.9.9.9.9.8 (round 8) the feats behind the new achievements: counted, then granted; AI friends don\'t count', async () => {
+  const store = new MemoryStore();
+  const study = new StudyService(store);
+  const me = await store.create({ username: 'ann', passwordHash: 'scrypt$x$y', role: 'user', email: 'ann@example.com' });
+  assert.deepEqual(await study.feat(me.id, { chessWins: 1, chessWizard: 1 }), ['checkmate', 'spellbreaker']);
+  for (let i = 0; i < 24; i++) await study.feat(me.id, { clashWins: 1 });
+  assert.ok((await store.findById(me.id))!.unlocks.includes('ach:clash-victor'), 'Clash Victor came with the first');
+  assert.deepEqual(await study.feat(me.id, { clashWins: 1 }), ['clash-champion'], 'the 25th: Clash Champion');
+  await store.setValue(`songbest:${me.id}`, JSON.stringify({ a: { easy: 96 }, b: { hard: 97 } }));
+  assert.deepEqual((await study.grantAchievements(me.id)).sort(), ['first-song', 'gold-record', 'virtuoso']);
+  // an AI player as a friend: no Fellowship
+  const ai = new AiPlayers(store, {}, () => H(0), () => 0.5);
+  await ai.ensure();
+  const hikari = (await store.findByUsername('ai_hikari'))!;
+  await store.requestFriend(me.id, hikari.id); await store.acceptFriend(hikari.id, me.id);
+  assert.equal((await study.achFacts((await store.findById(me.id))!)).friends, 0);
+  // the moments that report them at once
+  const r = src('src/server/router.ts');
+  assert.ok(r.includes("const mated = end.over && end.winner === color;"), 'a chess win read from the moves (checkmate)');
+  assert.ok(r.includes('achievements: passed.ok ? await study.grantAchievements(u.id) : []') && r.includes('achievements: await study.grantAchievements(u.id) }); // (round 8: the song achievements)'));
+  assert.ok(src('src/server/index.ts').includes("hub.onWatch = (id) => { void study.feat(id, { watched: 1 })"));
+  assert.ok(src('src/client/songs.ts').includes('for (const a of r.achievements ?? []) celebrate(a);'));
+});
+
+test('0.9.9.9.9.8 (round 8) the admin turns AI players off and on (one, or all); their own tab; a friend request answered even while away', async () => {
+  let now = H(0, 30);
+  const store = new MemoryStore();
+  const ai = new AiPlayers(store, {}, () => now, () => 0.5);
+  await ai.ensure();
+  const hikari = (await store.findByUsername('ai_hikari'))!.id;
+  assert.ok(ai.presence(hikari)!.online);
+  await ai.setOff(hikari, true);
+  assert.ok(!ai.presence(hikari)!.online, 'off: offline');
+  assert.ok(ai.list().find((a) => a.id === hikari)!.off);
+  await ai.setOff('all', true);
+  assert.equal(ai.onlineNow(), 0);
+  assert.equal(ai.seatFor('reading'), null, 'nobody in the queue');
+  const again = new AiPlayers(store, {}, () => now, () => 0.5);
+  await again.ensure();
+  assert.equal(again.onlineNow(), 0, 'kept across a restart');
+  await again.setOff('all', false);
+  assert.ok(again.onlineNow() >= 5);
+  await assert.rejects(again.setOff('nobody', true));
+  // away for the night: still answers, 5-20 minutes later
+  now = H(8); // Hikari: 0-5 and 12-16
+  const me = await store.create({ username: 'bo', passwordHash: 'scrypt$x$y', role: 'user', email: 'bo@example.com' });
+  await store.requestFriend(me.id, hikari);
+  await again.tick();
+  now += 4 * 60_000; await again.tick();
+  assert.equal((await store.friends(me.id))[0].status, 'outgoing', 'not at once');
+  now += 10 * 60_000; await again.tick();
+  assert.equal((await store.friends(me.id))[0].status, 'accepted');
+  const r = src('src/server/router.ts'), ui = src('src/client/ui.ts');
+  assert.ok(r.includes("url === '/api/admin/ai'") && r.slice(r.indexOf("url === '/api/admin/ai'")).slice(0, 200).includes('requireAdmin'));
+  assert.ok(ui.includes('users = people; // (round 8: the AI players have a tab of their own'), 'the Users tab: people only');
+  assert.ok(src('public/index.html').includes('<button role="tab" data-atab="ai" class="cust-tab">AI players</button>'));
 });

@@ -8,9 +8,15 @@
 export type AchIcon = 'sword' | 'swords' | 'crown' | 'flame' | 'flame2' | 'comet' | 'target' | 'dragon' | 'cards' | 'brush' | 'bolt'
   | 'book' | 'tome' | 'kana' | 'sun' | 'moon' | 'calendar' | 'people' | 'leaf' | 'star' | 'kingslayer'
   | 'hourglass' | 'scroll' | 'shield' | 'gem' | 'quill' | 'bookmark' | 'tag' | 'mountain' | 'check'
-  | 'nova' | 'heart' | 'feather' | 'stopwatch' | 'robot' | 'ace' | 'kata' | 'infinity' | 'wand';
-/** tier: 1 bronze ★, 2 silver ★★, 3 gold ★★★, 4 ruby (0.9.9.9.5.3: the very hardest — Kingslayer, Godlike …) */
-export interface AchievementDef { id: string; name: string; how: string; icon: AchIcon; color: string; tier: 1 | 2 | 3 | 4 }
+  | 'nova' | 'heart' | 'feather' | 'stopwatch' | 'robot' | 'ace' | 'kata' | 'infinity' | 'wand'
+  // 0.9.9.9.9.8 (round 8)
+  | 'note' | 'disc' | 'chess' | 'eye' | 'film' | 'peak' | 'chat' | 'prism';
+/**
+ * tier: 1 bronze ★, 2 silver ★★, 3 gold ★★★, 4 ruby ★★★★ (0.9.9.9.5.3), 5 prismatic ★★★★★ — 0.9.9.9.9.8 (round 8, the owner: "make
+ * the ruby 4 star achievement, and make the rainbow 5 star achievement for the 5 hardest achievements"): a rainbow badge for the
+ * five hardest in the game
+ */
+export interface AchievementDef { id: string; name: string; how: string; icon: AchIcon; color: string; tier: 1 | 2 | 3 | 4 | 5 }
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
   // ── battles ──
@@ -28,22 +34,22 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'lightning', name: 'Lightning Reflexes', how: 'Win a battle answering in under 2 seconds on average (at least 15 right).', icon: 'stopwatch', color: '#ffe14d', tier: 4 },
   { id: 'giant-slayer', name: 'Giant Slayer', how: 'Beat a player 5 or more levels above you.', icon: 'mountain', color: '#ffa94d', tier: 3 },
   { id: 'machine-breaker', name: 'Machine Breaker', how: 'Beat the N1 bot.', icon: 'robot', color: '#7df9ff', tier: 2 },
-  { id: 'kingslayer', name: 'Kingslayer', how: 'Beat an admin in a battle.', icon: 'kingslayer', color: '#ff3d6e', tier: 4 },
+  { id: 'kingslayer', name: 'Kingslayer', how: 'Beat an admin in a battle.', icon: 'kingslayer', color: '#ff3d6e', tier: 3 },
   // ── the modes ──
   { id: 'quickdraw', name: 'Quickdraw', how: 'Win a Rapid duel.', icon: 'bolt', color: '#ffe14d', tier: 1 },
   { id: 'calligrapher', name: 'Calligrapher', how: 'Win a Kanji Writing duel.', icon: 'brush', color: '#e8d5a8', tier: 1 },
   { id: 'dragon-slayer', name: 'Dragon Slayer', how: 'Defeat the Black Dragon in Boss Elimination.', icon: 'dragon', color: '#ff5a3a', tier: 2 },
   { id: 'card-sage', name: 'Card Sage', how: 'Win a Deck Duel.', icon: 'cards', color: '#5aa8e8', tier: 2 },
-  { id: 'all-schools', name: 'Master of All Schools', how: 'Earn Quickdraw, Calligrapher, Dragon Slayer and Card Sage.', icon: 'wand', color: '#d6a8ff', tier: 4 },
+  { id: 'all-schools', name: 'Master of All Schools', how: 'Earn Quickdraw, Calligrapher, Dragon Slayer and Card Sage.', icon: 'wand', color: '#d6a8ff', tier: 3 },
   // ── studying ──
   { id: 'scholar', name: 'Scholar', how: 'Learn 100 spells in Study spells.', icon: 'book', color: '#7fd1ff', tier: 1 },
   { id: 'word-hoard', name: 'Word Hoard', how: 'Learn 500 spells.', icon: 'book', color: '#ffb84d', tier: 2 },
   { id: 'archmage', name: 'Archmage', how: 'Learn 1,000 spells.', icon: 'tome', color: '#a98bff', tier: 3 },
   { id: 'well-versed', name: 'Well Versed', how: 'Master 100 spells (a review interval of 3 weeks or more).', icon: 'gem', color: '#4dd6c8', tier: 2 },
-  { id: 'deep-roots', name: 'Deep Roots', how: 'Master 500 spells.', icon: 'gem', color: '#ff8ccf', tier: 3 },
+  { id: 'deep-roots', name: 'Deep Roots', how: 'Master 500 spells.', icon: 'gem', color: '#ff8ccf', tier: 4 },
   { id: 'diligent', name: 'Diligent', how: 'Answer 1,000 study cards.', icon: 'hourglass', color: '#5aa8ff', tier: 2 },
-  { id: 'tireless', name: 'Tireless', how: 'Answer 10,000 study cards.', icon: 'hourglass', color: '#b26bff', tier: 3 },
-  { id: 'marathon', name: 'Marathon Mind', how: 'Answer 300 study cards in one day.', icon: 'stopwatch', color: '#ff9a5a', tier: 2 },
+  { id: 'tireless', name: 'Tireless', how: 'Answer 10,000 study cards.', icon: 'hourglass', color: '#b26bff', tier: 4 },
+  { id: 'marathon', name: 'Marathon Mind', how: 'Answer 300 study cards in one day.', icon: 'stopwatch', color: '#ff9a5a', tier: 3 },
   // ── kana ──
   { id: 'graduate', name: 'Kana Graduate', how: 'Master the 46 basic hiragana in Kana.', icon: 'kana', color: '#ff9ec7', tier: 1 },
   { id: 'hiragana-hero', name: 'Hiragana Hero', how: 'Master all 104 hiragana in Kana - voiced and combinations too.', icon: 'kana', color: '#ff6fa8', tier: 2 },
@@ -61,8 +67,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   // ── streaks ──
   { id: 'devoted', name: 'Devoted', how: 'Keep a 7-day daily streak.', icon: 'sun', color: '#ffb84d', tier: 1 },
   { id: 'eternal', name: 'Eternal Flame', how: 'Keep a 30-day daily streak.', icon: 'moon', color: '#ff7a1a', tier: 2 },
-  { id: 'unbreakable', name: 'Unbreakable', how: 'Keep a 100-day daily streak.', icon: 'flame2', color: '#ff3d6e', tier: 3 },
-  { id: 'year-of-fire', name: 'A Year of Fire', how: 'Keep a 365-day daily streak. Legendary.', icon: 'infinity', color: '#fff0a8', tier: 4 },
+  { id: 'unbreakable', name: 'Unbreakable', how: 'Keep a 100-day daily streak.', icon: 'flame2', color: '#ff3d6e', tier: 4 },
+  { id: 'year-of-fire', name: 'A Year of Fire', how: 'Keep a 365-day daily streak. Legendary.', icon: 'infinity', color: '#fff0a8', tier: 5 },
   // ── levels and friends ──
   { id: 'rising-star', name: 'Rising Star', how: 'Reach level 5.', icon: 'star', color: '#9fd8ff', tier: 1 },
   { id: 'grand-wizard', name: 'Grand Wizard', how: 'Reach level 10.', icon: 'star', color: '#ffd479', tier: 2 },
@@ -70,8 +76,40 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'fellowship', name: 'Fellowship', how: 'Make a friend.', icon: 'people', color: '#8be37a', tier: 1 },
   { id: 'circle-of-friends', name: 'Circle of Friends', how: 'Have 5 friends.', icon: 'people', color: '#ffb84d', tier: 2 },
   { id: 'seasonal', name: 'Seasonal', how: 'Complete a month\'s goals and earn its reward.', icon: 'leaf', color: '#ff8ccf', tier: 2 },
+  // ── 0.9.9.9.9.8 (round 8): the newer modes and features ──
+  // Song lyrics
+  { id: 'first-song', name: 'First Song', how: 'Finish a song in Song lyrics.', icon: 'note', color: '#ff9ec7', tier: 1 },
+  { id: 'setlist', name: 'Setlist', how: 'Finish 5 different songs.', icon: 'note', color: '#7fd1ff', tier: 2 },
+  { id: 'gold-record', name: 'Gold Record', how: 'Score S (95 or more) on a song.', icon: 'disc', color: '#ffd479', tier: 2 },
+  { id: 'virtuoso', name: 'Virtuoso', how: 'Score S on a song in Hard.', icon: 'disc', color: '#ff6b98', tier: 3 },
+  { id: 'platinum-album', name: 'Platinum Album', how: 'Score S in Hard on all 10 songs.', icon: 'disc', color: '#e8f4ff', tier: 5 },
+  // Grammar and Grammar Clash
+  { id: 'first-lesson', name: 'First Lesson', how: 'Pass a grammar lesson.', icon: 'bookmark', color: '#8be37a', tier: 1 },
+  { id: 'grammarian', name: 'Grammarian', how: 'Pass 50 grammar lessons.', icon: 'tome', color: '#4dd6c8', tier: 2 },
+  { id: 'grammar-sage', name: 'Grammar Sage', how: 'Pass every grammar lesson, N5 to N1.', icon: 'tome', color: '#ffd479', tier: 4 },
+  { id: 'clash-victor', name: 'Clash Victor', how: 'Win a Grammar Clash.', icon: 'chat', color: '#ffb84d', tier: 1 },
+  { id: 'clash-champion', name: 'Clash Champion', how: 'Win 25 Grammar Clashes.', icon: 'chat', color: '#ff5a3a', tier: 3 },
+  // Kanji chess
+  { id: 'checkmate', name: 'Checkmate', how: 'Beat a wizard at Kanji chess.', icon: 'chess', color: '#e8d5a8', tier: 1 },
+  { id: 'over-the-board', name: 'Over the Board', how: 'Beat a friend at Kanji chess.', icon: 'chess', color: '#8be37a', tier: 2 },
+  { id: 'spellbreaker', name: 'Spellbreaker', how: 'Beat the Wizard at Kanji chess.', icon: 'chess', color: '#a98bff', tier: 3 },
+  { id: 'dragon-tamer', name: 'Dragon Tamer', how: 'Beat the Dragon at Kanji chess - the strongest wizard of all.', icon: 'dragon', color: '#ff5a3a', tier: 5 },
+  // Ranked and the Daily leagues
+  { id: 'contender', name: 'Contender', how: 'Play 10 ranked games.', icon: 'swords', color: '#9fd8ff', tier: 1 },
+  { id: 'ranked-sage', name: 'Sage of the Ladder', how: 'Reach the Sage rank in Ranked.', icon: 'crown', color: '#ffc95c', tier: 3 },
+  { id: 'grand-sage', name: 'Grand Sage', how: 'Reach Grand Sage, the highest rank in Ranked.', icon: 'crown', color: '#ff7a8a', tier: 5 },
+  { id: 'climber', name: 'Climber', how: 'Reach the N3 league in the Daily challenge.', icon: 'peak', color: '#7fd1ff', tier: 2 },
+  { id: 'summit', name: 'Summit', how: 'Reach the N1 league in the Daily challenge.', icon: 'peak', color: '#fff27a', tier: 4 },
+  // the rest
+  { id: 'dragonbane', name: 'Dragonbane', how: 'Defeat the Black Dragon 10 times in Boss Elimination.', icon: 'dragon', color: '#b26bff', tier: 3 },
+  { id: 'spectator', name: 'Spectator', how: 'Watch a friend\'s game.', icon: 'eye', color: '#6ee7ff', tier: 1 },
+  { id: 'archivist', name: 'Archivist', how: 'Save a replay to your account.', icon: 'film', color: '#e8d5a8', tier: 1 },
+  { id: 'guild', name: 'Guild', how: 'Be in a group chat.', icon: 'people', color: '#d6a8ff', tier: 1 },
+  { id: 'kanji-emperor', name: 'Kanji Emperor', how: 'Earn 50 other achievements.', icon: 'prism', color: '#ffffff', tier: 5 },
 ];
 export const ACH_PREFIX = 'ach:';
+/** (round 8) every grammar lesson there is (Grammar Sage), and how many others make a Kanji Emperor */
+export const GRAMMAR_LESSONS = 219, EMPEROR_AT = 50;
 export const achById = (id: string) => ACHIEVEMENTS.find((a) => a.id === id);
 
 /** What the server knows about a player when it checks achievements. */
@@ -87,6 +125,14 @@ export interface AchFacts {
     /** 0.9.9.9.5: your HP at the end (0–1), average answer time and right answers, the N1 AI beaten, a player 5+ levels up beaten */
     hpLeft?: number; avgMs?: number | null; correct?: number; beatN1Bot?: boolean; giant?: boolean;
   };
+  /**
+   * 0.9.9.9.9.8 (round 8): songs finished (different ones), songs with an S, an S in Hard; grammar lessons passed; Grammar
+   * Clashes won; Kanji chess — wizards beaten, the Wizard, the Dragon, friends; ranked games and the best rating; the Daily
+   * league (0 Kana … 5 N1); the Black Dragon defeated; friends' games watched; replays saved; group chats
+   */
+  songs?: number; songS?: number; songHardS?: number; grammar?: number; clashWins?: number;
+  chessWins?: number; chessWizard?: number; chessDragon?: number; chessPeople?: number;
+  rankedGames?: number; rating?: number; league?: number; bossWins?: number; watched?: number; replays?: number; groups?: number;
 }
 
 /**
@@ -94,7 +140,9 @@ export interface AchFacts {
  * along you are ("12 / 50"). The rest (a combo in a battle, a mode won, a perfect Daily) are done in one go.
  */
 export type AchMetric = 'wins' | 'level' | 'bestStreak' | 'learned' | 'friends' | 'seasonal' | 'reviews' | 'games' | 'quizzes' | 'passages' | 'challenges' | 'activeDays' | 'mastered' | 'starred' | 'custom'
-  | 'kanaBasic' | 'kanaHira' | 'kanaKata' | 'bestDay';
+  | 'kanaBasic' | 'kanaHira' | 'kanaKata' | 'bestDay'
+  | 'songs' | 'songS' | 'songHardS' | 'grammar' | 'clashWins' | 'chessWins' | 'chessWizard' | 'chessDragon' | 'chessPeople'
+  | 'rankedGames' | 'rating' | 'league' | 'bossWins' | 'watched' | 'replays' | 'groups';
 export const ACH_GOALS: Readonly<Record<string, [AchMetric, number]>> = {
   'first-win': ['wins', 1], veteran: ['wins', 25], champion: ['wins', 100], warlord: ['games', 250],
   scholar: ['learned', 100], 'word-hoard': ['learned', 500], archmage: ['learned', 1000],
@@ -105,6 +153,13 @@ export const ACH_GOALS: Readonly<Record<string, [AchMetric, number]>> = {
   devoted: ['bestStreak', 7], eternal: ['bestStreak', 30], unbreakable: ['bestStreak', 100], 'year-of-fire': ['bestStreak', 365],
   'rising-star': ['level', 5], 'grand-wizard': ['level', 10], 'living-legend': ['level', 25],
   fellowship: ['friends', 1], 'circle-of-friends': ['friends', 5], seasonal: ['seasonal', 1],
+  // (round 8)
+  'first-song': ['songs', 1], setlist: ['songs', 5], 'gold-record': ['songS', 1], virtuoso: ['songHardS', 1], 'platinum-album': ['songHardS', 10],
+  'first-lesson': ['grammar', 1], grammarian: ['grammar', 50], 'grammar-sage': ['grammar', GRAMMAR_LESSONS],
+  'clash-victor': ['clashWins', 1], 'clash-champion': ['clashWins', 25],
+  checkmate: ['chessWins', 1], 'over-the-board': ['chessPeople', 1], spellbreaker: ['chessWizard', 1], 'dragon-tamer': ['chessDragon', 1],
+  contender: ['rankedGames', 10], 'ranked-sage': ['rating', 1500], 'grand-sage': ['rating', 1700], climber: ['league', 3], summit: ['league', 5],
+  dragonbane: ['bossWins', 10], spectator: ['watched', 1], archivist: ['replays', 1], guild: ['groups', 1],
 };
 /** the numbers the counted achievements follow (sent with the Progress page) */
 export type AchCounts = Partial<Record<AchMetric, number>>;
@@ -112,6 +167,9 @@ export const achCounts = (f: AchFacts): AchCounts => ({
   wins: f.wins, level: f.level, bestStreak: f.bestStreak, learned: f.learned, friends: f.friends, seasonal: f.seasonal,
   reviews: f.reviews, games: f.games, quizzes: f.quizzes, passages: f.passages, challenges: f.challenges, activeDays: f.activeDays,
   mastered: f.mastered, starred: f.starred, custom: f.custom, kanaBasic: f.kanaBasic, kanaHira: f.kanaHira, kanaKata: f.kanaKata, bestDay: f.bestDay,
+  songs: f.songs, songS: f.songS, songHardS: f.songHardS, grammar: f.grammar, clashWins: f.clashWins, chessWins: f.chessWins, chessWizard: f.chessWizard,
+  chessDragon: f.chessDragon, chessPeople: f.chessPeople, rankedGames: f.rankedGames, rating: f.rating, league: f.league, bossWins: f.bossWins,
+  watched: f.watched, replays: f.replays, groups: f.groups,
 });
 
 /** Every achievement these facts earn (already-earned ones included; `had`: earned before, for the ones made of others). */
@@ -144,6 +202,9 @@ export function earnedAchievements(f: AchFacts, had: readonly string[] = []): st
   // made of others
   const have = new Set([...had, ...out]);
   add('all-schools', ['quickdraw', 'calligrapher', 'dragon-slayer', 'card-sage'].every((x) => have.has(x)));
+  // (round 8) the crown of them all: 50 others
+  for (const x of out) have.add(x);
+  add('kanji-emperor', [...have].filter((x) => x !== 'kanji-emperor' && ACHIEVEMENTS.some((a) => a.id === x)).length >= EMPEROR_AT);
   return out;
 }
 

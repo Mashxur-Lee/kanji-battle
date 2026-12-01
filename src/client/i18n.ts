@@ -958,6 +958,36 @@ const RU: Record<string, string> = {
   // 0.9.9.9.9.6 (round 7): Grammar Clash's sides and its Match history; the voices' credit
   "Voices (the chess wizards, Grammar):": "Голоса (шахматные волшебники, грамматика):",
   "Voices (the chess wizards, Grammar, the words you cast):": "Голоса (шахматные волшебники, грамматика, слова заклинаний):", "GIFs in messages:": "GIF в сообщениях:",
+  // 0.9.9.9.9.8 (round 8): the admin's AI players tab
+  "AI players": "ИИ-игроки", "{on} of {n} on · {online} online now": "Включено: {on} из {n} · сейчас в сети: {online}", "Turn all off": "Выключить всех", "Turn all on": "Включить всех",
+  "Turn every AI player off?": "Выключить всех ИИ-игроков?", "They go offline: no queue games, no Daily, no answers to friend requests. Their accounts stay.": "Они уйдут из сети: без игр в очереди, ежедневного испытания и ответов на заявки в друзья. Аккаунты сохранятся.",
+  "Online (UTC)": "В сети (UTC)", "Turned off": "Выключен", "Turn on": "Включить",
+  "AI players carry an \"AI\" tag everywhere, play only friendly games and never write. Turned off, one goes offline and stays out of the queue.": "У ИИ-игроков везде есть метка «AI», они играют только товарищеские игры и никогда не пишут. Выключенный игрок уходит из сети и не попадает в очередь.",
+  // 0.9.9.9.9.8 (round 8): the new achievements
+  "First Song": "Первая песня", "Finish a song in Song lyrics.": "Допойте песню в «Словах песен».",
+  "Setlist": "Сет-лист", "Finish 5 different songs.": "Допойте 5 разных песен.",
+  "Gold Record": "Золотой диск", "Score S (95 or more) on a song.": "Получите S (95 и больше) в песне.",
+  "Virtuoso": "Виртуоз", "Score S on a song in Hard.": "Получите S в песне на сложном уровне.",
+  "Platinum Album": "Платиновый альбом", "Score S in Hard on all 10 songs.": "Получите S на сложном уровне во всех 10 песнях.",
+  "First Lesson": "Первый урок", "Pass a grammar lesson.": "Пройдите урок грамматики.",
+  "Grammarian": "Грамматист", "Pass 50 grammar lessons.": "Пройдите 50 уроков грамматики.",
+  "Grammar Sage": "Мудрец грамматики", "Pass every grammar lesson, N5 to N1.": "Пройдите все уроки грамматики, от N5 до N1.",
+  "Clash Victor": "Победитель схватки", "Win a Grammar Clash.": "Выиграйте «Грамматическую схватку».",
+  "Clash Champion": "Чемпион схваток", "Win 25 Grammar Clashes.": "Выиграйте 25 «Грамматических схваток».",
+  "Checkmate": "Шах и мат", "Beat a wizard at Kanji chess.": "Обыграйте волшебника в шахматы кандзи.",
+  "Over the Board": "За доской", "Beat a friend at Kanji chess.": "Обыграйте друга в шахматы кандзи.",
+  "Spellbreaker": "Разрушитель чар", "Beat the Wizard at Kanji chess.": "Обыграйте Волшебника в шахматы кандзи.",
+  "Dragon Tamer": "Укротитель дракона", "Beat the Dragon at Kanji chess - the strongest wizard of all.": "Обыграйте Дракона в шахматы кандзи — сильнейшего из всех.",
+  "Contender": "Претендент", "Play 10 ranked games.": "Сыграйте 10 рейтинговых игр.",
+  "Sage of the Ladder": "Мудрец рейтинга", "Reach the Sage rank in Ranked.": "Достигните ранга «Мудрец» в рейтинговых играх.",
+  "Reach Grand Sage, the highest rank in Ranked.": "Достигните ранга «Великий мудрец» — высшего в рейтинговых играх.",
+  "Climber": "Восходитель", "Reach the N3 league in the Daily challenge.": "Поднимитесь в лигу N3 в ежедневном испытании.",
+  "Summit": "Вершина", "Reach the N1 league in the Daily challenge.": "Поднимитесь в лигу N1 в ежедневном испытании.",
+  "Dragonbane": "Гроза драконов", "Defeat the Black Dragon 10 times in Boss Elimination.": "Победите Чёрного дракона 10 раз в «Битве с боссом».",
+  "Spectator": "Зритель", "Watch a friend's game.": "Посмотрите игру друга.",
+  "Archivist": "Архивариус", "Save a replay to your account.": "Сохраните повтор в свой аккаунт.",
+  "Guild": "Гильдия", "Be in a group chat.": "Состойте в групповом чате.",
+  "Kanji Emperor": "Император кандзи", "Earn 50 other achievements.": "Получите 50 других достижений.",
   // 0.9.9.9.9.8 (round 8): a song turned off for everyone
   "Turned off for everyone": "Отключена для всех", "Turn on for everyone": "Включить для всех", "Turn off for everyone": "Отключить для всех", "Turn this song off?": "Отключить эту песню?",
   "Nobody sees it in the list until you turn it on again. Scores and plays are kept.": "Никто не увидит её в списке, пока вы её снова не включите. Результаты и попытки сохранятся.", "Turn off": "Отключить", "Keep it on": "Оставить",
@@ -1830,7 +1860,7 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^Remove (.+)\?$/, 'Удалить $1?'],
   [/^(.+) is no longer your friend$/, '$1 больше не ваш друг'],
   // 0.9.9.9.5.3: badge tiers
-  [/^(Bronze|Silver|Gold|Ruby) (★+)$/, (_, t, st) => `${({ Bronze: 'Бронза', Silver: 'Серебро', Gold: 'Золото', Ruby: 'Рубин' } as Record<string, string>)[t]} ${st}`],
+  [/^(Bronze|Silver|Gold|Ruby|Prismatic) (★+)$/, (_, t, st) => `${({ Bronze: 'Бронза', Silver: 'Серебро', Gold: 'Золото', Ruby: 'Рубин', Prismatic: 'Радуга' } as Record<string, string>)[t]} ${st}`], // (round 8: + Prismatic)
   // 0.9.9.9.5.5: the lobby chat, combos, friends in a party
   [/^(.+) is typing…$/, '$1 печатает…'],
   [/^(.+) and (.+) are typing…$/, '$1 и $2 печатают…'],

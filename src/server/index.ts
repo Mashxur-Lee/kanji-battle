@@ -78,12 +78,14 @@ const hub = new SessionHub((userId, at) => { void store.update(userId, { lastSee
 // someone who has waited, the Daily challenge in their league, friend requests accepted (they never write)
 const aiPlayers = new AiPlayers(store, { accepted: (_ai, friendId, name) => { hub.sendTo(friendId, { type: 'friend', event: 'accepted', from: name }); } });
 hub.aiPresence = (id) => aiPlayers.presence(id);
+// 0.9.9.9.9.8 (round 8): a friend's game watched — Spectator
+hub.onWatch = (id) => { void study.feat(id, { watched: 1 }).catch(() => { /* not important */ }); };
 // 0.9.9.9.9.6: Kanji chess with friends (round 4: challenges from a profile, the games kept in match history)
 hub.chess = new ChessHub((id, m) => { hub.sendTo(id, m); }, Date.now, Math.random, {
   invite: (friendId, from, code) => hub.sendTo(friendId, { type: 'chess_invite', from, code }),
   mayInvite: async (fromId, toId) => (await social.list(fromId)).some((f) => f.id === toId && f.status === 'accepted'),
   busy: (to) => busyReason(to), // (0.9.9.9.9.8)
-  record: (userId, game) => { void study.addChessGame(userId, game).catch(() => { /* not important */ }); },
+  record: (userId, game) => { void study.addChessGame(userId, game).then(() => (game.result === 'win' && !game.vsBot ? study.feat(userId, { chessPeople: 1 }) : null)).catch(() => { /* not important */ }); }, // (round 8: Over the Board)
   // (round 5) a ranked game from the online queue moves both ratings (the ladder's 1v1 rule)
   rate: (w, b, winner) => ranked.settle([{ id: w, outcome: winner === null ? 'draw' : winner === 'w' ? 'win' : 'loss', ranked: true }, { id: b, outcome: winner === null ? 'draw' : winner === 'b' ? 'win' : 'loss', ranked: true }] as never, 'chess'),
 });
@@ -92,7 +94,7 @@ const grammarHub = new GrammarHub((id, m) => { hub.sendTo(id, m); }, Date.now, M
   settle: (order) => ranked.settleField(order, 'clash'),
   invite: (friendId, from, code) => hub.sendTo(friendId, { type: 'clash_invite', from, code }),
   busy: (to) => busyReason(to), // (0.9.9.9.9.8)
-  record: (userId, game) => { void study.addClashGame(userId, game).catch(() => { /* not important */ }); }, // (round 7)
+  record: (userId, game) => { void study.addClashGame(userId, game).then(() => { const g = game as { place?: number; players?: unknown[] }; return g.place === 1 && (g.players?.length ?? 0) > 1 ? study.feat(userId, { clashWins: 1 }) : null; }).catch(() => { /* not important */ }); }, // (round 7; round 8: Clash Victor)
   passed: (userId) => study.grammarPassed(userId), // (0.9.9.9.9.7 round 2)
 });
 hub.grammar = grammarHub;
@@ -209,7 +211,7 @@ const resetMail = async (m: ResetMail) => {
   await store.addReport({ kind: 'error', userId: m.user.id, username: m.user.username, text: `Password reset asked by ${m.user.username} - code ${m.code} (30 min). Email is not set up on the server (SMTP_URL or RESEND_API_KEY), so pass the code on yourself.`, meta: m.email, at: Date.now() });
 };
 const ranked = new RankedService(store); // 0.9.9.9.9: the ladder and replays
-const api = createApiHandler(auth, study, { presence: (id) => hub.presence(id), daily, social, strokes: (ch) => recognizer.strokes(ch), recognize: (s) => recognizer.recognize(s, 12), readApkg: (b64) => readApkg(Buffer.from(b64, 'base64')), ...(process.env.GIPHY_API_KEY ? { gifs: new Gifs(process.env.GIPHY_API_KEY) } : {}), ...(process.env.MNEMONIC_IMAGE_KEY ? { mnemonics: new MnemonicPictures(store, { key: process.env.MNEMONIC_IMAGE_KEY, model: process.env.MNEMONIC_IMAGE_MODEL || undefined, dailyCap: Number(process.env.MNEMONIC_DAILY_CAP) || 60, story: kanjiStory }) } : {}), insights, onlineCount: () => hub.onlineCount, aiOnline: () => aiPlayers.onlineNow(), stories, dict: new DictService(), inviteDecline: (id, name, fromId) => hub.decline(id, name, fromId), pushOn: () => push.enabled, messages, resetMail, ranked });
+const api = createApiHandler(auth, study, { presence: (id) => hub.presence(id), daily, social, strokes: (ch) => recognizer.strokes(ch), recognize: (s) => recognizer.recognize(s, 12), readApkg: (b64) => readApkg(Buffer.from(b64, 'base64')), ...(process.env.GIPHY_API_KEY ? { gifs: new Gifs(process.env.GIPHY_API_KEY) } : {}), ...(process.env.MNEMONIC_IMAGE_KEY ? { mnemonics: new MnemonicPictures(store, { key: process.env.MNEMONIC_IMAGE_KEY, model: process.env.MNEMONIC_IMAGE_MODEL || undefined, dailyCap: Number(process.env.MNEMONIC_DAILY_CAP) || 60, story: kanjiStory }) } : {}), insights, onlineCount: () => hub.onlineCount, aiOnline: () => aiPlayers.onlineNow(), aiAdmin: { list: () => aiPlayers.list(), setOff: (id, off) => aiPlayers.setOff(id, off) }, stories, dict: new DictService(), inviteDecline: (id, name, fromId) => hub.decline(id, name, fromId), pushOn: () => push.enabled, messages, resetMail, ranked });
 
 // ── game ──────────────────────────────────────────────────────────────────────
 const judges = createJudgePool({

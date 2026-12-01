@@ -18,6 +18,7 @@ import * as ui from './ui';
 import { playClip, speakAs } from './voice';
 import { dragonSvg, heroSvg } from './wizard';
 import { preloadPieces } from './chesspieces';
+import { celebrate } from './achievements';
 /** a bot's portrait (round 5: the Dragon is the boss's own) */
 const botPic = (id: BotId) => (id === 'dragon' ? dragonSvg() : heroSvg(id, 'opp'));
 
@@ -415,7 +416,7 @@ function saveBotGame() {
   if (mode.kind !== 'bot' || saved || moves.length < 2 || !over) return;
   saved = true;
   const won = over.winner === mine;
-  void api.saveChessGame({ bot: mode.bot, color: mine, moves: moves.map(moveUci), times, base, inc, reason: over.reason, result: over.winner === null ? 'draw' : won ? 'win' : 'loss' }).catch(() => { /* offline: not kept */ });
+  void api.saveChessGame({ bot: mode.bot, color: mine, moves: moves.map(moveUci), times, base, inc, reason: over.reason, result: over.winner === null ? 'draw' : won ? 'win' : 'loss' }).then((r) => { for (const a of r.achievements ?? []) celebrate(a); /* (round 8) */ }).catch(() => { /* offline: not kept */ });
 }
 
 // ── the board ──

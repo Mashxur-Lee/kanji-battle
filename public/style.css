@@ -8200,3 +8200,34 @@ body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (
 .ssc.off { opacity: .55; }
 .ssc.off.on { opacity: .85; }
 .ssc-off { display: block; margin-top: 2px; font-size: .72rem; font-weight: 800; color: var(--bad, #ff6b81); }
+
+/* ── 0.9.9.9.9.8 (round 8, the owner: "make the rainbow 5 star achievement for the 5 hardest"): Prismatic — a rainbow frame
+   whose colours travel round it, a white-hot glow, two sparkles, five stars ── */
+.ach:not(.locked).tier-5::before, .ach-badge.tier-5::before { opacity: 1; animation: achSheen 2.8s ease-in-out infinite;
+  background-image: linear-gradient(115deg, transparent 26%, rgba(255, 120, 160, .55) 40%, rgba(255, 240, 150, .7) 46%, rgba(120, 220, 255, .6) 52%, rgba(200, 140, 255, .45) 58%, transparent 68%); }
+.ach:not(.locked).tier-5 svg, .ach-badge.tier-5 svg { animation: achPrism 3.2s linear infinite; }
+@keyframes achPrism {
+  0% { filter: drop-shadow(0 0 9px rgba(255, 77, 109, .8)) hue-rotate(0deg); }
+  50% { filter: drop-shadow(0 0 20px rgba(77, 200, 255, 1)) drop-shadow(0 0 5px #fff) hue-rotate(180deg); }
+  100% { filter: drop-shadow(0 0 9px rgba(255, 77, 109, .8)) hue-rotate(360deg); }
+}
+.ach:not(.locked).tier-5::after, .ach-badge.tier-5::after { content: "✦"; position: absolute; top: 4%; right: 14%; z-index: 2; font-size: .85rem; color: #fff;
+  text-shadow: 0 0 6px #ff4d6d, 0 0 12px #4dc8ff; animation: achTwinkle 1.5s ease-in-out infinite; pointer-events: none; }
+.ach-tip .ach-tier.t5 { background: linear-gradient(90deg, #ff4d6d, #ffa53d, #ffe14d, #5ee38a, #4dc8ff, #8a7dff, #e36bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-theme="light"] .ach-tip .ach-tier.t4 { color: #c0104f; }
+
+/* ── 0.9.9.9.9.8 (round 8): the admin's AI players tab — a row each, a switch to turn it on or off ── */
+.aia-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.aia-all { display: flex; gap: 8px; }
+.aia-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 10px 14px; margin: 6px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.aia-row.off { opacity: .6; }
+.aia-row.online { border-color: rgba(61, 220, 132, .45); }
+.aia-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.aia-who small { color: var(--muted); overflow-wrap: anywhere; }
+.aia-state { font-size: .85rem; font-weight: 700; color: var(--muted); text-align: right; }
+.aia-row.online .aia-state { color: #3ddc84; }
+.aia-switch { position: relative; width: 48px; height: 28px; padding: 0; border-radius: 14px; border: 2px solid var(--line); background: rgba(127, 127, 127, .25); cursor: pointer; transition: background .2s; flex: none; }
+.aia-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .2s; }
+.aia-switch.on { background: #3ddc84; border-color: #2bb56a; }
+.aia-switch.on::after { transform: translateX(20px); }
+@media (max-width: 600px) { .aia-row { grid-template-columns: 1fr auto; } .aia-state { grid-column: 1; text-align: left; } .aia-switch { grid-row: 1 / span 2; grid-column: 2; } }

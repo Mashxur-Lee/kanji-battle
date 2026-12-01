@@ -51,6 +51,8 @@ export interface DailyOverview { /** 0.9.9.9.6.6: the friend you race today (nul
 export interface DailyPast { day: string; total: number; played: string | null; league: string;
   leagues: Record<string, { board: Array<{ id: string; name: string; correct: number; ms: number; ai?: boolean }>; words: Array<{ id?: string; kanji: string; reading: string; meaning: string; level: Level; ok: boolean | null }>; mine: { correct: number; ms: number } | null }> }
 export interface DailyAnswer { correct: boolean; kanji: string; reading: string; meaning: string; ms: number; next: DailyWord | null; done: DailyDone | null }
+/** 0.9.9.9.9.8 (round 8): an AI player in the admin's list */
+export interface AdminAi { id: string; username: string; name: string; skill: string; modes: string[]; hours: Array<[number, number]>; level: number; about: string; off: boolean; online: boolean; activity?: string }
 export interface Friend { id: string; username: string; name?: string; /** 0.9.9.9.9.8 (round 7): one of the AI players */ ai?: boolean; /** 0.9.9.9.6.4: words learned today */ today?: number; status: 'accepted' | 'incoming' | 'outgoing'; online: boolean; away?: boolean; activity?: string; lastSeen?: number | null; pic?: string | null; level?: number; device?: Device; /** 0.9.9.9.5: has the app with push — an invite reaches their phone */ push?: boolean; /** 0.9.9.9.5.5: the room they're in (a code when it's open to friends) */ party?: { size: number; max: number; mode: string; code?: string; /** 0.9.9.9.6.3: the room (not its code) and who's in it */ id?: string; members?: string[] } }
 export interface DeckCounts { new: number; learning: number; due: number; total: number }
 export interface StudySummary { studyLevels: Level[]; notice: number; decks: Record<DeckId, DeckCounts>; dailyNew: number; onoDaily?: number; dailyByLevel?: Partial<Record<Level, number>>; studyXpToday?: number; profile: Profile; /** 0.9.9.9.6.3 */ paused?: { all: boolean; ono: boolean; struggling: boolean } }
@@ -223,16 +225,19 @@ export const api = {
   songs: () => call<{ best: Record<string, { easy?: number; hard?: number }>; timing: Record<string, { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[]; at: number }>; history?: Record<string, SongPlay[]>; hidden?: string[] }>('GET', '/api/songs'),
   /** 0.9.9.9.9.8 (round 4): your friends' best score on each song */
   songFriends: () => call<{ friends: Array<{ id: string; name: string; best: Record<string, { easy?: number; hard?: number }> }> }>('GET', '/api/songs/friends'),
-  songScore: (id: string, mode: string, score: number, stats?: { right: number; total: number; typos: number; waited: number }) => call<{ best: Record<string, { easy?: number; hard?: number }>; history?: Record<string, SongPlay[]> }>('POST', '/api/songs/score', { id, mode, score, stats }),
+  songScore: (id: string, mode: string, score: number, stats?: { right: number; total: number; typos: number; waited: number }) => call<{ best: Record<string, { easy?: number; hard?: number }>; history?: Record<string, SongPlay[]>; achievements?: string[] }>('POST', '/api/songs/score', { id, mode, score, stats }),
   /** 0.9.9.9.9.8 (round 8): an admin turns a song off for everyone, or on again */
   songHidden: (id: string, off: boolean) => call<{ hidden: string[] }>('PUT', `/api/admin/songs/${id}/hidden`, { off }),
+  /** 0.9.9.9.9.8 (round 8): the admin's AI players tab */
+  adminAi: () => call<{ ai: AdminAi[] }>('GET', '/api/admin/ai'),
+  adminAiOff: (id: string, off: boolean) => call<{ ai: AdminAi[] }>('PUT', `/api/admin/ai/${id}`, { off }),
   songTiming: (id: string, body: { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[] } | { clear: true }) => call<{ timing: unknown }>('PUT', `/api/admin/songs/${id}/timing`, body),
-  passGrammar: (id: string, right: number) => call<{ passed: string[]; ok: boolean }>('POST', '/api/grammar/pass', { id, right, today: today() }),
+  passGrammar: (id: string, right: number) => call<{ passed: string[]; ok: boolean; achievements?: string[] }>('POST', '/api/grammar/pass', { id, right, today: today() }),
   /** 0.9.9.9.9.6 (round 5): an admin writes to every player as the team */
   broadcast: (text: string) => call<{ sent: number }>('POST', '/api/messages/broadcast', { text }),
   chessGames: () => call<{ games: ChessGame[] }>('GET', '/api/chess/games'),
   clashGames: () => call<{ games: ClashGame[] }>('GET', '/api/clash/games'), // (round 7)
-  saveChessGame: (g: { bot: string; color: 'w' | 'b'; moves: string[]; times: number[]; base: number; inc: number; reason: string; result: string }) => call<{ ok: true }>('POST', '/api/chess/games', g),
+  saveChessGame: (g: { bot: string; color: 'w' | 'b'; moves: string[]; times: number[]; base: number; inc: number; reason: string; result: string }) => call<{ ok: true; achievements?: string[] }>('POST', '/api/chess/games', g),
   match: (id: string) => call<{ match: MatchDetail }>('GET', `/api/matches/${encodeURIComponent(id)}`),
   player: (id: string) => call<{ profile: PublicProfile }>('GET', `/api/users/${encodeURIComponent(id)}`),
   /** 0.9.9.9.6.3: an @mention's login → their profile */
