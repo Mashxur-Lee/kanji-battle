@@ -679,3 +679,26 @@ test('0.9.9.9.9.8 (round 8) the light theme: panels on the painted scene get dar
   assert.ok(css.includes(':root[data-theme="light"] :is(.q-tile, .mode-card, .lp-mode) .mode-badge.boss { color: #0f8a3c;'));
   assert.ok(css.includes(':root[data-theme="light"] .pv-card h3 { color: #fff; }'));
 });
+
+test('0.9.9.9.9.8 (round 8) the characters live: blinks and smiles (morph targets), the weight shifting; fists round the staff', () => {
+  const glb = (n: string) => {
+    const b = readFileSync(`public/models/${n}.glb`); const len = b.readUInt32LE(12);
+    return JSON.parse(b.subarray(20, 20 + len).toString()) as { meshes: Array<{ name: string; extras?: { targetNames?: string[] } }>; nodes: Array<{ name: string }> };
+  };
+  for (const n of ['wizard', 'witch', 'goblin']) {
+    const j = glb(n);
+    const faces = j.meshes.filter((m) => m.extras?.targetNames?.includes('Blink')).map((m) => m.name);
+    assert.ok(faces.length >= 3, `${n}: eyes and lashes blink (${faces})`);
+    assert.ok(j.meshes.some((m) => m.extras?.targetNames?.includes('Smile') && /Skin/.test(m.name)), `${n}: the face round the mouth smiles too`);
+  }
+  for (const n of ['wizard', 'witch', 'goblin', 'knight']) {
+    const names = glb(n).nodes.map((x) => x.name);
+    for (const g of ['Grip.L', 'GripDir.L', 'Grip.R', 'GripDir.R']) assert.ok(names.includes(g), `${n}: ${g}`);
+  }
+  const c = src('src/client/glbchars.ts'), a = src('src/client/arena3d.ts');
+  assert.ok(c.includes("if (d && m.morphTargetInfluences && ('Blink' in d || 'Smile' in d)) faceMeshes.push"));
+  assert.ok(c.includes('nextBlink = t + (Math.random() < 0.16 ? 0.3 : 2 + Math.random() * 4)'), 'every 2-6 s, now and then twice');
+  assert.ok(c.includes('spine.rotation.z = 0.022 * Math.sin(t * 0.42 + sway);'), 'the weight from foot to foot');
+  assert.ok(c.includes("const gripL = scene.getObjectByName('GripL'), dirL = scene.getObjectByName('GripDirL');") && c.includes('function alignGrip('));
+  assert.ok(a.includes('if (!f.ko) m.face?.(time);') && a.includes("caster.model?.smile?.(1.6)"), 'every frame (previews too); a smile with a spell');
+});

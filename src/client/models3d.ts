@@ -41,6 +41,12 @@ export interface Character {
   kneel?: (k: number) => void;
   /** 0.9.9.9.7.3: hit (0 → 1): the upper body snaps back at the spine — after `breathe`, which sets the same bones */
   flinch?: (k: number) => void;
+  /**
+   * 0.9.9.9.9.8 (round 8): the face, every frame — blinks (now and then two), a smile now and then, a weight shift and the
+   * free hand's small moves; `smile(seconds)`: smile now (a spell landed, a win)
+   */
+  face?: (time: number) => void;
+  smile?: (seconds: number) => void;
   /** 0.9.9.9.6.3: keeps the feet (and a kneeling knee) on the floor — called after every pose (the rigged models) */
   groundFix?: () => void;
   /** how far the staff tips forward inside its pivot (holdStaff: 0.3; the older builds: 0) */

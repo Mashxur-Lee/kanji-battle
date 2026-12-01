@@ -1608,6 +1608,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         }
         if (spinning && key === 'opp' && !f.ko) m.root.rotation.y += dt * 0.5;
         if (!f.ko) m.breathe?.(still ? 0 : time); // 0.9.9.9.5.4: the rigged models breathe
+        if (!f.ko) m.face?.(time); // 0.9.9.9.9.8 (round 8): blinks, smiles, the weight shifting
         m.flinch?.(hit); // 0.9.9.9.7.3: a hit snaps the chest back (after breathe: it sets the same bones)
         m.groundFix?.(); // 0.9.9.9.6.3: feet never under the floor (poses, the bob, the kneel)
       } else if (f.dragon) {
@@ -1826,7 +1827,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       // (0.9.9.9.9.1: a staff's spell flies in the staff's colour — it was violet for yours, red for theirs)
       const color = kind === 'heal' ? '#5dffa8' : kind === 'mana' ? '#ffd479' : o.fx === 'bolt' ? '#bfe6ff' : o.fx === 'frost' ? '#8fdcff' : o.fx === 'fire' ? '#ff8a3a' : layout !== 'deck' && from !== 'boss' ? spellColour(from) : friendly ? '#a98bff' : '#ff6b6b';
       const caster = fighters.get(from);
-      if (caster) caster.lungeUntil = performance.now() + 450;
+      if (caster) { caster.lungeUntil = performance.now() + 450; if (o.kind !== 'mana') caster.model?.smile?.(1.6); } // (round 8: a spell away — a smile)
       if (from === 'me') { channelShown = 0; channelLevel = 0; }
       if (kind !== 'attack') {
         if (from === 'me' && gemState !== 'gone' && fp.visible) {
