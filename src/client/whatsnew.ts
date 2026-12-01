@@ -26,6 +26,10 @@ const PATCHES: Patch[] = [
       "Logging out (and changing the language) is quick again: the page waited for the menu music to finish being made - up to half a minute on a phone in the first moments after the game opened.",
       "Log out, deleting your account, removing a friend or your picture now ask once more. \"Add to…\" lists your own decks by name everywhere (a passage's word, a quiz's misses, the words you missed in a battle, a song's words) - words no longer go to the Custom spells deck you can't see.",
       "Twenty AI players now share the online queue: each has a name, a look, a level and a Daily league of its own, comes online at its own hours and plays its favourite modes. If nobody else is searching, one of them takes the seat after a short wait (three of them for the dragon). Every AI player's name carries an \"AI\" tag, and games with them are friendly, never ranked. You can add one as a friend - it accepts a few minutes later and plays the Daily challenge in its league - but it never writes.",
+      "The characters come alive: they blink, smile (and smile when their spell flies), shift their weight from foot to foot - in battle and in Customize. Their hands now close round the staff or sword instead of holding it with an open palm.",
+      "Achievements: 24 new ones for Song lyrics, Grammar, Grammar Clash, Kanji chess, Ranked, the Daily leagues and more; every badge redrawn as a medal on a ribbon, with Sapphire (4 stars) and Ruby (5 stars, the five hardest).",
+      "AI players join a queued mode a few seconds after you start searching, study between games, and count in the online number. Admins have an AI players tab to turn each one (or all) off and on, and can turn a song off for everyone.",
+      "The light theme checked screen by screen: the Reading passage, Song lyrics, the private game, the queue and more were too pale to read. Russian checked through: everything still in English is translated (arenas, swords, flames, the emoji picker, About, Match history and more).",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -45,6 +49,10 @@ const PATCHES: Patch[] = [
       "Выход из аккаунта (и смена языка) снова быстрые: страница ждала, пока будет создана музыка меню, — на телефоне до полуминуты в первые моменты после запуска игры.",
       "Выход из аккаунта, удаление аккаунта, друга или фото теперь переспрашивают. «Добавить в…» везде показывает ваши колоды по названию (слово из текста, ошибки теста, слова, пропущенные в бою, слова песни) — слова больше не уходят в невидимую колоду «Свои слова».",
       "В онлайн-очереди теперь двадцать ИИ-игроков: у каждого своё имя, облик, уровень и лига ежедневного испытания, каждый заходит в свои часы и играет в любимые режимы. Если больше никто не ищет игру, после недолгого ожидания место займёт один из них (против дракона — трое). У имени каждого ИИ-игрока есть метка «AI», а игры с ними товарищеские, не рейтинговые. Их можно добавить в друзья — заявку примут через несколько минут, и они проходят ежедневное испытание в своей лиге, — но они никогда не пишут.",
+      "Персонажи ожили: моргают, улыбаются (и когда их заклинание летит в цель), переносят вес с ноги на ногу — в бою и в «Облике». Теперь они держат посох или меч в кулаке, а не открытой ладонью.",
+      "Достижения: 24 новых — за «Слова песен», грамматику, «Грамматическую схватку», шахматы кандзи, рейтинговые игры, лиги ежедневного испытания и не только; все значки перерисованы — медаль на ленте; Сапфир (4 звезды) и Рубин (5 звёзд — пять самых трудных).",
+      "ИИ-игроки заходят в выбранный режим через пару секунд после начала поиска, учатся между играми и учитываются в числе игроков в сети. У админов есть вкладка «ИИ-игроки», где каждого (или всех) можно выключить и включить, а песню — отключить для всех.",
+      "Светлая тема проверена на каждом экране: «Чтение», «Слова песен», приватная игра, очередь и другие были слишком бледными. Русский перевод проверен целиком: переведено всё, что оставалось на английском (арены, мечи, пламя, выбор эмодзи, «О игре», история матчей и другое).",
     ],
   },
   {
