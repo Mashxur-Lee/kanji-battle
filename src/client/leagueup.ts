@@ -48,7 +48,7 @@ export function leagueCard(current: string, next: string | undefined, promoteAt 
   const card = h('div', `lg-mine lg-${current.toLowerCase()}`);
   const head = h('div', 'lg-mine-head');
   const t = h('div', 'lg-mine-txt');
-  t.append(h('small', 'lg-mine-k', tr('Your league')), h('b', 'lg-mine-n', `${LEAGUE_TITLE[current] ?? current} ${tr('league')}`));
+  t.append(h('small', 'lg-mine-k', tr('Your league')), h('b', 'lg-mine-n', tr(`${LEAGUE_TITLE[current] ?? current} league`)) /* (0.9.9.9.9.8 round 8: "Kana лига" in Russian) */);
   head.append(leagueCrest(current, 'mid'), t);
   card.append(head);
   // 0.9.9.9.6.4: what passing THIS league brings (its rewards come when you pass it, not when you arrive)

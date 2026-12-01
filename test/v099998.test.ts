@@ -655,3 +655,27 @@ test('0.9.9.9.9.8 (round 8) the admin turns AI players off and on (one, or all);
   assert.ok(ui.includes('users = people; // (round 8: the AI players have a tab of their own'), 'the Users tab: people only');
   assert.ok(src('public/index.html').includes('<button role="tab" data-atab="ai" class="cust-tab">AI players</button>'));
 });
+
+import { execFileSync } from 'node:child_process';
+
+test('0.9.9.9.9.8 (round 8) Russian: every UI string has its translation (scripts/check-ru.mts); the replay notes match again; "Лига каны"', async () => {
+  const outp = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/check-ru.mts'], { encoding: 'utf8' });
+  assert.match(outp, /\n0 strings show in English when the game is in Russian/, outp.slice(-600));
+  // the patterns had (d+) and bare brackets: they never matched
+  (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => (k === 'kb:lang' ? 'ru' : null), setItem: () => {}, removeItem: () => {} };
+  const { tr } = await import('../src/client/i18n');
+  assert.equal(tr('Replays are kept for a week. Save one (the Replay button on the results) and it stays here for good - up to 15.'), 'Повторы хранятся неделю. Сохраните повтор (кнопка «Повтор» в результатах) — и он останется здесь навсегда, до 15 штук.');
+  assert.match(tr('You can keep 15 saved replays - remove one in Match history → Saved first'), /^Можно хранить 15 /);
+  assert.equal(tr('In the menus · 2 min'), 'В меню · 2 мин');
+  assert.equal(tr('Kana league'), 'Лига каны');
+  assert.ok(src('src/client/leagueup.ts').includes("tr(`${LEAGUE_TITLE[current] ?? current} league`)"));
+  assert.equal(tr('Iron Blade'), 'Железный клинок');
+});
+
+test('0.9.9.9.9.8 (round 8) the light theme: panels on the painted scene get dark text; the light colours reach 4.5:1', () => {
+  const css = src('public/style.css');
+  assert.ok(css.includes(':root[data-theme="light"] :is(.passage-card, .ss-left, .ss-mid, .ss-mode, .ssw-dialog, .sr-card) {'));
+  assert.ok(!css.includes('#a26300') && !css.includes('#12895a') && !css.includes('#5d5880') && !css.includes('#0b7d9c'), 'the old light colours (under 4.5:1) are gone');
+  assert.ok(css.includes(':root[data-theme="light"] :is(.q-tile, .mode-card, .lp-mode) .mode-badge.boss { color: #0f8a3c;'));
+  assert.ok(css.includes(':root[data-theme="light"] .pv-card h3 { color: #fff; }'));
+});

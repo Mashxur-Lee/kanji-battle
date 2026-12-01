@@ -430,7 +430,7 @@ const RU: Record<string, string> = {
   'Fast + correct = more damage.': 'Быстро + верно = больше урона.', '(Esc) shows the answer.': '(Esc) показывает ответ.',
   '- Anki-style flashcards. Missed words go to': '— карточки в стиле Anki. Ошибочные слова попадают в',
   '- open the game on days in a row. Your best streak unlocks magic staffs in': '— заходите в игру несколько дней подряд. Лучшая серия открывает магические посохи в',
-  ': Ember at 3 days, Tide at 5, Storm at 8, Void at 10.': ': Ember за 3 дня, Tide за 5, Storm за 8, Void за 10.',
+  ': Ember at 3 days, Tide at 5, Storm at 8, Void at 10.': ': посох Углей — за 3 дня, Прилива — за 5, Бури — за 8, Пустоты — за 10.', // (round 8: the names in Russian)
   'How Kanji Reading works': 'Как устроено Чтение кандзи', 'How Kanji Writing works': 'Как устроено Написание кандзи', 'How Boss Elimination works': 'Как устроена Битва с боссом', 'How 1v1 Rapid works': 'Как устроен Блиц 1 на 1',
   '60 s to study your 10 words (reading + meaning). Then they disappear.': '60 с, чтобы выучить 10 слов (чтение + значение). Потом они исчезнут.',
   'Wrong or Skip (Esc) = a miss; the answer is shown and the word comes back later.': 'Ошибка или пропуск (Esc) = промах; ответ показывается, а слово вернётся позже.',
@@ -963,6 +963,31 @@ const RU: Record<string, string> = {
   "Turn every AI player off?": "Выключить всех ИИ-игроков?", "They go offline: no queue games, no Daily, no answers to friend requests. Their accounts stay.": "Они уйдут из сети: без игр в очереди, ежедневного испытания и ответов на заявки в друзья. Аккаунты сохранятся.",
   "Online (UTC)": "В сети (UTC)", "Turned off": "Выключен", "Turn on": "Включить",
   "AI players carry an \"AI\" tag everywhere, play only friendly games and never write. Turned off, one goes offline and stays out of the queue.": "У ИИ-игроков везде есть метка «AI», они играют только товарищеские игры и никогда не пишут. Выключенный игрок уходит из сети и не попадает в очередь.",
+  // 0.9.9.9.9.8 (round 8): what was still in English (scripts/check-ru.mts lists any that are left)
+  "Forest": "Лес", "Swamp": "Болото", "Plains": "Равнина", "Castle": "Замок", "World Tree": "Мировое древо",
+  "Iron Blade": "Железный клинок", "Crystal Longsword": "Хрустальный длинный меч", "Amethyst Saber": "Аметистовая сабля", "Halo Blade": "Клинок ореола", "Celestial Blade": "Небесный клинок",
+  "Light blue": "Голубое", "Purple": "Фиолетовое", "Sakura": "Сакура", "Sun": "Солнце", "Thunder": "Гром", "Harvest": "Урожай", "Starlight": "Звёздный свет",
+  "Blossom": "Цветение", "Jade": "Нефрит", "Abyss": "Бездна", "Moon": "Луна", "Maple": "Клён", "Beta": "Бета",
+  "Smileys": "Смайлики", "People": "Люди", "Animals & nature": "Животные и природа", "Food & drink": "Еда и напитки", "Activities": "Занятия", "Travel & places": "Путешествия и места", "Objects": "Предметы", "Symbols": "Символы", "Recent": "Недавние",
+  "Swipe the card: ← Again · Hard | Okay · Easy →": "Смахните карточку: ← Снова · Трудно | Нормально · Легко →", "Player reports": "Жалобы игроков", "Chess board": "Шахматная доска",
+  "New words a day per level": "Новых слов в день по уровням", "New a day −1": "Новых в день −1", "New a day +1": "Новых в день +1", "New onomatopoeia a day": "Новых ономатопей в день",
+  "Click to jump there": "Нажмите, чтобы перейти", "Search grammar": "Поиск по грамматике", "3D preview": "3D-просмотр", "Show": "Показать", "Time left": "Осталось времени", "Loading": "Загрузка",
+  "The room is back in its lobby - press Back to lobby when you're ready.": "Комната вернулась в лобби — нажмите «Назад в лобби», когда будете готовы.",
+  "This player can no longer be viewed.": "Этого игрока больше нельзя посмотреть.", "Your opponent left.": "Соперник вышел.",
+  "A computer opponent. It gets words right about as often as a learner of its level would.": "Компьютерный соперник. Отвечает верно примерно так же часто, как ученик его уровня.",
+  "Which card is which stays secret.": "Какая карта какая — секрет.", "Ready ▸": "Готов ▸",
+  "Overtime! The cards are gone - it's a Rapid duel now: first to type the reading hits.": "Овертайм! Карты закончились — теперь это блиц: кто первым напечатает чтение, тот и попадает.",
+  "Nothing found for": "Ничего не найдено по запросу", "Words with": "Слова с", "added to": "добавлено в", "Added to Struggling spells": "Добавлено в «Трудные заклинания»",
+  "Mastered (3+ weeks)": "Освоено (3+ недели)", "and press Enter ↵": "и нажмите Enter ↵", "Set my streak": "Задать мою серию", "Reset my wins & losses": "Сбросить мои победы и поражения",
+  "The scene behind every battle (and its sounds in the menus).": "Сцена за каждым боем (и её звуки в меню).",
+  "© 2026 Kanji Wizards. All rights reserved.": "© 2026 Kanji Wizards. Все права защищены.",
+  "Active": "Активен", "user": "игрок", "guest": "гость", "Ban": "Заблокировать", "off": "выкл.", "phone push": "пуш на телефон",
+  // About: the credit lines are cut by their links — each piece
+  "Dictionary:": "Словарь:", "(EDRDG, CC BY-SA 4.0), via": "(EDRDG, CC BY-SA 4.0), через", "Kanji meanings and readings (tap a kanji):": "Значения и чтения кандзи (нажмите на кандзи):",
+  "by the Electronic Dictionary Research and Development Group (": "от Electronic Dictionary Research and Development Group (", "), via": "), через",
+  "by David Gouveia (MIT); the parts of each kanji from": "от David Gouveia (MIT); части каждого кандзи — из",
+  "(CC BY-SA 3.0). The memory stories and Russian meanings were written for this game.": "(CC BY-SA 3.0). Истории для запоминания и русские значения написаны для этой игры.",
+  // (the N5-N1 leagues already have their names)
   // 0.9.9.9.9.8 (round 8): the new achievements
   "First Song": "Первая песня", "Finish a song in Song lyrics.": "Допойте песню в «Словах песен».",
   "Setlist": "Сет-лист", "Finish 5 different songs.": "Допойте 5 разных песен.",
@@ -1822,9 +1847,9 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^(.+?: )?(\d+) strokes? missing$/, "$1не хватает черт: $2"],
   [/^(.+?: )?(\d+) strokes? too many$/, "$1лишних черт: $2"],
   // 0.9.9.9.9.5 (round 6): saved replays
-  [/^Replays are kept for a week. Saved to your account, this one stays for good, and you can watch it any time from Match history → Saved ((d+) of (d+)).$/, 'Повторы хранятся неделю. Сохранённый в аккаунт, этот останется навсегда, и его можно смотреть когда угодно: История матчей → Сохранённые ($1 из $2).'],
-  [/^You can keep (d+) saved replays - remove one in Match history → Saved first$/, 'Можно хранить $1 сохранённых повторов — сначала уберите один в Истории матчей → Сохранённые'],
-  [/^Replays are kept for a week. Save one (the Replay button on the results) and it stays here for good - up to (d+).$/, 'Повторы хранятся неделю. Сохраните повтор (кнопка «Повтор» в результатах) — и он останется здесь навсегда, до $1 штук.'],
+  [/^Replays are kept for a week\. Saved to your account, this one stays for good, and you can watch it any time from Match history → Saved \((\d+) of (\d+)\)\.$/, 'Повторы хранятся неделю. Сохранённый в аккаунт, этот останется навсегда, и его можно смотреть когда угодно: История матчей → Сохранённые ($1 из $2).'],
+  [/^You can keep (\d+) saved replays - remove one in Match history → Saved first$/, 'Можно хранить $1 сохранённых повторов — сначала уберите один в Истории матчей → Сохранённые'],
+  [/^Replays are kept for a week\. Save one \(the Replay button on the results\) and it stays here for good - up to (\d+)\.$/, 'Повторы хранятся неделю. Сохраните повтор (кнопка «Повтор» в результатах) — и он останется здесь навсегда, до $1 штук.'],
   [/^Ten kana, the same for everyone in your league today: five hiragana, five katakana\. Type each in romaji and press Enter - (\d+) s each\. Get (\d+)\/10 or better to move up to N5\.$/, 'Десять знаков каны, одинаковых сегодня для всей вашей лиги: пять хираганы, пять катаканы. Вводите каждый ромадзи и нажимайте Enter — $1 с на каждый. Наберите $2/10 или лучше, чтобы подняться в N5.'],
   [/^Ten (N\d) words, the same for everyone in your league today, easiest first\. Type the reading \(kana or romaji\) and press Enter - (\d+) s per word\. Get (\d+)\/10 or better to move up a league\.$/, 'Десять слов $1, одинаковых сегодня для всей вашей лиги, от простых к сложным. Введите чтение (каной или ромадзи) и нажмите Enter — $2 с на слово. Наберите $3/10 или лучше, чтобы подняться в лигу выше.'],
   [/^League: (.+)$/, 'Лига: $1'],
@@ -1860,6 +1885,7 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^Remove (.+)\?$/, 'Удалить $1?'],
   [/^(.+) is no longer your friend$/, '$1 больше не ваш друг'],
   // 0.9.9.9.5.3: badge tiers
+  [/^(.+) · (\d+) (min|h|d)$/, (_, act, n, u) => `${tr(act)} · ${n} ${({ min: 'мин', h: 'ч', d: 'дн.' } as Record<string, string>)[u]}`], // (round 8: the admin's list)
   [/^(Bronze|Silver|Gold|Sapphire|Ruby) (★+)$/, (_, t, st) => `${({ Bronze: 'Бронза', Silver: 'Серебро', Gold: 'Золото', Sapphire: 'Сапфир', Ruby: 'Рубин' } as Record<string, string>)[t]} ${st}`], // (round 8: Sapphire four, Ruby five)
   // 0.9.9.9.5.5: the lobby chat, combos, friends in a party
   [/^(.+) is typing…$/, '$1 печатает…'],
