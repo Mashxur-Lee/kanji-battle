@@ -60,6 +60,8 @@ export class SessionHub {
   songs?: SongHub;
   /** 0.9.9.9.9.8 (round 7): an AI player's presence (its hours of the day, what it's doing) — it has no connection */
   aiPresence?: (userId: string) => Presence | null;
+  /** 0.9.9.9.9.8 (round 8): someone started watching a friend's game (an achievement) */
+  onWatch?: (userId: string) => void;
   /** 0.9.9.9.6.5: an invite or a challenge also goes into your conversation with the friend, as a card with Join */
   onInviteSent?: (fromId: string, friendId: string, mode: GameMode, code: string, challenge: boolean) => void;
   /** Admin → Users: is this player connected right now, and what are they doing? */
@@ -241,7 +243,10 @@ export class Session implements Client {
   }
   inRoom() { return !!this.room; }
 
-  send(msg: ServerMessage) { this.out(JSON.stringify(msg)); }
+  send(msg: ServerMessage) {
+    if (msg.type === 'watching' && msg.on && this.user) this.hub.onWatch?.(this.user.id); // (round 8: Spectator)
+    this.out(JSON.stringify(msg));
+  }
   isAdmin() { return this.user?.role === 'admin'; }
 
   /** Connection quality: ping every few seconds, the room shows everyone's round-trip time. */

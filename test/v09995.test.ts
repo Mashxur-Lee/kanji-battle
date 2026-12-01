@@ -416,7 +416,7 @@ test('0.9.9.9.5 push tokens: kept per account (newest 4); a phone signing in as 
 
 test('0.9.9.9.5 achievements: 50 of them; the new feats', async () => {
   const { ACHIEVEMENTS, earnedAchievements } = await import('../src/shared/achievements');
-  assert.equal(ACHIEVEMENTS.length, 50);
+  assert.equal(ACHIEVEMENTS.length, 74); // (0.9.9.9.9.8 round 8: 24 more)
   for (const gone of ['true-name', 'collector', 'wordsmith', 'first-steps', 'brawler', 'regular', 'steadfast']) assert.ok(!ACHIEVEMENTS.some((a) => a.id === gone), gone);
   const base = { wins: 1, level: 1, bestStreak: 0, learned: 0, friends: 0, seasonal: 0 };
   const m = { mode: 'reading', outcome: 'win' as const, accuracy: 0.9, attempts: 20, bestCombo: 4, forfeited: false };

@@ -31,6 +31,8 @@ serves the web game, the Android app (a WebView shell) and the Windows app (Elec
 - `npx tsx scripts/check-words.ts` looks up every furigana word of the chess lines and grammar sentences the way a tap
   does; run it after adding lines (a word it can't find goes in `EXTRA_WORDS`, `src/shared/wordlookup.ts`).
 - `npx tsx scripts/voices.mts` (with the VOICEVOX engine running) records any new chess or grammar line.
+- `npx tsx scripts/check-ru.mts` (0.9.9.9.9.8 round 8) runs every UI string (index.html, the client's literal texts, item and
+  achievement names) through the Russian translation and lists any still in English; a test keeps it at 0.
 - Song lyrics (0.9.9.9.9.7 round 3) plays the owner's own songs: `public/songs/<id>.mp3` and `.webp` (the cover) from
   the owner's files, the lyrics and study notes in `src/shared/songs.ts`. A song is offered once it has `times` (and
   `ends` for gaps). Round 4 got the words and times with whisper.cpp (`D:/DESKTOP/Kanji wizards resources/_claude-work/whisper`,

@@ -29,7 +29,7 @@ export class SongStore {
     const m = mode === 'hard' ? 'hard' : mode === 'easy' ? 'easy' : null;
     const sc = typeof score === 'number' && Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : null;
     const best = await this.best(userId);
-    if (!song || !m || sc === null) return best;
+    if (!song || !m || sc === null || (await this.hidden()).includes(song.id)) return best; // (round 8: not while it's turned off)
     const was = best[song.id]?.[m] ?? -1;
     if (sc > was) { best[song.id] = { ...best[song.id], [m]: sc }; await this.store.setValue(`songbest:${userId}`, JSON.stringify(best)); }
     if (stats) {
@@ -41,6 +41,22 @@ export class SongStore {
       await this.store.setValue(`songplays:${userId}`, JSON.stringify(h));
     }
     return best;
+  }
+
+  /**
+   * 0.9.9.9.9.8 (round 8, the owner: "in song lyrics i should be able to enable/disable music for everyone. if i disable noone
+   * should see that music in the list"): the songs an admin turned off ('songhidden': their ids)
+   */
+  async hidden(): Promise<string[]> {
+    try { const v = JSON.parse((await this.store.getValue('songhidden')) ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && SONGS.some((s) => s.id === x)) : []; } catch { return []; }
+  }
+  async setHidden(id: unknown, off: boolean): Promise<string[]> {
+    const song = SONGS.find((s) => s.id === id);
+    if (!song) throw new Error('No such song');
+    const now = (await this.hidden()).filter((x) => x !== song.id);
+    const next = off ? [...now, song.id] : now;
+    await this.store.setValue('songhidden', next.length ? JSON.stringify(next) : null);
+    return next;
   }
 
   /** every song's timing set in the editor (only the songs that have one) */

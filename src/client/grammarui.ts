@@ -11,6 +11,7 @@ import { wordsTappable } from './kanjihelp';
 import { guideEl, guideMood, typeText } from './tutorguide';
 import * as ui from './ui';
 import { playClip, say as sayWord } from './voice';
+import { celebrate } from './achievements';
 // 0.9.9.9.9.6 (round 7): Master Fumi speaks (a few words in Japanese, an old sage's voice) and every example and
 // question is read by a recorded voice (VOICEVOX); the device's voice if a recording can't play
 const fumiSays = (k: keyof typeof FUMI_LINES) => playClip(fumiClip(FUMI_LINES[k]), () => sayWord(plainJp(FUMI_LINES[k], true)));
@@ -208,7 +209,7 @@ function quiz(g: GrammarPoint, guide: HTMLElement, said: HTMLElement) {
     else guideMood(guide, 'think');
     fumiSays(ok ? 'passed' : 'failed');
     typeText(said, ok ? `${tr('Lesson passed!')} ${right} / ${qs.length}.` : `${right} / ${qs.length}. ${tr(`You need ${passMark(g)} right - read the lesson once more and try again.`)}`, guide);
-    try { const r = await api.passGrammar(g.id, right); for (const id of r.passed) passed.add(id); keep(); } catch { /* offline: kept on this device */ }
+    try { const r = await api.passGrammar(g.id, right); for (const id of r.passed) passed.add(id); keep(); for (const a of r.achievements ?? []) celebrate(a); /* (round 8) */ } catch { /* offline: kept on this device */ }
     const list = grammarOf(g.level);
     const after = list[list.indexOf(g) + 1];
     const again = h('button', 'pill', ok ? '← Lessons' : 'Read it again', { type: 'button' });

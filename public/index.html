@@ -640,7 +640,7 @@
       </div>
       <div class="chess-center">
         <div class="chess-boardwrap"><div id="chessBoard" class="chess-board" role="grid" aria-label="Chess board"></div><div id="chessPromo" class="chess-promo" hidden></div>
-          <div id="chessOver" class="chess-over" hidden><div class="co-card"><b id="chessOverTitle"></b><span id="chessOverWhy"></span><div class="chess-over-btns"><button id="chessAgain" class="big" type="button">Play again</button><button id="chessToSetup" class="pill" type="button">Change the game</button></div></div></div></div>
+          <div id="chessOver" class="chess-over" hidden><div class="co-card"><b id="chessOverTitle"></b><span id="chessOverWhy"></span><div class="chess-over-btns"><button id="chessAgain" class="big" type="button">Play again</button><button id="chessReview" class="pill crv-go" type="button">Game review</button><button id="chessToSetup" class="pill" type="button">Change the game</button></div></div></div></div>
         <div id="chessMe" class="chess-player me"><span class="cp-name"></span><span id="chessMeMat" class="cp-mat"></span><span id="chessTurn" class="cp-turn"></span><span id="chessMeClock" class="cp-clock" hidden></span></div>
       </div>
       <div class="chess-moves-box">
@@ -764,6 +764,7 @@
       <footer class="ss-foot">
         <div class="seg ss-mode" role="group" aria-label="Difficulty"><button id="ssEasy" type="button">Easy</button><button id="ssHard" type="button">Hard</button></div>
         <button id="ssEdit" class="pill" type="button" hidden>Edit timing</button>
+        <button id="ssHide" class="pill" type="button" hidden>Turn off for everyone</button>
         <button id="ssSing" class="ss-sing" type="button"><span class="ss-seal" lang="ja" aria-hidden="true">歌</span><span id="ssSingText">Sing</span></button>
       </footer>
     </div>
@@ -993,6 +994,7 @@
     </div>
     <div id="adminTabs" class="cust-tabs admin-tabs" role="tablist" aria-label="Admin">
       <button role="tab" data-atab="users" class="cust-tab on">Users</button>
+      <button role="tab" data-atab="ai" class="cust-tab">AI players</button>
       <button role="tab" data-atab="inbox" class="cust-tab">Inbox <span id="inboxBadge" class="badge" hidden></span></button>
       <button role="tab" data-atab="stats" class="cust-tab">Stats</button>
     </div>
@@ -1006,6 +1008,7 @@
         </table>
       </div>
     </div>
+    <div id="adminAi" hidden></div>
     <div id="adminInbox" hidden>
       <div class="inbox-filters" role="group" aria-label="Show">
         <label class="chip on"><input type="radio" name="inboxKind" value="all" checked> All</label>

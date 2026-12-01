@@ -61,7 +61,7 @@ test('0.9.9.9.5.3 the phone\'s game language is kept with its push token (the no
 
 test('0.9.9.9.5.3 badges: bronze, silver, gold and ruby — ruby for the very hardest', () => {
   const ruby = ACHIEVEMENTS.filter((a) => a.tier === 4).map((a) => a.id);
-  for (const id of ['kingslayer', 'combo-30', 'year-of-fire']) assert.ok(ruby.includes(id), id);
-  assert.ok(ACHIEVEMENTS.every((a) => a.tier >= 1 && a.tier <= 4));
+  for (const id of ['combo-30', 'lightning', 'tireless']) assert.ok(ruby.includes(id), id); // (0.9.9.9.9.8 round 8: Kingslayer is luck — gold; A Year of Fire is Prismatic)
+  assert.ok(ACHIEVEMENTS.every((a) => a.tier >= 1 && a.tier <= 5));
   for (const t of [1, 2, 3] as const) assert.ok(ACHIEVEMENTS.some((a) => a.tier === t), `tier ${t}`);
 });

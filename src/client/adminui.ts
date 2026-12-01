@@ -2,7 +2,8 @@
 // daily active players, how many come back on day 1 / day 7, the tutorial funnel, games per mode).
 
 import { openInbox } from './inbox';
-import { api, type AdminReport, type AdminStats, type Profile } from './api';
+import { api, type AdminAi, type AdminReport, type AdminStats, type Profile } from './api';
+import { tr } from './i18n';
 import { confirmBox, dateTime } from './ui';
 import * as ui from './ui';
 
@@ -14,7 +15,7 @@ const el = (tag: string, cls = '', text?: string | number) => {
   return e;
 };
 
-export type AdminTab = 'users' | 'inbox' | 'stats';
+export type AdminTab = 'users' | 'ai' | 'inbox' | 'stats';
 let tab: AdminTab = 'users';
 let reports: AdminReport[] = [];
 export const adminTab = () => tab;
@@ -25,8 +26,48 @@ export function setAdminTab(t: AdminTab) {
   $('adminUsers').hidden = t !== 'users';
   $('adminInbox').hidden = t !== 'inbox';
   $('adminStats').hidden = t !== 'stats';
+  $('adminAi').hidden = t !== 'ai';
+  if (t === 'ai') void loadAi();
   if (t === 'inbox') void loadInbox();
   if (t === 'stats') void loadStats();
+}
+
+/**
+ * 0.9.9.9.9.8 (round 8, the owner: "give the admin right to turn AIs off and on, instead of ban … a separate similar panel for
+ * AIs only, so that they dont get messy with real users"): the AI players, each with a switch — and all of them at once
+ */
+async function loadAi(list?: AdminAi[]) {
+  const box = $('adminAi');
+  if (!list) { if (!box.childElementCount) box.replaceChildren(el('p', 'hint', tr('Loading…'))); try { list = (await api.adminAi()).ai; } catch (e) { box.replaceChildren(el('p', 'hint', (e as Error).message)); return; } }
+  const on = list.filter((a) => !a.off), online = on.filter((a) => a.online).length;
+  const head = el('div', 'aia-head');
+  head.append(el('p', 'sub', tr('{on} of {n} on · {online} online now').replace('{on}', String(on.length)).replace('{n}', String(list.length)).replace('{online}', String(online))));
+  const all = el('div', 'aia-all');
+  const allBtn = (off: boolean) => {
+    const b = el('button', 'pill' + (off ? ' danger' : ' primary'), tr(off ? 'Turn all off' : 'Turn all on')) as HTMLButtonElement;
+    b.onclick = async () => {
+      if (off && !(await confirmBox(tr('Turn every AI player off?'), tr('They go offline: no queue games, no Daily, no answers to friend requests. Their accounts stay.'), tr('Turn all off'), tr('Cancel')))) return;
+      b.disabled = true;
+      try { await loadAi((await api.adminAiOff('all', off)).ai); } catch (e) { ui.toast((e as Error).message); b.disabled = false; }
+    };
+    return b;
+  };
+  all.append(allBtn(false), allBtn(true));
+  head.append(all);
+  const hh = (h: Array<[number, number]>) => h.map(([s, l]) => `${String(s).padStart(2, '0')}:00-${String((s + l) % 24).padStart(2, '0')}:00`).join(', ');
+  const rows = list.map((a) => {
+    const r = el('div', 'aia-row' + (a.off ? ' off' : '') + (a.online && !a.off ? ' online' : ''));
+    const who = el('div', 'aia-who');
+    const name = el('b', '', a.name); name.append(ui.aiChip());
+    who.append(name, el('small', '', `@${a.username} · ${tr('Lv')} ${a.level} · ${a.skill} · ${a.modes.join(', ')}`), el('small', 'aia-hours', `${tr('Online (UTC)')}: ${hh(a.hours)}`));
+    const st = el('span', 'aia-state', a.off ? tr('Turned off') : a.online ? (a.activity ? tr(a.activity) : tr('Online')) : tr('Offline'));
+    const sw = el('button', 'aia-switch' + (a.off ? '' : ' on'), '') as HTMLButtonElement;
+    sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(!a.off)); sw.title = tr(a.off ? 'Turn on' : 'Turn off'); sw.setAttribute('aria-label', `${a.name}: ${sw.title}`);
+    sw.onclick = async () => { sw.disabled = true; try { await loadAi((await api.adminAiOff(a.id, !a.off)).ai); } catch (e) { ui.toast((e as Error).message); sw.disabled = false; } };
+    r.append(who, st, sw);
+    return r;
+  });
+  box.replaceChildren(head, el('p', 'hint', tr('AI players carry an "AI" tag everywhere, play only friendly games and never write. Turned off, one goes offline and stays out of the queue.')), ...rows);
 }
 
 /** The number of open (not done) player reports — the badge on the Inbox tab. */

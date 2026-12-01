@@ -18,6 +18,8 @@ import * as ui from './ui';
 import { playClip, speakAs } from './voice';
 import { dragonSvg, heroSvg } from './wizard';
 import { preloadPieces } from './chesspieces';
+import { celebrate } from './achievements';
+import { startReview, stopReview } from './chessreview';
 /** a bot's portrait (round 5: the Dragon is the boss's own) */
 const botPic = (id: BotId) => (id === 'dragon' ? dragonSvg() : heroSvg(id, 'opp'));
 
@@ -79,6 +81,13 @@ export function initChess(sender: (m: ClientMessage) => void) {
     // (round 5) a room's game: back to its lobby (Ready there for another)
     if (mode.room.bound) { mode = { kind: 'bot', bot: pickBot }; dispatchEvent(new Event('kw:room-lobby')); return; }
     send({ type: 'chess_again', id: mode.room.id });
+  };
+  // 0.9.9.9.9.8 (round 8): the game that just ended, in the replay window with its review
+  $('chessReview').onclick = () => {
+    if (moves.length < 2) return;
+    const opp = mode.kind === 'bot' ? BOTS.find((x) => x.id === (mode as { bot: BotId }).bot) : undefined;
+    const result: ChessGame['result'] = !over || over.winner === null ? 'draw' : over.winner === mine ? 'win' : 'loss';
+    openChessReplay({ at: Date.now(), vs: opp ? opp.name : tr('Your opponent'), vsBot: opp?.id, color: mine, result, reason: over?.reason ?? 'left', moves: moves.map(moveUci), times, base, inc }, { fromStart: true });
   };
   $('chessToSetup').onclick = () => {
     $('chessOver').hidden = true;
@@ -415,7 +424,7 @@ function saveBotGame() {
   if (mode.kind !== 'bot' || saved || moves.length < 2 || !over) return;
   saved = true;
   const won = over.winner === mine;
-  void api.saveChessGame({ bot: mode.bot, color: mine, moves: moves.map(moveUci), times, base, inc, reason: over.reason, result: over.winner === null ? 'draw' : won ? 'win' : 'loss' }).catch(() => { /* offline: not kept */ });
+  void api.saveChessGame({ bot: mode.bot, color: mine, moves: moves.map(moveUci), times, base, inc, reason: over.reason, result: over.winner === null ? 'draw' : won ? 'win' : 'loss' }).then((r) => { for (const a of r.achievements ?? []) celebrate(a); /* (round 8) */ }).catch(() => { /* offline: not kept */ });
 }
 
 // ── the board ──
@@ -714,7 +723,7 @@ export function showChessHistory(el: HTMLElement, games: ChessGame[] | null) {
   }));
 }
 /** a kept game, move by move: the board, the moves (with their times), and buttons to step or play it through */
-export function openChessReplay(g: ChessGame) {
+export function openChessReplay(g: ChessGame, opts: { fromStart?: boolean } = {}) {
   const r = replay(g.moves);
   const s = r.moves.map((m, i) => moveSan(r.positions[i], m, true));
   let at = r.moves.length; // the final position first
@@ -724,6 +733,8 @@ export function openChessReplay(g: ChessGame) {
   // hidden page is never drawn, yet it still blocks everything else — the app looked frozen. It opens from the body.
   if (d.parentElement !== document.body) document.body.append(d);
   const bot = g.vsBot ? BOTS.find((x) => x.id === g.vsBot) : undefined;
+  // 0.9.9.9.9.8 (round 8): the Game review — every position searched, each move judged, the bar, the arrows, Master Fumi
+  let review: ReturnType<typeof startReview> | null = null;
   $('chessReplayTitle').textContent = `${tr('You')} - ${bot ? tr(bot.name) : g.vs}`;
   $('chessReplayRes').textContent = `${tr(g.result === 'win' ? 'You won!' : g.result === 'loss' ? 'You lost' : 'Draw')} · ${tr(REASON[g.reason] ?? g.reason)}`;
   $('chessReplayRes').className = `crp-res ${g.result}`;
@@ -737,6 +748,7 @@ export function openChessReplay(g: ChessGame) {
     const m = material(p);
     const top = $('chessReplayOpp'), bottom = $('chessReplayMe');
     drawMaterial(top, g.color === 'w' ? 'b' : 'w', m); drawMaterial(bottom, g.color, m);
+    review?.paint();
   };
   const stop = () => { clearInterval(auto); auto = 0; $('chessReplayPlay').textContent = tr('Play'); };
   const step = (n: number) => { at = Math.max(0, Math.min(r.moves.length, at + n)); show(); if (n !== 0) { const mv = r.moves[at - 1]; if (mv && n === 1) moveSound(mv, r.positions[at]); } };
@@ -751,8 +763,10 @@ export function openChessReplay(g: ChessGame) {
     auto = window.setInterval(() => { if (at >= r.moves.length) { stop(); return; } step(1); }, 900);
   };
   $('chessReplayClose').onclick = () => { stop(); d.close(); };
-  d.onclose = stop;
+  d.onclose = () => { stop(); stopReview(); };
   d.onkeydown = (e) => { if (e.key === 'ArrowLeft') { stop(); step(-1); } else if (e.key === 'ArrowRight') { stop(); step(1); } };
+  review = startReview(g.moves, g.color, { board: () => $('chessReplayBoard'), flipped: g.color === 'b', at: () => at, redraw: show });
+  if (opts.fromStart) at = 0; // (round 8: a review starts at the first move)
   show();
   stop();
   d.showModal();

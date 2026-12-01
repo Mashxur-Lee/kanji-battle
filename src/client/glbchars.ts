@@ -144,6 +144,23 @@ function eyeSpots(scene: THREE.Object3D, names: string[], top = 0): THREE.Vector
 }
 
 /**
+ * 0.9.9.9.9.8 (round 8): turn a hand bone (at the wrist) so its fist's hole — from `grip` toward `dir` (two empties on the
+ * bone) — lies along `want` (world); at most ~70° (beyond that a wrist looks broken)
+ */
+function alignGrip(hand: THREE.Object3D, grip: THREE.Object3D, dir: THREE.Object3D, want: THREE.Vector3) {
+  hand.updateWorldMatrix(true, true);
+  const a = dir.getWorldPosition(new THREE.Vector3()).sub(grip.getWorldPosition(new THREE.Vector3())).normalize();
+  if (a.dot(want) < 0) a.negate(); // (a hole runs both ways)
+  const q = new THREE.Quaternion().setFromUnitVectors(a, want.clone().normalize());
+  const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w)));
+  if (ang > 1.2) q.slerp(new THREE.Quaternion(), 1 - 1.2 / ang);
+  const parentQ = hand.parent ? hand.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+  const handQ = hand.getWorldQuaternion(new THREE.Quaternion());
+  hand.quaternion.copy(parentQ.invert().multiply(q.multiply(handQ)));
+  hand.updateWorldMatrix(false, true);
+}
+
+/**
  * 0.9.9.9.6.3: the middle of a hand — where the vertices that move with the hand bone are, in that bone's own space
  * (bind pose). Null if no vertex follows it.
  */
@@ -211,11 +228,16 @@ export function buildGlbCharacter(kind: Exclude<GlbKind, 'dragon'>, _side: Side,
   scene.updateMatrixWorld(true);
   // 0.9.9.9.6.3: the staff goes through the middle of the hand (the palm), not the wrist joint where the hand bone
   // starts — the models have no finger bones, so the palm is where the hand's own vertices are
-  const palm = palmOf(scene, handL);
-  const hand = arm.worldToLocal(palm ? handL.localToWorld(palm) : handL.getWorldPosition(new THREE.Vector3()));
-  // 0.9.9.9.9.5: and the free hand's palm (Channel puts it on the staff)
-  const handR = bone('Hand.R'), palmR = palmOf(scene, handR);
-  const leftHand = leftArm.worldToLocal(palmR ? handR.localToWorld(palmR) : handR.getWorldPosition(new THREE.Vector3()));
+  // 0.9.9.9.9.8 (round 8): the fingers are curled into a fist round the staff now; GripL marks the middle of the fist and
+  // GripDirL the way its hole runs. The wrist turns (up to ~70°) so the hole lies along the staff — which leans out and
+  // tips forward (holdStaff: -0.68 about z, then 0.3 about x) — and the staff goes through the fist's middle.
+  const gripL = scene.getObjectByName('GripL'), dirL = scene.getObjectByName('GripDirL');
+  if (gripL && dirL) alignGrip(handL, gripL, dirL, new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(0.3, 0, 0)).applyEuler(new THREE.Euler(0, 0, -0.68)));
+  const palm = gripL ? null : palmOf(scene, handL);
+  const hand = arm.worldToLocal(gripL ? gripL.getWorldPosition(new THREE.Vector3()) : palm ? handL.localToWorld(palm) : handL.getWorldPosition(new THREE.Vector3()));
+  // 0.9.9.9.9.5: and the free hand's palm (Channel puts it on the staff) — (round 8) its fist's middle
+  const handR = bone('Hand.R'), gripR = scene.getObjectByName('GripR'), palmR = gripR ? null : palmOf(scene, handR);
+  const leftHand = leftArm.worldToLocal(gripR ? gripR.getWorldPosition(new THREE.Vector3()) : palmR ? handR.localToWorld(palmR) : handR.getWorldPosition(new THREE.Vector3()));
   arm.rotation.z = ARM_REST;
   leftArm.rotation.set(-0.3, 0, -0.16);
   const { staffPivot, staff, crystal, crystalMat, glow } = holdStaff(arm, [hand.x, hand.y, hand.z + 0.02], materials, glowTex, staffSkin);
@@ -293,7 +315,39 @@ export function buildGlbCharacter(kind: Exclude<GlbKind, 'dragon'>, _side: Side,
     for (const l of legs) low = Math.min(low, (l.knee.getWorldPosition(tv).y - floor) / sc - kneeR);
     if (low < -0.002) { ground.position.y = -low; root.updateMatrixWorld(true); }
   };
-  return { root, body, head, arm, staffPivot, crystal, crystalMat, glow, staff, height: tpl.height, materials, eyes, leftArm, leftHand, legs, breathe, kneel, flinch, groundFix };
+  // 0.9.9.9.9.8 (round 8): the face — the models carry two morph targets on the eyes, lashes, lips (and the skin round the
+  // mouth): Blink (the lids close on the lash line) and Smile (happy eyes, the corners of the mouth up — the wizard's
+  // moustache with them, the goblin's grin wider). A blink every 2-6 s (one in six a double), a smile every 5-14 s for a
+  // second or three, and `smile(s)` from the arena when one of their spells lands. Also at rest: the weight shifts from
+  // foot to foot (the spine leans, the chest turns a little), the free forearm moves a touch.
+  const faceMeshes: Array<{ m: THREE.Mesh; blink?: number; smile?: number }> = [];
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh, d = m.isMesh ? m.morphTargetDictionary : undefined;
+    if (d && m.morphTargetInfluences && ('Blink' in d || 'Smile' in d)) faceMeshes.push({ m, blink: d.Blink, smile: d.Smile });
+  });
+  const lowRRest = lowR.rotation.x;
+  let lastT = -1, nextBlink = 0.8 + Math.random() * 2.5, blinkAt = -10, nextSmile = 2 + Math.random() * 5, smileUntil = -1, smileK = 0;
+  const sway = Math.random() * 6;
+  const smile = (seconds: number) => { smileUntil = Math.max(smileUntil, lastT + seconds); };
+  const face = (t: number) => {
+    const dt = lastT < 0 ? 0 : Math.max(0, Math.min(0.1, t - lastT));
+    lastT = t;
+    if (t >= nextBlink) { blinkAt = t; nextBlink = t + (Math.random() < 0.16 ? 0.3 : 2 + Math.random() * 4); }
+    const d = t - blinkAt;
+    const blink = d < 0.07 ? d / 0.07 : d < 0.19 ? 1 - (d - 0.07) / 0.12 : 0; // shut fast, open a little slower
+    if (t >= nextSmile) { smile(1.2 + Math.random() * 2); nextSmile = t + 5 + Math.random() * 9; }
+    smileK += ((t < smileUntil ? 1 : 0) - smileK) * Math.min(1, dt * 5);
+    for (const f of faceMeshes) {
+      const inf = f.m.morphTargetInfluences!;
+      if (f.blink !== undefined) inf[f.blink] = blink * (1 - 0.4 * smileK); // (a smiling eye is half shut already)
+      if (f.smile !== undefined) inf[f.smile] = smileK;
+    }
+    // the weight from foot to foot, slowly; the free hand moves a little
+    spine.rotation.z = 0.022 * Math.sin(t * 0.42 + sway);
+    chest.rotation.y = 0.04 * Math.sin(t * 0.29 + sway * 1.7);
+    lowR.rotation.x = lowRRest + 0.06 * Math.sin(t * 0.55 + sway) + 0.03 * Math.sin(t * 1.3 + sway * 2);
+  };
+  return { root, body, head, arm, staffPivot, crystal, crystalMat, glow, staff, height: tpl.height, materials, eyes, leftArm, leftHand, legs, breathe, kneel, face, smile, flinch, groundFix };
 }
 const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
 

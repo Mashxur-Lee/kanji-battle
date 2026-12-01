@@ -26,6 +26,7 @@ import { lang, tr } from './i18n';
 import { api, type SongPlay } from './api';
 import * as audio from './audio';
 import * as ui from './ui';
+import { celebrate } from './achievements';
 
 const $ = ui.$;
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string, attrs: Record<string, string> = {}) => {
@@ -65,6 +66,8 @@ let admin = false;
 let showJp = true, showTr = true;
 let best: Record<string, { easy?: number; hard?: number }> = {};
 let timing: Record<string, { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[] }> = {};
+/** 0.9.9.9.9.8 (round 8): the songs an admin turned off — out of everyone's list (an admin still sees them, marked, to turn on again) */
+let hiddenSongs = new Set<string>();
 try { const p = JSON.parse(localStorage.getItem(PREFS) ?? '{}') as { jp?: boolean; tr?: boolean }; showJp = p.jp !== false; showTr = p.tr !== false; } catch { /* private mode */ }
 const keepPrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify({ jp: showJp, tr: showTr })); } catch { /* private mode */ } };
 /** main.ts: admins may edit a song's timing */
@@ -128,7 +131,7 @@ export function openSongs() {
   for (const id of ['songPlay', 'songTime']) $(id).hidden = true;
   $('songList').hidden = false;
   drawSelect(true);
-  void api.songs().then((r) => { best = r.best; timing = r.timing; history = r.history ?? {}; if (!$('songList').hidden) drawSelect(false); justPlayed = ''; }).catch(() => { justPlayed = ''; /* offline: the built-in timings */ });
+  void api.songs().then((r) => { best = r.best; timing = r.timing; history = r.history ?? {}; hiddenSongs = new Set(r.hidden ?? []); if (!$('songList').hidden) drawSelect(false); justPlayed = ''; }).catch(() => { justPlayed = ''; /* offline: the built-in timings */ });
   void api.songFriends().then((r) => { friendBest = r.friends; if (!$('songList').hidden) drawPicked(selected()); }).catch(() => { /* offline, a guest: none */ });
 }
 /** (round 4) your friends' best on each song ("Ann got S on 白い手紙 — can you beat 96?") */
@@ -145,7 +148,7 @@ const SEL_KEY = 'kw:songSel';
 let selId = (() => { try { return localStorage.getItem(SEL_KEY) ?? ''; } catch { return ''; } })();
 let selMode: Mode = 'easy';
 let history: Record<string, SongPlay[]> = {};
-const songsInOrder = () => [...SONGS].sort((a, b) => a.difficulty - b.difficulty);
+const songsInOrder = () => [...SONGS].filter((s) => admin || !hiddenSongs.has(s.id)).sort((a, b) => a.difficulty - b.difficulty);
 const selected = () => songsInOrder().find((s) => s.id === selId) ?? songsInOrder()[0];
 const hardOpen = (s: Song) => (best[s.id]?.easy ?? 0) >= UNLOCK_SCORE;
 const mmss = (x: number) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
@@ -163,7 +166,7 @@ function drawSelect(first: boolean) {
 
 /** a song's card in the list: cover, title, stars, your best — no buttons */
 function songCard(s: Song, on: boolean): HTMLElement {
-  const c = h('div', `ssc d${s.difficulty}${on ? ' on' : ''}${ready(s) ? '' : ' soon'}`, undefined, { role: 'option', tabindex: on ? '0' : '-1', 'aria-selected': String(on), 'data-song': s.id });
+  const c = h('div', `ssc d${s.difficulty}${on ? ' on' : ''}${ready(s) ? '' : ' soon'}${hiddenSongs.has(s.id) ? ' off' : ''}`, undefined, { role: 'option', tabindex: on ? '0' : '-1', 'aria-selected': String(on), 'data-song': s.id });
   const cover = h('span', 'sc-cover-btn', undefined, { 'data-song': s.id });
   cover.append(h('img', 'sc-cover', undefined, { src: `songs/${s.id}.webp`, alt: '', loading: 'lazy', decoding: 'async' }));
   const ring = h('span', 'sc-ring');
@@ -173,6 +176,7 @@ function songCard(s: Song, on: boolean): HTMLElement {
   if (preview?.id === s.id) { preview.btn = cover; cover.classList.add('on'); }
   const text = h('span', 'ssc-text');
   text.append(h('b', 'ssc-jp', s.title.jp, { lang: 'ja' }), h('span', 'ssc-sub', `${s.title.romaji} · ${t(s.title)}`), stars(s.difficulty, 'sc-stars ssc-stars'));
+  if (hiddenSongs.has(s.id)) text.append(h('span', 'ssc-off', tr('Turned off for everyone'))); // (round 8: an admin sees it, marked)
   c.append(cover, text);
   const my = best[s.id], top = my?.hard ?? my?.easy;
   if (top !== undefined) { const m = h('span', 'ssc-medal', undefined, { title: `${tr('Best')}: ${top}` }); m.innerHTML = gradeMedal(top, 'mini'); c.append(m); }
@@ -304,6 +308,19 @@ function drawPicked(s: Song) {
   singB.disabled = !ok;
   $('ssSingText').textContent = ok ? tr('Sing') : tr(s.lines.length ? 'Coming soon' : 'Lyrics coming soon');
   $('ssEdit').hidden = !(admin && s.lines.length);
+  // (round 8) an admin: this song on or off for everyone
+  const vis = $<HTMLButtonElement>('ssHide');
+  vis.hidden = !admin;
+  const off = hiddenSongs.has(s.id);
+  vis.textContent = tr(off ? 'Turn on for everyone' : 'Turn off for everyone');
+  vis.classList.toggle('danger', !off);
+  vis.onclick = async () => {
+    if (!off && !(await ui.confirmBox(tr('Turn this song off?'), tr('Nobody sees it in the list until you turn it on again. Scores and plays are kept.'), tr('Turn off'), tr('Keep it on')))) return;
+    vis.disabled = true;
+    try { hiddenSongs = new Set((await api.songHidden(s.id, !off)).hidden); ui.toast(tr(off ? 'The song is back in everyone’s list' : 'The song is turned off for everyone')); drawSelect(false); }
+    catch (e) { ui.toast((e as Error).message); }
+    finally { vis.disabled = false; }
+  };
 }
 function sing() { const s = selected(); if (ready(s)) void beforePlay(s, selMode); }
 
@@ -1110,7 +1127,7 @@ function finish() {
   // (round 8) the play goes into your history on the song's page
   const play: SongPlay = { at: Date.now(), mode, score, right, total, typos: mistakes, waited: Math.round(waitedMs / 100) / 10 };
   history[song.id] = [play, ...(history[song.id] ?? [])].slice(0, 12);
-  void api.songScore(song.id, mode, score, { right, total, typos: mistakes, waited: play.waited }).then((r) => { best = r.best; if (r.history) history = r.history; }).catch(() => { /* offline: kept here for now */ });
+  void api.songScore(song.id, mode, score, { right, total, typos: mistakes, waited: play.waited }).then((r) => { best = r.best; if (r.history) history = r.history; for (const a of r.achievements ?? []) celebrate(a); /* (round 8) */ }).catch(() => { /* offline: kept here for now */ });
   drawRecap();
   // (round 4) where you stand among your friends on this song
   const theirs = friendBest.map((f) => ({ name: f.name, v: f.best[song!.id]?.[mode] })).filter((x): x is { name: string; v: number } => x.v !== undefined);
