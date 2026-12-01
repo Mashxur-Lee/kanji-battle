@@ -8,6 +8,9 @@ import * as ui from './ui';
 import { swallowNextClick } from './taps';
 import { tr } from './i18n';
 
+/** 0.9.9.9.9.8 (round 7): a friend's name — an AI player's with its "AI" tag */
+const nameOf = (f: Friend) => { const n = el('span', 'fr-name', f.name ?? f.username); if (f.ai) n.append(ui.aiChip()); return n; };
+
 const $ = ui.$;
 const el = (tag: string, cls = '', text?: string | number) => {
   const e = document.createElement(tag);
@@ -135,7 +138,7 @@ function render() {
       ui.markProfile(r, { id: f.id, name: f.name ?? f.username, bot: null }); knowPlayer(f.id, f.username);
       r.title = `${f.name ?? f.username} - view profile`;
       const txt = el('span', 'fr-txt');
-      txt.append(el('span', 'fr-name', f.name ?? f.username), el('small', 'fr-status', friendStatus(f)));
+      txt.append(nameOf(f), el('small', 'fr-status', friendStatus(f)));
       // 0.9.9.9.5.5: in a lobby with others — a lobby icon and "+1" (+3 in a full Boss party); green when it's open to join
       const pt = f.online ? f.party : undefined;
       const known = pt?.members ? pt.members.filter((id) => id === meId || friends.some((x) => x.id === id && x.status === 'accepted')).length : 1;
@@ -211,7 +214,7 @@ function renderRequests() {
   };
   const row = (f: Friend, buttons: HTMLElement[], note: string) => {
     const r = el('div', 'fd-row');
-    const t = el('span', 'fr-txt'); t.append(el('span', 'fr-name', f.name ?? f.username), el('small', 'fr-status', note));
+    const t = el('span', 'fr-txt'); t.append(nameOf(f), el('small', 'fr-status', note));
     r.append(avatar(f), t, ...buttons);
     return r;
   };

@@ -25,6 +25,7 @@ const PATCHES: Patch[] = [
       "Song lyrics on a phone: the keyboard stays up from the first line to the last (it closed and opened again between lines and at every button), and an eye among the controls shows a word you don't know - a computer's Esc. On a phone the song menu shows your scores before the words; a song's history shows Easy and Hard plays apart.",
       "Logging out (and changing the language) is quick again: the page waited for the menu music to finish being made - up to half a minute on a phone in the first moments after the game opened.",
       "Log out, deleting your account, removing a friend or your picture now ask once more. \"Add to…\" lists your own decks by name everywhere (a passage's word, a quiz's misses, the words you missed in a battle, a song's words) - words no longer go to the Custom spells deck you can't see.",
+      "Twenty AI players now share the online queue: each has a name, a look, a level and a Daily league of its own, comes online at its own hours and plays its favourite modes. If nobody else is searching, one of them takes the seat after a short wait (three of them for the dragon). Every AI player's name carries an \"AI\" tag, and games with them are friendly, never ranked. You can add one as a friend - it accepts a few minutes later and plays the Daily challenge in its league - but it never writes.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -43,6 +44,7 @@ const PATCHES: Patch[] = [
       "Тексты песен на телефоне: клавиатура остаётся открытой от первой строки до последней (она закрывалась и открывалась между строками и при каждой кнопке), а глаз среди кнопок показывает слово, которого вы не знаете, — как Esc на компьютере. На телефоне меню песен показывает сначала ваши результаты, потом слова; история песни показывает игры на «Легко» и «Сложно» отдельно.",
       "Выход из аккаунта (и смена языка) снова быстрые: страница ждала, пока будет создана музыка меню, — на телефоне до полуминуты в первые моменты после запуска игры.",
       "Выход из аккаунта, удаление аккаунта, друга или фото теперь переспрашивают. «Добавить в…» везде показывает ваши колоды по названию (слово из текста, ошибки теста, слова, пропущенные в бою, слова песни) — слова больше не уходят в невидимую колоду «Свои слова».",
+      "В онлайн-очереди теперь двадцать ИИ-игроков: у каждого своё имя, облик, уровень и лига ежедневного испытания, каждый заходит в свои часы и играет в любимые режимы. Если больше никто не ищет игру, после недолгого ожидания место займёт один из них (против дракона — трое). У имени каждого ИИ-игрока есть метка «AI», а игры с ними товарищеские, не рейтинговые. Их можно добавить в друзья — заявку примут через несколько минут, и они проходят ежедневное испытание в своей лиге, — но они никогда не пишут.",
     ],
   },
   {

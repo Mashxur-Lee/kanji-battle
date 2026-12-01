@@ -250,9 +250,17 @@ function showFound(msg: Extract<ServerMessage, { type: 'queue' }>) {
   btn.disabled = mine;
   btn.textContent = mine ? '✓ Accepted' : 'Accept';
   const n = msg.players ?? 2;
-  ui.$('mfStatus').textContent = n > 2
+  const status = n > 2
     ? `${accepted.length} / ${n} accepted${mine ? ' - waiting for the others…' : ''}`
     : mine ? 'Waiting for your opponent…' : accepted.length ? 'Your opponent accepted!' : '';
+  // 0.9.9.9.9.8 (round 7): an AI player took the seat — who, with its tag, and that the match is friendly (never ranked)
+  if (msg.vs?.length) {
+    const span = (cls: string, text = '') => Object.assign(document.createElement('span'), { className: cls, textContent: text });
+    const who = span('mf-vs');
+    who.append(`${tr('vs')} `);
+    msg.vs.forEach((v, i) => { if (i) who.append(', '); who.append(v.name, ...(v.ai ? [ui.aiChip()] : [])); });
+    ui.$('mfStatus').replaceChildren(who, span('mf-friendly', ` · ${tr('a friendly match')}`), ...(mine ? [span('', ` · ${tr('starting…')}`)] : []));
+  } else ui.$('mfStatus').textContent = status;
 }
 function hideFound() {
   foundId = 0;

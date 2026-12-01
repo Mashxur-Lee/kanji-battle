@@ -8,6 +8,7 @@ import { offsetsFor, playerDay, resolveToday, shiftDay, TZ_MAX, TZ_MIN, type Pro
 import { isPaused } from './StudyService';
 import { hash, seeded } from '../../shared/rng';
 import { leaguePassed } from '../../shared/progress';
+import { isAiId } from '../AiPlayers';
 
 /**
  * Daily challenge: 0.9.9.7.3 — in leagues. Everyone starts in the Kana league (ひらがな and カタカナ); 7 / 10 or
@@ -347,4 +348,4 @@ export class DailyService {
   }
 }
 
-const publicRow = (r: DailyResult) => ({ id: r.userId, name: r.username, correct: r.correct, ms: r.ms });
+const publicRow = (r: DailyResult) => ({ id: r.userId, name: r.username, correct: r.correct, ms: r.ms, ...(isAiId(r.userId) ? { ai: true } : {}) }); // (0.9.9.9.9.8 round 7: an AI player says so)

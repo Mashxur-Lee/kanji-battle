@@ -81,6 +81,8 @@ export interface PlayerView {
   level: number; // account level (XP)
   ready: boolean; // Deck Duel lobby: starts when everyone is ready
   bot: 'BEGINNER' | 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | null; // AI player and its knowledge level
+  /** 0.9.9.9.9.8 (round 7): one of the AI players with an account (a name, a profile; an "AI" tag on it) */
+  ai?: boolean;
   pic: string | null; // profile picture URL
   flame: string; // colour of their combo flames ('blue' | 'purple')
   staff?: string; // magic staff skin
@@ -122,7 +124,7 @@ export type GameOverReason = 'ko' | 'time' | 'forfeit' | 'boss_slain' | 'party_w
 
 /** Another player's public card (shown when you click their name). */
 export interface MissedWord { id: string; kanji: string; reading: string; meaning: string; level: Level; added: boolean }
-export interface PublicProfile { id: string; name: string; /** the login under the nickname (0.9.9.6) */ login?: string; level: number; wins: number; losses: number; learned: number; pic: string | null; since: string; streak: number; bestStreak: number; badges?: string[]; border?: string;
+export interface PublicProfile { id: string; name: string; /** 0.9.9.9.9.8 (round 7): one of the AI players */ ai?: boolean; /** the login under the nickname (0.9.9.6) */ login?: string; level: number; wins: number; losses: number; learned: number; pic: string | null; since: string; streak: number; bestStreak: number; badges?: string[]; border?: string;
   /** 0.9.9.9.5.5: what they wear (Customize) and the achievements they have (ids) */
   look?: ProfileLook; achievements?: string[];
   /** 0.9.9.9.6.4: their Daily challenge league, and how many words they learned today */ league?: string; today?: number;
@@ -138,7 +140,7 @@ export interface MatchSummary {
   outcome: 'win' | 'loss' | 'draw';
   character: string;
   at: number; // epoch ms
-  opponents: Array<{ id: string; name: string; bot: boolean; character: string }>;
+  opponents: Array<{ id: string; name: string; bot: boolean; character: string; /** 0.9.9.9.9.8 (round 7): one of the AI players */ ai?: boolean }>;
   /** 0.9.9.9.9: the match's replay (kept two weeks), and whether it was ranked */
   replay?: string;
   ranked?: boolean;
@@ -286,7 +288,8 @@ export type ServerMessage =
    */
   | { type: 'queue'; state: 'searching' | 'found' | 'matched' | 'idle'; modes?: GameMode[]; since?: number; now?: number; searching?: number; mode?: GameMode;
       matchId?: number; acceptMs?: number; accepted?: PlayerId[]; requeued?: boolean; reason?: 'missed' | 'declined';
-      /** players in the found match; boss: how many are queued for Boss (it needs 4) */ players?: number; boss?: number }
+      /** players in the found match; boss: how many are queued for Boss (it needs 4) */ players?: number; boss?: number;
+      /** 0.9.9.9.9.8 (round 7): an AI player in the match — who (with its tag), and that it's friendly (never ranked) */ vs?: Array<{ name: string; ai: boolean }>; friendly?: boolean }
   /** round-trip times in ms per player in your room (null = offline) */
   | { type: 'net'; rtt: Record<PlayerId, number | null> }
   /** friends: someone sent you a request / accepted yours */

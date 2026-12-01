@@ -283,3 +283,211 @@ test('0.9.9.9.9.8 (round 6) "Add to…" lists your own decks by name, never the 
   const s = src('src/client/songs.ts');
   assert.ok(!s.includes('tr(DECK_LABEL.custom)') && s.includes("tr('+ Add the {n} missed to…')"));
 });
+
+// ── round 7 ──
+import { MemoryStore } from '../src/server/db/Store';
+import { AuthService, AuthError } from '../src/server/auth/AuthService';
+import { TokenSigner } from '../src/server/auth/tokens';
+import { AiPlayers, isAiId, AI_MATCH_MS } from '../src/server/AiPlayers';
+import { AI_PERSONAS, aiOnlineAt } from '../src/shared/aiplayers';
+import { levelOf } from '../src/shared/progress';
+import { AI_AFTER_MS, AI_AFTER_RANKED_MS, Matchmaker } from '../src/server/Matchmaker';
+import { RoomManager } from '../src/server/RoomManager';
+import { MessageService, MessageError } from '../src/server/study/MessageService';
+import { dailyKey } from '../src/server/study/DailyService';
+import type { Room } from '../src/server/Room';
+import type { GameMode, Level, ServerMessage } from '../src/shared/protocol';
+
+const H = (h: number, m = 30) => Date.UTC(2026, 11, 1, h, m);
+
+test('0.9.9.9.9.8 (round 7) twenty AI players: an account each (a look, a level, a league), no password anyone could type, made once', async () => {
+  const store = new MemoryStore();
+  const ai = new AiPlayers(store, {}, () => H(0), () => 0.5);
+  await ai.ensure();
+  assert.equal(AI_PERSONAS.length, 20);
+  assert.equal(ai.ids.length, 20);
+  assert.equal(new Set(AI_PERSONAS.map((p) => p.nickname.toLowerCase())).size, 20, 'twenty names');
+  const u = (await store.findByUsername('ai_hikari'))!;
+  assert.ok(isAiId(u.id));
+  assert.equal(u.nickname, 'Hikari');
+  assert.equal(u.email, null);
+  assert.ok(u.unlocks.includes('ai') && u.unlocks.some((s) => s.startsWith('char:')) && u.unlocks.some((s) => s.startsWith('pose:')) && u.unlocks.includes('dleague:N5'), 'a look and a league');
+  assert.ok(u.staff && u.flame && u.border, 'a staff, a flame, a border');
+  assert.ok(levelOf(u.xp) >= 6, 'its level');
+  assert.ok(u.wins > 20 && u.losses > 10 && u.streak >= 1 && u.bestStreak >= u.streak, 'the games and days behind it');
+  const ids = ai.ids.join();
+  await ai.ensure();
+  assert.equal(ai.ids.join(), ids, 'a second start makes none again');
+  // nobody signs into one, and nobody registers an "ai_" login
+  const auth = new AuthService(store, new TokenSigner('t'));
+  await assert.rejects(auth.login('ai_hikari', 'ai-account:'), (e) => e instanceof AuthError && e.status === 401);
+  await assert.rejects(auth.register('ai_hikari2', 'tea-kettle-42', 'someone@example.com'), AuthError);
+  // a person who already had such a login keeps their account as theirs
+  const other = new MemoryStore();
+  const person = await other.create({ username: 'ai_kaze', passwordHash: 'scrypt$x$y', role: 'user', email: null });
+  const ai2 = new AiPlayers(other, {}, () => H(0), () => 0.5);
+  await ai2.ensure();
+  assert.equal(ai2.ids.length, 19);
+  assert.ok(!isAiId(person.id) && !(await other.findById(person.id))!.unlocks.includes('ai'));
+});
+
+test('0.9.9.9.9.8 (round 7) the AI players keep their own hours: someone for every mode at any hour; friends see what they do', async () => {
+  for (let h = 0; h < 24; h++) {
+    const on = AI_PERSONAS.filter((p) => aiOnlineAt(p, H(h)));
+    assert.ok(on.length >= 5, `${h}h: ${on.length} online`);
+    for (const m of ['reading', 'writing', 'rapid'] as GameMode[]) assert.ok(on.some((p) => p.modes.includes(m)), `${h}h: someone plays ${m}`);
+  }
+  let now = H(0, 30);
+  const store = new MemoryStore();
+  const ai = new AiPlayers(store, {}, () => now, () => 0.2);
+  await ai.ensure();
+  const hikari = (await store.findByUsername('ai_hikari'))!.id; // online 0:00-5:00 and 12:00-16:00
+  const p = ai.presence(hikari)!;
+  assert.ok(p.online && p.activity && p.since === H(0, 0), 'online since its sitting began, doing something');
+  ai.playing(hikari, 'reading');
+  assert.equal(ai.presence(hikari)!.activity, 'Playing 1v1 Kanji Reading', 'in a match: the label a person shows');
+  now = H(7);
+  const off = ai.presence(hikari)!;
+  assert.ok(!off.online && off.lastSeen === H(5, 0), 'away: last seen when its sitting ended');
+  assert.equal(ai.presence('someone-else'), null, 'a person: not its business');
+  now = H(0, 30) + AI_MATCH_MS + 1;
+  assert.ok(!ai.presence(hikari)!.activity!.startsWith('Playing'), 'the match is over after a while');
+});
+
+function qPlayer(id: string) {
+  const msgs: ServerMessage[] = [];
+  let room: Room | undefined;
+  const client = {
+    send: (m: ServerMessage) => msgs.push(m),
+    inRoom: () => !!room,
+    joinMatched: async (r: Room, levels: Level[]) => { const ok = r.join(id, id.toUpperCase(), client, levels).ok; if (ok) room = r; return ok; },
+  };
+  return { id, client, msgs, room: () => room, last: <T extends ServerMessage['type']>(t: T) => msgs.filter((m) => m.type === t).at(-1) as Extract<ServerMessage, { type: T }> | undefined };
+}
+const settle = () => new Promise((r) => setImmediate(r));
+
+test('0.9.9.9.9.8 (round 7) the online queue: after a wait an AI player online now takes the seat - named, tagged, a friendly game', async () => {
+  let now = H(0, 30);
+  const store = new MemoryStore();
+  const ai = new AiPlayers(store, {}, () => now, () => 0);
+  await ai.ensure();
+  const mm = new Matchmaker(new RoomManager(), () => 0, () => now, ai);
+  const a = qPlayer('a');
+  mm.enqueue('a', a.client, ['reading'], ['N5']);
+  now += AI_AFTER_MS - 1000; mm.tick(); await settle();
+  assert.equal(a.last('queue')!.state, 'searching', 'not before the wait');
+  now += 2000; mm.tick(); await settle();
+  const found = a.last('queue')!;
+  assert.equal(found.state, 'found');
+  assert.equal(found.friendly, true);
+  assert.equal(found.vs?.length, 1);
+  assert.ok(found.vs![0].ai, 'the AI tag');
+  assert.equal(found.accepted?.length, 1, 'the AI accepted already');
+  const who = AI_PERSONAS.find((p) => p.nickname === found.vs![0].name)!;
+  assert.ok(aiOnlineAt(who, now) && who.modes.includes('reading'), 'one who is online and plays it');
+  assert.ok(['N5', 'N4'].includes(who.skill), 'one near what you picked');
+  mm.accept('a', found.matchId);
+  await settle(); await settle();
+  const room = a.room()!;
+  assert.ok(room, 'the game is on');
+  const seat = a.msgs.filter((m) => m.type === 'lobby').flatMap((m) => (m as Extract<ServerMessage, { type: 'lobby' }>).players).find((p) => p.ai);
+  assert.ok(seat && seat.name === who.nickname && seat.bot, 'it plays with the AI brain, under its own name');
+  assert.equal(room.ranked, false, 'never ranked');
+  assert.equal(mm.size, 0, 'nobody left waiting');
+  assert.ok(ai.presence(seat!.id)!.activity!.startsWith('Playing'), 'friends see it playing');
+});
+
+test('0.9.9.9.9.8 (round 7) the Ranked side waits longer and gets a friendly game; the dragon gets a party; no AI players, the queue as before', async () => {
+  let now = H(0, 30);
+  const store = new MemoryStore();
+  const ai = new AiPlayers(store, {}, () => now, () => 0);
+  await ai.ensure();
+  const mm = new Matchmaker(new RoomManager(), () => 0, () => now, ai);
+  const r = qPlayer('r');
+  mm.enqueue('r', r.client, ['rapid'], ['N5'], true);
+  now += AI_AFTER_MS + 1000; mm.tick(); await settle();
+  assert.equal(r.last('queue')!.state, 'searching', 'Ranked waits for a person longer');
+  now += AI_AFTER_RANKED_MS; mm.tick(); await settle();
+  assert.equal(r.last('queue')!.state, 'found');
+  assert.equal(r.last('queue')!.friendly, true, 'and it is a friendly game');
+  // the dragon: three AI players for one person
+  const b = qPlayer('b');
+  mm.enqueue('b', b.client, ['boss'], ['N5']);
+  now += AI_AFTER_MS + 1000; mm.tick(); await settle();
+  const f = b.last('queue')!;
+  assert.equal(f.state, 'found');
+  assert.equal(f.players, 4);
+  assert.equal(f.vs?.length, 3);
+  assert.equal(new Set(f.vs!.map((v) => v.name)).size, 3, 'three different ones');
+  // without any AI players: the queue as before
+  const lone = qPlayer('lone');
+  const mm2 = new Matchmaker(new RoomManager(), () => 0, () => now);
+  mm2.enqueue('lone', lone.client, ['reading'], ['N5']);
+  now += 60_000; mm2.tick(); await settle();
+  assert.equal(lone.last('queue')!.state, 'searching');
+  const m = src('src/server/Matchmaker.ts');
+  assert.ok(m.includes('ranked: tickets[0].ranked && isRankedMode(mode) && !withAi'), 'a match with an AI is never ranked');
+  assert.ok(m.includes('this.tickets = this.tickets.filter((x) => !x.ai);'), 'an AI never waits in the queue');
+  assert.ok(m.includes('group = [...group.filter((t) => !t.ai), ...group.filter((t) => t.ai)];'), 'a person is the host');
+});
+
+test('0.9.9.9.9.8 (round 7) an AI player accepts a friend request a few minutes later, never writes, and plays the Daily in its league', async () => {
+  let now = H(0, 30);
+  const store = new MemoryStore();
+  const told: string[] = [];
+  const ai = new AiPlayers(store, { accepted: (_id, friend, name) => told.push(`${friend}:${name}`) }, () => now, () => 0.1);
+  await ai.ensure();
+  const me = await store.create({ username: 'ann', passwordHash: 'scrypt$x$y', role: 'user', email: 'ann@example.com' });
+  const hikari = (await store.findByUsername('ai_hikari'))!;
+  await store.requestFriend(me.id, hikari.id);
+  await ai.tick();
+  assert.equal((await store.friends(me.id))[0].status, 'outgoing', 'not at once');
+  now += 2 * 60_000;
+  await ai.tick();
+  assert.equal((await store.friends(me.id))[0].status, 'accepted', 'a couple of minutes later');
+  assert.deepEqual(told, [`${me.id}:Hikari`]);
+  // the Daily: one result in its league
+  const day = new Date(now).toISOString().slice(0, 10);
+  const row = await store.daily(dailyKey(day, 'N5'), hikari.id);
+  assert.ok(row && row.correct >= 0 && row.correct <= 10 && row.marks?.length === 10, 'it played today');
+  const played = (await store.findById(hikari.id))!.unlocks.filter((s) => s.startsWith('dplayed:'));
+  await ai.tick();
+  assert.deepEqual((await store.findById(hikari.id))!.unlocks.filter((s) => s.startsWith('dplayed:')), played, 'once a day');
+  // the server starts again (after it moved up a league): still once — the account knows it played
+  const moved = (await store.findById(hikari.id))!.unlocks.filter((s) => !s.startsWith('dleague:'));
+  await store.update(hikari.id, { unlocks: [...moved, 'dleague:N4'] });
+  const restarted = new AiPlayers(store, {}, () => now, () => 0.1);
+  await restarted.ensure(); await restarted.tick();
+  const n5 = (await store.dailyBoard(dailyKey(day, 'N5'), 50)).filter((r) => r.userId === hikari.id).length;
+  const n4 = (await store.dailyBoard(dailyKey(day, 'N4'), 50)).filter((r) => r.userId === hikari.id).length;
+  assert.equal(n5 + n4, 1, 'one Daily a day, even after a restart');
+  const after = (await store.findById(hikari.id))!;
+  assert.equal(after.streakDay, day, 'its streak goes on');
+  assert.ok(after.streak >= 2, 'from yesterday');
+  assert.ok(src('src/server/Room.ts').includes('p.id === botId && p.bot && !p.ai') && src('src/client/ui.ts').includes('if (p.bot && !p.ai && you === hostId)'), 'not removed from a lobby like a bot');
+  // messages: refused (it would never answer); groups and invite cards too
+  const msgs = new MessageService(store, { deliver: () => {} });
+  await assert.rejects(msgs.send(me, hikari.id, 'hi!'), (e) => e instanceof MessageError && /AI players/.test(e.message));
+  await assert.rejects(msgs.createGroup(me, 'study', [hikari.id]), MessageError);
+  assert.equal(await msgs.invite(me, hikari.id, 'reading', 'ABCD', false), null);
+  // the Daily board, the friends list and the profile say it's AI
+  assert.ok(src('src/server/study/DailyService.ts').includes('...(isAiId(r.userId) ? { ai: true } : {})'));
+  assert.ok(src('src/server/study/SocialService.ts').includes('...(isAiId(f.id) ? { ai: true } : {})'));
+  assert.ok(src('src/server/study/StudyService.ts').includes("...((u.unlocks ?? []).includes('ai') ? { ai: true } : {})"));
+});
+
+test('0.9.9.9.9.8 (round 7) the "AI" tag wherever an AI player shows; its card has no Message or Challenge', () => {
+  const ui = src('src/client/ui.ts'), q = src('src/client/queue.ts'), i18n = src('src/client/i18n.ts'), css = src('public/style.css');
+  assert.ok(ui.includes("export const aiChip = () => h('span', 'ai-chip', 'AI'"));
+  assert.ok(ui.includes('nameEl, ...(p.ai ? [aiChip()] : []), netBars(p.id)'), 'the battle');
+  assert.ok(ui.includes("if (p.ai) li.append(aiChip(), h('span', 'lv', `Lv ${p.level}`));"), 'the lobby');
+  assert.ok(ui.includes('profileActions(p, p.ai ? { ...actions, message: undefined, canChallenge: false, chess: undefined, clash: undefined, join: undefined, watch: undefined } : actions)'), 'the card');
+  assert.ok(ui.includes('if (o.ai) vs.append(aiChip());'), 'match history');
+  assert.ok(q.includes("ui.$('mfStatus').replaceChildren(who, span('mf-friendly'"), 'Match found: who and friendly');
+  assert.ok(src('src/client/friendrail.ts').includes('if (f.ai) n.append(ui.aiChip());') && src('src/client/friendsui.ts').includes('if (f.ai) name.append(ui.aiChip());'), 'friends');
+  assert.equal(src('src/client/dailyui.ts').split("li.querySelector('.db-name')!.append(ui.aiChip())").length, 3, 'both Daily boards');
+  assert.ok(src('src/client/friendsui.ts').includes("f.status === 'accepted' && !f.ai && !lobbyIds.includes(f.id)"), 'not invited to a lobby');
+  assert.ok(src('src/client/groupui.ts').includes("f.status === 'accepted' && !f.ai"), 'not put in a group');
+  assert.ok(css.includes('.ai-chip {') && css.includes(':root[data-theme="light"] .ai-chip'));
+  for (const k of ['"An AI player - it plays at its own hours and never writes"', '"a friendly match"', `"AI players don't read messages"`]) assert.ok(i18n.includes(k), k);
+});

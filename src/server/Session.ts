@@ -58,6 +58,8 @@ export class SessionHub {
   grammar?: GrammarHub;
   /** 0.9.9.9.9.8: Song lyrics, sung live (friends see it, and can watch) */
   songs?: SongHub;
+  /** 0.9.9.9.9.8 (round 7): an AI player's presence (its hours of the day, what it's doing) — it has no connection */
+  aiPresence?: (userId: string) => Presence | null;
   /** 0.9.9.9.6.5: an invite or a challenge also goes into your conversation with the friend, as a card with Join */
   onInviteSent?: (fromId: string, friendId: string, mode: GameMode, code: string, challenge: boolean) => void;
   /** Admin → Users: is this player connected right now, and what are they doing? */
@@ -67,6 +69,8 @@ export class SessionHub {
       // 0.9.9.9.2: in the background the app closes its connection (a "snapshot"): still away, not offline, for a while
       const p = this.parked.get(userId);
       if (p && Date.now() - p.at < AWAY_KEEP_MS) return { online: true, away: true, device: p.device, lastSeen: p.at };
+      const ai = this.aiPresence?.(userId);
+      if (ai) return ai;
       return { online: false, lastSeen: this.lastSeen.get(userId) };
     }
     return { online: true, away: s.away, activity: s.activity(), since: this.onlineSince.get(userId), device: s.device, party: s.party?.() };

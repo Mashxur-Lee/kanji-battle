@@ -56,6 +56,7 @@ export function showPlayer(p: PublicProfile, extra?: HTMLElement) {
   if (img) pic.append(img);
   const meta = h('div', 'pv-meta');
   meta.append(h('div', 'pp-name', p.name));
+  if (p.ai) meta.querySelector('.pp-name')!.append(ui.aiChip()); // (0.9.9.9.9.8 round 7)
   if (p.login) meta.append(h('div', 'pp-login', `@${p.login}`));
   if (p.status) meta.append(ui.statusLine(p.status)); // 0.9.9.9.6.4
   meta.append(h('div', 'pp-level', `Lv ${p.level}`));

@@ -9,6 +9,7 @@ export interface FriendHub {
 }
 import { levelOf } from '../../shared/progress';
 import { picUrl } from './StudyService';
+import { isAiId } from '../AiPlayers';
 
 export class SocialError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -26,7 +27,7 @@ export class SocialService {
       const lastSeen = f.status === 'accepted' && !p.online ? Math.max(p.lastSeen ?? 0, rec?.lastSeen ?? 0) || null : null;
       // 0.9.9.9.5: push — an invite reaches their phone even with the app closed
       const push = f.status === 'accepted' && (rec?.pushTokens?.length ?? 0) > 0;
-      return { ...f, online: p.online, away: p.online && !!p.away, activity: p.online ? p.activity : undefined, party: p.online ? p.party : undefined, device: p.online ? p.device ?? 'web' : undefined, lastSeen, pic: rec ? picUrl(rec) : null, level: levelOf(rec?.xp ?? 0), push,
+      return { ...f, ...(isAiId(f.id) ? { ai: true } : {}), online: p.online, away: p.online && !!p.away, activity: p.online ? p.activity : undefined, party: p.online ? p.party : undefined, device: p.online ? p.device ?? 'web' : undefined, lastSeen, pic: rec ? picUrl(rec) : null, level: levelOf(rec?.xp ?? 0), push,
         // 0.9.9.9.6.4: words they learned today (what "learned today" shows on your own profile)
         ...(f.status === 'accepted' && rec ? { today: Date.now() < rec.critExpires ? rec.critCount : 0 } : {}) };
     }));

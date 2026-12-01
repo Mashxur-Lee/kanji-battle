@@ -2,6 +2,7 @@ import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { Strikes } from '../strikes';
 import { displayName } from '../db/Store';
 import { dailyCrit } from '../../shared/progress';
+import { AI_USERNAME } from '../../shared/aiplayers';
 import type { AdminUserRow, PublicUser, Role } from '../../shared/protocol';
 import { hashPassword, verifyPassword } from './passwords';
 import { passwordProblem } from './strength';
@@ -92,6 +93,7 @@ export class AuthService {
     const p = String(password ?? '');
     if (!USERNAME_RE.test(u)) throw new AuthError('Login: 3–32 letters, numbers, _ . or -');
     if (/^guest-/i.test(u)) throw new AuthError('Pick a login of your own'); // (0.9.9.9.6.9: those are the guests')
+    if (AI_USERNAME.test(u)) throw new AuthError('Pick a login of your own'); // (0.9.9.9.9.8 round 7: the AI players')
     { const why = passwordProblem(p, u); if (why) throw new AuthError(why); } // (0.9.9.9.8: 8+ characters, not a common one)
     // 0.9.9.9.6.6: an email for every account (to get back in; one account per mailbox)
     const mail = this.emailOrThrow(email);
@@ -132,6 +134,7 @@ export class AuthService {
     const p = String(password ?? '');
     if (!USERNAME_RE.test(name)) throw new AuthError('Login: 3–32 letters, numbers, _ . or -');
     if (/^guest-/i.test(name)) throw new AuthError('Pick a login of your own');
+    if (AI_USERNAME.test(name)) throw new AuthError('Pick a login of your own');
     { const why = passwordProblem(p, name); if (why) throw new AuthError(why); }
     const mail = this.emailOrThrow(email);
     const key = emailKey(mail);

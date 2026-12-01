@@ -640,10 +640,11 @@ export function showLobby(code: string, mode: GameMode, players: PlayerView[], y
       if (mode !== 'deck') av.innerHTML = avatarSvg(p.avatar, p.id === you ? 'me' : 'opp', p.staff); else av.hidden = true;
       const who = h('span', 'who', p.id === you ? `${p.name} (you)` : p.name);
       if (p.id !== you) markProfile(who, p);
-      li.append(av, p.bot ? picEl(p.pic, 'pic', p.border) : picOrLetter(p.pic, p.name, 'pic', p.border), who); // (0.9.9.9.8: a letter without a picture)
-      if (p.bot) li.append(h('span', 'tag ai', p.bot === 'BEGINNER' ? 'Bot · beginner' : `Bot · knows ${p.bot}`));
+      li.append(av, p.bot && !p.ai ? picEl(p.pic, 'pic', p.border) : picOrLetter(p.pic, p.name, 'pic', p.border), who); // (0.9.9.9.8: a letter without a picture)
+      if (p.ai) li.append(aiChip(), h('span', 'lv', `Lv ${p.level}`)); // (round 7)
+      else if (p.bot) li.append(h('span', 'tag ai', p.bot === 'BEGINNER' ? 'Bot · beginner' : `Bot · knows ${p.bot}`));
       else li.append(netBars(p.id), h('span', 'lv', `Lv ${p.level}`));
-      if (p.bot && you === hostId) { const x = h('button', 'pill rm-bot', '✕', { title: 'Remove this bot' }); x.dataset.removeBot = p.id; li.append(x); }
+      if (p.bot && !p.ai && you === hostId) { const x = h('button', 'pill rm-bot', '✕', { title: 'Remove this bot' }); x.dataset.removeBot = p.id; li.append(x); } // (round 7: not an AI player)
       if (p.id === hostId) li.append(h('span', 'tag', 'host'));
       if (!p.online) li.append(h('span', 'tag off', 'away - seat kept'));
       // 0.9.9.8.2: every mode shows who's ready (it was only Deck Duel) — the AI always is
@@ -786,7 +787,7 @@ function partyPanel(el: HTMLElement, players: PlayerView[], you: PlayerId) {
       const row = h('div', 'party-row mate' + (p.hp <= 0 ? ' down' : ''));
       const pn = h('span', 'n', p.name);
       markProfile(pn, p);
-      row.append(append(h('div', 'pname'), pn, h('span', 'combo', p.combo >= 2 ? `×${p.combo}` : '')), thickBar(p.hp, p.maxHp, 'mate', p.hp <= 0 ? 'down' : `${p.hp}`, `hp:${p.id}`));
+      row.append(append(h('div', 'pname'), pn, ...(p.ai ? [aiChip()] : []), h('span', 'combo', p.combo >= 2 ? `×${p.combo}` : '')), thickBar(p.hp, p.maxHp, 'mate', p.hp <= 0 ? 'down' : `${p.hp}`, `hp:${p.id}`));
       list.append(row);
     }
     // 0.9.9.9: the teammates sit inside the same green frame as you (one party), under your bar
@@ -837,7 +838,7 @@ function fighterCard(el: HTMLElement, p: PlayerView | undefined, label: string, 
   // (0.9.9.9.9: watching — the side you see is theirs: their name, and it opens their card)
   const nameEl = h('span', 'n', mine && watchingNow() ? p.name : label);
   if (!mine || watchingNow()) markProfile(nameEl, p);
-  const name = append(h('div', 'name'), append(h('span', 'n'), picEl(p.pic, 'pic', p.border), nameEl, netBars(p.id), h('span', 'lv', `Lv ${p.level}`)) , h('span', 'combo', p.combo >= 2 ? `×${p.combo} combo` : ''));
+  const name = append(h('div', 'name'), append(h('span', 'n'), picEl(p.pic, 'pic', p.border), nameEl, ...(p.ai ? [aiChip()] : []), netBars(p.id), h('span', 'lv', `Lv ${p.level}`)) , h('span', 'combo', p.combo >= 2 ? `×${p.combo} combo` : ''));
   // 0.9.9.9: one HP bar for every mode — thick, the numbers inside it (as in Boss Elimination and Deck Duel); green
   // for you, red for the opponent. The levels stay as a small line under it.
   const bar = thickBar(p.hp, p.maxHp, mine ? 'ally' : 'enemy', `${p.hp} / ${p.maxHp}`, `hp:${p.id}`);
@@ -1539,11 +1540,14 @@ export function characterEl(character: string, mode: GameMode, side: 'me' | 'opp
   return el;
 }
 
+/** 0.9.9.9.9.8 (round 7): an AI player's name says so — a small "AI" tag after it, wherever it shows */
+export const aiChip = () => h('span', 'ai-chip', 'AI', { title: tr('An AI player - it plays at its own hours and never writes') });
+
 /** Clicking this name shows the player's profile card. */
-export function markProfile(el: HTMLElement, p: { id: string; bot?: string | null; name?: string }) {
-  if (!p.bot) knowPlayer(p.id, p.name); // (0.9.9.9.6.3: "@name" in a chat now leads to them)
+export function markProfile(el: HTMLElement, p: { id: string; bot?: string | null; name?: string; ai?: boolean }) {
+  if (!p.bot || p.ai) knowPlayer(p.id, p.name); // (0.9.9.9.6.3: "@name" in a chat now leads to them)
   el.dataset.profile = p.id;
-  if (p.bot) el.dataset.bot = p.bot;
+  if (p.bot && !p.ai) el.dataset.bot = p.bot; // (round 7: an AI player has a profile of its own)
   if (p.name) el.dataset.name = p.name;
   el.classList.add('plink');
   el.setAttribute('role', 'button');
@@ -1571,12 +1575,13 @@ export function showProfileCard(anchor: HTMLElement, p: PublicProfile | { bot: s
     const img = picEl(p.pic, 'pic fill');
     if (img) pic.append(img);
     body.push(
-      append(h('div', 'pp-head'), pic, append(h('div'), h('div', 'pp-name', p.name), ...(p.login ? [h('div', 'pp-login', `@${p.login}`)] : []), ...(p.status ? [statusLine(p.status)] : []), h('div', 'pp-level', `Lv ${p.level}`), ...[leagueChip(p.league), rankChip(p.rank), badgeRowFn?.(p.badges)].filter((x): x is HTMLElement => !!x))),
+      append(h('div', 'pp-head'), pic, append(h('div'), append(h('div', 'pp-name', p.name), ...(p.ai ? [aiChip()] : [])), ...(p.login ? [h('div', 'pp-login', `@${p.login}`)] : []), ...(p.status ? [statusLine(p.status)] : []), h('div', 'pp-level', `Lv ${p.level}`), ...[leagueChip(p.league), rankChip(p.rank), badgeRowFn?.(p.badges)].filter((x): x is HTMLElement => !!x))),
       statsCard({ wins: p.wins, losses: p.losses, learned: p.learned, ...(p.today !== undefined ? { today: p.today } : {}) }),
       streakCard(p.streak ?? 0, Math.max(p.bestStreak ?? 0, p.streak ?? 0)),
       h('p', 'hint pc-since', `Playing since ${new Date(p.since).toLocaleDateString(locale(), { year: 'numeric', month: 'short', day: 'numeric' })}`),
     );
-    if (actions && actions.relation !== 'self') body.push(profileActions(p, actions));
+    if (p.ai) body.push(h('p', 'hint pp-ai', tr('An AI player: it plays at its own hours, takes a seat in the online queue when nobody else is there, plays the Daily challenge and accepts friend requests - but it never writes. Games against it are never ranked.')));
+    if (actions && actions.relation !== 'self') body.push(profileActions(p, p.ai ? { ...actions, message: undefined, canChallenge: false, chess: undefined, clash: undefined, join: undefined, watch: undefined } : actions));
   }
   pop.replaceChildren(...body);
   pop.hidden = false;
@@ -1708,6 +1713,7 @@ export function showHistory(list: MatchSummary[] | null, onOpen: (id: string) =>
     m.opponents.forEach((o, i) => {
       if (i) vs.append(', ');
       vs.append(markProfile(h('span', '', o.name), { id: o.id, bot: o.bot ? (o.name.match(/(?:AI|Bot) (N\d)/)?.[1] ?? 'Bot') : null, name: o.name }));
+      if (o.ai) vs.append(aiChip()); // (0.9.9.9.9.8 round 7)
     });
     row.append(
       characterEl(m.character, m.mode),

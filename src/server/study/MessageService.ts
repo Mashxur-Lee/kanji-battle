@@ -14,6 +14,9 @@ import { isGuest } from '../auth/AuthService';
 import type { DmView, PlayerStatus } from '../../shared/protocol';
 import { picUrl } from './StudyService';
 import { blocks } from './SocialService';
+import { isAiId } from '../AiPlayers';
+/** 0.9.9.9.9.8 (round 7): an AI player reads nothing — a message, a group or an invite to one would go unanswered */
+const AI_NO_MESSAGES = "AI players don't read messages";
 
 export const MESSAGE_MAX = 1000;
 const PER_MINUTE = 20;
@@ -208,6 +211,7 @@ export class MessageService {
     if (ids.length + 1 > GROUP_MAX) throw new MessageError(`A group has at most ${GROUP_MAX} members`);
     const friends = await this.friendIds(u.id);
     if (ids.some((id) => !friends.has(id))) throw new MessageError('You can add your friends', 403);
+    if (ids.some(isAiId)) throw new MessageError(AI_NO_MESSAGES, 403);
     const picId = await this.ownMedia(u, pic);
     const at = this.now();
     const group = await this.store.createGroup({ name: n, pic: picId, ownerId: u.id, createdAt: at, perms: { ...DEFAULT_PERMS } },
@@ -270,6 +274,7 @@ export class MessageService {
     if (members.length + list.length > GROUP_MAX) throw new MessageError(`A group has at most ${GROUP_MAX} members`);
     const friends = await this.friendIds(u.id);
     if (list.some((id) => !friends.has(id))) throw new MessageError('You can add your friends', 403);
+    if (list.some(isAiId)) throw new MessageError(AI_NO_MESSAGES, 403);
     const at = this.now();
     for (const [i, id] of list.entries()) await this.store.addGroupMember({ groupId: group.id, userId: id, role: 'member', joinedAt: at + i, lastRead: 0 });
     await this.system(group, u, 'added', (await this.names(list)).join(', '));
@@ -420,6 +425,7 @@ export class MessageService {
       return v;
     }
     if (to !== SUPPORT_ID && !(await this.store.findById(to))) throw new MessageError('No such player', 404);
+    if (isAiId(to)) throw new MessageError(AI_NO_MESSAGES, 403);
     if (!(await this.mayWrite(u, me, to))) throw new MessageError('You can write to your friends (and to the team)', 403);
     this.limit(u);
     const m = await this.store.addMessage({ fromId: me, toId: to, text: t, at: this.now(), kind: gk ?? kind ?? null, by: asSupport ? u.id : null, media, fwd: extra.fwd ?? null });
@@ -470,7 +476,7 @@ export class MessageService {
    * "invite <mode> <code>" (+ " challenge"). The invite itself already rang and pushed, so this one is quiet.
    */
   async invite(u: UserRecord, to: string, mode: string, code: string, challenge: boolean): Promise<MessageView | null> {
-    if (!/^[a-z_]{2,24}$/.test(mode) || !/^[A-Z0-9]{4}$/.test(code) || to === u.id || GROUP.test(to) || to === SUPPORT_ID) return null;
+    if (!/^[a-z_]{2,24}$/.test(mode) || !/^[A-Z0-9]{4}$/.test(code) || to === u.id || GROUP.test(to) || to === SUPPORT_ID || isAiId(to)) return null; // (round 7: never to an AI player)
     const m = await this.store.addMessage({ fromId: u.id, toId: to, text: `invite ${mode} ${code}${challenge ? ' challenge' : ''}`, at: this.now(), kind: 'invite', by: null });
     const v = view(m);
     const fromName = nameOf(u);

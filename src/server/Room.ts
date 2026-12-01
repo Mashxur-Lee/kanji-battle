@@ -108,6 +108,8 @@ interface Member {
   graceTimer?: ReturnType<typeof setTimeout>;
   rtt?: number; // last measured round trip (ms)
   bot?: Bot; // an AI player (no socket)
+  /** 0.9.9.9.9.8 (round 7): one of the AI players with an account of its own (shared/aiplayers.ts) — its id is that account's */
+  ai?: boolean;
   lastChatAt?: number;
 }
 
@@ -347,8 +349,19 @@ export class Room {
     this.broadcastLobby();
     this.broadcastNet();
   }
+  /**
+   * 0.9.9.9.9.8 (round 7): the online queue seats one of the AI players — its own account (id, name, look, level), playing like
+   * the battles' AIs at what it knows. (A game with an AI in it is never ranked.)
+   */
+  addAiPlayer(seat: { id: PlayerId; name: string; skill: string; levels: Level[]; profile: MemberProfile }): boolean {
+    if (this.phase !== 'lobby' || this.roster.length >= this.maxPlayers || this.roster.some((p) => p.id === seat.id) || !isBotLevel(seat.skill)) return false;
+    const bot = new Bot(seat.id, seat.skill, this.botHost());
+    this.roster.push({ id: seat.id, name: seat.name, levels: seat.levels, online: true, profile: seat.profile, ready: true, rtt: 40, bot, ai: true });
+    this.broadcastLobby();
+    return true;
+  }
   removeBot(by: PlayerId, botId: unknown) {
-    const m = this.roster.find((p) => p.id === botId && p.bot);
+    const m = this.roster.find((p) => p.id === botId && p.bot && !p.ai); // (0.9.9.9.9.8 round 7: an AI player is a player — not removed like a bot)
     if (by !== this.hostId || this.phase !== 'lobby' || !m) return;
     m.bot!.dispose();
     this.roster = this.roster.filter((p) => p !== m);
@@ -825,7 +838,7 @@ export class Room {
         ranked,
         record: {
           mode: this.mode, outcome, character: characterOf(p.id), at,
-          opponents: this.roster.filter((o) => o.id !== p.id).map((o) => ({ id: o.id, name: o.name, bot: !!o.bot, character: characterOf(o.id) })),
+          opponents: this.roster.filter((o) => o.id !== p.id).map((o) => ({ id: o.id, name: o.name, bot: !!o.bot && !o.ai, ...(o.ai ? { ai: true } : {}), character: characterOf(o.id) })), // (round 7: an AI player has a profile)
           you: p.id, players, winnerId: e.winnerId, teamWon: e.teamWon, reason: e.reason, stats: e.stats,
           ...(replay ? { replay } : {}), ...(ranked ? { ranked: true } : {}),
         },
@@ -862,6 +875,7 @@ export class Room {
         crit: p.profile.crit,
         level: levelOf(p.profile.xp),
         bot: p.bot?.level ?? null,
+        ...(p.ai ? { ai: true } : {}), // (round 7)
         pic: p.profile.pic ?? null,
         flame: p.profile.flame ?? 'blue',
         staff: p.profile.staff ?? 'verdant',

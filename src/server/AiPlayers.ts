@@ -1,0 +1,177 @@
+// 0.9.9.9.9.8 (round 7): the AI players on the server (see shared/aiplayers.ts) — their accounts, when they're online and what
+// they're doing (friends see it), a seat in a queued match for someone who has waited, the Daily challenge once a day in their
+// league, friend requests accepted a few minutes later, and a little XP from games of their own while they're online.
+import { randomBytes } from 'node:crypto';
+import { AI_PERSONAS, aiHomeLeague, aiLook, aiOnlineAt, aiUsername, type AiPersona } from '../shared/aiplayers';
+import { xpForLevel } from '../shared/progress';
+import { MODE_LABEL, type GameMode, type Level } from '../shared/protocol';
+import { displayName, type Store, type UserRecord } from './db/Store';
+import { DAILY_WORDS, DEMOTE_AT, LEAGUES, PROMOTE_AT, dailyKey, isLeague, type League } from './study/DailyService';
+
+const MIN = 60_000;
+/** how long an AI player is busy after a match starts (a battle and a rematch or two) */
+export const AI_MATCH_MS = 6 * MIN;
+const AI_LEVELS: Record<AiPersona['skill'], Level[]> = { BEGINNER: ['N5'], N5: ['N5'], N4: ['N5', 'N4'], N3: ['N4', 'N3'], N2: ['N3', 'N2'], N1: ['N2', 'N1'] };
+/** what an AI player online but not in a match is doing (friends see it) */
+const PASTIMES = ['Studying spells', 'Studying kana', 'Taking a JLPT quiz', 'Reading a passage', 'In the dictionary', 'Customizing', 'Choosing a quiz', 'Looking at their progress']; // (the labels a person shows: Session.SCREEN_ACTIVITY)
+/** a level's place: how far a league is above (or below) what the player really knows */
+const RANK = { BEGINNER: 0, KANA: 0, N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 } as const;
+
+/** ids of the AI accounts (any module may ask: the Daily board marks them, the friends list, a profile) */
+export const aiIds = new Set<string>();
+export const isAiId = (id: string) => aiIds.has(id);
+
+export interface AiPresence { online: boolean; activity?: string; since?: number; lastSeen?: number; device?: 'web' }
+export interface AiSeat { id: string; name: string; skill: AiPersona['skill']; levels: Level[]; profile: { crit: number; xp: number; staff: string; flame: string; pose: string; character: string; border: string } }
+
+export class AiPlayers {
+  private byId = new Map<string, { p: AiPersona; i: number; xp: number }>();
+  private busy = new Map<string, { until: number; mode: GameMode }>();
+  private doing = new Map<string, { what: string; until: number }>();
+  /** friend requests first seen (an AI answers a few minutes later, like someone who looks at their phone) */
+  private asked = new Map<string, number>();
+  /** the UTC day each played its Daily challenge */
+  private dailyDone = new Map<string, string>();
+
+  constructor(private readonly store: Store, private readonly hooks: { accepted?: (aiId: string, friendId: string, aiName: string) => void } = {}, private readonly now: () => number = Date.now, private readonly rnd: () => number = Math.random) {}
+
+  /** every persona has its account (made once; its look and league set then) */
+  async ensure() {
+    for (const [i, p] of AI_PERSONAS.entries()) {
+      let u = await this.store.findByUsername(aiUsername(p));
+      if (!u) {
+        // no password anyone could type: an AI account can't be signed into
+        u = await this.store.create({ username: aiUsername(p), passwordHash: `ai-account:${randomBytes(24).toString('hex')}`, role: 'user', email: null });
+        const look = aiLook(i), league = aiHomeLeague(p);
+        await this.store.update(u.id, {
+          nickname: p.nickname, staff: look.staff as UserRecord['staff'], flame: look.flame as UserRecord['flame'], border: look.border, tutorialDone: true,
+          unlocks: ['ai', `char:${look.character}`, `pose:${look.pose}`, ...(league === 'KANA' ? [] : [`dleague:${league}`])],
+        });
+        const xp = xpForLevel(p.level) + Math.round(this.rnd() * 40);
+        if (xp > 0) await this.store.addXp(u.id, xp);
+        u = (await this.store.findById(u.id))!;
+      } else if (!(u.unlocks ?? []).includes('ai')) continue; // (a person who took that login before it was kept: theirs stays theirs)
+      // the games and days behind its level (a level 12 with no wins and no streak looked brand new) — once
+      if (!(u.wins ?? 0) && !(u.losses ?? 0)) {
+        const streak = 1 + ((i * 7) % 19);
+        const yesterday = new Date(this.now() - 86_400_000).toISOString().slice(0, 10);
+        await this.store.update(u.id, { wins: p.level * 4 + ((i * 5) % 11), losses: p.level * 3 + ((i * 3) % 13), streak, bestStreak: streak + ((i * 3) % 15), streakDay: yesterday });
+        u = (await this.store.findById(u.id))!;
+      }
+      aiIds.add(u.id);
+      this.byId.set(u.id, { p, i, xp: u.xp });
+    }
+  }
+
+  isAi(id: string) { return this.byId.has(id); }
+  get ids() { return [...this.byId.keys()]; }
+
+  /** what friends see: online (doing something) or when last seen (the end of its last sitting) */
+  presence(id: string): AiPresence | null {
+    const x = this.byId.get(id);
+    if (!x) return null;
+    const at = this.now();
+    if (!aiOnlineAt(x.p, at)) return { online: false, lastSeen: this.lastSitting(x.p, at) };
+    const b = this.busy.get(id);
+    if (b && b.until > at) return { online: true, activity: `Playing ${MODE_LABEL[b.mode]}`, since: this.sittingStart(x.p, at), device: 'web' };
+    let d = this.doing.get(id);
+    if (!d || d.until <= at) { d = { what: PASTIMES[Math.floor(this.rnd() * PASTIMES.length)], until: at + (3 + this.rnd() * 9) * MIN }; this.doing.set(id, d); }
+    return { online: true, activity: d.what, since: this.sittingStart(x.p, at), device: 'web' };
+  }
+  private sittingStart(p: AiPersona, at: number) {
+    const d = new Date(at), h = d.getUTCHours() + d.getUTCMinutes() / 60;
+    for (const [start, len] of p.hours) { const end = start + len; const inside = end <= 24 ? h >= start && h < end : h >= start || h < end - 24; if (inside) { const back = ((h - start + 24) % 24) * 3_600_000; return at - back; } }
+    return at;
+  }
+  private lastSitting(p: AiPersona, at: number) {
+    // the most recent end of a sitting before now
+    let best = 0;
+    for (const [start, len] of p.hours) for (const dayBack of [0, 1]) {
+      const d = new Date(at); d.setUTCHours(0, 0, 0, 0);
+      const end = d.getTime() - dayBack * 86_400_000 + (start + len) * 3_600_000;
+      if (end <= at && end > best) best = end;
+    }
+    return best || at - 86_400_000;
+  }
+
+  /**
+   * someone has waited in the queue: an AI player online now (not in a match) who plays this mode takes a seat — one who
+   * knows about what they picked when there is one (a beginner doesn't meet an N1 reader); `anyone`: any who's free, when
+   * those who like the mode have run out (a party for the dragon). Null: nobody suitable is on.
+   */
+  seatFor(mode: GameMode, taken: ReadonlySet<string> = new Set(), opts: { levels?: Level[]; anyone?: boolean } = {}): AiSeat | null {
+    const at = this.now();
+    const free = [...this.byId.entries()].filter(([id, x]) => !taken.has(id) && aiOnlineAt(x.p, at) && !((this.busy.get(id)?.until ?? 0) > at));
+    const likes = free.filter(([, x]) => x.p.modes.includes(mode));
+    const near = opts.levels?.length ? likes.filter(([, x]) => AI_LEVELS[x.p.skill].some((l) => opts.levels!.includes(l))) : [];
+    const pool = near.length ? near : likes.length ? likes : opts.anyone ? free : [];
+    if (!pool.length) return null;
+    const [id, x] = pool[Math.floor(this.rnd() * pool.length)];
+    return this.seat(id, x);
+  }
+  private seat(id: string, x: { p: AiPersona; i: number; xp: number }): AiSeat {
+    const look = aiLook(x.i);
+    return { id, name: x.p.nickname, skill: x.p.skill, levels: AI_LEVELS[x.p.skill], profile: { crit: 0, xp: x.xp, staff: look.staff, flame: look.flame, pose: look.pose, character: look.character, border: look.border } };
+  }
+  /** in a match now (friends see "Playing …", and it isn't offered again until it's over) */
+  playing(id: string, mode: GameMode) { this.busy.set(id, { until: this.now() + AI_MATCH_MS, mode }); }
+
+  /** every minute: friend requests answered, the Daily challenge played, a little XP from games of their own */
+  async tick() {
+    const at = this.now(), day = new Date(at).toISOString().slice(0, 10);
+    for (const [id, x] of this.byId) {
+      if (!aiOnlineAt(x.p, at)) continue;
+      try {
+        // friend requests: yes, a few minutes after they came
+        for (const f of await this.store.friends(id)) {
+          if (f.status !== 'incoming') continue;
+          const key = `${id}:${f.id}`, seen = this.asked.get(key);
+          if (seen === undefined) { this.asked.set(key, at + (1 + this.rnd() * 5) * MIN); continue; }
+          if (at >= seen && await this.store.acceptFriend(id, f.id)) { this.asked.delete(key); this.hooks.accepted?.(id, f.id, x.p.nickname); }
+        }
+        // the Daily challenge, once a day
+        if (this.dailyDone.get(id) !== day && this.rnd() < 0.25) await this.playDaily(id, x.p, day);
+        // a game of its own now and then (its level grows like anyone's)
+        if (this.rnd() < 0.08) {
+          const won = this.rnd() < 0.5, gain = Math.round(15 + this.rnd() * 30);
+          x.xp = await this.store.addXp(id, gain);
+          const u = await this.store.findById(id);
+          if (u) await this.store.update(id, won ? { wins: (u.wins ?? 0) + 1 } : { losses: (u.losses ?? 0) + 1 });
+        }
+        await this.store.update(id, { lastSeen: at });
+      } catch { /* the next minute */ }
+    }
+  }
+
+  /** its Daily: a score that suits what it knows against its league (moving up and down by the game's rules), its XP */
+  private async playDaily(id: string, p: AiPersona, day: string) {
+    const u = await this.store.findById(id);
+    if (!u) return;
+    this.dailyDone.set(id, day);
+    // (played already today — before the server started again: the account says so, as a person's does)
+    if ((u.unlocks ?? []).some((s) => s.startsWith(`dplayed:${day}:`))) return;
+    const lg = (u.unlocks ?? []).find((s) => s.startsWith('dleague:'))?.slice(8);
+    const league: League = isLeague(lg) ? lg : 'KANA';
+    // above what it knows: fewer right; below: most of them
+    const gap = RANK[p.skill] - RANK[league];
+    const mean = gap >= 1 ? 8.6 : gap === 0 ? 6.4 : gap === -1 ? 3.8 : 2.2;
+    const correct = Math.max(0, Math.min(DAILY_WORDS, Math.round(mean + (this.rnd() - 0.5) * 4)));
+    const marks = Array.from({ length: DAILY_WORDS }, (_, i) => (i < correct ? '1' : '0')).sort(() => this.rnd() - 0.5).join('');
+    const ms = Math.round(DAILY_WORDS * (2_600 + this.rnd() * 4_000) * (1.2 - RANK[p.skill] * 0.08));
+    const saved = await this.store.saveDaily(dailyKey(day, league), id, correct, ms, marks);
+    if (!saved) return;
+    const i = LEAGUES.indexOf(league);
+    const next = correct >= PROMOTE_AT && i < LEAGUES.length - 1 ? LEAGUES[i + 1] : correct <= DEMOTE_AT && i > 0 ? LEAGUES[i - 1] : league;
+    const rest = (u.unlocks ?? []).filter((s) => !s.startsWith('dleague:') && !s.startsWith('dplayed:'));
+    await this.store.update(id, { unlocks: [...rest, ...(next === 'KANA' ? [] : [`dleague:${next}`]), `dplayed:${day}:${league}`] });
+    // its streak: a day more when it played yesterday too
+    const yesterday = new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    if (u.streakDay !== day) { const streak = u.streakDay === yesterday ? (u.streak ?? 0) + 1 : 1; await this.store.update(id, { streak, streakDay: day, bestStreak: Math.max(u.bestStreak ?? 0, streak) }); }
+    const xp = correct * 30 + (correct === DAILY_WORDS ? 100 : 0);
+    if (xp) { const x = this.byId.get(id); const total = await this.store.addXp(id, xp); if (x) x.xp = total; }
+  }
+
+  /** the name an AI account shows */
+  static nameOf(u: UserRecord) { return displayName(u); }
+}
+

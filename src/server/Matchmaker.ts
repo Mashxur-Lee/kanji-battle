@@ -2,6 +2,19 @@ import { LEVELS, type GameMode, type Level, type PlayerId, type ServerMessage } 
 import type { Room } from './Room';
 import { isRankedMode } from '../shared/ranked';
 import type { RoomManager } from './RoomManager';
+import type { AiSeat } from './AiPlayers';
+
+/**
+ * 0.9.9.9.9.8 (round 7): the AI players (AiPlayers.ts) — someone who has waited this long gets one who is online now and plays
+ * one of their modes (the Ranked side waits longer: the match it gets is a friendly one — a game with an AI in it is never
+ * ranked). The modes an AI plays: the room modes its AI brain knows.
+ */
+export const AI_AFTER_MS = 12_000, AI_AFTER_RANKED_MS = 20_000;
+export const AI_MODES: readonly GameMode[] = ['reading', 'writing', 'rapid', 'boss'];
+export interface AiQueue {
+  seatFor(mode: GameMode, taken: ReadonlySet<string>, opts?: { levels?: Level[]; anyone?: boolean }): AiSeat | null;
+  playing(id: string, mode: GameMode): void;
+}
 
 /** Modes you can tick together in the online queue. Deck Duel has its own queue (it never mixes). */
 export const QUEUE_MODES = ['reading', 'writing', 'rapid', 'boss', 'chess', 'clash'] as const;
@@ -22,7 +35,7 @@ export interface QueueClient {
 }
 
 /** (round 6) ranked: the Ranked side of the queue (only ranked modes; meets only others on that side) */
-interface Ticket { id: PlayerId; client: QueueClient; modes: GameMode[]; levels: Level[]; since: number; ranked: boolean }
+interface Ticket { id: PlayerId; client: QueueClient; modes: GameMode[]; levels: Level[]; since: number; ranked: boolean; /** (round 7) an AI player's seat */ ai?: AiSeat }
 /** Players found for each other: all must press Accept within ACCEPT_MS. */
 interface Pending { matchId: number; tickets: Ticket[]; mode: GameMode; ranked: boolean; accepted: Set<PlayerId>; timer: ReturnType<typeof setTimeout> }
 export const ACCEPT_MS = 5_000;
@@ -43,7 +56,7 @@ export class Matchmaker {
   private pending = new Map<number, Pending>();
   private nextMatch = 1;
 
-  constructor(private readonly rooms: RoomManager, private readonly rng: () => number = Math.random, private readonly now: () => number = Date.now) {}
+  constructor(private readonly rooms: RoomManager, private readonly rng: () => number = Math.random, private readonly now: () => number = Date.now, private readonly ai?: AiQueue) {}
 
   /** Start (or update) searching. Returns an error message if the request is invalid. */
   enqueue(id: PlayerId, client: QueueClient, rawModes: unknown, rawLevels: unknown, rawRanked?: unknown): string | null {
@@ -98,6 +111,7 @@ export class Matchmaker {
     clearTimeout(p.timer);
     this.pending.delete(p.matchId);
     for (const t of p.tickets) {
+      if (t.ai) continue; // (round 7: an AI player leaves the queue with the match)
       const back = decliner === null ? p.accepted.has(t.id) : t.id !== decliner;
       if (back) {
         this.tickets.push(t);
@@ -112,8 +126,46 @@ export class Matchmaker {
   }
   get size() { return this.tickets.length; }
 
-  /** Called every couple of seconds: tickets that waited long enough may now match (Rapid without a common level). */
-  tick() { if (this.tickets.length > 1 && !this.busy) void this.match(); }
+  /** Called every couple of seconds: tickets that waited long enough may now match (Rapid without a common level); someone who
+   * has waited a while gets an AI player (round 7) */
+  tick() {
+    if (!this.busy) this.fillWithAi();
+    if (this.tickets.length > 1 && !this.busy) void this.match();
+  }
+
+  /** (round 7) the oldest person who has waited long enough, with no one else for their modes: an AI player who is online takes the seat(s) */
+  private fillWithAi() {
+    if (!this.ai) return;
+    const t = this.tickets.find((x) => !x.ai && this.now() - x.since >= (x.ranked && x.modes.some(isRankedMode) ? AI_AFTER_RANKED_MS : AI_AFTER_MS));
+    if (!t) return;
+    const modes = t.modes.filter((m) => AI_MODES.includes(m));
+    if (!modes.length) return;
+    // one of their modes at random first, then the others: the first one the AI players online now can fill
+    const k = Math.floor(this.rng() * modes.length);
+    for (const mode of [...modes.slice(k), ...modes.slice(0, k)]) {
+      // the dragon needs a party of four: the people waiting for it, and AI players for the rest (any who's free will
+      // come along once the ones who like Boss run out)
+      const people = mode === 'boss' ? Math.min(sizeOf(mode) - 1, this.tickets.filter((x) => !x.ai && x.modes.includes('boss')).length) : 1;
+      const seats: AiSeat[] = [], taken = new Set<string>();
+      while (seats.length < sizeOf(mode) - people) {
+        const s = this.ai.seatFor(mode, taken, { levels: t.levels, anyone: mode === 'boss' && seats.length > 0 });
+        if (!s) break;
+        seats.push(s); taken.add(s.id);
+      }
+      if (seats.length < sizeOf(mode) - people) continue;
+      for (const seat of seats) {
+        const client: QueueClient = {
+          send: () => {}, inRoom: () => false,
+          joinMatched: async (room) => { const ok = room.addAiPlayer(seat); if (ok) this.ai!.playing(seat.id, mode); return ok; },
+        };
+        this.tickets.push({ id: seat.id, client, modes: [mode], levels: t.levels.length ? [...t.levels] : seat.levels, since: t.since, ranked: t.ranked, ai: seat });
+      }
+      void this.match(); // (it groups at once — nothing in it waits)
+      // an AI player never waits in the queue: one that wasn't matched (a person took the seat first) leaves again
+      this.tickets = this.tickets.filter((x) => !x.ai);
+      return;
+    }
+  }
 
   /** Group the oldest compatible tickets (first come, first served) and ask them all to accept. */
   private async match() {
@@ -123,9 +175,12 @@ export class Matchmaker {
       const [tickets, mode] = group;
       this.tickets = this.tickets.filter((t) => !tickets.includes(t));
       const matchId = this.nextMatch++;
-      const p: Pending = { matchId, tickets, mode, ranked: tickets[0].ranked && isRankedMode(mode), accepted: new Set(), timer: setTimeout(() => this.endPending(p, null), ACCEPT_MS) };
+      const withAi = tickets.some((t) => t.ai);
+      const p: Pending = { matchId, tickets, mode, ranked: tickets[0].ranked && isRankedMode(mode) && !withAi, accepted: new Set(tickets.filter((t) => t.ai).map((t) => t.id)), timer: setTimeout(() => this.endPending(p, null), ACCEPT_MS) };
       this.pending.set(matchId, p);
-      for (const t of tickets) t.client.send({ type: 'queue', state: 'found', mode, matchId, acceptMs: ACCEPT_MS, accepted: [], players: tickets.length });
+      // (round 7: whom you meet — an AI player says so; the match with one is friendly)
+      const vs = (me: Ticket) => tickets.filter((o) => o !== me && o.ai).map((o) => ({ name: o.ai!.name, ai: true }));
+      for (const t of tickets) t.client.send({ type: 'queue', state: 'found', mode, matchId, acceptMs: ACCEPT_MS, accepted: [...p.accepted], players: tickets.length, ...(withAi ? { vs: vs(t), friendly: true } : {}) });
     }
     this.broadcast();
   }
@@ -135,6 +190,8 @@ export class Matchmaker {
     while (this.busy) await new Promise((r) => setTimeout(r, 5));
     this.busy = true;
     try {
+      // (round 7: the people sit first — the first of them is the host who starts it; an AI player is never the host)
+      group = [...group.filter((t) => !t.ai), ...group.filter((t) => t.ai)];
       for (const t of group) t.client.send({ type: 'queue', state: 'matched', mode });
       const room = this.rooms.create(mode);
       // 0.9.9.9.9: a 1v1 from the queue is ranked (its first game); 0.9.9.9.9.6: only Rapid and Deck Duel (the owner:
@@ -149,7 +206,7 @@ export class Matchmaker {
       if (seated.length < group.length) {
         // someone vanished while we were seating them: put the other back in the queue
         for (const t of seated) room.leave(t.id);
-        for (const t of seated) this.tickets.unshift(t);
+        for (const t of seated) if (!t.ai) this.tickets.unshift(t); // (round 7: an AI player doesn't go back)
         return;
       }
       // start right away, as if the host pressed Start / both pressed Ready
@@ -200,7 +257,7 @@ export class Matchmaker {
   /** Everyone searching sees how long they've waited and how many others are looking. */
   private broadcast() {
     for (const t of this.tickets) {
-      t.client.send({ type: 'queue', state: 'searching', modes: t.modes, since: t.since, now: this.now(), searching: this.tickets.length, boss: this.tickets.filter((x) => x.modes.includes('boss')).length });
+      t.client.send({ type: 'queue', state: 'searching', modes: t.modes, since: t.since, now: this.now(), searching: this.tickets.filter((x) => !x.ai).length, boss: this.tickets.filter((x) => !x.ai && x.modes.includes('boss')).length });
     }
   }
 }

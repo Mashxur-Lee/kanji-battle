@@ -235,6 +235,7 @@ export class StudyService {
       look: { character: characterOf(u.unlocks), staff: u.staff ?? 'verdant', arena: u.background, flame: u.flame ?? 'blue', pose: poseOf(u.unlocks), border: borderOf(u.border) },
       achievements: (u.unlocks ?? []).filter((x) => x.startsWith(ACH_PREFIX)).map((x) => x.slice(ACH_PREFIX.length)),
       league: leagueIn(u.unlocks), today: clockNow() < u.critExpires ? u.critCount : 0,
+      ...((u.unlocks ?? []).includes('ai') ? { ai: true } : {}), // (0.9.9.9.9.8 round 7: one of the AI players)
       ...((u.rated ?? 0) > 0 ? { rank: rankView(u.rating, u.rated) } : {}) }; // (0.9.9.9.9: once they've played ranked)
   }
 

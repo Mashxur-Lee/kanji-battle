@@ -74,6 +74,7 @@ function renderBoard(o: DailyOverview) {
   list.replaceChildren(...rows.map((r, i) => {
     const li = el('li', r.id === me ? 'me' : '');
     li.append(el('span', 'db-rank', i + 1), el('span', 'db-name', r.name), el('span', 'db-score', `${r.correct}/${o.total}`), el('span', 'db-time', secs(r.ms)));
+    if (r.ai) li.querySelector('.db-name')!.append(ui.aiChip()); // (0.9.9.9.9.8 round 7)
     return li;
   }));
 }
@@ -353,6 +354,7 @@ function renderPast(o: DailyPast) {
   lg.board.forEach((r, i) => {
     const li = el('li', r.id === me ? 'me' : '');
     li.append(el('span', 'db-rank', i + 1), el('span', 'db-name', r.name), el('span', 'db-score', `${r.correct}/${o.total}`), el('span', 'db-time', secs(r.ms)));
+    if (r.ai) li.querySelector('.db-name')!.append(ui.aiChip()); // (0.9.9.9.9.8 round 7)
     ol.append(li);
   });
   right.append(ol);
