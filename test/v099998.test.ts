@@ -570,7 +570,7 @@ import { ACHIEVEMENTS, ACH_GOALS, earnedAchievements, EMPEROR_AT, GRAMMAR_LESSON
 import { GRAMMAR } from '../src/shared/grammar';
 import { StudyService } from '../src/server/study/StudyService';
 
-test('0.9.9.9.9.8 (round 8) 24 new achievements for the newer modes; Ruby with four stars; five Prismatic (rainbow, five stars) for the hardest', () => {
+test('0.9.9.9.9.8 (round 8) 24 new achievements for the newer modes; Sapphire (purple) with four stars; five Ruby (five stars) for the hardest; a round medal on a ribbon', () => {
   assert.equal(ACHIEVEMENTS.length, 74);
   assert.equal(new Set(ACHIEVEMENTS.map((a) => a.id)).size, 74, 'no id twice');
   const prism = ACHIEVEMENTS.filter((a) => a.tier === 5).map((a) => a.id).sort();
@@ -591,10 +591,11 @@ test('0.9.9.9.9.8 (round 8) 24 new achievements for the newer modes; Ruby with f
   assert.ok(!earnedAchievements(base, others.slice(1)).includes('kanji-emperor'));
   // the badges: as many stars as the tier, a rainbow frame
   const c = src('src/client/achievements.ts'), css = src('public/style.css');
-  assert.ok(c.includes('const stars = a.tier;') && c.includes("{ name: 'Prismatic',") && c.includes("tn.textContent = `${TIERS[a.tier]!.name} ${'★'.repeat(a.tier)}`;"));
-  assert.ok(css.includes('.ach:not(.locked).tier-5 svg, .ach-badge.tier-5 svg { animation: achPrism'));
-  assert.ok(!/prefers-reduced-motion/.test(css.slice(css.indexOf('(round 8, the owner: "make the rainbow 5 star'))));
-  assert.ok(src('src/client/i18n.ts').includes("Ruby: 'Рубин', Prismatic: 'Радуга'") && src('src/client/i18n.ts').includes('"Kanji Emperor": "Император кандзи"'));
+  assert.ok(c.includes('const stars = a.tier;') && c.includes("{ name: 'Sapphire', hi: '#e8dbff', mid: '#8a4dff'") && c.includes("{ name: 'Ruby',") && c.includes("tn.textContent = `${TIERS[a.tier]!.name} ${'★'.repeat(a.tier)}`;"));
+  assert.ok(c.includes('<circle cx="32" cy="26" r="21.4"') && c.includes('const y = 52 + 3.2 * (1 - ((x - 32) / 26) ** 2);'), 'a medal; the stars along the ribbon');
+  assert.ok(css.includes('.ach, .ach-badge { --hex: circle(34% at 50% 40.6%); }') && css.includes('.ach:not(.locked).tier-5 svg, .ach-badge.tier-5 svg { animation: achRuby'));
+  assert.ok(!/prefers-reduced-motion/.test(css.slice(css.indexOf('(round 8, the owner: "come up with a better design'))));
+  assert.ok(src('src/client/i18n.ts').includes("Sapphire: 'Сапфир', Ruby: 'Рубин'") && src('src/client/i18n.ts').includes('"Kanji Emperor": "Император кандзи"'));
 });
 
 test('0.9.9.9.9.8 (round 8) the feats behind the new achievements: counted, then granted; AI friends don\'t count', async () => {

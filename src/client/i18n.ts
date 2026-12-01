@@ -1860,7 +1860,7 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^Remove (.+)\?$/, 'Удалить $1?'],
   [/^(.+) is no longer your friend$/, '$1 больше не ваш друг'],
   // 0.9.9.9.5.3: badge tiers
-  [/^(Bronze|Silver|Gold|Ruby|Prismatic) (★+)$/, (_, t, st) => `${({ Bronze: 'Бронза', Silver: 'Серебро', Gold: 'Золото', Ruby: 'Рубин', Prismatic: 'Радуга' } as Record<string, string>)[t]} ${st}`], // (round 8: + Prismatic)
+  [/^(Bronze|Silver|Gold|Sapphire|Ruby) (★+)$/, (_, t, st) => `${({ Bronze: 'Бронза', Silver: 'Серебро', Gold: 'Золото', Sapphire: 'Сапфир', Ruby: 'Рубин' } as Record<string, string>)[t]} ${st}`], // (round 8: Sapphire four, Ruby five)
   // 0.9.9.9.5.5: the lobby chat, combos, friends in a party
   [/^(.+) is typing…$/, '$1 печатает…'],
   [/^(.+) and (.+) are typing…$/, '$1 и $2 печатают…'],

@@ -12,9 +12,8 @@ export type AchIcon = 'sword' | 'swords' | 'crown' | 'flame' | 'flame2' | 'comet
   // 0.9.9.9.9.8 (round 8)
   | 'note' | 'disc' | 'chess' | 'eye' | 'film' | 'peak' | 'chat' | 'prism';
 /**
- * tier: 1 bronze ★, 2 silver ★★, 3 gold ★★★, 4 ruby ★★★★ (0.9.9.9.5.3), 5 prismatic ★★★★★ — 0.9.9.9.9.8 (round 8, the owner: "make
- * the ruby 4 star achievement, and make the rainbow 5 star achievement for the 5 hardest achievements"): a rainbow badge for the
- * five hardest in the game
+ * tier: 1 bronze ★, 2 silver ★★, 3 gold ★★★, 4 sapphire ★★★★ (purple; 0.9.9.9.5.3 had a ruby fourth), 5 ruby ★★★★★ — 0.9.9.9.9.8
+ * (round 8, the owner: "lets make 4 stars purple like sapphire and 5 stars ruby"): ruby for the five hardest in the game
  */
 export interface AchievementDef { id: string; name: string; how: string; icon: AchIcon; color: string; tier: 1 | 2 | 3 | 4 | 5 }
 

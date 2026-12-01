@@ -69,12 +69,10 @@ export const TIERS = [
   { name: 'Bronze', hi: '#f2b47a', mid: '#c27a3a', lo: '#7a4519', star: '#e7a466', ink: '#e09a5c' },
   { name: 'Silver', hi: '#ffffff', mid: '#c4ccd8', lo: '#6e7787', star: '#eef2f8', ink: '#d6dde8' },
   { name: 'Gold', hi: '#fff6c2', mid: '#ffc93c', lo: '#a86a00', star: '#ffe066', ink: '#ffd34d' },
-  { name: 'Ruby', hi: '#ffb3c9', mid: '#e0115f', lo: '#6b0026', star: '#ff5c8d', ink: '#ff6b98' },
-  // 0.9.9.9.9.8 (round 8): the five hardest — a rainbow frame, five stars in its colours (the frame is drawn with RAINBOW)
-  { name: 'Prismatic', hi: '#ffffff', mid: '#c9a8ff', lo: '#3b2a7a', star: '#ffffff', ink: '#f1e6ff' },
+  // 0.9.9.9.9.8 (round 8): four stars are Sapphire (purple), five — the five hardest — Ruby
+  { name: 'Sapphire', hi: '#e8dbff', mid: '#8a4dff', lo: '#2f0f6b', star: '#c9a8ff', ink: '#b896ff' },
+  { name: 'Ruby', hi: '#ffc2d4', mid: '#e0115f', lo: '#5c0020', star: '#ff6b98', ink: '#ff7aa3' },
 ] as const;
-/** (round 8) Prismatic: the frame's colours, and each of its five stars in one of them */
-const RAINBOW = ['#ff4d6d', '#ffa53d', '#ffe14d', '#5ee38a', '#4dc8ff', '#8a7dff', '#e36bff'];
 const STAR = 'M0-4.2l1.23 2.5 2.77.4-2 1.95.47 2.75L0 2.1l-2.47 1.3.47-2.75-2-1.95 2.77-.4z';
 
 /** A hexagon badge with the achievement's icon, a metal frame and its stars (or grey and locked). */
@@ -85,20 +83,29 @@ export function badgeSvg(a: AchievementDef, locked: boolean): string {
   // 0.9.9.9.5.5: a gradient id of its own for every copy — with one id per achievement, the profile's badge used
   // the gradient of the copy in a hidden screen (Progress / Customize), which draws nothing: only the thin inner line was left
   const id = `g${a.id.replace(/\W/g, '')}${locked ? 'l' : ''}${++svgSeq}`;
-  const stars = a.tier; // (round 8: Ruby has four, Prismatic five — they were all capped at three)
-  const prism = a.tier === 5;
-  const metal = prism
-    ? `<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1">${RAINBOW.map((c, i) => `<stop offset="${(i / (RAINBOW.length - 1)).toFixed(2)}" stop-color="${c}"/>`).join('')}</linearGradient>`
-    : `<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.hi}"/><stop offset=".5" stop-color="${t.mid}"/><stop offset="1" stop-color="${t.hi}"/></linearGradient>`;
-  const gap = stars >= 5 ? 7.6 : stars === 4 ? 8.4 : 9;
-  return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs>`
-    + `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${locked ? '#2a2840' : '#2b2160'}"/><stop offset="1" stop-color="${locked ? '#16152a' : '#120c34'}"/></linearGradient>`
-    + metal
-    + `</defs>`
-    + `<path d="M32 3l25 14.5v29L32 61 7 46.5v-29z" fill="url(#${id})" stroke="url(#${id}m)" stroke-width="4.2" stroke-linejoin="round"/>`
-    + `<path d="M32 8.6l20.2 11.7v23.4L32 55.4 11.8 43.7V20.3z" fill="none" stroke="${t.mid}" stroke-opacity=".6" stroke-width="1.4"/>`
-    + `<g transform="translate(20 17)" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="${c}">${GLYPH[a.icon]}</g>`
-    + Array.from({ length: stars }, (_, i) => `<path transform="translate(${(32 + (i - (stars - 1) / 2) * gap).toFixed(1)} 49.5)${stars >= 4 ? ' scale(.88)' : ''}" d="${STAR}" fill="${prism ? RAINBOW[i + 1] : t.star}" stroke="${prism ? '#2a1d5c' : t.lo}" stroke-width=".6"/>`).join('')
+  // 0.9.9.9.9.8 (round 8): a round medal (a metal rim with a bevel, the icon on a dark face) over a curved ribbon that
+  // carries the stars — one to five, spaced along the ribbon's curve (the hexagon had room for three)
+  const stars = a.tier;
+  const metal = `<linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.hi}"/><stop offset=".45" stop-color="${t.mid}"/><stop offset=".7" stop-color="${t.lo}"/><stop offset="1" stop-color="${t.hi}"/></linearGradient>`;
+  const face = `<radialGradient id="${id}" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="${locked ? '#2e2c44' : '#33276e'}"/><stop offset="1" stop-color="${locked ? '#121124' : '#0e0a2a'}"/></radialGradient>`;
+  // the ribbon: a band bending down in the middle, its ends folded back
+  const ribbon = `<path d="M5 47.5 L1 50.5 L4 53.6 L1 56.6 L8 58.4 Z M59 47.5 L63 50.5 L60 53.6 L63 56.6 L56 58.4 Z" fill="${locked ? '#24223a' : t.lo}" stroke="url(#${id}m)" stroke-width="1" stroke-linejoin="round"/>`
+    + `<path d="M6 46.5 Q32 53 58 46.5 L58 57.5 Q32 64 6 57.5 Z" fill="${locked ? '#1c1b30' : '#140e30'}" stroke="url(#${id}m)" stroke-width="1.6" stroke-linejoin="round"/>`;
+  // the stars along the ribbon's middle line (y 52 at the ends, 55.2 in the middle), smaller as there are more
+  const span = stars <= 1 ? 0 : stars === 2 ? 11 : stars === 3 ? 22 : stars === 4 ? 31.5 : 40;
+  const size = stars >= 5 ? 0.86 : stars === 4 ? 0.92 : 1;
+  const starAt = (i: number) => {
+    const x = 32 + (stars <= 1 ? 0 : (i / (stars - 1) - 0.5) * span);
+    const y = 52 + 3.2 * (1 - ((x - 32) / 26) ** 2);
+    return `<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${size})" d="${STAR}" fill="${t.star}" stroke="${t.lo}" stroke-width=".7"/>`;
+  };
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs>${face}${metal}</defs>`
+    + `<circle cx="32" cy="26" r="21.4" fill="url(#${id})" stroke="url(#${id}m)" stroke-width="3.8"/>`
+    + `<circle cx="32" cy="26" r="17.2" fill="none" stroke="${t.mid}" stroke-opacity=".55" stroke-width="1.2"/>`
+    + `<path d="M14.6 18.5 A19.4 19.4 0 0 1 25 7.9" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.4" stroke-linecap="round"/>` // (the bevel's light)
+    + `<g transform="translate(20 14)" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="${c}">${GLYPH[a.icon]}</g>`
+    + ribbon
+    + Array.from({ length: stars }, (_, i) => starAt(i)).join('')
     + `</svg>`;
 }
 
