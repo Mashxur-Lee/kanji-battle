@@ -27,7 +27,7 @@ test('0.9.9.9.9.8 Song lyrics: words N5 first, a card to add each to a deck, gre
   const c = src('src/client/songs.ts');
   assert.ok(c.includes('[...s.words].sort((a, b) => (LV_ORDER[a.level] ?? 5) - (LV_ORDER[b.level] ?? 5))'));
   assert.ok(c.includes("k.rank >= 1 ? ' known' : ' in-deck'") && src('public/style.css').includes('.ssm-word.known {'), 'green, the words still clear');
-  assert.ok(c.includes('function wordCard(w: StudyWord)') && c.includes('api.addCustom({ kanji: w.w, reading: w.r, meaning })') && c.includes('api.userDeckAddRows(dk.id'), 'add to My words or a deck');
+  assert.ok(c.includes('function wordCard(w: StudyWord)') && c.includes('api.userDeckAddRows(dk.id') && !c.includes('tr(DECK_LABEL.custom)'), 'add to My words or a deck');
   assert.ok(c.includes("h('i', `ssm-glv lv-${lv.toLowerCase()}`, lv)"), 'the grammar level');
   assert.ok(c.includes('openGrammarLesson(g.lesson!, FROM_SONGS)') && src('src/client/grammarui.ts').includes('export function takeGrammarReturn()') && src('src/client/main.ts').includes('const r = takeGrammarReturn(); if (r) r.back();'), 'Back from the lesson returns to the song');
   const { SONGS } = await import('../src/shared/songs');
@@ -203,7 +203,7 @@ test('0.9.9.9.9.8 (round 4) after a song: the words you typed, the missed ones t
   assert.ok(c.includes('function recapWords()') && c.includes("const clean = s.state[i] === 'ok' && !s.wrong[i] && !s.hinted[i];"), 'clean: typed right, no wrong letter, no help');
   assert.ok(c.includes('mistakes++; s.wrong[i] = true;'), 'a wrong letter marks its word');
   assert.ok(c.includes('function songQuiz(') && c.includes('const T = 30_000') && c.includes("tr('What does it mean?')"), 'thirty seconds, the meaning of each');
-  assert.ok(c.includes('const toAdd = missed.filter((w) => !knowOf(w));') && c.includes('api.addCustom({ kanji: w.w, reading: w.r'), 'only the ones not in a deck yet');
+  assert.ok(c.includes('const toAdd = missed.filter((w) => !knowOf(w));') && c.includes('api.userDeckAddRows(id, toAdd.map((w) => ({ kanji: w.w, reading: w.r'), 'only the ones not in a deck yet — into a deck of yours');
   assert.ok(src('src/client/i18n.ts').includes('"30-second quiz": "Тест на 30 секунд"'));
 });
 
@@ -264,4 +264,22 @@ test('0.9.9.9.9.8 (round 5) the song menu: your scores before the words on a pho
   assert.ok(css.includes('@media (max-width: 980px) { .ss { grid-template-areas: "head" "right" "left" "mid" "foot"; } }'));
   assert.ok(c.includes('const plays = allPlays.filter((p) => p.mode === selMode);') && c.includes("h('h3', 'ssl-h', `${tr('History')} · ${modeName}`)"));
   assert.ok(src('src/client/i18n.ts').includes('"No plays on {mode} yet": "На «{mode}» вы ещё не пели"'));
+});
+
+// ── round 6 ──
+test('0.9.9.9.9.8 (round 6) important actions ask once more: log out, delete the account, remove a friend or your picture', () => {
+  const m = src('src/client/main.ts');
+  assert.ok(m.includes("async function askLogout() {") && m.includes("ui.$('logout').onclick = () => void askLogout();") && m.includes('onLogout: () => { emailAsked = false; void askLogout(); }'), 'everyone is asked, not only a guest');
+  assert.ok(m.includes("ui.confirmBox('Delete your account for good?'") && m.includes("ui.confirmBox('Remove your profile picture?'"));
+  assert.ok(src('src/client/friendsui.ts').includes("tr('Remove {name} from your friends?')") && src('src/client/adminui.ts').includes("confirmBox('Delete this report?'"));
+  assert.ok(src('src/client/i18n.ts').includes('"Log out?": "Выйти из аккаунта?"'));
+});
+
+test('0.9.9.9.9.8 (round 6) "Add to…" lists your own decks by name, never the hidden Custom spells', () => {
+  const d = src('src/client/decks.ts');
+  assert.ok(d.includes('export function deckChoices(sel: HTMLSelectElement, builtins: DeckId[])'));
+  assert.ok(!/\['struggling', 'all', 'custom'\]|\['ono', 'struggling', 'custom'\]/.test(d), 'no Custom spells in any list');
+  assert.equal((d.match(/deckChoices\(sel, /g) ?? []).length, 3, 'missed words after a battle, a quiz\'s misses, a passage\'s word');
+  const s = src('src/client/songs.ts');
+  assert.ok(!s.includes('tr(DECK_LABEL.custom)') && s.includes("tr('+ Add the {n} missed to…')"));
 });

@@ -326,8 +326,7 @@ function wordCard(w: StudyWord) {
     };
     acts.append(b);
   };
-  const mineDeck = tr(DECK_LABEL.custom);
-  add(mineDeck, async () => { const x = await api.addCustom({ kanji: w.w, reading: w.r, meaning }); return x.added ? `${w.w} → ${mineDeck}` : `${w.w}: ${tr('already in')} ${mineDeck}`; });
+  // (0.9.9.9.9.8 round 6: your own decks by name, or a new Music deck — Custom spells is no longer shown anywhere)
   for (const dk of mineNow?.decks ?? []) add(dk.name, async () => { const x = await api.userDeckAddRows(dk.id, [{ kanji: w.w, reading: w.r, meaning }]); return x.added ? `${w.w} → ${dk.name}` : `${w.w}: ${tr('already in')} ${dk.name}`; });
   if (!(mineNow?.decks ?? []).some((x) => MUSIC_DECK.test(x.name.trim()))) add(tr('A new Music deck'), async () => { const dk = (await api.userDeckCreate(tr('Music'))).deck; await api.userDeckAddRows(dk.id, [{ kanji: w.w, reading: w.r, meaning }]); return `${w.w} → ${tr('Music')}`; });
   const foot = h('div', 'ssw-foot');
@@ -589,21 +588,28 @@ function recapWords(): Array<{ w: StudyWord; clean: boolean }> {
   return [...out.values()].sort((a, b) => Number(a.clean) - Number(b.clean));
 }
 /** the missed ones into My words (those not in a deck yet): how many went in */
-async function addToMine(words: StudyWord[]): Promise<number> {
-  let n = 0;
-  for (const w of words) if ((await api.addCustom({ kanji: w.w, reading: w.r, meaning: t(w).slice(0, 120) })).added) n++;
-  reloadMine();
-  return n;
-}
+/** (round 6: the missed ones into one of your decks, by name, or a new Music deck — they went to the hidden Custom spells) */
 function addMissedButton(missed: StudyWord[]): HTMLElement | null {
   const toAdd = missed.filter((w) => !knowOf(w));
   if (!toAdd.length) return null;
-  const b = h('button', 'pill', tr('Add the {n} missed to My words').replace('{n}', String(toAdd.length)), { type: 'button' }) as HTMLButtonElement;
-  b.onclick = async () => {
-    b.disabled = true;
-    try { const n = await addToMine(toAdd); b.textContent = tr('Added {n} to My words').replace('{n}', String(n)); } catch (e) { ui.toast((e as Error).message); b.disabled = false; }
+  const decks = mineNow?.decks ?? [];
+  const sel = h('select', 'pill sr-add', undefined, { 'aria-label': tr('Add to a deck') }) as HTMLSelectElement;
+  sel.append(Object.assign(h('option', '', tr('+ Add the {n} missed to…').replace('{n}', String(toAdd.length))), { value: '' }));
+  for (const dk of decks) sel.append(Object.assign(h('option', '', dk.name), { value: dk.id }));
+  if (!decks.some((x) => MUSIC_DECK.test(x.name.trim()))) sel.append(Object.assign(h('option', '', tr('A new Music deck')), { value: 'new' }));
+  sel.onchange = async () => {
+    if (!sel.value) return;
+    sel.disabled = true;
+    try {
+      const fresh = sel.value === 'new';
+      const id = fresh ? (await api.userDeckCreate(tr('Music'))).deck.id : sel.value;
+      const name = fresh ? tr('Music') : sel.selectedOptions[0]?.textContent ?? '';
+      const r = await api.userDeckAddRows(id, toAdd.map((w) => ({ kanji: w.w, reading: w.r, meaning: t(w).slice(0, 120) })));
+      reloadMine();
+      sel.replaceWith(h('span', 'hint sr-added', tr('Added {n} to {deck}').replace('{n}', String(r.added)).replace('{deck}', name)));
+    } catch (e) { ui.toast((e as Error).message); sel.disabled = false; sel.value = ''; }
   };
-  return b;
+  return sel;
 }
 function drawRecap() {
   const box = $('songRecap'), list = recapWords();

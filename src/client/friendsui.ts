@@ -74,7 +74,11 @@ function render() {
   };
   const nodes = [
     ...section(`Requests (${incoming.length})`, incoming.map((f) => row(f, [btn('Accept', 'primary', () => api.acceptFriend(f.id)), btn('Decline', '', () => api.removeFriend(f.id))]))),
-    ...section(`Friends (${accepted.length}) · ${accepted.filter((f) => f.online).length} online`, accepted.map((f) => row(f, [btn('Remove', 'danger', () => api.removeFriend(f.id))]))),
+    // (0.9.9.9.9.8 round 6: removing a friend asks first)
+    ...section(`Friends (${accepted.length}) · ${accepted.filter((f) => f.online).length} online`, accepted.map((f) => row(f, [btn('Remove', 'danger', async () => {
+      if (!(await ui.confirmBox(tr('Remove {name} from your friends?').replace('{name}', f.name ?? f.username), 'They won’t be told, and you can add each other again later.', 'Remove', 'Keep'))) return { friends };
+      return api.removeFriend(f.id);
+    })]))),
     ...section('Sent requests', outgoing.map((f) => row(f, [btn('Cancel', '', () => api.removeFriend(f.id))]))),
   ];
   list.replaceChildren(...(nodes.length ? nodes : [el('p', 'hint', 'No friends yet - add someone by their player name above.')]));

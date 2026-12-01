@@ -996,11 +996,18 @@ ui.$('authForm').addEventListener('submit', async (e) => {
     btn.disabled = false;
   }
 });
-ui.$('logout').onclick = () => {
-  // 0.9.9.9.6.9: a guest who signs out can't come back to this account
-  if (user?.guest && !confirm(tr('You are playing as a guest. If you log out now, this progress is gone - save it first (Save progress at the top). Log out anyway?'))) return;
-  logout();
-};
+/**
+ * 0.9.9.9.9.8 (round 6, the owner: "when you press log out or other important actions like deleting account and etc it
+ * should ask once more if they are sure"): Log out asks first — everyone now, not only a guest (whose progress would be
+ * gone: 0.9.9.9.6.9)
+ */
+async function askLogout() {
+  const guest = !!user?.guest;
+  const sure = await ui.confirmBox(guest ? 'Log out of the guest account?' : 'Log out?',
+    guest ? 'You are playing as a guest. If you log out now, this progress is gone - save it first (Save progress at the top).' : 'You can sign back in any time with your login and password.', 'Log out', 'Stay', guest);
+  if (sure) logout();
+}
+ui.$('logout').onclick = () => void askLogout();
 // 0.9.9.9.9.5: delete your own account — everything in it, at once (your password; a guest has none)
 ui.$('accDelete').onclick = () => {
   const d = document.createElement('dialog');
@@ -1020,6 +1027,8 @@ ui.$('accDelete').onclick = () => {
   f.onsubmit = async (e) => {
     e.preventDefault();
     ok.disabled = true;
+    // (round 6: once more — it can't be undone)
+    if (!(await ui.confirmBox('Delete your account for good?', 'Your progress, decks, friends and messages are removed and can’t be brought back.', 'Delete for good', 'Keep my account'))) { ok.disabled = false; return; }
     try { await api.deleteMe(i.value); d.close(); logout(tr('Your account was deleted.')); }
     catch (err) { msg.textContent = (err as Error).message; ok.disabled = false; }
   };
@@ -1069,7 +1078,7 @@ function askEmail() {
   if (user.email && !user.emailVerified) { emailAsked = true; codeDialog({ to: user.email, ask: true, onDone: emailSaved, onChange: changeEmail }); return; }
   if (user.email) return;
   emailAsked = true;
-  emailDialog({ required: true, onDone: emailSaved, onLogout: () => { emailAsked = false; logout(); } });
+  emailDialog({ required: true, onDone: emailSaved, onLogout: () => { emailAsked = false; void askLogout(); } });
 }
 ui.$('emailChange').onclick = () => user?.email && !user.emailVerified ? codeDialog({ to: user.email, ask: true, onDone: emailSaved, onChange: changeEmail }) : emailDialog({ required: false, current: user?.email ?? null, onDone: emailSaved });
 // 0.9.9.9.6.5: change your password (the current one first) — every other device is signed out
@@ -1808,7 +1817,10 @@ ui.$('sfxBtn').onclick = () => { audio.setSfx(!audio.isSfxOn()); ui.setAudioButt
       ui.toast('Profile picture updated');
     } catch (err) { ui.toast((err as Error).message || 'Could not use that picture'); }
   };
-  ui.$('picRemove').onclick = async () => { try { ui.setProfile((await api.removeAvatar()).profile); } catch (err) { ui.toast((err as Error).message); } };
+  ui.$('picRemove').onclick = async () => {
+    if (!(await ui.confirmBox('Remove your profile picture?', 'You can add one again any time.', 'Remove', 'Keep it'))) return; // (round 6)
+    try { ui.setProfile((await api.removeAvatar()).profile); } catch (err) { ui.toast((err as Error).message); }
+  };
 }
 
 /** Crop to a centred square and shrink to 128×128 (WebP, or JPEG where WebP can't be encoded). */

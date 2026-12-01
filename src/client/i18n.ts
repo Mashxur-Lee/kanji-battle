@@ -920,10 +920,17 @@ const RU: Record<string, string> = {
   // 0.9.9.9.9.8 (round 4): the words of the song after it, a 30-second quiz, friends' scores
   "{name} got {grade} on {song} - can you beat {n}?": "{name} получил(а) {grade} в {song} — сможете больше {n}?", "You passed {name} ({n})!": "Вы обошли {name} ({n})!",
   "{name} has {n} on this song - {d} more to pass": "У {name} {n} в этой песне — ещё {d}, чтобы обойти", "The best of your friends on this song!": "Лучший результат среди друзей в этой песне!",
-  "Add the {n} missed to My words": "Добавить {n} пропущенных в «Мои слова»", "Added {n} to My words": "Добавлено в «Мои слова»: {n}", "30-second quiz": "Тест на 30 секунд",
+  "+ Add the {n} missed to…": "+ Добавить {n} пропущенных в…", "Added {n} to {deck}": "Добавлено в «{deck}»: {n}", "30-second quiz": "Тест на 30 секунд",
   "You typed these - the amber ones need another look": "Вы напечатали эти слова — к жёлтым стоит вернуться", "You typed these - every one clean": "Вы напечатали эти слова — все без ошибок",
   "{r} of {n} right": "Верно: {r} из {n}", "What does it mean?": "Что это значит?",
   "Show the word": "Показать слово",
+  // 0.9.9.9.9.8 (round 6): asked once more
+  "Log out?": "Выйти из аккаунта?", "Log out of the guest account?": "Выйти из гостевого аккаунта?", "You can sign back in any time with your login and password.": "Вы сможете войти снова в любой момент — по логину и паролю.",
+  "You are playing as a guest. If you log out now, this progress is gone - save it first (Save progress at the top).": "Вы играете как гость. Если выйти сейчас, прогресс пропадёт — сначала сохраните его («Сохранить прогресс» вверху).",
+  "Delete your account for good?": "Удалить аккаунт навсегда?", "Your progress, decks, friends and messages are removed and can’t be brought back.": "Прогресс, колоды, друзья и сообщения будут удалены без возможности восстановления.", "Keep my account": "Оставить аккаунт",
+  "Remove your profile picture?": "Убрать фото профиля?", "You can add one again any time.": "Его можно добавить снова в любой момент.", "Keep it": "Оставить",
+  "Remove {name} from your friends?": "Удалить {name} из друзей?", "They won’t be told, and you can add each other again later.": "Уведомление не придёт, а добавить друг друга можно будет снова.",
+  "Delete this report?": "Удалить это обращение?", "It is removed for good.": "Оно будет удалено навсегда.",
   "No plays on {mode} yet": "На «{mode}» вы ещё не пели",
   "Could not turn notifications off": "Не удалось отключить уведомления",
   "Restart the song": "Начать песню заново", "Start the song again?": "Начать песню заново?", "Your score so far starts again from 0.": "Счёт снова начнётся с 0.", "Restart": "Заново", "Keep singing": "Петь дальше",
