@@ -8176,3 +8176,22 @@ body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (
 /* ── 0.9.9.9.9.8 (round 5, the owner: "on mobile song lyrics menu, it first should show your score then under it should be
    words to know"): on a phone your scores come before the song's words ── */
 @media (max-width: 980px) { .ss { grid-template-areas: "head" "right" "left" "mid" "foot"; } }
+
+/* ── 0.9.9.9.9.8 (round 7, the owner: "can you add bots to online queue … around 20 of them … just like real people"): an AI
+   player's name carries a small "AI" tag everywhere it shows (the queue, the battle, the lobby, friends, the Daily board, its
+   profile) — players always know who's a person ── */
+.ai-chip { display: inline-block; margin-left: .35em; padding: 0 .38em; border-radius: 4px; font-size: .68em; font-weight: 800;
+  line-height: 1.5; letter-spacing: .04em; vertical-align: .12em; color: #062433; background: #8fdcf5; white-space: nowrap; cursor: help; }
+:root[data-theme="light"] .ai-chip { color: #fff; background: #1f7fa8; }
+.mf-vs { font-weight: 700; }
+.mf-friendly { opacity: .8; }
+.pp-ai { margin: .4rem 0 0; font-size: .85rem; }
+.fr-name .ai-chip, .db-name .ai-chip, .fl-name .ai-chip { font-size: .62em; }
+
+/* ── 0.9.9.9.9.8 (round 7, QA): on a phone the tab bar's Home is a tab like the others — lit only on the menu. Its filled
+   purple (the PC rail's home button) read as a second selected tab on every page ── */
+@media (max-width: 760px) {
+  .app-nav .an-item[data-nav="home"], :root[data-theme="light"] .app-nav .an-item[data-nav="home"] { color: var(--muted); background: transparent; border-color: transparent; box-shadow: none; }
+  .app-nav .an-item[data-nav="home"]:hover { filter: none; color: var(--text); }
+  .app-nav .an-item[data-nav="home"].on { color: var(--accent2); background: rgba(110, 231, 255, .08); border-color: rgba(110, 231, 255, .5); }
+}

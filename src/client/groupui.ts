@@ -30,7 +30,7 @@ function closeX(d: HTMLDialogElement) { const x = btn('✕', 'pill dlg-x', () =>
 async function friendsNow(): Promise<Friend[]> {
   const k = knownFriends();
   const list = k && Date.now() - k.at < 60_000 ? k.friends : (await api.friends()).friends;
-  return list.filter((f) => f.status === 'accepted').sort((a, b) => Number(b.online) - Number(a.online) || (a.name ?? a.username).localeCompare(b.name ?? b.username));
+  return list.filter((f) => f.status === 'accepted' && !f.ai).sort((a, b) => Number(b.online) - Number(a.online) || (a.name ?? a.username).localeCompare(b.name ?? b.username));
 }
 function avatar(pic: string | null | undefined, name: string, cls = 'gp-av') {
   const a = h('span', cls);

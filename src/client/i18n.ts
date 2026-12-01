@@ -934,6 +934,10 @@ const RU: Record<string, string> = {
   "No plays on {mode} yet": "На «{mode}» вы ещё не пели",
   "Could not turn notifications off": "Не удалось отключить уведомления",
   "Restart the song": "Начать песню заново", "Start the song again?": "Начать песню заново?", "Your score so far starts again from 0.": "Счёт снова начнётся с 0.", "Restart": "Заново", "Keep singing": "Петь дальше",
+  // 0.9.9.9.9.8 (round 7): the AI players
+  "An AI player - it plays at its own hours and never writes": "ИИ-игрок: играет в свои часы и никогда не пишет",
+  "An AI player: it plays at its own hours, takes a seat in the online queue when nobody else is there, plays the Daily challenge and accepts friend requests - but it never writes. Games against it are never ranked.": "ИИ-игрок: играет в свои часы, садится за стол в онлайн-очереди, когда больше никого нет, проходит ежедневное испытание и принимает заявки в друзья — но никогда не пишет. Игры с ним не идут в рейтинг.",
+  "vs": "против", "a friendly match": "товарищеский матч", "starting…": "начинаем…", "+ Add friend": "+ Добавить в друзья", "AI players don't read messages": "ИИ-игроки не читают сообщения",
   "Pick a mode": "Выберите режим",
   "White to move": "Ход белых",
   "Black to move": "Ход чёрных",
@@ -953,6 +957,7 @@ const RU: Record<string, string> = {
   "Chess sounds:": "Звуки шахмат:",
   // 0.9.9.9.9.6 (round 7): Grammar Clash's sides and its Match history; the voices' credit
   "Voices (the chess wizards, Grammar):": "Голоса (шахматные волшебники, грамматика):",
+  "Voices (the chess wizards, Grammar, the words you cast):": "Голоса (шахматные волшебники, грамматика, слова заклинаний):", "GIFs in messages:": "GIF в сообщениях:", "{n} AI players": "ИИ-игроков: {n}", "An AI player": "ИИ-игрок", // (0.9.9.9.9.8 round 7: About)
   "Your mistake": "Ваша ошибка",
   "Omnipotence!": "Всемогущество!",
   "No Grammar Clash games yet - play one from the online queue or a private room.": "Пока нет игр в Грамматической битве — сыграйте в онлайн-очереди или в частной комнате.",

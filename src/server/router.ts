@@ -21,6 +21,7 @@ import { now as clockNow } from './now';
 import { isStoryLevel, StoryService } from './study/StoryService';
 import type { DictService } from './study/DictService';
 import { Strikes } from './strikes';
+import { isAiId } from './AiPlayers';
 
 export const MAX_BODY = 4 * 1024;
 /** 0.9.9.9.9.6: a deck's own errors (no such deck, a name missing) come back as 400s */
@@ -277,7 +278,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         return res(200, { user: toSelf(now), profile: await study.profile(now) });
       } else if (r.method === 'GET' && url === '/api/admin/stats') {
         await auth.requireAdmin(r.token);
-        const users = await auth.store.list();
+        const users = (await auth.store.list()).filter((u) => !isAiId(u.id)); // (0.9.9.9.9.8 round 7: people only — an AI player would read as a sign-up who comes back every day)
         const stats = insights ? await insights.stats(users, onlineCount?.() ?? 0) : {};
         // 0.9.9.9.5.1: push — on or off on this server, and how many accounts have a phone that can get it
         return res(200, { ...stats, push: { on: pushOn?.() ?? false, phones: users.filter((u) => (u.pushTokens?.length ?? 0) > 0).length } });
@@ -753,7 +754,8 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         const stats = await study.adminStats(await auth.listUsers());
         const users = stats.users.map((u) => {
           const p = presence?.(u.id);
-          return p ? { ...u, online: p.online, activity: p.activity, onlineSince: p.since, lastSeen: p.lastSeen } : u;
+          const ai = isAiId(u.id) ? { ai: true } : {}; // (0.9.9.9.9.8 round 7: the AI players, told apart from people)
+          return p ? { ...u, ...ai, online: p.online, activity: p.activity, onlineSince: p.since, lastSeen: p.lastSeen } : { ...u, ...ai };
         });
         return res(200, { ...stats, users });
       } else if (r.method === 'POST' && /^\/api\/admin\/users\/[\w-]+\/ban$/.test(url)) {

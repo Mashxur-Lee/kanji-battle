@@ -69,7 +69,7 @@ test('0.9.9.9.8 the results: a tab for each player\'s words; the lobby: a letter
   assert.match(ui, /tabs\.replaceChildren\(\.\.\.who\.map\(/);
   assert.match(ui, /function fillWords\(s: PlayerStats\)/);
   assert.match(src('public/index.html'), /<div id="wordTabs" class="word-tabs" role="tablist"/);
-  assert.match(ui, /p\.bot \? picEl\(p\.pic, 'pic', p\.border\) : picOrLetter\(p\.pic, p\.name, 'pic', p\.border\)/);
+  assert.ok(ui.includes("p.bot && !p.ai ? picEl(p.pic, 'pic', p.border) : picOrLetter(p.pic, p.name, 'pic', p.border)")); // (0.9.9.9.9.8 round 7: an AI player too)
 });
 
 test('0.9.9.9.8 quizzes: a slower answer with older records can\'t take the screen back to them', () => {

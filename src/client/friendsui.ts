@@ -61,6 +61,7 @@ function render() {
     const r = el('div', 'fl-row' + (f.online ? ' online' : '') + (f.online && f.away ? ' away' : ''));
     const who = el('div', 'fl-who');
     const name = el('span', 'fl-name', f.name ?? f.username);
+    if (f.ai) name.append(ui.aiChip()); // (0.9.9.9.9.8 round 7)
     ui.markProfile(name, { id: f.id, name: f.name ?? f.username, bot: null }); knowPlayer(f.id, f.username);
     who.append(f.status === 'accepted' && f.online ? deviceBadge(f, 'dot dev') : el('i', 'dot'), name, el('small', '', f.status === 'accepted' ? friendStatus(f) + (f.today ? ` · ${tr(f.today === 1 ? '1 word today' : `${f.today} words today`)}` : '') : f.status === 'incoming' ? 'wants to be friends' : 'request sent'));
     r.append(who, el('div', 'fl-actions'));
@@ -117,7 +118,7 @@ export async function renderLobbyInvites(isLobby: boolean, inRoom: string[] = lo
   clearTimeout(cooldownTimer);
   if (!isLobby) { box.hidden = true; return; }
   await refresh();
-  const mine = friends.filter((f) => f.status === 'accepted' && !lobbyIds.includes(f.id));
+  const mine = friends.filter((f) => f.status === 'accepted' && !f.ai && !lobbyIds.includes(f.id)); // (round 7: an AI player comes through the queue, not an invite)
   const online = [...mine.filter((f) => f.online && !f.away), ...mine.filter((f) => f.online && f.away), ...mine.filter((f) => !f.online && f.push)];
   box.hidden = online.length === 0;
   if (!online.length) { cooldownTimer = window.setTimeout(() => { if (ui.currentScreen() === 'lobby') void refresh(true).then(() => renderLobbyInvites(true)); }, 15_000); return; }

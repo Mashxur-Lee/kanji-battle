@@ -42,6 +42,7 @@ import type { ResetMail } from './auth/AuthService';
 import { DictService } from './study/DictService';
 import { RankedService } from './study/RankedService';
 import { GrammarHub } from './GrammarHub';
+import { AiPlayers } from './AiPlayers';
 
 const PUBLIC_DIR = path.resolve(__dirname, '../../public');
 // 0.9.9.9.8: the page and the stylesheet as they are sent (no comments; scripts/build-client.mjs) — when they are at
@@ -73,6 +74,10 @@ const study = new StudyService(store);
 /** 0.9.9.9.9.8: a friend in a game — a challenge or an invite would pop up in the middle of it */
 function busyReason(to: string): string | null { return hub.presence(to).activity?.startsWith('Playing') ? 'Your friend is in a game right now - invite them when it\'s over' : null; }
 const hub = new SessionHub((userId, at) => { void store.update(userId, { lastSeen: at }).catch(() => { /* not important */ }); });
+// 0.9.9.9.9.8 (round 7): the AI players — online at their hours (friends see what they're doing), a seat in the queue for
+// someone who has waited, the Daily challenge in their league, friend requests accepted (they never write)
+const aiPlayers = new AiPlayers(store, { accepted: (_ai, friendId, name) => { hub.sendTo(friendId, { type: 'friend', event: 'accepted', from: name }); } });
+hub.aiPresence = (id) => aiPlayers.presence(id);
 // 0.9.9.9.9.6: Kanji chess with friends (round 4: challenges from a profile, the games kept in match history)
 hub.chess = new ChessHub((id, m) => { hub.sendTo(id, m); }, Date.now, Math.random, {
   invite: (friendId, from, code) => hub.sendTo(friendId, { type: 'chess_invite', from, code }),
@@ -248,7 +253,7 @@ const rooms = new RoomManager({
     return out;
   },
 });
-const matchmaker = new Matchmaker(rooms);
+const matchmaker = new Matchmaker(rooms, Math.random, Date.now, aiPlayers);
 setInterval(() => matchmaker.tick(), 2_000).unref();
 auth.onBan((userId) => hub.kick(userId, 'This account has been banned.'));
 
@@ -383,6 +388,8 @@ store.init().then(() => auth.seed([
 ], isPublicServer())).then(() => runMigrations(store).catch((e) => console.error('[migrations] failed', e))).then(() => {
   server.listen(port, () => {
     console.log(`Kanji Battle running on http://localhost:${port}`);
+    void aiPlayers.ensure().then(() => console.log(`AI players: ${aiPlayers.ids.length}`)).catch((e) => console.error('[ai players]', e));
+    setInterval(() => void aiPlayers.tick(), 60_000).unref();
     console.log(`Kanji Wizards v${VERSION}`);
     console.log(`Email (password resets): ${mailer.how}`);
     if (dailySeed) console.log('Daily challenge words: picked with DAILY_SECRET');
