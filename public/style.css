@@ -8195,3 +8195,8 @@ body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (
   .app-nav .an-item[data-nav="home"]:hover { filter: none; color: var(--text); }
   .app-nav .an-item[data-nav="home"].on { color: var(--accent2); background: rgba(110, 231, 255, .08); border-color: rgba(110, 231, 255, .5); }
 }
+
+/* ── 0.9.9.9.9.8 (round 8): a song an admin turned off — still in the admin's list, faded and marked ── */
+.ssc.off { opacity: .55; }
+.ssc.off.on { opacity: .85; }
+.ssc-off { display: block; margin-top: 2px; font-size: .72rem; font-weight: 800; color: var(--bad, #ff6b81); }

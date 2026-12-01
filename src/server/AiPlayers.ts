@@ -13,6 +13,11 @@ const MIN = 60_000;
 export const AI_MATCH_MS = 6 * MIN;
 const AI_LEVELS: Record<AiPersona['skill'], Level[]> = { BEGINNER: ['N5'], N5: ['N5'], N4: ['N5', 'N4'], N3: ['N4', 'N3'], N2: ['N3', 'N2'], N1: ['N2', 'N1'] };
 /** what an AI player online but not in a match is doing (friends see it) */
+/** 0.9.9.9.9.8 (round 8): the pastimes that are studying — while on one, it learns words like anyone (its profile's "spells learned" and "learned today") */
+const STUDYING = new Set(['Studying spells', 'Studying kana', 'Taking a JLPT quiz', 'Reading a passage']);
+/** its words learned in all (an AI has no flashcards: the count is kept on the account) */
+export const AI_LEARNED = 'ai-learned:';
+export const aiLearned = (unlocks: readonly string[] | undefined) => Number((unlocks ?? []).find((s) => s.startsWith(AI_LEARNED))?.slice(AI_LEARNED.length) ?? 0) || 0;
 const PASTIMES = ['Studying spells', 'Studying kana', 'Taking a JLPT quiz', 'Reading a passage', 'In the dictionary', 'Customizing', 'Choosing a quiz', 'Looking at their progress']; // (the labels a person shows: Session.SCREEN_ACTIVITY)
 /** a level's place: how far a league is above (or below) what the player really knows */
 const RANK = { BEGINNER: 0, KANA: 0, N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 } as const;
@@ -59,6 +64,11 @@ export class AiPlayers {
         u = (await this.store.findById(u.id))!;
       }
       aiIds.add(u.id);
+      // (round 8) the words it has learned so far, once: about what its level means
+      if (!(u.unlocks ?? []).some((s) => s.startsWith(AI_LEARNED))) {
+        await this.store.update(u.id, { unlocks: [...(u.unlocks ?? []), `${AI_LEARNED}${p.level * 38 + ((i * 17) % 60)}`] });
+        u = (await this.store.findById(u.id))!;
+      }
       this.byId.set(u.id, { p, i, xp: u.xp });
     }
   }
@@ -113,6 +123,8 @@ export class AiPlayers {
     const look = aiLook(x.i);
     return { id, name: x.p.nickname, skill: x.p.skill, levels: AI_LEVELS[x.p.skill], profile: { crit: 0, xp: x.xp, staff: look.staff, flame: look.flame, pose: look.pose, character: look.character, border: look.border } };
   }
+  /** (round 8) how many are online now (the menu's "online" counts them) */
+  onlineNow() { const at = this.now(); let n = 0; for (const x of this.byId.values()) if (aiOnlineAt(x.p, at)) n++; return n; }
   /** in a match now (friends see "Playing …", and it isn't offered again until it's over) */
   playing(id: string, mode: GameMode) { this.busy.set(id, { until: this.now() + AI_MATCH_MS, mode }); }
 
@@ -128,6 +140,18 @@ export class AiPlayers {
           const key = `${id}:${f.id}`, seen = this.asked.get(key);
           if (seen === undefined) { this.asked.set(key, at + (1 + this.rnd() * 5) * MIN); continue; }
           if (at >= seen && await this.store.acceptFriend(id, f.id)) { this.asked.delete(key); this.hooks.accepted?.(id, f.id, x.p.nickname); }
+        }
+        // (round 8) studying: a few words learned this minute (its "learned today" and "spells learned" grow like a person's)
+        const doing = this.doing.get(id);
+        if (doing && doing.until > at && STUDYING.has(doing.what) && !((this.busy.get(id)?.until ?? 0) > at) && this.rnd() < 0.6) {
+          const u = await this.store.findById(id);
+          if (u) {
+            const n = 1 + Math.floor(this.rnd() * 3), newDay = at >= u.critExpires;
+            const midnight = Date.parse(`${day}T00:00:00Z`) + 86_400_000;
+            const rest = (u.unlocks ?? []).filter((s) => !s.startsWith(AI_LEARNED));
+            await this.store.update(id, { critCount: newDay ? n : u.critCount + n, critExpires: newDay ? midnight : u.critExpires, unlocks: [...rest, `${AI_LEARNED}${aiLearned(u.unlocks) + n}`] });
+            x.xp = await this.store.addXp(id, n * 5);
+          }
         }
         // the Daily challenge, once a day
         if (this.dailyDone.get(id) !== day && this.rnd() < 0.25) await this.playDaily(id, x.p, day);

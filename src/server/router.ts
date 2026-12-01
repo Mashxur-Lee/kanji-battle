@@ -72,6 +72,8 @@ export interface ApiExtras {
   mnemonics?: { picture(ch: string): Promise<{ mime: string; data: Buffer } | null>; paint(ch: string, userId: string): Promise<{ ok: boolean; why?: string }> };
   insights?: InsightsService;
   onlineCount?: () => number;
+  /** 0.9.9.9.9.8 (round 8): the AI players online now (the menu's count includes them) */
+  aiOnline?: () => number;
   /** 0.9.9.4.4.1: AI-written reading passage stories (off without an API key) */
   stories?: StoryService;
   /** server errors (500s) are reported here */
@@ -165,7 +167,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         void insights?.event(result.user.id, 'signup');
         return res(200, result);
       } else if (r.method === 'GET' && url === '/api/online') {
-        return res(200, { online: onlineCount?.() ?? 0 });
+        return res(200, { online: (onlineCount?.() ?? 0) + (extras.aiOnline?.() ?? 0) });
       } else if (r.method === 'POST' && url === '/api/errors') {
         // the browser reports its own crashes (signed in or not)
         if (!errorLimiter.allow(ip)) return { status: 429, body: { ok: false } };
@@ -522,7 +524,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
       } else if (r.method === 'GET' && url === '/api/songs') {
         // 0.9.9.9.9.7 (round 6): your best score on each song, and the timings set in the editor
         const u = await auth.authenticate(r.token);
-        return res(200, { best: await songs.best(u.id), timing: await songs.timings(), history: await songs.history(u.id) }); // (round 8: + your plays)
+        return res(200, { best: await songs.best(u.id), timing: await songs.timings(), history: await songs.history(u.id), hidden: await songs.hidden() }); // (round 8: + your plays; 0.9.9.9.9.8 round 8: the songs turned off)
       } else if (r.method === 'GET' && url === '/api/songs/friends') {
         // 0.9.9.9.9.8 (round 4): your friends' best on each song — the song page shows who to beat
         const u = await auth.authenticate(r.token);
@@ -534,6 +536,11 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         const b = await r.json();
         const best = await songs.score(u.id, b.id, b.mode, b.score, b.stats && typeof b.stats === 'object' ? b.stats : undefined);
         return res(200, { best, history: await songs.history(u.id) });
+      } else if (r.method === 'PUT' && /^\/api\/admin\/songs\/[a-z-]+\/hidden$/.test(url)) {
+        // 0.9.9.9.9.8 (round 8): an admin turns a song off for everyone (out of the list) — or on again
+        await auth.requireAdmin(r.token);
+        const b = await r.json();
+        try { return res(200, { hidden: await songs.setHidden(url.split('/')[4], b.off === true) }); } catch (e) { return res(400, { error: (e as Error).message }); }
       } else if (r.method === 'PUT' && /^\/api\/admin\/songs\/[a-z-]+\/timing$/.test(url)) {
         // (round 6) the timing editor saves a song's timing for everyone — { clear: true } goes back to the built-in one
         await auth.requireAdmin(r.token);

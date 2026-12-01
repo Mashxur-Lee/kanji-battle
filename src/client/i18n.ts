@@ -957,7 +957,11 @@ const RU: Record<string, string> = {
   "Chess sounds:": "Звуки шахмат:",
   // 0.9.9.9.9.6 (round 7): Grammar Clash's sides and its Match history; the voices' credit
   "Voices (the chess wizards, Grammar):": "Голоса (шахматные волшебники, грамматика):",
-  "Voices (the chess wizards, Grammar, the words you cast):": "Голоса (шахматные волшебники, грамматика, слова заклинаний):", "GIFs in messages:": "GIF в сообщениях:", "{n} AI players": "ИИ-игроков: {n}", "An AI player": "ИИ-игрок", // (0.9.9.9.9.8 round 7: About)
+  "Voices (the chess wizards, Grammar, the words you cast):": "Голоса (шахматные волшебники, грамматика, слова заклинаний):", "GIFs in messages:": "GIF в сообщениях:",
+  // 0.9.9.9.9.8 (round 8): a song turned off for everyone
+  "Turned off for everyone": "Отключена для всех", "Turn on for everyone": "Включить для всех", "Turn off for everyone": "Отключить для всех", "Turn this song off?": "Отключить эту песню?",
+  "Nobody sees it in the list until you turn it on again. Scores and plays are kept.": "Никто не увидит её в списке, пока вы её снова не включите. Результаты и попытки сохранятся.", "Turn off": "Отключить", "Keep it on": "Оставить",
+  "The song is back in everyone’s list": "Песня снова в списке у всех", "The song is turned off for everyone": "Песня отключена для всех", "{n} AI players": "ИИ-игроков: {n}", "An AI player": "ИИ-игрок", // (0.9.9.9.9.8 round 7: About)
   "Your mistake": "Ваша ошибка",
   "Omnipotence!": "Всемогущество!",
   "No Grammar Clash games yet - play one from the online queue or a private room.": "Пока нет игр в Грамматической битве — сыграйте в онлайн-очереди или в частной комнате.",

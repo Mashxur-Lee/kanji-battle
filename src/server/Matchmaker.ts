@@ -9,7 +9,7 @@ import type { AiSeat } from './AiPlayers';
  * one of their modes (the Ranked side waits longer: the match it gets is a friendly one — a game with an AI in it is never
  * ranked). The modes an AI plays: the room modes its AI brain knows.
  */
-export const AI_AFTER_MS = 12_000, AI_AFTER_RANKED_MS = 20_000;
+export const AI_AFTER_MS = 2_000, AI_AFTER_SPREAD_MS = 1_000, AI_AFTER_RANKED_MS = 20_000; // (round 8, the owner: "when someone starts queueing some mode, they should queue that mode after 2-3 seconds")
 export const AI_MODES: readonly GameMode[] = ['reading', 'writing', 'rapid', 'boss'];
 export interface AiQueue {
   seatFor(mode: GameMode, taken: ReadonlySet<string>, opts?: { levels?: Level[]; anyone?: boolean }): AiSeat | null;
@@ -35,7 +35,7 @@ export interface QueueClient {
 }
 
 /** (round 6) ranked: the Ranked side of the queue (only ranked modes; meets only others on that side) */
-interface Ticket { id: PlayerId; client: QueueClient; modes: GameMode[]; levels: Level[]; since: number; ranked: boolean; /** (round 7) an AI player's seat */ ai?: AiSeat }
+interface Ticket { id: PlayerId; client: QueueClient; modes: GameMode[]; levels: Level[]; since: number; ranked: boolean; /** (round 7) an AI player's seat */ ai?: AiSeat; /** (round 8) when an AI player joins them (2-3 s in) */ aiAt?: number }
 /** Players found for each other: all must press Accept within ACCEPT_MS. */
 interface Pending { matchId: number; tickets: Ticket[]; mode: GameMode; ranked: boolean; accepted: Set<PlayerId>; timer: ReturnType<typeof setTimeout> }
 export const ACCEPT_MS = 5_000;
@@ -71,7 +71,11 @@ export class Matchmaker {
     const levels = Array.isArray(rawLevels) ? LEVELS.filter((l) => rawLevels.includes(l)) : [];
     if (!deck && levels.length === 0 && modes.some((m) => !NO_LEVELS.has(m))) return 'Pick at least one level';
     this.cancel(id, false);
-    this.tickets.push({ id, client, modes, levels: deck ? [] : levels, since: this.now(), ranked });
+    // (round 8) an AI player who plays one of these modes joins 2-3 s later (the Ranked side waits longer for a person: a
+    // game with an AI is never ranked)
+    const wait = ranked && modes.some(isRankedMode) ? AI_AFTER_RANKED_MS : AI_AFTER_MS + Math.round(this.rng() * AI_AFTER_SPREAD_MS);
+    this.tickets.push({ id, client, modes, levels: deck ? [] : levels, since: this.now(), ranked, aiAt: this.now() + wait });
+    if (this.ai && modes.some((m) => AI_MODES.includes(m))) { const t = setTimeout(() => this.tick(), wait + 50) as { unref?: () => void }; t.unref?.(); }
     void this.match();
     this.broadcast();
     return null;
@@ -136,7 +140,7 @@ export class Matchmaker {
   /** (round 7) the oldest person who has waited long enough, with no one else for their modes: an AI player who is online takes the seat(s) */
   private fillWithAi() {
     if (!this.ai) return;
-    const t = this.tickets.find((x) => !x.ai && this.now() - x.since >= (x.ranked && x.modes.some(isRankedMode) ? AI_AFTER_RANKED_MS : AI_AFTER_MS));
+    const t = this.tickets.find((x) => !x.ai && this.now() >= (x.aiAt ?? x.since + AI_AFTER_MS));
     if (!t) return;
     const modes = t.modes.filter((m) => AI_MODES.includes(m));
     if (!modes.length) return;

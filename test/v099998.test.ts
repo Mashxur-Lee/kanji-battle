@@ -511,3 +511,57 @@ test('0.9.9.9.9.8 (round 7, QA) a phone\'s tab bar lights one tab; the admin pag
   assert.ok(router.includes('const users = (await auth.store.list()).filter((u) => !isAiId(u.id));'), 'sign-ups and returning players: people only');
   assert.ok(router.includes("const ai = isAiId(u.id) ? { ai: true } : {};"));
 });
+
+// ── round 8 ──
+import { SongStore } from '../src/server/songstore';
+import { SONGS } from '../src/shared/songs';
+import { AI_AFTER_SPREAD_MS } from '../src/server/Matchmaker';
+import { aiLearned } from '../src/server/AiPlayers';
+
+test('0.9.9.9.9.8 (round 8) an AI player joins a queued mode 2-3 s in; it studies like anyone; the menu counts it online', async () => {
+  assert.equal(AI_AFTER_MS, 2000);
+  assert.equal(AI_AFTER_SPREAD_MS, 1000);
+  let now = H(0, 30);
+  const store = new MemoryStore();
+  const ai = new AiPlayers(store, {}, () => now, () => 0.5);
+  await ai.ensure();
+  const mm = new Matchmaker(new RoomManager(), () => 0.5, () => now, ai);
+  const a = qPlayer('a');
+  mm.enqueue('a', a.client, ['writing'], ['N5']);
+  now += 2000; mm.tick(); await settle();
+  assert.equal(a.last('queue')!.state, 'searching', '2.5 s with this roll: not yet');
+  now += 600; mm.tick(); await settle();
+  assert.equal(a.last('queue')!.state, 'found', 'an AI player queued it');
+  assert.ok(src('src/server/Matchmaker.ts').includes('setTimeout(() => this.tick(), wait + 50)'), 'it comes on time, not at the next 2-second tick');
+  // studying: its words learned grow (its card and friends see them)
+  const hikari = (await store.findByUsername('ai_hikari'))!;
+  const before = aiLearned(hikari.unlocks);
+  assert.ok(before >= 6 * 38, 'words behind its level');
+  const studying = new AiPlayers(store, {}, () => now, () => 0.1); // 0.1: a studying pastime (Studying kana), and it learns this minute
+  await studying.ensure();
+  studying.presence(hikari.id);
+  await studying.tick();
+  const after = (await store.findById(hikari.id))!;
+  assert.ok(aiLearned(after.unlocks) > before && after.critCount > 0 && after.critExpires > now, 'learned today, and in all');
+  assert.ok(src('src/server/study/StudyService.ts').includes("learned: (u.unlocks ?? []).includes('ai') ? aiLearned(u.unlocks)"), 'its profile shows them');
+  assert.ok(ai.onlineNow() >= 5);
+  assert.ok(src('src/server/router.ts').includes('online: (onlineCount?.() ?? 0) + (extras.aiOnline?.() ?? 0)'), 'the menu\'s online count');
+  assert.ok(src('src/server/index.ts').includes('aiOnline: () => aiPlayers.onlineNow()'));
+});
+
+test('0.9.9.9.9.8 (round 8) an admin turns a song off for everyone: out of the list, no scores, on again', async () => {
+  const songs = new SongStore(new MemoryStore());
+  const id = SONGS[0].id;
+  assert.deepEqual(await songs.hidden(), []);
+  assert.deepEqual(await songs.setHidden(id, true), [id]);
+  assert.deepEqual(await songs.score('u1', id, 'easy', 90), {}, 'no score while it is off');
+  assert.deepEqual(await songs.setHidden(id, false), []);
+  assert.equal((await songs.score('u1', id, 'easy', 90))[id]?.easy, 90);
+  await assert.rejects(songs.setHidden('no-such-song', true));
+  const c = src('src/client/songs.ts'), r = src('src/server/router.ts');
+  assert.ok(c.includes('[...SONGS].filter((s) => admin || !hiddenSongs.has(s.id))'), 'nobody else sees it');
+  assert.ok(r.includes("/^\\/api\\/admin\\/songs\\/[a-z-]+\\/hidden$/.test(url)") && r.includes('hidden: await songs.hidden()'));
+  assert.ok(r.slice(r.indexOf('/hidden$/.test(url)')).slice(0, 300).includes('await auth.requireAdmin(r.token);'), 'admins only');
+  assert.ok(src('public/index.html').includes('<button id="ssHide" class="pill" type="button" hidden>'));
+  assert.ok(src('src/client/i18n.ts').includes('"Turn off for everyone": "Отключить для всех"'));
+});

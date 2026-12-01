@@ -22,6 +22,7 @@ import { UserDecks } from './UserDecks';
 /** a finished game of Kanji chess, as kept for one player */
 export interface ChessGameRecord { at: number; vs: string; vsBot?: string; ranked?: boolean; color: 'w' | 'b'; result: 'win' | 'loss' | 'draw'; reason: string; moves: string[]; times: number[]; base: number; inc: number }
 import { addPlay, cleanStats, isQuizKind, mergeStats, type QuizStats } from '../../shared/quizstats';
+import { aiLearned } from '../AiPlayers';
 
 export const DAILY_NEW = 25; // default new words a day in "All spells"
 export const DAILY_NEW_MIN = 10, DAILY_NEW_MAX = 150;
@@ -230,7 +231,7 @@ export class StudyService {
   async publicProfile(id: string): Promise<PublicProfile | null> {
     const u = await this.store.findById(id);
     if (!u || u.banned) return null;
-    return { id: u.id, name: displayName(u), login: u.nickname?.trim() ? u.username : undefined, level: levelOf(u.xp), wins: u.wins, losses: u.losses, learned: await this.store.learnedCount(u.id), pic: picUrl(u), since: u.createdAt, streak: liveStreak(u, playerDay(u, clockNow())), bestStreak: u.bestStreak ?? 0, badges: u.badges ?? [], border: borderOf(u.border),
+    return { id: u.id, name: displayName(u), login: u.nickname?.trim() ? u.username : undefined, level: levelOf(u.xp), wins: u.wins, losses: u.losses, learned: (u.unlocks ?? []).includes('ai') ? aiLearned(u.unlocks) : await this.store.learnedCount(u.id), /* (round 8: an AI player's own count) */ pic: picUrl(u), since: u.createdAt, streak: liveStreak(u, playerDay(u, clockNow())), bestStreak: u.bestStreak ?? 0, badges: u.badges ?? [], border: borderOf(u.border),
       // 0.9.9.9.5.5: "View profile" — what they wear (as Customize shows it) and the achievements they have
       look: { character: characterOf(u.unlocks), staff: u.staff ?? 'verdant', arena: u.background, flame: u.flame ?? 'blue', pose: poseOf(u.unlocks), border: borderOf(u.border) },
       achievements: (u.unlocks ?? []).filter((x) => x.startsWith(ACH_PREFIX)).map((x) => x.slice(ACH_PREFIX.length)),
