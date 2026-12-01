@@ -9,11 +9,14 @@
 import { CLASS_LABEL, CLASS_MARK, CLASS_ORDER, reviewGame, type GameReview, type MoveClass, type PosScores } from '../shared/chessreview';
 import { legalMoves, replay, toFen, type Color } from '../shared/chess';
 import { fumiBust } from './fumibust';
+import { Stockfish } from './stockfish';
 import { lang, tr } from './i18n';
 
 const el = (tag: string, cls = '', text?: string) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 /** how hard the search looks at each position (ms; a few workers share the game) */
 const MS_PER_POSITION = 450, DEPTH = 3;
+/** (round 9) Stockfish: to depth 16, at most this long a position (a phone a little less) */
+const SF_DEPTH = 16, SF_MS = 420, SF_MS_PHONE = 320;
 const PIECE_RU_ACC: Record<string, string> = { pawn: 'пешку', knight: 'коня', bishop: 'слона', rook: 'ладью', queen: 'ферзя', king: 'короля' };
 const PIECE_RU_NOM: Record<string, string> = { pawn: 'пешка', knight: 'конь', bishop: 'слон', rook: 'ладья', queen: 'ферзь', king: 'король' };
 
@@ -41,34 +44,50 @@ export function startReview(uci: string[], me: Color, hooks: ReviewHooks) {
   const g = replay(uci);
   const n = g.positions.length;
   const an: Array<PosScores | null> = new Array(n).fill(null);
-  let done = 0, review: GameReview | null = null, stopped = false;
-  // the search, spread over a few workers
-  const workers: Worker[] = [];
-  const cores = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+  let done = 0, review: GameReview | null = null, stopped = false, engine: 'stockfish' | 'own' | '' = '';
   let next = 0;
   const todo = g.positions.map((p, i) => (legalMoves(p).length ? i : -1)).filter((i) => i >= 0);
   done = n - todo.length;
-  const feed = (w: Worker) => {
-    if (stopped || next >= todo.length) return;
-    const i = todo[next++];
-    w.postMessage({ id: i, fen: toFen(g.positions[i]), bot: 'wizard', analyse: { depth: DEPTH, ms: MS_PER_POSITION } });
+  const got = (i: number, sc: PosScores) => {
+    if (stopped) return;
+    an[i] = sc; done++;
+    review = reviewGame(uci, an); // (every move whose position, and the next one, is searched)
+    paint();
   };
-  for (let k = 0; k < cores; k++) {
-    let w: Worker;
-    try { w = new Worker('chessworker.js'); } catch { break; }
-    w.onmessage = (e: MessageEvent<{ id: number; scores?: Record<string, number> }>) => {
-      if (stopped || !e.data.scores) return;
-      an[e.data.id] = { scores: e.data.scores };
-      done++;
-      // the review so far: every move whose position (and the next one) is searched
-      review = reviewGame(uci, an);
-      paint();
-      feed(w);
-    };
-    workers.push(w);
-    feed(w);
-  }
-  const stop = () => { stopped = true; for (const w of workers) w.terminate(); };
+  // 0.9.9.9.9.8 (round 9): Stockfish (two of them on a computer, one on a phone); if it can't start, the game's own search
+  // in the chess worker as before
+  const engines: Stockfish[] = [];
+  const workers: Worker[] = [];
+  const phone = matchMedia('(pointer: coarse)').matches;
+  const count = Math.max(1, Math.min(phone ? 1 : 2, (navigator.hardwareConcurrency || 2) - 1));
+  const ownSearch = () => {
+    for (let k = 0; k < Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)); k++) {
+      let w: Worker;
+      try { w = new Worker('chessworker.js'); } catch { break; }
+      const feed = () => { if (stopped || next >= todo.length) return; const i = todo[next++]; w.postMessage({ id: i, fen: toFen(g.positions[i]), bot: 'wizard', analyse: { depth: DEPTH, ms: MS_PER_POSITION } }); };
+      w.onmessage = (e: MessageEvent<{ id: number; scores?: Record<string, number> }>) => { if (e.data.scores) { got(e.data.id, { scores: e.data.scores }); feed(); } };
+      workers.push(w); feed();
+    }
+  };
+  const run = async (sf: Stockfish) => {
+    while (!stopped && next < todo.length) {
+      const i = todo[next++];
+      got(i, await sf.analyse(toFen(g.positions[i]), SF_DEPTH, phone ? SF_MS_PHONE : SF_MS));
+    }
+  };
+  (async () => {
+    try {
+      for (let k = 0; k < count; k++) engines.push(new Stockfish());
+      await Promise.all(engines.map((e) => e.start()));
+      engine = 'stockfish';
+      await Promise.all(engines.map(run));
+    } catch {
+      for (const e of engines) e.stop();
+      engines.length = 0;
+      if (!stopped) { engine = 'own'; ownSearch(); }
+    }
+  })();
+  const stop = () => { stopped = true; for (const e of engines) e.stop(); for (const w of workers) w.terminate(); };
   running = { stop };
 
   // ── the parts ──
@@ -112,7 +131,9 @@ export function startReview(uci: string[], me: Color, hooks: ReviewHooks) {
         sum.append(row);
       }
     }
-    panel!.replaceChildren(el('h4', 'crv-h', tr('Game review')), sum, coach);
+    const head = el('h4', 'crv-h', tr('Game review'));
+    if (engine) head.append(el('small', 'crv-engine', engine === 'stockfish' ? 'Stockfish 18' : tr('the game\'s own engine')));
+    panel!.replaceChildren(head, sum, coach);
     // the bar: as it was after the move on the board
     const w = at === 0 ? (review?.barStart ?? 50) : review && known(at) && known(at - 1) ? review.moves[at - 1].barAfter : null;
     const label = at === 0 ? (review?.labelStart ?? '') : w !== null && review ? review.moves[at - 1].labelAfter : '';

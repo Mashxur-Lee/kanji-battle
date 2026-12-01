@@ -988,6 +988,8 @@ const RU: Record<string, string> = {
   "by David Gouveia (MIT); the parts of each kanji from": "от David Gouveia (MIT); части каждого кандзи — из",
   "(CC BY-SA 3.0). The memory stories and Russian meanings were written for this game.": "(CC BY-SA 3.0). Истории для запоминания и русские значения написаны для этой игры.",
   // (the N5-N1 leagues already have their names)
+  // 0.9.9.9.9.8 (round 9): the review's engine; About
+  "the game's own engine": "собственный движок игры", "Chess Game review:": "Разбор шахматных партий:", "(GNU GPL v3), as": "(GNU GPL v3), в виде", "18.0.5 - unmodified, run on its own;": "18.0.5 — без изменений, работает отдельно;", "its licence and source code": "его лицензия и исходный код",
   // 0.9.9.9.9.8 (round 8): the chess Game review
   "Game review": "Разбор партии", "Analysing…": "Анализ…",
   "Brilliant": "Блестящий", "Great move": "Отличный ход", "Excellent": "Превосходный", "Good": "Хороший", "Book": "Дебют", "Inaccuracy": "Неточность", "Mistake": "Ошибка", "Miss": "Упущение", "Blunder": "Зевок",

@@ -58,7 +58,7 @@ async function sentCopy(url: string, file: string): Promise<Buffer | null> {
   } catch { return null; }
 }
 try { setServerBuild(readFileSync(path.join(PUBLIC_DIR, 'build.txt'), 'utf8')); } catch { /* not built (tests, dev) */ }
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json; charset=utf-8',
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', /* 0.9.9.9.9.8 round 9: Stockfish */ '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json; charset=utf-8',
   /* 0.9.9.9.9.3: the game's fonts; robots.txt, llms.txt, the sitemap */ '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 
 // ── accounts ──────────────────────────────────────────────────────────────────
@@ -291,7 +291,7 @@ const server = createServer(async (req, res) => {
     // the service worker and the page are checked for a new version every time (0.9.9.4)
     // 0.9.9.9.5: + the security headers (the page's inline script allowed by its hash)
     if (url === '/index.html' && pageHashesFor !== data.length) { pageHashes = inlineScriptHashes(data.toString('utf8')); pageHashesFor = data.length; }
-    const fresh: Record<string, string> = { ...securityHeaders(pageHashes, viaHttps(req)), ...(url === '/sw.js' || url === '/index.html' ? { 'Cache-Control': 'no-cache' } : url.startsWith('/bg/') || url.startsWith('/models/') || url.startsWith('/frames/') || url.startsWith('/flames/') || url.startsWith('/fonts/') || url.startsWith('/textures/') ? { 'Cache-Control': 'public, max-age=604800' }
+    const fresh: Record<string, string> = { ...securityHeaders(pageHashes, viaHttps(req), url.startsWith('/stockfish/')), ...(url === '/sw.js' || url === '/index.html' ? { 'Cache-Control': 'no-cache' } : url.startsWith('/bg/') || url.startsWith('/models/') || url.startsWith('/frames/') || url.startsWith('/flames/') || url.startsWith('/fonts/') || url.startsWith('/textures/') ? { 'Cache-Control': 'public, max-age=604800' }
       // 0.9.9.9.6.5: the dictionary is asked for as /dict.json?v=<its version> — the browser may keep it a month
       : url === '/dict.json' && /[?&]v=/.test(req.url ?? '') ? { 'Cache-Control': 'public, max-age=2592000' } : {}) };
     // 0.9.9.9.9.2: the game's code and look are checked every time too (with an ETag: unchanged, only "304"). They had
@@ -306,7 +306,7 @@ const server = createServer(async (req, res) => {
     // 0.9.9.9: Brotli where the browser takes it (the dictionary ~25% smaller than gzip), else gzip
     const accept = String(req.headers['accept-encoding'] ?? '');
     const enc = /\bbr\b/.test(accept) ? 'br' : /\bgzip\b/.test(accept) ? 'gzip' : '';
-    if (enc && /text|json|javascript|svg|gltf/.test(type) && data.length > 1024) { // (0.9.9.9.5.2: the 3D models too — about half the size)
+    if (enc && /text|json|javascript|svg|gltf|wasm/.test(type) && data.length > 1024) { // (0.9.9.9.5.2: the 3D models too — about half the size)
       // (0.9.9.9.7.2: made at build time; it was compressed here, on the server's only thread — 13 s of frozen battles)
       const gz = await compressed.get(path.relative(PUBLIC_DIR, file).split(path.sep).join('/'), data, enc);
       res.writeHead(200, { 'Content-Type': type, 'Content-Encoding': enc, Vary: 'Accept-Encoding', ...fresh }).end(gz);

@@ -8321,3 +8321,19 @@ body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (
 /* (round 8) the review's bar takes room beside the board: the board a bar narrower, so the pair fits the window on a phone */
 .crv-row .chess-boardwrap.crp-wrap { --size: min(520px, calc(100vw - 112px), calc(100dvh - 260px)); }
 @media (max-width: 640px) { .crv-row .chess-boardwrap.crp-wrap { --size: calc(100 * var(--vw, 1vw) - 92px); } }
+
+/* (round 9) the evaluation bar: room for its number ("+0.7", "M3", "-12") — it spilled over the 22-pixel bar */
+.crv-bar { width: 30px; }
+.crv-bar .crv-label { font: 800 .58rem/1 var(--ui, sans-serif); letter-spacing: -.02em; white-space: nowrap; overflow: hidden; }
+@media (max-width: 640px) { .crv-bar { width: 26px; } .crv-bar .crv-label { font-size: .52rem; } }
+.crv-engine { margin-left: 8px; font-weight: 600; font-size: .7rem; opacity: .65; }
+/* (round 9, the owner: "on mobile it is messy") the review's board on a phone: sized by the window it sits in, not the screen —
+   the window is narrower than the screen (its margins, the UI scale), and the board with its bar spilled out of it, the
+   window scrolled sideways, its left edge cut off */
+@media (max-width: 760px) {
+  .chess-replay .crp-body { container-type: inline-size; }
+  .chess-replay .crp-boardcol { min-width: 0; align-items: stretch; }
+  .crv-row .chess-boardwrap.crp-wrap { --size: calc(100cqi - 48px); }
+  .chess-replay .crv-side { grid-template-columns: auto auto; }
+  .chess-replay .crv-counts { grid-column: 1 / -1; justify-content: flex-start; }
+}

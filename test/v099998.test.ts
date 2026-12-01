@@ -739,3 +739,19 @@ test('0.9.9.9.9.8 (round 9) a changed model reaches players (its address carries
   assert.ok(a.includes("m.face?.(time, lunge > 0 || hit > 0.02 || f.poseK > 0.05"), 'not while casting, hit or posing');
   assert.ok(a.includes("/[?&]kwdebug/.test(location.search) ? {} : null"), 'the debug camera only with ?kwdebug');
 });
+
+test('0.9.9.9.9.8 (round 9) the Game review on Stockfish 18 (its own worker, UCI only, GPL credited with its source); fairer accuracy; the phone layout', () => {
+  const sf = src('src/client/stockfish.ts'), rv = src('src/client/chessreview.ts'), sec = src('src/server/security.ts'), idx = src('src/server/index.ts');
+  assert.ok(sf.includes("export const STOCKFISH_URL = '/stockfish/stockfish-18-lite-single.js';") && sf.includes("this.send(`go depth ${depth} movetime ${ms}`);"));
+  assert.ok(rv.includes("engine = 'own'; ownSearch();"), 'the game\'s own search if Stockfish can\'t start');
+  assert.ok(sec.includes("${wasm ? \"'wasm-unsafe-eval' \" : ''}") && idx.includes("securityHeaders(pageHashes, viaHttps(req), url.startsWith('/stockfish/'))"), 'WebAssembly only for the engine\'s files');
+  assert.ok(idx.includes("'.wasm': 'application/wasm'"));
+  const head = readFileSync('public/stockfish/stockfish-18-lite-single.js', 'utf8').slice(0, 400);
+  assert.ok(/Stockfish\.js 18 \(c\) 2026, Chess\.com/.test(head) && /License: GPLv3/.test(head), 'its notice kept');
+  assert.ok(src('public/stockfish/COPYING.txt').includes('GNU GENERAL PUBLIC LICENSE') && src('public/stockfish/README.txt').includes('https://github.com/nmrugg/stockfish.js'));
+  assert.ok(src('public/index.html').includes('Chess Game review: <a href="https://stockfishchess.org"') && src('CREDITS.md').includes('[Stockfish](https://stockfishchess.org) 18'));
+  const cr = src('src/shared/chessreview.ts');
+  assert.ok(cr.includes('const harmonic = mine.length ? mine.length / mine.reduce((a, x) => a + 1 / Math.max(1, x.accuracy), 0) : 0;') && cr.includes('accuracy: moveAccuracy(loss),'));
+  assert.ok(cr.includes("(wBest < 97 || (isMateScore(playedScore) && playedScore > 0))"), 'a sacrifice into mate is brilliant');
+  assert.ok(src('public/style.css').includes('.crv-row .chess-boardwrap.crp-wrap { --size: calc(100cqi - 48px); }'));
+});

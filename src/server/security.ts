@@ -19,10 +19,11 @@ export function inlineScriptHashes(html: string): string[] {
  * Headers for every response. The CSP: scripts only from this site (and the page's own inline script by its hash),
  * no plugins, no framing by other sites, network only to this site (and GitHub's release API for "Update the app").
  */
-export function securityHeaders(scriptHashes: string[], https: boolean): Record<string, string> {
+export function securityHeaders(scriptHashes: string[], https: boolean, wasm = false): Record<string, string> {
   const csp = [
     "default-src 'self'",
-    `script-src 'self' ${scriptHashes.join(' ')}`.trim(),
+    // (0.9.9.9.9.8 round 9: the Stockfish worker — its own files only — may compile WebAssembly; nothing else may)
+    `script-src 'self' ${wasm ? "'wasm-unsafe-eval' " : ''}${scriptHashes.join(' ')}`.trim(),
     "style-src 'self' 'unsafe-inline'", // (styles set from code — no scripts can run from them)
     "img-src 'self' data: blob: https://media.giphy.com https://media0.giphy.com https://media1.giphy.com https://media2.giphy.com https://media3.giphy.com https://media4.giphy.com https://i.giphy.com", // (0.9.9.9.9.6: GIFs in Messages)
     "font-src 'self' data:",
