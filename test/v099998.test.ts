@@ -727,3 +727,15 @@ test('0.9.9.9.9.8 (round 8) the chess Game review: each move judged, a mate carr
   assert.ok(ch.includes("review = startReview(g.moves, g.color,") && ch.includes("$('chessReview').onclick = () => {"), 'in the replay, and from a game just ended');
   assert.ok(src('src/shared/chess.ts').includes('export function analyseMoves(') && src('src/shared/chessreview.ts').includes('const up = (v: number) =>'), 'a deeper search; the game judged from its end back');
 });
+
+// ── round 9 ──
+test('0.9.9.9.9.8 (round 9) a changed model reaches players (its address carries its hash); the staff through the fist; gestures at rest', () => {
+  const b = src('scripts/build-client.mjs'), g = src('src/client/glbchars.ts'), k = src('src/client/charkit.ts'), a = src('src/client/arena3d.ts');
+  assert.ok(b.includes("createHash('sha1').update(readFileSync(r(`public/models/${x}`))).digest('hex').slice(0, 10)") && b.includes('define: { __KW_MODELS__: JSON.stringify(MODEL_HASH) }'));
+  assert.ok(g.includes('const h = MODEL_HASH[FILES[k]] ?? v;'), 'the models were kept a week under one address — the faces and fists reached nobody');
+  assert.ok(g.includes('hand.z + (gripL ? 0 : 0.02)') && k.includes('inFist ? 0 : 0.02'), 'in the fist, not 2 cm out of it');
+  assert.ok(g.includes("const GESTURES: Array<[Gesture, number]> = [['stretch', 2.8], ['hand', 2.4], ['shoulders', 1.6], ['neck', 2.2], ['tap', 1.3], ['foot', 1.5]];"));
+  assert.ok(g.includes('lowR.rotation.x = lowRRest; shoulders[0].rotation.x = 0; shoulders[1].rotation.x = 0;'), 'set afresh each frame (no drift)');
+  assert.ok(a.includes("m.face?.(time, lunge > 0 || hit > 0.02 || f.poseK > 0.05"), 'not while casting, hit or posing');
+  assert.ok(a.includes("/[?&]kwdebug/.test(location.search) ? {} : null"), 'the debug camera only with ?kwdebug');
+});

@@ -26,12 +26,16 @@ const listeners = new Set<(k: GlbKind) => void>();
 /** a model finished loading (the arena swaps the stand-in for it) */
 export function onModelLoaded(fn: (k: GlbKind) => void) { listeners.add(fn); return () => listeners.delete(fn); }
 
+// 0.9.9.9.9.8 (round 9): a model's address carries a hash of its contents (build-client.mjs) — a changed model is a new file
+declare const __KW_MODELS__: Record<string, string> | undefined;
+const MODEL_HASH: Record<string, string> = typeof __KW_MODELS__ !== 'undefined' ? __KW_MODELS__ : {};
 const v = (location.search.match(/[?&]v=([^&]+)/)?.[1] ?? document.documentElement.dataset.v ?? '');
 export function loadModel(k: GlbKind): Promise<boolean> {
   if (templates.has(k)) return Promise.resolve(true);
   let p = loading.get(k);
   if (!p) {
-    p = new GLTFLoader().loadAsync(`${FILES[k]}${v ? `?v=${encodeURIComponent(v)}` : ''}`).then((gltf) => {
+    const h = MODEL_HASH[FILES[k]] ?? v;
+    p = new GLTFLoader().loadAsync(`${FILES[k]}${h ? `?v=${encodeURIComponent(h)}` : ''}`).then((gltf) => {
       const scene = gltf.scene;
       scene.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(scene);
@@ -240,7 +244,7 @@ export function buildGlbCharacter(kind: Exclude<GlbKind, 'dragon'>, _side: Side,
   const leftHand = leftArm.worldToLocal(gripR ? gripR.getWorldPosition(new THREE.Vector3()) : palmR ? handR.localToWorld(palmR) : handR.getWorldPosition(new THREE.Vector3()));
   arm.rotation.z = ARM_REST;
   leftArm.rotation.set(-0.3, 0, -0.16);
-  const { staffPivot, staff, crystal, crystalMat, glow } = holdStaff(arm, [hand.x, hand.y, hand.z + 0.02], materials, glowTex, staffSkin);
+  const { staffPivot, staff, crystal, crystalMat, glow } = holdStaff(arm, [hand.x, hand.y, hand.z + (gripL ? 0 : 0.02)], materials, glowTex, staffSkin, undefined, !!gripL) /* (round 9: in the fist exactly — the 2 cm nudges were for an open palm) */;
 
   // the head turns where they look; hips and knees bend for the combo poses
   const headBone = bone('Head');
@@ -329,9 +333,68 @@ export function buildGlbCharacter(kind: Exclude<GlbKind, 'dragon'>, _side: Side,
   let lastT = -1, nextBlink = 0.8 + Math.random() * 2.5, blinkAt = -10, nextSmile = 2 + Math.random() * 5, smileUntil = -1, smileK = 0;
   const sway = Math.random() * 6;
   const smile = (seconds: number) => { smileUntil = Math.max(smileUntil, lastT + seconds); };
-  const face = (t: number) => {
+  // 0.9.9.9.9.8 (round 9): at rest — the weight on one leg, the other relaxed (they swap every few seconds), and now and then
+  // a gesture: a big stretch (the free arm up, leaning back, looking up), a look at the free hand, a shoulder roll, the neck
+  // stretched side to side, the staff tapped, a foot shifted. `calm` (0-1, from the arena): none of it while casting, hit
+  // or posing; `lively` (the previews): gestures come more often
+  type Gesture = 'stretch' | 'hand' | 'shoulders' | 'neck' | 'tap' | 'foot';
+  const GESTURES: Array<[Gesture, number]> = [['stretch', 2.8], ['hand', 2.4], ['shoulders', 1.6], ['neck', 2.2], ['tap', 1.3], ['foot', 1.5]];
+  let gesture: Gesture | null = null, gStart = 0, gLen = 1, nextGesture = 2 + Math.random() * 4, lastGesture: Gesture | null = null;
+  let relaxed = Math.random() < 0.5 ? 0 : 1, relaxK = 0, nextRelax = 3 + Math.random() * 4, calmK = 1;
+  const ease = (x: number) => x * x * (3 - 2 * x);
+  /** in, hold, out (the share of the time spent getting there) */
+  const env = (u: number, inn = 0.3, out = 0.3) => (u <= 0 || u >= 1 ? 0 : u < inn ? ease(u / inn) : u > 1 - out ? ease((1 - u) / out) : 1);
+  const face = (t: number, calm = 1, lively = false) => {
     const dt = lastT < 0 ? 0 : Math.max(0, Math.min(0.1, t - lastT));
     lastT = t;
+    calmK += (calm - calmK) * Math.min(1, dt * 4);
+    lowR.rotation.x = lowRRest; shoulders[0].rotation.x = 0; shoulders[1].rotation.x = 0; // (set afresh: nothing else resets them)
+    // the weight from one leg to the other, now and then
+    if (t >= nextRelax) { relaxed = 1 - relaxed; nextRelax = t + 4 + Math.random() * 5; }
+    relaxK += ((relaxed === 0 ? 1 : -1) - relaxK) * Math.min(1, dt * 1.6);
+    if (legs.length === 2) {
+      const r = Math.max(0, relaxK), l = Math.max(0, -relaxK); // (legs[0] relaxed when relaxK → 1)
+      legs[0].hip.rotation.x -= 0.05 * r * calmK; legs[0].knee.rotation.x += 0.14 * r * calmK;
+      legs[1].hip.rotation.x -= 0.05 * l * calmK; legs[1].knee.rotation.x += 0.14 * l * calmK;
+      root.position.y -= 0.006 * Math.abs(relaxK) * calmK;
+    }
+    // a gesture now and then
+    if (!gesture && t >= nextGesture && calmK > 0.9) {
+      const pool = GESTURES.filter(([g]) => g !== lastGesture);
+      const [g, len] = pool[Math.floor(Math.random() * pool.length)];
+      gesture = g; gStart = t; gLen = len * (0.9 + Math.random() * 0.3);
+    }
+    if (gesture) {
+      const u = (t - gStart) / gLen;
+      if (u >= 1) { lastGesture = gesture; gesture = null; nextGesture = t + (lively ? 2.5 + Math.random() * 3 : 5 + Math.random() * 7); }
+      else {
+        const k = calmK;
+        if (gesture === 'stretch') {
+          const e = env(u, 0.35, 0.3) * k;
+          leftArm.rotation.x -= 2.5 * e; leftArm.rotation.z -= 0.35 * e; lowR.rotation.x += 0.25 * e;
+          spine.rotation.x -= 0.14 * e; neck.rotation.x -= 0.1 * e; head.rotation.x -= 0.28 * e;
+          arm.rotation.x -= 0.18 * e;
+          shoulders[1].rotation.z -= 0.12 * e;
+        } else if (gesture === 'hand') {
+          const e = env(u, 0.3, 0.3) * k;
+          leftArm.rotation.x -= 1.0 * e; leftArm.rotation.z += 0.25 * e; lowR.rotation.x -= 0.9 * e;
+          head.rotation.x += 0.32 * e; head.rotation.y -= 0.35 * e;
+        } else if (gesture === 'shoulders') {
+          const e = env(u, 0.15, 0.15) * k, w = Math.sin(u * Math.PI * 2);
+          shoulders[0].rotation.x += 0.18 * w * e; shoulders[1].rotation.x += 0.18 * w * e;
+          shoulders[0].rotation.z += 0.08 * e; shoulders[1].rotation.z -= 0.08 * e;
+        } else if (gesture === 'neck') {
+          const e = env(u, 0.15, 0.15) * k;
+          head.rotation.z += 0.22 * Math.sin(u * Math.PI * 2) * e; neck.rotation.x += 0.06 * e;
+        } else if (gesture === 'tap') {
+          const e = k * (u < 0.5 ? Math.sin(u * Math.PI * 2) : 0.4 * Math.sin((u - 0.5) * Math.PI * 2) * (1 - u) * 2);
+          arm.rotation.x -= 0.16 * Math.max(0, e);
+        } else if (gesture === 'foot' && legs.length === 2) {
+          const e = Math.sin(Math.min(1, u) * Math.PI) * k, lg = legs[relaxed];
+          lg.hip.rotation.x -= 0.22 * e; lg.knee.rotation.x += 0.45 * e; lg.hip.rotation.z += (relaxed ? 0.05 : -0.05) * e;
+        }
+      }
+    }
     if (t >= nextBlink) { blinkAt = t; nextBlink = t + (Math.random() < 0.16 ? 0.3 : 2 + Math.random() * 4); }
     const d = t - blinkAt;
     const blink = d < 0.07 ? d / 0.07 : d < 0.19 ? 1 - (d - 0.07) / 0.12 : 0; // shut fast, open a little slower
@@ -345,7 +408,7 @@ export function buildGlbCharacter(kind: Exclude<GlbKind, 'dragon'>, _side: Side,
     // the weight from foot to foot, slowly; the free hand moves a little
     spine.rotation.z = 0.022 * Math.sin(t * 0.42 + sway);
     chest.rotation.y = 0.04 * Math.sin(t * 0.29 + sway * 1.7);
-    lowR.rotation.x = lowRRest + 0.06 * Math.sin(t * 0.55 + sway) + 0.03 * Math.sin(t * 1.3 + sway * 2);
+    lowR.rotation.x += 0.06 * Math.sin(t * 0.55 + sway) + 0.03 * Math.sin(t * 1.3 + sway * 2);
   };
   return { root, body, head, arm, staffPivot, crystal, crystalMat, glow, staff, height: tpl.height, materials, eyes, leftArm, leftHand, legs, breathe, kneel, face, smile, flinch, groundFix };
 }

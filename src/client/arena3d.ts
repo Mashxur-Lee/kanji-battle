@@ -274,6 +274,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   try { scene.environment = roomLight(renderer); scene.environmentIntensity = 0.3; } catch { /* without it */ }
   scene.fog = new THREE.Fog(0x1a1630, 20, 58);
   const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.05, 200);
+  const dbg: { cam?: { pos: [number, number, number]; at: [number, number, number] } } | null = /[?&]kwdebug/.test(location.search) ? {} : null;
+  if (dbg) (window as unknown as { __kw3d?: unknown }).__kw3d = { dbg, scene, camera, THREE };
   const CAM = new THREE.Vector3(0, 1.75, 7.2);
   const LOOK = new THREE.Vector3(0, 1.45, 0);
   camera.position.copy(CAM);
@@ -1608,7 +1610,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         }
         if (spinning && key === 'opp' && !f.ko) m.root.rotation.y += dt * 0.5;
         if (!f.ko) m.breathe?.(still ? 0 : time); // 0.9.9.9.5.4: the rigged models breathe
-        if (!f.ko) m.face?.(time); // 0.9.9.9.9.8 (round 8): blinks, smiles, the weight shifting
+        // 0.9.9.9.9.8 (round 8): blinks, smiles, the weight shifting; (round 9) gestures at rest — not while casting, hit or posing
+        if (!f.ko) m.face?.(time, lunge > 0 || hit > 0.02 || f.poseK > 0.05 || (key === 'me' && writing > 0.4) ? 0 : 1, !!opts.preview);
         m.flinch?.(hit); // 0.9.9.9.7.3: a hit snaps the chest back (after breathe: it sets the same bones)
         m.groundFix?.(); // 0.9.9.9.6.3: feet never under the floor (poses, the bob, the kneel)
       } else if (f.dragon) {
@@ -1734,6 +1737,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const inCine = cineW > 0.02, fpShown = fp.visible, trailShown = trail.visible;
     if (inCine && (cineW > 0.5 || performance.now() - thrustAt < SWING_MS)) fp.visible = false;
     if (inCine) trail.visible = false;
+    // 0.9.9.9.9.8 (round 9): a debug camera for checking models up close (only with ?kwdebug in the address — never for players)
+    if (dbg?.cam) { camera.position.set(...dbg.cam.pos); camera.lookAt(...dbg.cam.at); camera.updateMatrixWorld(); }
     if (post) post.render(); else renderer.render(scene, camera); // (0.9.9.9.9.1: on High, through the glow)
     fp.visible = fpShown; trail.visible = trailShown;
     if (inset && focus > 0.5) {
