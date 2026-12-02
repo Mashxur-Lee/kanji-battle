@@ -45,6 +45,10 @@ const PATCHES: Patch[] = [
       "Fixed: the 3D arena (and the Customize preview) could stay empty for a few seconds when it was rebuilt while getting ready.",
       "Grammar, reworked: 75 lessons instead of 219 - points that belong together are taught together (です, じゃありません, か and も; これ and この; 〜てください, 〜てもいい and 〜てはいけません…). Each topic shows its formula, how it is used and examples, then you build a sentence from its pieces; the lesson ends with three questions on each topic. Lessons you passed before stay passed.",
       "A new Grammar quiz in Quizzes: ten JLPT-style questions at N5-N1 - the right form for the gap, particles (に, へ, の, で, を, が…) and ★ sentence order, mixed as the test runs or one kind at a time. 7 / 10 counts for your daily streak.",
+      "On phones the game moves like an app: a page further in slides in from the right, Back brings the last one in from the left, and tabs rise in; the highlight glides along the tab bar to the tab you pick, More rises from the bar, and windows come up from below.",
+      "The arenas' rocks are now scanned from real boulders (Poly Haven, free CC0 models), coloured by each arena's light, and the forest clearing and the swamp have fallen logs.",
+      "On High graphics the characters' clothes have a fine weave, leather its grain, armour brushed metal, and the dragon its scales.",
+      "Fixed: a background step of the 3D arena could keep running after the arena changed, slowing things down.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -83,6 +87,10 @@ const PATCHES: Patch[] = [
       "Исправлено: 3D-арена (и предпросмотр в «Облике») могла несколько секунд оставаться пустой, если её пересобирали во время подготовки.",
       "Грамматика переработана: 75 уроков вместо 219 — связанные темы изучаются вместе (です, じゃありません, か и も; これ и この; 〜てください, 〜てもいい и 〜てはいけません…). В каждой теме — формула, как она используется, примеры, а потом вы собираете предложение из частей; урок заканчивается тремя вопросами по каждой теме. Пройденные раньше уроки остаются пройденными.",
       "Новый тест по грамматике в «Тестах»: десять вопросов в стиле JLPT уровней N5–N1 — верная форма для пропуска, частицы (に, へ, の, で, を, が…) и порядок слов со ★, вперемешку, как на экзамене, или по одному типу. 7 / 10 засчитывается в ежедневную серию.",
+      "На телефоне игра двигается как приложение: страница глубже въезжает справа, «Назад» возвращает прошлую слева, вкладки поднимаются; подсветка скользит по панели вкладок к выбранной, «Ещё» поднимается от панели, а окна выезжают снизу.",
+      "Камни на аренах теперь отсканированы с настоящих валунов (Poly Haven, бесплатные модели CC0) и окрашены светом каждой арены, а на лесной поляне и в болоте лежат упавшие брёвна.",
+      "На высоком качестве графики у одежды персонажей тонкое плетение, у кожи — зернистость, у доспехов — шлифованный металл, а у дракона — чешуя.",
+      "Исправлено: фоновый шаг 3D-арены мог продолжать работать после смены арены и замедлять игру.",
     ],
   },
   {

@@ -99,7 +99,7 @@ test('0.9.9.9.9.8 a sword hit cuts along its wave; rain costs less; one button s
   assert.ok(css.includes('body.has-3d #bg * { animation-play-state: paused !important; }') && css.includes('body.has-3d #bg .art-fx { display: none; }'), 'the painted weather stops behind the 3D arena');
   assert.ok(css.includes(':is(button.big, button.alt, button.primary, button.danger, .pill,') && css.includes('button { border-radius: 999px; }'), 'every action button round-ended');
   assert.ok(src('public/index.html').includes('<span class="ss-seal" lang="ja" aria-hidden="true">歌</span>'), 'Sing is our seal');
-  assert.ok(src('src/client/fphands.ts').includes('function sleeveGeo(') && src('src/client/glbchars.ts').includes('function rimLight(m: THREE.MeshStandardMaterial)'));
+  assert.ok(src('src/client/fphands.ts').includes('function sleeveGeo(') && src('src/client/glbchars.ts').includes("function rimLight(m: THREE.MeshStandardMaterial, name = '')")); // (round 11: and the surface's relief)
 });
 
 // ── round 2 ──
@@ -778,8 +778,8 @@ test('0.9.9.9.9.8 (round 9) the first seconds: the loading screen until smooth; 
   assert.ok(ui.includes('void whenSmooth(4500).then(out, out);') && ui.includes('good = d < 34 ? good + 1 : 0;'), 'six smooth frames, or 4.5 s at most');
   assert.ok(src('src/client/main.ts').includes('ui.hideBootScreen(true);'), 'the waking-up screen still takes over at once');
   assert.ok(ar.includes('if (primedKey !== null && primedKey === setupKey(s)) { primedKey = null; pending = null;'), 'the battle no longer builds the arena a second time');
-  assert.ok(a.includes('await Promise.race([Promise.all([...new Set(kinds)].map((k) => loadModel(k))), new Promise((r) => setTimeout(r, 6000))]);'), 'the fighters\' models before the build');
-  assert.ok(a.includes('try { job = compileAll(); }') && a.includes('ready = !prog || prog.isReady();') && a.includes('if (!compiling) { if (post) post.render(); else renderer.render(scene, camera); }'), 'compiled off the thread; a frame with a fresh material isn\'t drawn');
+  assert.ok(a.includes('await Promise.race([Promise.all([...[...new Set(kinds)].map((k) => loadModel(k)), loadEnvShapes()]), new Promise((r) => setTimeout(r, 6000))]);'), 'the fighters\' models before the build (round 11: and the scanned rocks)');
+  assert.ok(a.includes('try { job = compileAll(); }') && a.includes('ready = !prog || !prog.program || prog.isReady();') && a.includes('if (!compiling) { if (post) post.render(); else renderer.render(scene, camera); }'), 'compiled off the thread; a frame with a fresh material isn\'t drawn');
   assert.ok(a.includes("for (const fx of [undefined, 'bolt', 'frost', 'fire'] as const)"), 'a spell of each kind warmed up, unseen');
   assert.ok(ai.includes("await this.store.setAvatar(u.id, { mime: 'image/webp', data: readFileSync(pic) });"));
   for (const p of AI_PERSONAS) assert.ok(existsSync(`data/ai-avatars/${p.key}.webp`), p.key);
@@ -827,7 +827,7 @@ test('0.9.9.9.9.8 (round 10) the streak flames see-through in every frame (they 
 test('0.9.9.9.9.8 (round 10) the arena\'s shader compile never hangs on a material that went away', () => {
   const a = src('src/client/arena3d.ts');
   assert.ok(!a.includes('renderer.compileAsync('), 'three.js\'s own wait threw ("reading \'isReady\'") and never settled');
-  assert.ok(a.includes('function compileAll(): Promise<void>') && a.includes('ready = !prog || prog.isReady();'));
+  assert.ok(a.includes('function compileAll(): Promise<void>') && a.includes('ready = !prog || !prog.program || prog.isReady();'));
   assert.equal((a.match(/job = compileAll\(\)/g) ?? []).length, 2, 'the warm-up and the fresh materials both');
 });
 
@@ -946,4 +946,45 @@ test('0.9.9.9.9.8 (round 10) the Grammar quiz: JLPT-style forms, particles (に,
   assert.ok(gq.includes("recordQuiz('grammar', score, qs.length, Date.now() - started);") && gq.includes("void api.task('quiz', score, qs.length)"), '7 / 10 counts for the daily task');
   assert.ok(src('public/index.html').includes('<button id="gquizBtn" class="qz-go" type="button">Start the quiz</button>'));
   assert.ok(src('src/server/Session.ts').includes("gquiz: 'Taking a grammar quiz'"));
+});
+
+// ── 0.9.9.9.9.8 (round 11) ──
+import { surfaceOf } from '../src/client/chardetail';
+
+test('0.9.9.9.9.8 (round 11) phones move like an app: pages slide by how deep they are, the tab highlight glides, sheets rise', () => {
+  const mo = src('src/client/motion.ts'), nav = src('src/client/nav.ts'), css = src('public/style.css');
+  assert.ok(mo.includes('const DEPTH: Record<string, number> = {') && mo.includes("const dir = Math.sign((DEPTH[id] ?? 1) - (DEPTH[prev] ?? 1));"), 'deeper from the right, back from the left');
+  assert.ok(mo.includes("[{ opacity: fade ? 0.35 : 1, translate: dir ? `${dir * 30}px 0` : '0 12px' }"));
+  assert.ok(mo.includes("if (menu && prev) slideIn(menu, -1, false);"), 'the menu slides back in, never faded (its cards flickered)');
+  assert.ok(nav.includes("ind.className = 'an-ind';") && nav.includes("on.querySelector('svg')?.animate([{ scale: '1' }, { scale: '1.24' }, { scale: '1' }]"), 'the highlight and the icon pop');
+  assert.ok(nav.includes('if (on) rise([...sheet.children], { step: 22, from: 12, max: 8 });'));
+  const block = css.split('(round 11, the owner: "proper mobile animations and transitions")')[1] ?? '';
+  assert.ok(block.includes('@starting-style { dialog[open] { translate: 0 44px; scale: .98; } }') && block.includes('transition: translate .46s var(--ease-pop)'));
+  assert.ok(!/prefers-reduced-motion/.test(block), 'motion for everyone');
+});
+
+test('0.9.9.9.9.8 (round 11) the arenas\' rocks and logs are Poly Haven scans (CC0), coloured by each arena', () => {
+  const b = readFileSync('public/models/env.glb');
+  assert.ok(b.length < 80_000, 'small');
+  const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))) as { nodes: { name: string }[]; materials?: unknown[] };
+  assert.deepEqual(j.nodes.map((n) => n.name).sort(), ['log_0', 'log_1', 'rock_0', 'rock_1', 'rock_2', 'rock_3', 'rock_4']);
+  assert.ok(!j.materials?.length, 'shapes only: each arena colours them');
+  for (const a of ['plains', 'forest', 'swamp']) assert.ok(src(`src/client/arenas/${a}.ts`).includes('rockGeo('), `${a}: scanned rocks`);
+  for (const a of ['forest', 'swamp']) assert.ok(src(`src/client/arenas/${a}.ts`).includes('fallenLogs({'), `${a}: fallen logs`);
+  const es = src('src/client/arenas/envshapes.ts');
+  assert.ok(es.includes('const geo = new THREE.IcosahedronGeometry(1, 1);'), 'the old rock until the shapes have come');
+  assert.ok(src('src/client/arena3d.ts').includes('loadEnvShapes()]), new Promise((r) => setTimeout(r, 6000))]); // (round 11: and the scanned rocks)'), 'the study phase waits for them');
+  const credits = src('CREDITS.md');
+  for (const id of ['boulder_01', 'rock_07', 'namaqualand_boulder_03', 'namaqualand_boulder_05', 'namaqualand_boulder_06', 'dead_tree_trunk_02', 'dead_tree_trunk']) assert.ok(credits.includes(`https://polyhaven.com/a/${id}`), id);
+});
+
+test('0.9.9.9.9.8 (round 11) on High the characters\' surfaces have their own relief; the shader wait can\'t run for ever', () => {
+  assert.equal(surfaceOf('Cloak'), 'cloth'); assert.equal(surfaceOf('Robe'), 'cloth'); assert.equal(surfaceOf('Belt'), 'leather');
+  assert.equal(surfaceOf('Plate'), 'metal'); assert.equal(surfaceOf('Scale'), 'scale'); assert.equal(surfaceOf('Skin'), 'none'); assert.equal(surfaceOf('EyeWhite'), 'none');
+  const cd = src('src/client/chardetail.ts');
+  assert.ok(cd.includes("vKwObj = transformed;") && cd.includes('vKwON = objectNormal;'), 'in the model\'s own space: it moves with the body');
+  assert.ok(cd.includes('m.customProgramCacheKey = () => `kw-rim-${surface}`;'));
+  const a3 = src('src/client/arena3d.ts');
+  assert.equal((a3.match(/setCharDetail\(!lite\)/g) ?? []).length, 3, 'High only, set before each build');
+  assert.ok(a3.includes('ready = !prog || !prog.program || prog.isReady();') && a3.includes('if (mats.size && performance.now() < until) setTimeout(check, 10); else resolve();'));
 });

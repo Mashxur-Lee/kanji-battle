@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { patchCharMaterial, surfaceOf } from './chardetail';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Character, Side } from './models3d';
 import { ARM_REST, EYE_COLORS, glowEyes, holdStaff, type Leg, type V3 } from './charkit';
@@ -88,15 +89,12 @@ function hangDown(b: THREE.Object3D, child: THREE.Object3D, k = 1) {
  * glow along the figure's edge, strongest where the surface turns away from you — so the sculpted shapes read and the
  * characters stand out from the arena behind them, in every light. One line of shader: no extra lights, no extra pass.
  */
-function rimLight(m: THREE.MeshStandardMaterial) {
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.kwRimColor = { value: new THREE.Color(0xbfd4ff) };
-    sh.uniforms.kwRimK = { value: 0.32 };
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 kwRimColor;\nuniform float kwRimK;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float kwRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0); totalEmissiveRadiance += kwRimColor * kwRim * kwRimK; }');
-  };
-  m.customProgramCacheKey = () => 'kw-rim';
+// (0.9.9.9.9.8 round 11: and on High each surface's own relief — cloth, leather, metal, scales: chardetail.ts)
+let charDetail = true;
+/** arena3d: High (the surfaces' relief) or Lite, for the characters built next */
+export function setCharDetail(on: boolean) { charDetail = on; }
+function rimLight(m: THREE.MeshStandardMaterial, name = '') {
+  patchCharMaterial(m, charDetail ? surfaceOf(name) : 'none', { color: new THREE.Color(0xbfd4ff), k: 0.32 });
 }
 /** the model's own materials (each fighter tints and fades its own), a little self-light so dark cloth reads at night */
 function ownMaterials(scene: THREE.Object3D, tweak: (name: string, m: THREE.MeshStandardMaterial) => void) {
@@ -113,7 +111,7 @@ function ownMaterials(scene: THREE.Object3D, tweak: (name: string, m: THREE.Mesh
       m = src.clone();
       m.transparent = true; // (Frost fades a model: transparent from the start, no shader recompile then)
       tweak(src.name, m);
-      rimLight(m);
+      rimLight(m, src.name);
       copies.set(src, m);
       materials.push({ mat: m, color: m.color.clone(), emissive: m.emissive.clone() });
     }

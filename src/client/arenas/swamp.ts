@@ -6,6 +6,7 @@ import {
   MB, additiveMat, angdiff, clamp01, dayTheme, disposeGroup, drifters, emitMat, fbm2, glowMat, lerp3, mul3, mushroom, noise2, orbs, pingpong, rad, rand,
   skyFn, skyRig, slabArena, sph, sstep, stoneAt, tone, vcMat, wash, type C3, type Env, type P3, type Theme,
 } from './kit';
+import { fallenLogs, rockGeo } from './envshapes';
 
 const THEMES: Record<'SUNSET' | 'NIGHT', Theme> = {
   NIGHT: {
@@ -149,12 +150,17 @@ export function buildSwamp(time: 'day' | 'sunset' | 'night', lite: boolean): Env
     let ang = R2.uniform(0, 2 * Math.PI);
     if (Math.min(Math.abs(angdiff(ang, Math.PI / 2)), Math.abs(angdiff(ang, (3 * Math.PI) / 2))) < 0.18) ang += 0.5;
     const r = R2.uniform(10.5, 15), s = R2.uniform(0.7, 1.8), base: C3 = R2.choice(STONES), seed = R2.uniform(0, 50), rz = R2.uniform(0, 6.28);
-    const geo = new THREE.IcosahedronGeometry(1, 1), q = geo.attributes.position;
+    const geo = rockGeo(i + 1), q = geo.attributes.position; // (round 11: a scanned rock)
     const m = new THREE.Matrix4().compose(new THREE.Vector3(r * Math.cos(ang), r * Math.sin(ang), 0.05), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rz), new THREE.Vector3(s, s * 0.9, s * 0.7));
     for (let k = 0; k < q.count; k += 3) stone.f(...[0, 1, 2].map((j) => { const v = new THREE.Vector3(q.getX(k + j), q.getY(k + j), q.getZ(k + j)); const lz = v.z; v.applyMatrix4(m); return stone.v([v.x, v.y, v.z], stoneAt(base, (lz + 1) / 2, q.getX(k + j), q.getY(k + j), seed, TH.moss)); }));
     geo.dispose();
   }
   group.add(new THREE.Mesh(stone.geo(), vcMat({ surface: 'stone' })), new THREE.Mesh(rune.geo(), emitMat(TH.rune_col, 1.4 * G)));
+  { // 0.9.9.9.9.8 (round 11): drowned logs (scanned), half in the still water, mossy where it laps them
+    const logs = fallenLogs({ r: rand(733), n: lite ? 3 : 4, rmin: 13, rmax: 20, gh: () => 0, sink: 0.45, avoid: (d) => (d > 60 && d < 120) || (d > 238 && d < 302),
+      col: (top, n) => lerp3(mul3(lerp3(TH.bark_dark, TH.bark_lit, 0.3 + 0.7 * top), 0.85 + 0.3 * n), TH.moss, clamp01(0.55 - top) * 0.8) });
+    if (logs) group.add(new THREE.Mesh(logs, vcMat({ surface: 'wood' })));
+  }
 
   // ── dry trees with hanging moss, on mud mounds ──
   const WIND: P3 = (() => { const v = new THREE.Vector3(0.8, 0.6, 0).normalize(); return [v.x, v.y, 0]; })();

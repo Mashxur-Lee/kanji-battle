@@ -989,6 +989,7 @@ const RU: Record<string, string> = {
   "To read again": "Прочитать ещё раз",
   "Other settings": "Другие настройки",
   // 0.9.9.9.9.8 (round 10): the AI players' pictures in About
+  "Rocks and logs in the arenas: scanned models from": "Камни и брёвна на аренах: сканированные модели с", "(CC0) - by Rico Cilliers, Jenelle van Heerden, Dario Barresi, Greg Zaal and Rob Tuytel.": "(CC0) — авторы Rico Cilliers, Jenelle van Heerden, Dario Barresi, Greg Zaal и Rob Tuytel.", // (0.9.9.9.9.8 round 11)
   "AI players' pictures:": "Фото ИИ-игроков:", "- photos and paintings in the public domain or under CC0 (Hokusai's Great Wave among them), with thanks to their authors.": "— фотографии и картины в общественном достоянии или под CC0 (среди них «Большая волна» Хокусая), с благодарностью их авторам.",
   // 0.9.9.9.9.6 (round 7): Grammar Clash's sides and its Match history; the voices' credit
   "Voices (the chess wizards, Grammar):": "Голоса (шахматные волшебники, грамматика):",

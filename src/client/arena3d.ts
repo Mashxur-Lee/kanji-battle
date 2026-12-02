@@ -13,7 +13,7 @@
 import { ARM_REST } from './charkit';
 import * as THREE from 'three';
 import { buildCharacter, kindFor, type Character } from './models3d';
-import { buildDragon, buildGlbCharacter, loadModel, onModelLoaded, preloadModels, type Dragon, type GlbKind } from './glbchars';
+import { buildDragon, buildGlbCharacter, loadModel, onModelLoaded, preloadModels, setCharDetail, type Dragon, type GlbKind } from './glbchars';
 import { buildStaff, GEM_Y, type Staff } from './staffs3d';
 import { createHits } from './staffhits';
 import { buildFpHand, FP_WRIST, type FpHand } from './fphands';
@@ -21,6 +21,7 @@ import { createPost, createWeather, floorWear, roomLight, shadowsFor, type Post,
 import { staffOf } from '../shared/progress';
 import { createStaffPreview } from './staffpreview';
 import { buildEnv, type Env } from './arenas';
+import { envShapesReady, loadEnvShapes } from './arenas/envshapes';
 import { wetStone } from './arenas/kit';
 import { isSword, swordTurn } from './swords3d';
 import { applyPose, isPose, notePose, type PoseId } from './poses3d';
@@ -275,7 +276,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   scene.fog = new THREE.Fog(0x1a1630, 20, 58);
   const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.05, 200);
   const dbg: { cam?: { pos: [number, number, number]; at: [number, number, number] } } | null = /[?&]kwdebug/.test(location.search) ? {} : null;
-  if (dbg) (window as unknown as { __kw3d?: unknown }).__kw3d = { dbg, scene, camera, THREE, get renderer() { return renderer; } };
+  // (round 11: every view in __kw3dAll — the battle's, Customize's, the arena picker's; __kw3d a preview's when there is one)
+  if (dbg) {
+    const w = window as unknown as { __kw3d?: unknown; __kw3dAll?: unknown[] }, me = { dbg, scene, camera, THREE, preview: !!opts.preview, get renderer() { return renderer; } };
+    (w.__kw3dAll ??= []).push(me);
+    if (opts.preview || !w.__kw3d) w.__kw3d = me;
+  }
   const CAM = new THREE.Vector3(0, 1.75, 7.2);
   const LOOK = new THREE.Vector3(0, 1.45, 0);
   camera.position.copy(CAM);
@@ -435,6 +441,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     let dragon: Dragon | null = null;
     let height = 1.95, glb = false;
     // 0.9.9.9.5.2: the dragon as a model (its picture until the model has loaded)
+    setCharDetail(!lite); // (round 11: the surfaces' relief on High)
     if (key === 'boss' && (dragon = buildDragon())) {
       dragon.root.scale.setScalar(DRAGON_SCALE);
       height = dragon.height * DRAGON_SCALE; glb = true;
@@ -486,6 +493,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   function buildModel(key: string, art: FighterArt): Character & { glb?: boolean } {
     // (0.9.9.9.5.3: allies look like you — no green team clothes)
     const kind = kindFor(art.character ?? 'wizard'), side = key === 'me' || key.startsWith('ally:') ? 'me' : 'opp';
+    setCharDetail(!lite);
     const m = kind === 'kid' || kind === 'human' ? null : buildGlbCharacter(kind, side, sparkTex, art.staff);
     return m ? Object.assign(m, { glb: true }) : buildCharacter(kind, side, sparkTex, art.staff);
   }
@@ -494,6 +502,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     for (const [key, f] of fighters) {
       if (f.glb || f.ko) continue;
       if (k === 'dragon' && key === 'boss' && f.sprite) {
+        setCharDetail(!lite);
         const d = buildDragon();
         if (!d) continue;
         d.root.scale.setScalar(DRAGON_SCALE);
@@ -517,6 +526,13 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     }
   });
   void preloadModels();
+  // 0.9.9.9.9.8 (round 11): the scanned rocks and logs (arenas/envshapes.ts) — an arena built before they came (a preview
+  // opened at once) is built again with them; the ones kept for switching too. Not in a battle under way: no pop.
+  void loadEnvShapes().then(() => {
+    if (!envShapesReady()) return;
+    for (const [k, e] of envCache) if (e !== env) { e.dispose(); envCache.delete(k); }
+    if (envPlain && envArgs && (opts.preview || !active)) { const [id, time] = envArgs; if (env && opts.preview) { envCache.clear(); scene.remove(env.group); env.dispose(); env = null; } setEnv(id, time); }
+  });
   /** 0.9.9.9.9.1: a fighter (and the staff in their hand) casts a shadow */
   function castFrom(o: THREE.Object3D) { o.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh && !(m.material as THREE.Material).transparent) m.castShadow = true; }); }
 
@@ -884,7 +900,10 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   scene.add(envKey, envKey.target);
   applyLook(); // (0.9.9.9.9.1)
   const fromBlender = (p: readonly number[], floor: number) => new THREE.Vector3(p[0], p[2] - floor, -p[1]);
+  /** (round 11) the arena on show, and whether it was built before the scanned rocks had come */
+  let envArgs: [string, TimeOfDay] | null = null, envPlain = false;
   function setEnv(id: string, time: TimeOfDay) {
+    envArgs = [id, time]; envPlain = !envShapesReady();
     if (env) { scene.remove(env.group); if (!opts.preview) env.dispose(); env = null; }
     for (const l of envLights) scene.remove(l);
     envLights.length = 0;
@@ -1262,15 +1281,18 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     let mats: Set<THREE.Material>;
     try { mats = renderer.compile(scene, camera) as unknown as Set<THREE.Material>; } catch { return Promise.resolve(); }
     if (!(mats instanceof Set)) return Promise.resolve();
+    // (round 11: a program deleted meanwhile — its material changed or went — counts as ready: asking about it only filled the
+    // console with "Program object expected"; and the waiting ends after 8 s whatever happens: it could go on for ever)
+    const until = performance.now() + 8000;
     return new Promise((resolve) => {
       const check = () => {
         for (const m of mats) {
-          const prog = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram;
+          const prog = (renderer.properties.get(m) as { currentProgram?: { program?: unknown; isReady(): boolean } }).currentProgram;
           let ready = true;
-          try { ready = !prog || prog.isReady(); } catch { /* gone: ready */ }
+          try { ready = !prog || !prog.program || prog.isReady(); } catch { /* gone: ready */ }
           if (ready) mats.delete(m);
         }
-        if (mats.size) setTimeout(check, 10); else resolve();
+        if (mats.size && performance.now() < until) setTimeout(check, 10); else resolve();
       };
       // (without the parallel-compile extension asking blocks: a moment's wait first, as three.js does)
       if (renderer.extensions.get('KHR_parallel_shader_compile')) check(); else setTimeout(check, 10);
@@ -1883,7 +1905,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const GLB = new Set<string>(['goblin', 'knight', 'witch', 'wizard']);
       const kinds = [s.me.character, s.opp?.character, ...s.allies.map((a) => a.character)].filter((k): k is GlbKind => !!k && GLB.has(k));
       if (s.boss) kinds.push('dragon');
-      await Promise.race([Promise.all([...new Set(kinds)].map((k) => loadModel(k))), new Promise((r) => setTimeout(r, 6000))]);
+      await Promise.race([Promise.all([...[...new Set(kinds)].map((k) => loadModel(k)), loadEnvShapes()]), new Promise((r) => setTimeout(r, 6000))]); // (round 11: and the scanned rocks)
       if (active || gen !== primeGen) return false;
       setup(s);
       // every shader compiled off the page's thread; then a spell of each kind, drawn once unseen (their shaders too), and

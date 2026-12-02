@@ -5,6 +5,7 @@ import {
   MB, additiveMat, backdropLayer, beam, clamp01, dayTheme, disposeGroup, drifters, fbm2, fern, glowMat, grass, ground, lerp3, mul3, mushroom, noise2, pingpong, rad, rand,
   skyFn, skyRig, slabArena, sph, sstep, vcMat, wash, type C3, type Env, type P3, type Theme,
 } from './kit';
+import { fallenLogs, rockGeo } from './envshapes';
 
 const THEMES: Record<'SUNSET' | 'NIGHT', Theme> = {
   SUNSET: {
@@ -91,9 +92,7 @@ export function buildForest(time: 'day' | 'sunset' | 'night', lite: boolean): En
     const mb = new MB();
     for (let i = 0; i < 10; i++) {
       const ang = R.uniform(0, 6.283), r = R.uniform(11.5, 17), s = R.uniform(0.8, 2), base: C3 = R.choice(TH.stone as C3[]), seed = R2.uniform(0, 50);
-      const geo = new THREE.IcosahedronGeometry(1, 1);
-      const p = geo.attributes.position;
-      for (let k = 0; k < p.count; k++) { const j = R.uniform(0.8, 1.2); p.setXYZ(k, p.getX(k) * j, p.getY(k) * j, p.getZ(k) * j); }
+      const geo = rockGeo(i + 3, () => R.uniform(0.8, 1.2)); // (round 11: a scanned rock — or the old one, jittered)
       const x = r * Math.cos(ang), y = r * Math.sin(ang), rz = R.uniform(0, 6.28);
       const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, gh(x, y) + 0.3 * s), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rz), new THREE.Vector3(s, s * 0.9, s * 0.7));
       const ni = geo.index ? geo.toNonIndexed() : geo;
@@ -111,6 +110,12 @@ export function buildForest(time: 'day' | 'sunset' | 'night', lite: boolean): En
       ni.dispose();
     }
     group.add(new THREE.Mesh(mb.geo(), vcMat({ surface: 'rock' })));
+  }
+  { // 0.9.9.9.9.8 (round 11): fallen logs (scanned) at the clearing's edge, beside the view — in the trees' own bark
+    const RL = rand(611);
+    const logs = fallenLogs({ r: RL, n: lite ? 3 : 5, rmin: 12.5, rmax: 18, gh, avoid: (d) => (d > 60 && d < 120) || (d > 238 && d < 302),
+      col: (top, n) => lerp3(mul3(lerp3(TH.bark_dark, TH.bark_lit, 0.25 + 0.75 * top), 0.85 + 0.3 * n), TH.moss, clamp01(0.5 - top) * 0.6) });
+    if (logs) group.add(new THREE.Mesh(logs, vcMat({ surface: 'wood' })));
   }
 
   // trees that sway, some with red eyes that blink
