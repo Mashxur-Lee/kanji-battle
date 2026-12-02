@@ -8354,3 +8354,21 @@ body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (
 /* (round 9) the 3D arena while its shaders compile: not shown, then faded in */
 #arena3d { transition: opacity .35s ease; }
 #arena3d.warming { opacity: 0; }
+/* 0.9.9.9.9.8 (round 9): phones — a tapped achievement's card opens next to the badge (it was stuck near the bottom of the
+   screen, and behind the window on someone's profile): a popover in the top layer, placed by achievements.ts; its arrow
+   points at the badge */
+@media (pointer: coarse) {
+  .ach-sheet:not([hidden]) { position: fixed; inset: auto; bottom: auto; right: auto; margin: 0; width: min(320px, calc(100vw - 24px)); transform: none; z-index: 1000;
+    overflow: visible; color: var(--text); animation: achSheetIn .16s ease-out; }
+  .ach-sheet::before { content: ""; position: absolute; left: var(--ax, 50%); top: -7px; width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg);
+    background: inherit; border: 1px solid var(--ac); border-right: 0; border-bottom: 0; }
+  .ach-sheet.above::before { top: auto; bottom: -7px; border: 1px solid var(--ac); border-left: 0; border-top: 0; }
+  .ach-sheet.got b, .ach-sheet.got > span { color: var(--ac); }
+  .ach-sheet.got > span { color: color-mix(in srgb, var(--ac) 75%, #fff); }
+  :root[data-theme="light"] .ach-sheet.got > span { color: color-mix(in srgb, var(--ac) 70%, #1d1838); }
+  :root[data-theme="light"] .ach-sheet.got b { color: color-mix(in srgb, var(--ac) 80%, #1d1838); }
+  .ach-sheet:popover-open { padding: 10px 12px; }
+}
+@keyframes achSheetIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* (round 9) a locked one's name in the page's text colour, as on the badge's own tip (silver was pale on white) */
+.ach-sheet:not(.got) b { color: var(--text); }

@@ -340,7 +340,7 @@ export function streakCard(streak: number, best: number): HTMLElement {
   big.classList.add('pc-flame');
   const now = append(h('div', 'pc-s-now'), h('b', '', tr(streak === 1 ? '1 day' : `${streak} days`)), h('small', '', tr('daily streak')));
   const bestBox = h('div', 'pc-s-best');
-  const small = flameFn ? flameFn(best, best > 0, true) : h('span'); // (a still picture: it's small)
+  const small = flameFn ? flameFn(best, best > 0) : h('span'); // (0.9.9.9.9.8 round 9, the owner: "the best streak on profile does not have animation" — it moves too; it was a still picture)
   small.classList.add('pc-flame-sm');
   bestBox.append(small, append(h('div', 'pc-s-best-t'), h('small', '', tr('best')), h('b', '', tr(best === 1 ? '1 day' : `${best} days`))));
   card.style.setProperty('--fc', big.style.getPropertyValue('--fc') || '#9a9aae'); // (the flame's colour)

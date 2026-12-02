@@ -785,3 +785,17 @@ test('0.9.9.9.9.8 (round 9) the first seconds: the loading screen until smooth; 
   for (const p of AI_PERSONAS) assert.ok(existsSync(`data/ai-avatars/${p.key}.webp`), p.key);
   assert.ok(ui.includes('export function playerPic(') && ui.includes("append(h('span', 'n'), playerPic(p), nameEl"), 'everyone\'s picture in the battle');
 });
+
+test('0.9.9.9.9.8 (round 9) the streak flames: twice the frames, phones\' too, a new address; the best streak moves; a tapped achievement\'s card by its badge, over an open window', () => {
+  const frames = (f: string) => { const b = readFileSync(f); let i = 12, n = 0; while (i < b.length) { const sz = b.readUInt32LE(i + 4); if (b.toString('ascii', i, i + 4) === 'ANMF') n++; i += 8 + sz + (sz & 1); } return n; };
+  const names = [...Array.from({ length: 30 }, (_, k) => `week-${String(k + 1).padStart(2, '0')}`), ...['classic', 'sparks', 'hitodama', 'arcane', 'blaze', 'trident'].map((s) => `lost-${s}`)];
+  for (const n of names) for (const dir of ['public/flames', 'public/flames/m']) assert.equal(frames(`${dir}/${n}.webp`), 48, `${dir}/${n}`);
+  const dt = src('src/client/dailytasks.ts');
+  assert.ok(dt.includes("const FLAMES_V = '?f=2';") && dt.includes(": (PHONE ? src.replace('/flames/', '/flames/m/') : src) + FLAMES_V);"), 'the new flames under a new address (the stills unchanged)');
+  assert.ok(src('src/client/ui.ts').includes('const small = flameFn ? flameFn(best, best > 0) : h(\'span\');'), 'the best streak\'s flame moves');
+  const ach = src('src/client/achievements.ts');
+  assert.ok(ach.includes("if (pop) sheet.setAttribute('popover', 'manual');") && ach.includes('sheet.showPopover();'), 'in the top layer: over View profile');
+  assert.ok(ach.includes('z = sheet.getBoundingClientRect().width / (sheet.offsetWidth || 1) || 1;') && ach.includes("sheet.style.top = `${Math.round(top / z)}px`;"), 'placed by the badge, with the UI scale');
+  assert.ok(ach.includes("addEventListener('scroll', close, { passive: true, capture: true });"));
+  assert.ok(!/ach-sheet[^{]*\{[^}]*bottom: calc\(100px/.test(src('public/style.css').split('(round 9): phones — a tapped achievement')[1] ?? ''), 'not at the foot of the screen');
+});

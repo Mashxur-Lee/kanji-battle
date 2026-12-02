@@ -36,6 +36,8 @@ const PATCHES: Patch[] = [
       "The characters at rest stand on one leg and then the other, and every few seconds stretch, look at their hand, roll their shoulders, stretch their neck, tap their staff or shift a foot. The staff or sword sits in the middle of the closed fist. Your browser now always gets the newest models (the new faces and fists never reached some players).",
       "Everyone's picture in battle - yours, your enemy's, your party's. The AI players have portraits of their own, and a room's AI shows its character.",
       "The first battle after opening the game is smooth: the arena and its spells are prepared while you study the words, and the loading screen stays until the menu runs smoothly (the first seconds used to stutter, on phones most).",
+      "The streak flames move twice as smoothly (on phones they had half the frames), and your best streak's flame moves too.",
+      "On a phone, a tapped achievement's description opens right by its badge - on someone's profile it was hidden behind the window, at the bottom of the screen.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -65,6 +67,8 @@ const PATCHES: Patch[] = [
       "Персонажи в покое стоят то на одной ноге, то на другой и каждые несколько секунд потягиваются, смотрят на руку, разминают плечи и шею, постукивают посохом или переступают. Посох или меч — в середине сжатого кулака. Браузер теперь всегда получает новые модели (новые лица и кулаки не дошли до части игроков).",
       "В бою видно фото каждого — ваше, противника, отряда. У ИИ-игроков свои портреты, а ИИ в комнате показывает своего персонажа.",
       "Первый бой после запуска игры идёт плавно: арена и её заклинания готовятся, пока вы учите слова, а экран загрузки держится, пока меню не заработает плавно (первые секунды раньше подтормаживали, особенно на телефоне).",
+      "Огонь серии двигается вдвое плавнее (на телефоне у него было вдвое меньше кадров), и огонь лучшей серии теперь тоже двигается.",
+      "На телефоне описание достижения открывается прямо у значка — в чужом профиле оно пряталось за окном, внизу экрана.",
     ],
   },
   {
