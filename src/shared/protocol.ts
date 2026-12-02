@@ -424,6 +424,8 @@ export interface ClashView {
     /** the last question: what they picked (null: nothing), right or not, the points */ last?: { k: number | null; right: boolean; points: number } }>;
   /** the question (its answer and translation once it is revealed; `mine` what you picked) */
   q?: { jp: string; options: string[]; double: boolean; answer?: number; filled?: string; en?: string; ru?: string; mine?: number;
+    /** (0.9.9.9.9.8 round 12) a ★ sentence-order question; `full`: the whole sentence, the ★ piece in 【】 (once revealed) */
+    star?: boolean; full?: string;
     /** (round 5) why the answer fits: its grammar point, what it means, its first rule */
     why?: { pattern: string; level: string; meaning: { en: string; ru: string }; rule?: { en: string; ru: string } } };
   /** the final order, best first */

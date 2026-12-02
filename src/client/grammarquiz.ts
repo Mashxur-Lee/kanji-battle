@@ -23,10 +23,12 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: strin
   return e;
 };
 const KEY = 'kw:gquiz';
-const pick = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as { level?: GrammarLevel; kind?: GqKind }; } catch { return {}; } })();
-let level: GrammarLevel = pick.level && GRAMMAR_LEVELS.includes(pick.level) ? pick.level : 'N5';
+const pick = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as { level?: GrammarLevel; levels?: GrammarLevel[]; kind?: GqKind }; } catch { return {}; } })();
+// (round 12, the owner: "i should be able to choose multiple levels": one or more, each on or off)
+let levels: GrammarLevel[] = (pick.levels ?? (pick.level ? [pick.level] : ['N5'])).filter((l) => GRAMMAR_LEVELS.includes(l));
+if (!levels.length) levels = ['N5'];
 let kind: GqKind = pick.kind ?? 'mixed';
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ level, kind })); } catch { /* private mode */ } };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ levels, kind })); } catch { /* private mode */ } };
 const KINDS: [GqKind, string, string][] = [
   ['mixed', 'Mixed', 'As the JLPT runs: forms, particles, then ★'],
   ['particles', 'Particles', 'に, へ, の, で, を, が… taken out of a sentence'],
@@ -53,11 +55,13 @@ export function openGrammarQuiz() {
 
 function setup() {
   const body = $('gquizBody');
-  const levels = h('div', 'seg gq-levels', undefined, { role: 'group', 'aria-label': tr('JLPT level') });
+  const lvBox = h('div', 'seg gq-levels', undefined, { role: 'group', 'aria-label': tr('JLPT level') });
   for (const l of GRAMMAR_LEVELS) {
-    const b = h('button', l === level ? 'on' : '', l, { type: 'button', 'aria-pressed': String(l === level) }) as HTMLButtonElement;
-    b.onclick = () => { level = l; save(); setup(); };
-    levels.append(b);
+    const on = levels.includes(l);
+    const b = h('button', on ? 'on' : '', l, { type: 'button', 'aria-pressed': String(on) }) as HTMLButtonElement;
+    // (a level on or off; the last one stays on)
+    b.onclick = () => { if (on && levels.length > 1) levels = levels.filter((x) => x !== l); else if (!on) levels = GRAMMAR_LEVELS.filter((x) => x === l || levels.includes(x)); save(); setup(); };
+    lvBox.append(b);
   }
   const kinds = h('div', 'gq-kinds', undefined, { role: 'radiogroup', 'aria-label': tr('Kind of questions') });
   for (const [k, name, note] of KINDS) {
@@ -67,9 +71,9 @@ function setup() {
     kinds.append(b);
   }
   const start = h('button', 'big gq-start', tr('Start the quiz'), { type: 'button' }) as HTMLButtonElement;
-  start.onclick = () => run(grammarQuiz(level, kind));
+  start.onclick = () => run(grammarQuiz(levels, kind));
   body.replaceChildren(h('p', 'sub', tr('Ten questions at your JLPT level, as the test asks them. 7 / 10 counts for your daily streak.')),
-    h('h4', 'gr-sub', tr('Level')), levels, h('h4', 'gr-sub', tr('Questions')), kinds, start);
+    h('h4', 'gr-sub', tr('Levels - one or more')), lvBox, h('h4', 'gr-sub', tr('Questions')), kinds, start);
 }
 
 /** the sentence with its blanks — one, or four with ★ */
@@ -117,15 +121,21 @@ function run(qs: GqQuestion[]) {
         const filled = sentenceEl(q, fill);
         filled.classList.add(ok ? 'gq-ok' : 'gq-no'); // (not .ok / .no: the page has those already)
         sentence.replaceWith(filled); sentence = filled;
-        after.replaceChildren(h('p', 'gr-tr', t(q.tr)));
+        // (round 12, the owner: "there is no need to readout after correct answer": a button to hear it, if wanted)
+        const play = h('button', 'gr-say', undefined, { type: 'button', 'aria-label': tr('Listen') });
+        play.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z" fill="currentColor"/></svg>';
+        play.onclick = () => readOut(q.full);
+        after.replaceChildren(play);
         after.hidden = false;
-        void readOut(q.full);
         head.querySelector('.gq-score')!.textContent = `${score} ✓`;
         go.hidden = false; go.focus();
       };
       opts.append(b);
     });
-    card.append(head, how, sentence, opts, after, go);
+    // (round 12, the owner: "it should show translation as well, because sometimes multiple options might be true if context is
+    // not given": what the sentence means, from the start)
+    const meaning = h('p', 'gr-tr gq-meaning', t(q.tr));
+    card.append(head, how, sentence, meaning, opts, after, go);
     body.replaceChildren(card);
   };
   const end = () => {
@@ -136,7 +146,7 @@ function run(qs: GqQuestion[]) {
     const res = h('div', 'gr-quiz gq-end');
     const top = h('div', `gr-result ${pass ? 'pass' : 'fail'}`);
     top.append(h('b', '', tr(pass ? 'Passed' : 'Not yet')), h('span', '', `${score} / ${qs.length}`));
-    res.append(top, h('p', 'gr-tr', `${level} · ${tr(KINDS.find((k) => k[0] === kind)![1])}`));
+    res.append(top, h('p', 'gr-tr', `${levels.join(', ')} · ${tr(KINDS.find((k) => k[0] === kind)![1])}`));
     if (missed.length) {
       res.append(h('h4', 'gr-sub', tr('To read again')));
       const list = h('div', 'gq-missed');
@@ -154,7 +164,7 @@ function run(qs: GqQuestion[]) {
     const back = h('button', 'pill', tr('Other settings'), { type: 'button' });
     back.onclick = () => setup();
     const again = h('button', 'big', tr('Play again'), { type: 'button' });
-    again.onclick = () => run(grammarQuiz(level, kind));
+    again.onclick = () => run(grammarQuiz(levels, kind));
     foot.append(back, again);
     res.append(foot);
     body.replaceChildren(res);

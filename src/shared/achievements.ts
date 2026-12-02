@@ -209,3 +209,20 @@ export function earnedAchievements(f: AchFacts, had: readonly string[] = []): st
 
 /** The combo milestones a battle can celebrate the moment they happen. */
 export const COMBO_ACHIEVEMENTS: ReadonlyArray<[number, string]> = [[5, 'combo-5'], [10, 'combo-10'], [20, 'combo-20'], [30, 'combo-30']];
+
+/**
+ * 0.9.9.9.9.8 (round 12, the owner: "sort the achievements, either by study, games, and etc … they are kinda messy right
+ * now"): the achievements in groups, each in its own order (an achievement in none goes under Other)
+ */
+export const ACH_GROUPS: { id: string; name: string; ids: string[] }[] = [
+  { id: 'battles', name: 'Battles', ids: ['first-win', 'veteran', 'champion', 'warlord', 'combo-5', 'combo-10', 'combo-20', 'combo-30', 'flawless', 'untouchable', 'last-stand', 'lightning', 'giant-slayer', 'machine-breaker', 'kingslayer'] },
+  { id: 'modes', name: 'Game modes and Ranked', ids: ['quickdraw', 'calligrapher', 'card-sage', 'dragon-slayer', 'dragonbane', 'all-schools', 'contender', 'ranked-sage', 'grand-sage'] },
+  { id: 'study', name: 'Studying words', ids: ['scholar', 'word-hoard', 'archmage', 'well-versed', 'deep-roots', 'diligent', 'tireless', 'marathon'] },
+  { id: 'kana', name: 'Kana', ids: ['graduate', 'hiragana-hero', 'katakana-knight'] },
+  { id: 'quizzes', name: 'Quizzes and reading', ids: ['quiz-whiz', 'quiz-master', 'ace', 'bookworm', 'storyteller', 'every-word'] },
+  { id: 'grammar', name: 'Grammar', ids: ['first-lesson', 'grammarian', 'grammar-sage', 'clash-victor', 'clash-champion'] },
+  { id: 'daily', name: 'Daily and streaks', ids: ['perfect-day', 'daily-devotee', 'daily-legend', 'climber', 'summit', 'devoted', 'eternal', 'unbreakable', 'year-of-fire'] },
+  { id: 'songs', name: 'Song lyrics', ids: ['first-song', 'setlist', 'gold-record', 'virtuoso', 'platinum-album'] },
+  { id: 'chess', name: 'Kanji chess', ids: ['checkmate', 'over-the-board', 'spellbreaker', 'dragon-tamer'] },
+  { id: 'more', name: 'Levels and friends', ids: ['rising-star', 'grand-wizard', 'living-legend', 'seasonal', 'fellowship', 'circle-of-friends', 'guild', 'spectator', 'archivist', 'kanji-emperor'] },
+];

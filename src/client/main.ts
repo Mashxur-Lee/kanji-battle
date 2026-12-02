@@ -30,7 +30,7 @@ import { initPerf } from './perf';
 initPerf(); // 0.9.9.9.9.5: light effects on weaker phones
 import { writeTargets, writeTemplate } from '../shared/kana';
 import { initI18n, lang, setLang, tr } from './i18n';
-import { applyUiZoom, centerScreens, setUiZoomPref, UI_ZOOMS, uiZoomPref } from './zoom';
+import { applyUiZoom, centerScreens } from './zoom';
 import { passwordEyes } from './passeye';
 import * as voice from './voice';
 import { setPlayAi, initQueue, onQueue, openQueue, resetQueue, searchOnly } from './queue';
@@ -597,7 +597,7 @@ function onMessage(msg: ServerMessage) {
       socket.stop();
       if (/banned/i.test(msg.message)) return logout(msg.message);
       backToMenu();
-      ui.setError(`${msg.message} Refresh this page to play here.`);
+      ui.setError(`${tr(msg.message)} ${tr('Refresh this page to play here.')}`); // (round 12: in Russian too)
       break;
     case 'joined':
       createDone();
@@ -1445,9 +1445,9 @@ document.documentElement.dataset.v = VERSION;
   const sync = () => {
     t.value = arenaQuality();
     t.disabled = !hasWebgl(); // you can pick it while holding a phone upright: it applies once you turn it sideways
-    ui.$('arena3dInfo').textContent = !hasWebgl() ? 'Your browser has no WebGL - the classic 2D view is used.'
+    ui.$('arena3dInfo').textContent = tr(!hasWebgl() ? 'Your browser has no WebGL - the classic 2D view is used.' // (round 12: in Russian too)
       : arenaSupported() ? 'First-person duel arena (move the mouse to look around). Low is lighter on phones and older computers; Off uses the classic 2D view.'
-      : 'This screen is too small for the 3D arena - the classic 2D view is used.';
+      : 'This screen is too small for the 3D arena - the classic 2D view is used.');
   };
   sync();
   t.onchange = () => { setArenaQuality(t.value as ArenaQuality); sync(); };
@@ -1483,8 +1483,9 @@ ui.$<HTMLInputElement>('kanaMastered').onchange = async (e) => {
   } catch (err) { box.checked = !box.checked; ui.toast((err as Error).message); }
 };
 // 0.9.9.7: Theme — dark (as before) or light: light panels and buttons, dark text
+// 0.9.9.9.9.8 (round 12, the owner: "turn off the light mode for now, it needs a thorough work and is not complete yet"):
+// dark for everyone; the choice is gone from Settings (its styles stay for when it's finished)
 {
-  const sel = ui.$<HTMLSelectElement>('themeSel');
   // 0.9.9.7.1: battles stay dark — over the 3D arena, dark text and light boxes were hard to see
   const DARK_SCREENS = new Set(['battle', 'deck']);
   let pref = 'dark';
@@ -1495,10 +1496,7 @@ ui.$<HTMLInputElement>('kanaMastered').onchange = async (e) => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#eef0fb' : '#0b0a1c');
   };
   new MutationObserver(() => apply(pref)).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
-  let saved = 'dark';
-  try { saved = localStorage.getItem('kb:theme') === 'light' ? 'light' : 'dark'; } catch { /* private mode */ }
-  sel.value = saved; apply(saved);
-  sel.onchange = () => { try { localStorage.setItem('kb:theme', sel.value); } catch { /* private mode */ } apply(sel.value); };
+  apply('dark');
 }
 // 0.9.9.9.9.1: the menu's weather — by itself (the place and the season, every 2 hours), or the one you like
 {
@@ -1512,13 +1510,7 @@ ui.$<HTMLInputElement>('kanaMastered').onchange = async (e) => {
   sel.value = lang();
   sel.onchange = () => setLang(sel.value === 'ru' ? 'ru' : 'en');
 }
-// UI size (default 80% again since 0.9.9.9)
-{
-  const sel = ui.$<HTMLSelectElement>('uiZoom');
-  sel.replaceChildren(...UI_ZOOMS.map((z) => new Option(`${Math.round(z * 100)}%${z === 0.8 ? ' (default)' : ''}`, String(z))));
-  sel.value = String(uiZoomPref());
-  sel.onchange = () => setUiZoomPref(Number(sel.value));
-}
+// (UI size: 80% for everyone since round 12 — zoom.ts)
 ui.$('pad').style.cursor = brushCursor(); // pixel hand + brush; the ink tip draws
 
 initDeck({

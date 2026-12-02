@@ -10,8 +10,9 @@
 //   · Ranked: the final order moves everyone's rating — each pair of players counts as one game between them.
 import { REAL_TIMERS, type TimerHandle, type Timers } from './clock';
 import { botChance, type BotLevel } from './Bot';
-import { GRAMMAR, shuffled, type GrammarPoint, type GrammarQuestion } from '../shared/grammar';
+import { GRAMMAR, shuffled, type GrammarLevel, type GrammarPoint, type GrammarQuestion } from '../shared/grammar';
 import { clashLevels, cleanClashLevel } from '../shared/clashlevels';
+import { starQuestions, type GqQuestion } from '../shared/grammarquiz';
 import type { ClashView, ClientMessage, ServerMessage } from '../shared/protocol';
 
 export interface ClashPlayer { id: string; name: string; avatar: string; staff: string; /** (0.9.9.9.9.7 round 2) an AI player: its level */ bot?: BotLevel; /** (0.9.9.9.9.7) Customize → Omnipotence: the colour of their flames */ flame?: string; guest?: boolean }
@@ -31,7 +32,7 @@ export interface ClashHooks {
 export interface ClashRecord {
   at: number; ranked: boolean; level: string; place: number;
   players: Array<{ id: string; name: string; avatar: string; score: number; right: number; best: number }>;
-  rounds: Array<{ jp: string; options: string[]; answer: number; filled: string; en: string; ru: string; pattern: string; double: boolean;
+  rounds: Array<{ jp: string; options: string[]; answer: number; filled: string; en: string; ru: string; pattern: string; double: boolean; /** (round 12) a ★ question: the whole sentence */ full?: string;
     picks: Record<string, { k: number | null; right: boolean; points: number }>; standings: Array<{ id: string; score: number }> }>;
 }
 // (round 7: a longer look at the answer and the board — the owner: "increase the delay by a bit")
@@ -52,7 +53,23 @@ export const isDouble = (i: number, total: number) => (i + 1) % 5 === 0 || i ===
 
 interface Seat extends ClashPlayer { ready: boolean; score: number; streak: number; best: number; right: number; left: boolean; last?: { k: number | null; right: boolean; points: number } }
 /** (round 5) `g`: the grammar point the question is from — the reveal says why the answer fits */
-interface Q { q: GrammarQuestion; g: GrammarPoint; options: string[]; answer: number; double: boolean }
+interface Q { q: GrammarQuestion; g: GrammarPoint; options: string[]; answer: number; double: boolean; /** (round 12) a ★ question: the whole sentence, the ★ piece in 【】 */ full?: string }
+/**
+ * 0.9.9.9.9.8 (round 12, the owner: "implement the star question in grammar clash as well"): a ★ question (文の組み立て) as a
+ * Clash question — the sentence with four blanks, one of them ★, and the four pieces as the choices; the answer is the piece
+ * that goes in ★. Its `q` is made to look like a lesson question (the right choice first), so the rest of the game runs as is.
+ */
+export function starAsClash(s: GqQuestion): { q: GrammarQuestion; g: GrammarPoint; full: string } | null {
+  const g = GRAMMAR.find((x) => x.id === s.pointId), order = s.order;
+  if (!g || !order || order.length !== 4) return null;
+  const right = s.options[s.answer];
+  const blanks = order.map((_, i) => (i === s.star ? '＿★＿' : '＿＿＿')).join(' ');
+  const options = [right, ...s.options.filter((_, i) => i !== s.answer)] as GrammarQuestion['options'];
+  const full = s.before + order.map((t, i) => (i === s.star ? `【${t}】` : t)).join('') + s.after;
+  return { q: { jp: `${s.before} ${blanks} ${s.after}`.trim(), options, en: s.tr.en, ru: s.tr.ru }, g, full };
+}
+/** (round 12) how many of a game's questions are ★ ones: about one in four */
+export const starCount = (n: number) => Math.floor(n / 4);
 interface Room {
   id: string; code: string; host: string; seats: Map<string, Seat>; quick: boolean; ranked: boolean;
   status: 'lobby' | 'starting' | 'question' | 'reveal' | 'board' | 'over';
@@ -282,10 +299,15 @@ export class GrammarHub {
       const mine = bag.filter((x) => ids.includes(x.g.id) && !chosen.includes(x));
       if (mine.length && chosen.length < n) chosen.push(mine[Math.floor(this.rnd() * mine.length)]);
     }
-    for (const x of bag) { if (chosen.length >= n) break; if (!chosen.includes(x)) chosen.push(x); }
+    // (round 12) about one in four a ★ sentence-order question, from the same levels
+    const stars = levels.flatMap((l) => starQuestions(l as GrammarLevel, this.rnd)).map(starAsClash).filter((x): x is NonNullable<typeof x> => !!x);
+    for (let i = stars.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [stars[i], stars[j]] = [stars[j], stars[i]]; }
+    const nStar = Math.min(stars.length, starCount(n));
+    for (const x of bag) { if (chosen.length >= n - nStar) break; if (!chosen.includes(x)) chosen.push(x); }
+    const all: Array<{ q: GrammarQuestion; g: GrammarPoint; full?: string }> = [...chosen, ...stars.slice(0, n - chosen.length)];
     // (the players' own questions somewhere in the game, not all first)
-    for (let i = chosen.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [chosen[i], chosen[j]] = [chosen[j], chosen[i]]; }
-    return chosen.map(({ q, g }, i) => ({ q, g, ...shuffled(q, this.rnd), double: isDouble(i, n) }));
+    for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+    return all.map(({ q, g, full }, i) => ({ q, g, ...shuffled(q, this.rnd), double: isDouble(i, n), ...(full ? { full } : {}) }));
   }
   private begin(r: Room) {
     r.qs = this.pickQuestions(r.level, r.count);
@@ -327,7 +349,7 @@ export class GrammarHub {
       s.last = { k: p ? p.k : null, right, points };
     }
     // (round 7) the round, kept for Match history
-    (r.log ??= []).push({ jp: q.q.jp, options: q.options, answer: q.answer, filled: q.q.options[0], en: q.q.en, ru: q.q.ru, pattern: q.g.pattern, double: q.double,
+    (r.log ??= []).push({ jp: q.q.jp, options: q.options, answer: q.answer, filled: q.q.options[0], en: q.q.en, ru: q.q.ru, pattern: q.g.pattern, double: q.double, ...(q.full ? { full: q.full } : {}),
       picks: Object.fromEntries([...r.seats.values()].map((s) => [s.id, s.last ?? { k: null, right: false, points: 0 }])),
       standings: [...r.seats.values()].sort((a, b) => b.score - a.score).map((s) => ({ id: s.id, score: s.score })) });
     r.status = 'reveal'; r.endsAt = this.now() + CLASH.revealMs;
@@ -394,7 +416,7 @@ export class GrammarHub {
       id: r.id, code: r.code, host: r.host, status: r.status, quick: r.quick, ranked: r.ranked, level: r.level, count: r.count,
       now: this.now(), endsAt: r.endsAt, limitMs: CLASH.questionMs, n: Math.max(0, r.i) + 1, total: r.qs.length || r.count,
       players: [...r.seats.values()].map((s) => ({ id: s.id, name: s.name, avatar: s.avatar, staff: s.staff, flame: s.flame ?? 'blue', ready: s.ready, score: s.score, streak: s.streak, best: s.best, right: s.right, left: s.left, answered: r.status === 'question' && r.picks.has(s.id), ...(reveal && s.last ? { last: s.last } : {}) })),
-      ...(showQ ? { q: { jp: q.q.jp, options: q.options, double: q.double, en: q.q.en, ru: q.q.ru /* (0.9.9.9.9.7: the translation while you answer too) */, ...(r.status !== 'question' ? { answer: q.answer, filled: q.q.options[0], why: { pattern: q.g.pattern, level: q.g.level, meaning: q.g.meaning, rule: q.g.rules[0] } } : {}), ...(r.picks.has(me) ? { mine: r.picks.get(me)!.k } : {}) } } : {}),
+      ...(showQ ? { q: { jp: q.q.jp, options: q.options, double: q.double, en: q.q.en, ru: q.q.ru /* (0.9.9.9.9.7: the translation while you answer too) */, ...(q.full ? { star: true, ...(r.status !== 'question' ? { full: q.full } : {}) } : {}), ...(r.status !== 'question' ? { answer: q.answer, filled: q.q.options[0], why: { pattern: q.g.pattern, level: q.g.level, meaning: q.g.meaning, rule: q.g.rules[0] } } : {}), ...(r.picks.has(me) ? { mine: r.picks.get(me)!.k } : {}) } } : {}),
       ...(r.status === 'over' ? { order: this.order(r) } : {}),
       ...(r.ratings ? { ratings: r.ratings } : {}),
       ...(r.bound ? { bound: true } : {}),

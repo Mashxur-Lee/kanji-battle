@@ -10,10 +10,23 @@ import { flameColor } from '../shared/progress';
 import type { ClashGame } from './api';
 import * as audio from './audio';
 import { jpLine, patternEl } from './grammarui';
+import { parseLine } from '../shared/chesslines';
+import { plainJp } from '../shared/grammar';
 import { lang, tr } from './i18n';
 import * as ui from './ui';
 import { avatarSvg } from './wizard';
 import type { Avatar } from '../shared/protocol';
+
+// 0.9.9.9.9.8 (round 12, the owner: "implement the star question in grammar clash as well"): a ★ question's choices are
+// pieces of the sentence, with their readings over the kanji; once revealed, the whole sentence (the ★ piece in 【】)
+const ruby = (el: HTMLElement, markup: string) => {
+  for (const part of parseLine(markup)) { if (!part.reading) { el.append(part.text); continue; } const r = h('ruby'); r.append(part.text, h('rt', '', part.reading)); el.append(r); }
+  return el;
+};
+const revealed = (x: { jp: string; filled?: string; full?: string }) => x.full ?? x.jp.replace('＿＿', `【${x.filled}】`);
+// (a blank never breaks over two lines: word joiners between its marks)
+const WJ = String.fromCharCode(0x2060);
+const keepBlanks = (s: string) => s.replace(/[＿★]{2,}/g, (m) => [...m].join(WJ));
 
 const $ = ui.$;
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string, attrs: Record<string, string> = {}) => {
@@ -158,15 +171,15 @@ function drawPlay(r: ClashView, changed: boolean) {
   void answered;
   $('clashTimerRow').hidden = r.status !== 'question';
   if (changed) {
-    $('clashQ').replaceChildren(jpLine(r.status === 'question' ? q.jp : q.jp.replace('＿＿', `【${q.filled}】`), 'gc-q'));
+    $('clashQ').replaceChildren(jpLine(r.status === 'question' ? keepBlanks(q.jp) : revealed(q), q.star && r.status === 'question' ? 'gc-q gc-q-star' : 'gc-q'));
     if (r.status === 'question' && q.double) { audio.sfx.go(); }
-  } else if (r.status === 'reveal') $('clashQ').replaceChildren(jpLine(q.jp.replace('＿＿', `【${q.filled}】`), 'gc-q'));
+  } else if (r.status === 'reveal') $('clashQ').replaceChildren(jpLine(revealed(q), 'gc-q'));
   const opts = $('clashOpts');
-  opts.className = 'gc-opts';
+  opts.className = `gc-opts${q.star ? ' gc-star' : ''}`;
   opts.replaceChildren(...q.options.map((o, k) => {
     const [mark, el] = MARKS[k];
     const b = h('button', `gc-opt gc-${el}`, undefined, { type: 'button' }) as HTMLButtonElement;
-    b.append(h('span', 'gc-mark', mark), h('span', 'gc-text', o));
+    b.append(h('span', 'gc-mark', mark), ruby(h('span', 'gc-text'), o));
     b.querySelector('.gc-mark')!.setAttribute('lang', 'ja'); b.querySelector('.gc-text')!.setAttribute('lang', 'ja');
     if (r.status === 'question') {
       if (q.mine !== undefined) { b.disabled = true; b.classList.toggle('mine', q.mine === k); b.classList.toggle('dim', q.mine !== k); }
@@ -184,7 +197,7 @@ function drawPlay(r: ClashView, changed: boolean) {
     return b;
   }));
   // (0.9.9.9.9.7: the sentence's translation while you answer, under the hint)
-  if (r.status === 'question') { $('clashFeedback').replaceChildren(h('span', 'gc-hint', spectating ? tr('Watching {name}').replace('{name}', spectName) : tr(q.mine === undefined ? 'Choose what goes in the gap.' : 'Waiting for the others…')), h('span', 'gc-tr', lang() === 'ru' ? (q.ru ?? '') : (q.en ?? ''))); }
+  if (r.status === 'question') { $('clashFeedback').replaceChildren(h('span', 'gc-hint', spectating ? tr('Watching {name}').replace('{name}', spectName) : tr(q.mine !== undefined ? 'Waiting for the others…' : q.star ? 'Put the four pieces in order - which one goes in ★?' : 'Choose what goes in the gap.')), h('span', 'gc-tr', lang() === 'ru' ? (q.ru ?? '') : (q.en ?? ''))); }
   else {
     const last = me?.last;
     const fb = $('clashFeedback');
@@ -199,12 +212,12 @@ function drawPlay(r: ClashView, changed: boolean) {
       const why = h('div', 'gc-why');
       const t = (x: { en: string; ru: string }) => (lang() === 'ru' ? x.ru : x.en);
       const head = h('div', 'gc-why-head');
-      head.append(h('span', 'gc-why-lbl', tr('Why')), h('b', 'gc-why-ans', q.filled ?? ''), patternEl('span', 'gc-why-pat', q.why.pattern), h('span', 'gc-why-lvl', q.why.level));
+      head.append(h('span', 'gc-why-lbl', tr('Why')), ruby(h('b', 'gc-why-ans'), q.filled ?? ''), patternEl('span', 'gc-why-pat', q.why.pattern), h('span', 'gc-why-lvl', q.why.level));
       head.querySelector('.gc-why-ans')!.setAttribute('lang', 'ja'); head.querySelector('.gc-why-pat')!.setAttribute('lang', 'ja');
       why.append(head, h('p', 'gc-why-mean', t(q.why.meaning)));
       if (q.why.rule) why.append(h('p', 'gc-why-rule', t(q.why.rule)));
       const side = $('clashWhySide');
-      side.replaceChildren(h('h4', '', tr(spectating ? 'The answer' : 'Your mistake')), jpLine(q.jp.replace('＿＿', `【${q.filled}】`), 'gc-q gc-q-sm'), why);
+      side.replaceChildren(h('h4', '', tr(spectating ? 'The answer' : 'Your mistake')), jpLine(revealed(q), 'gc-q gc-q-sm'), why);
       side.hidden = false;
     }
     if (changed && !spectating) { if (last?.right) audio.sfx.correct(Math.min(5, me?.streak ?? 1)); else audio.sfx.wrong(); }
@@ -283,11 +296,11 @@ function openClashGame(g: ClashGame) {
   g.rounds.forEach((r, i) => {
     const card = h('div', 'gcg-round');
     const top = h('div', 'gcg-top'); top.append(h('b', '', `${i + 1}`), ...(r.double ? [h('span', 'gc-double', '×2')] : []), patternEl('span', 'gc-why-pat', r.pattern));
-    card.append(top, jpLine(r.jp.replace('＿＿', `【${r.filled}】`), 'gc-q gc-q-sm'), h('p', 'gc-tr', lang() === 'ru' ? r.ru : r.en));
+    card.append(top, jpLine(revealed(r), 'gc-q gc-q-sm'), h('p', 'gc-tr', lang() === 'ru' ? r.ru : r.en));
     const picks = h('ul', 'gcg-picks');
     for (const [id, p] of Object.entries(r.picks)) {
       const li = h('li', `${p.right ? 'ok' : 'no'}${id === myId ? ' me' : ''}`);
-      li.append(h('b', '', name.get(id) ?? '?'), h('span', '', p.k === null ? tr('no answer') : r.options[p.k] ?? ''), h('span', 'gc-pts', p.right ? `+${p.points}` : '0'));
+      li.append(h('b', '', name.get(id) ?? '?'), h('span', '', p.k === null ? tr('no answer') : plainJp(r.options[p.k] ?? '')), h('span', 'gc-pts', p.right ? `+${p.points}` : '0'));
       li.querySelector('span')!.setAttribute('lang', 'ja');
       picks.append(li);
     }

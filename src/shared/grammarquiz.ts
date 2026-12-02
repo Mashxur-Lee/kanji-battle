@@ -19,6 +19,8 @@ export interface GqQuestion {
   options: string[]; answer: number;
   /** the whole sentence, and what it means */
   full: string; tr: Tr; pointId: string;
+  /** (round 12) a ★ question's four pieces in the sentence's own order (Grammar Clash shows the sentence with them) */
+  order?: string[];
 }
 
 /** the particles a question can take out; pairs that are often both right are never each other's wrong answers */
@@ -37,12 +39,14 @@ function shuffle<T>(a: T[], rnd: () => number): T[] {
 const upTo = (level: GrammarLevel) => GRAMMAR_LEVELS.slice(0, GRAMMAR_LEVELS.indexOf(level) + 1);
 
 /** every sentence of these levels, cut into its pieces */
+const LATIN = /[A-Za-z]/;
 function sentences(levels: readonly GrammarLevel[]) {
   const out: { tiles: string[]; full: string; tr: Tr; pointId: string }[] = [];
   for (const g of GRAMMAR) {
     if (!levels.includes(g.level)) continue;
-    g.examples.forEach((e, i) => { const t = tilesOf(e.jp, `${g.id}:e${i}`); if (t) out.push({ tiles: t, full: e.jp, tr: { en: e.en, ru: e.ru }, pointId: g.id }); });
-    g.questions.forEach((q, i) => { const jp = filledQuestion(q); const t = tilesOf(jp, `${g.id}:q${i}`); if (t) out.push({ tiles: t, full: jp, tr: { en: q.en, ru: q.ru }, pointId: g.id }); });
+    // (round 12: a sentence with an English hint in it — 見ない。（not watching） — isn't cut up: the hint fell into the pieces)
+    g.examples.forEach((e, i) => { const t = tilesOf(e.jp, `${g.id}:e${i}`); if (t && !LATIN.test(plainJp(e.jp))) out.push({ tiles: t, full: e.jp, tr: { en: e.en, ru: e.ru }, pointId: g.id }); });
+    g.questions.forEach((q, i) => { const jp = filledQuestion(q); const t = tilesOf(jp, `${g.id}:q${i}`); if (t && !LATIN.test(plainJp(jp))) out.push({ tiles: t, full: jp, tr: { en: q.en, ru: q.ru }, pointId: g.id }); });
   }
   return out;
 }
@@ -89,17 +93,23 @@ export function starQuestions(level: GrammarLevel, rnd = Math.random): GqQuestio
     const four = s.tiles.slice(a, a + 4);
     const star = 1 + Math.floor(rnd() * 3); // (★ is never the first blank — as in the test, mostly the second or third)
     const options = shuffle(four, rnd);
-    out.push({ type: 'star', before: s.tiles.slice(0, a).join(''), after: s.tiles.slice(a + 4).join(''), blanks: 4, star, options, answer: options.indexOf(four[star]), full: s.full, tr: s.tr, pointId: s.pointId });
+    out.push({ type: 'star', before: s.tiles.slice(0, a).join(''), after: s.tiles.slice(a + 4).join(''), blanks: 4, star, options, answer: options.indexOf(four[star]), full: s.full, tr: s.tr, pointId: s.pointId, order: four });
   }
   return out;
 }
 
 /** a quiz of `n` questions: one kind, or "mixed" — forms, then particles, then ★, as the test runs */
-export function grammarQuiz(level: GrammarLevel, kind: GqKind, n = 10, rnd = Math.random): GqQuestion[] {
+/** (round 12, the owner: "in grammar quiz i should be able to choose multiple levels") one level, or several mixed */
+export function grammarQuiz(levels: GrammarLevel | readonly GrammarLevel[], kind: GqKind, n = 10, rnd = Math.random): GqQuestion[] {
+  const lv = (typeof levels === 'string' ? [levels] : [...levels]).filter((l, i, a) => a.indexOf(l) === i);
+  if (!lv.length) lv.push('N5');
+  const all = (f: (l: GrammarLevel, r: () => number) => GqQuestion[]) => lv.flatMap((l) => f(l, rnd));
+  // (particles: each level's own up to it would repeat the easier ones — the highest level picked brings those below)
+  const particles = () => particleQuestions(lv.reduce((a, b) => (GRAMMAR_LEVELS.indexOf(b) > GRAMMAR_LEVELS.indexOf(a) ? b : a)), rnd);
   const take = (list: GqQuestion[], k: number) => shuffle(list, rnd).slice(0, k);
-  if (kind === 'forms') return take(formQuestions(level, rnd), n);
-  if (kind === 'particles') return take(particleQuestions(level, rnd), n);
-  if (kind === 'star') return take(starQuestions(level, rnd), n);
+  if (kind === 'forms') return take(all(formQuestions), n);
+  if (kind === 'particles') return take(particles(), n);
+  if (kind === 'star') return take(all(starQuestions), n);
   const s = Math.round(n * 0.3), p = Math.round(n * 0.3), f = n - s - p;
-  return [...take(formQuestions(level, rnd), f), ...take(particleQuestions(level, rnd), p), ...take(starQuestions(level, rnd), s)];
+  return [...take(all(formQuestions), f), ...take(particles(), p), ...take(all(starQuestions), s)];
 }

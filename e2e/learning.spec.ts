@@ -1,14 +1,17 @@
 // 0.9.9.9.9.6 (round 7): learning, from start to finish — a grammar lesson passed and kept, study cards and their XP,
 // a reload in the middle of a lesson, an answer pressed twice.
 import { expect, test, type Page } from '@playwright/test';
-import { GRAMMAR, plainJp } from '../src/shared/grammar';
+import { plainJp } from '../src/shared/grammar';
+import { lessonsOf } from '../src/shared/grammarlessons';
 import { api, openPage, signedIn, watchErrors } from './helpers';
 
+// (0.9.9.9.9.8 round 12: a lesson has two to four topics since round 10, three questions on each, and its steps go straight
+// to the questions)
+const firstLesson = () => lessonsOf('N5')[0];
 /** the question on screen, found in the lesson's data — its right answer is the data's first choice */
-async function rightAnswer(page: Page, lessonId: string) {
-  const g = GRAMMAR.find((x) => x.id === lessonId)!;
+async function rightAnswer(page: Page) {
   const shown = await page.locator('#grammarLesson .gr-q').first().evaluate((el) => { const c = el.cloneNode(true) as HTMLElement; c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent ?? ''; });
-  const q = g.questions.find((x) => plainJp(x.jp) === shown);
+  const q = firstLesson().points.flatMap((g) => g.questions).find((x) => plainJp(x.jp) === shown);
   expect(q, `question "${shown}" is in the lesson`).toBeTruthy();
   return q!.options[0];
 }
@@ -17,19 +20,20 @@ test('a grammar lesson: read, answered right, passed — and still passed after 
   const errors = watchErrors(page);
   const { token } = await signedIn(page);
   await openPage(page, 'grammarBtn', 'grammar');
-  const first = GRAMMAR.find((g) => g.level === 'N5')!;
+  const lesson = firstLesson(), first = lesson.points[0];
   await page.locator('.gr-item').first().click();
   await expect(page.locator('#grammarLesson .gr-pattern')).toHaveText(first.pattern);
-  await page.locator('.gr-ask').click();
-  for (let i = 0; i < first.questions.length; i++) {
-    const right = await rightAnswer(page, first.id);
+  await page.locator('#grammarLesson .gr-stepq .gr-stepbtn').click();
+  const count = lesson.points.reduce((n, g) => n + g.questions.length, 0);
+  for (let i = 0; i < count; i++) {
+    const right = await rightAnswer(page);
     await page.locator('#grammarLesson .gr-opt', { hasText: right }).first().click();
     await expect(page.locator('#grammarLesson .gr-opt.right')).toHaveCount(1);
     await page.locator('#grammarLesson .gr-next').click();
   }
   await expect(page.locator('.gr-result.pass')).toBeVisible();
   // kept on the account: the server says so, and the list shows it after a reload
-  await expect.poll(async () => (await api<{ passed: string[] }>(page, token, 'GET', '/api/grammar')).json?.passed ?? []).toContain(first.id);
+  for (const g of lesson.points) await expect.poll(async () => (await api<{ passed: string[] }>(page, token, 'GET', '/api/grammar')).json?.passed ?? []).toContain(g.id);
   await page.reload();
   await openPage(page, 'grammarBtn', 'grammar');
   await expect(page.locator('.gr-item').first()).toHaveClass(/passed/);
@@ -41,7 +45,7 @@ test('a reload in the middle of a lesson\'s questions: the game comes back, and 
   const { token } = await signedIn(page);
   await openPage(page, 'grammarBtn', 'grammar');
   await page.locator('.gr-item').first().click();
-  await page.locator('.gr-ask').click();
+  await page.locator('#grammarLesson .gr-stepq .gr-stepbtn').click();
   await page.locator('#grammarLesson .gr-opt').first().click();
   await page.reload();
   await expect(page.locator('#menu')).toBeVisible();

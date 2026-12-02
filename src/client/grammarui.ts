@@ -46,14 +46,30 @@ export function openGrammar() {
 
 /** a Japanese line with furigana, each kanji tappable */
 /** 0.9.9.9.9.7 (round 4): a grammar pattern with furigana over its kanji (in buttons and headings: not tappable) */
+// 0.9.9.9.9.8 (round 12: a sweep of the Russian game found them in English): the notes in some patterns' names —
+// 〜に (time, place of being) — in Russian
+const PATTERN_NOTE_RU: Record<string, string> = {
+  'time, place of being': 'время, где находится', 'place of an action, means': 'место действия, способ', direction: 'направление',
+  because: 'потому что', but: 'но', 'and then': 'и потом', 'adjectives joined': 'прилагательные вместе', 'plain forms': 'простые формы',
+  'past of adjectives': 'прошедшее прилагательных', 'whenever, if': 'всегда когда, если', can: 'мочь', 'looks like': 'выглядит как',
+  'I hear': 'говорят', passive: 'страдательный залог', 'make / let': 'заставить / позволить', 'so that': 'чтобы',
+  'embedded questions': 'вопрос внутри предложения', keigo: 'кэйго', without: 'без', 'command form': 'повелительная форма',
+};
+/** a pattern's name as shown: its note in Russian when the game is */
+export const patternName = (p: string) => (lang() === 'ru' ? p.replace(/\(([^)]*[A-Za-z][^)]*)\)/g, (m, x: string) => (PATTERN_NOTE_RU[x] ? `(${PATTERN_NOTE_RU[x]})` : m)).replace(/-adjectives\b/g, '-прилагательные') : p);
 export function patternEl(tag: 'b' | 'div' | 'span', cls: string, pattern: string): HTMLElement {
   const el = h(tag, cls, undefined, { lang: 'ja' });
-  for (const part of parseLine(patternFurigana(pattern))) {
+  // (round 12: a note in Russian or English — "(время, где находится)" — in the game's own letters: the Japanese font drew
+  // Cyrillic full width, a letter at a time)
+  const name = patternName(pattern), at = name.search(/\s*\([^)]*[A-Za-zА-Яа-яЁё][^)]*\)\s*$/);
+  const jp = at > 0 ? name.slice(0, at) : name;
+  for (const part of parseLine(patternFurigana(jp))) {
     if (!part.reading) { el.append(part.text); continue; }
     const r = h('ruby');
     r.append(part.text, h('rt', '', part.reading));
     el.append(r);
   }
+  if (at > 0) el.append(' ', h('span', 'pat-note', name.slice(at).trim(), { lang: lang() }));
   return el;
 }
 export function jpLine(s: string, cls = 'gr-jp'): HTMLElement {
@@ -132,14 +148,32 @@ export function openGrammarLesson(id: string, from?: { label: string; back: () =
 }
 
 /** the steps across the top: a dot for each point, then the questions */
-function stepsEl(l: GrammarLesson, at: number): HTMLElement {
+/**
+ * (round 12, the owner: "you cant study lets say kara made unless you do ga arimasu … you should be able to study any grammar
+ * at any time") each step is a button: any topic, or the questions, straight away. `go(i)`: topic i; the questions at the end.
+ */
+function stepsEl(l: GrammarLesson, at: number, go: (i: number) => void): HTMLElement {
   const s = h('ol', 'gr-steps', undefined, { 'aria-label': tr('Lesson steps') });
   l.points.forEach((g, i) => {
     const li = h('li', `${i < at ? 'done' : i === at ? 'on' : ''}${passed.has(g.id) ? ' passed' : ''}`);
-    li.append(patternEl('span', 'gr-steppat', g.pattern));
+    const b = h('button', 'gr-stepbtn', undefined, { type: 'button', 'aria-current': String(i === at) }) as HTMLButtonElement;
+    b.append(patternEl('span', 'gr-steppat', g.pattern));
+    b.onclick = () => { if (i !== at) go(i); };
+    li.append(b);
     s.append(li);
   });
-  s.append(h('li', `gr-stepq${at >= l.points.length ? ' on' : ''}`, tr('Questions')));
+  const q = h('li', `gr-stepq${at >= l.points.length ? ' on' : ''}`);
+  const qb = h('button', 'gr-stepbtn', tr('Questions'), { type: 'button' }) as HTMLButtonElement;
+  qb.onclick = () => { if (at < l.points.length) go(l.points.length); };
+  q.append(qb);
+  s.append(q);
+  // (round 12: on a phone the row scrolls sideways — the step you are on is brought into view)
+  requestAnimationFrame(() => {
+    const on = s.querySelector<HTMLElement>('li.on');
+    if (!on || s.scrollWidth <= s.clientWidth) return;
+    const a = s.getBoundingClientRect(), b = on.getBoundingClientRect();
+    s.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
+  });
   return s;
 }
 
@@ -171,8 +205,10 @@ function tileEl(markup: string): HTMLButtonElement {
 /** the sentence to build for a point: an example of 3-8 pieces, or a question's sentence; its translation is the prompt */
 function buildTask(g: GrammarPoint): { jp: string; tiles: string[]; prompt: string } | null {
   const fits = (x: string[] | null): x is string[] => !!x && x.length >= 3 && x.length <= 8;
-  for (const [i, e] of g.examples.entries()) { const tl = tilesOf(e.jp, `${g.id}:e${i}`); if (fits(tl)) return { jp: e.jp, tiles: tl, prompt: t(e) }; }
-  for (const [i, q] of g.questions.entries()) { const jp = filledQuestion(q); const tl = tilesOf(jp, `${g.id}:q${i}`); if (fits(tl)) return { jp, tiles: tl, prompt: t(q) }; }
+  // (round 12: not a sentence with an English hint in it — 見ない。（not watching） — the hint fell into the pieces)
+  const latin = (jp: string) => /[A-Za-z]/.test(plainJp(jp));
+  for (const [i, e] of g.examples.entries()) { const tl = tilesOf(e.jp, `${g.id}:e${i}`); if (fits(tl) && !latin(e.jp)) return { jp: e.jp, tiles: tl, prompt: t(e) }; }
+  for (const [i, q] of g.questions.entries()) { const jp = filledQuestion(q); const tl = tilesOf(jp, `${g.id}:q${i}`); if (fits(tl) && !latin(jp)) return { jp, tiles: tl, prompt: t(q) }; }
   return null;
 }
 /**
@@ -248,32 +284,30 @@ function openLesson(l: GrammarLesson, at = 0) {
   const back = h('button', 'pill', '← Lessons', { type: 'button' });
   back.onclick = () => showList();
   const last = at === l.points.length - 1;
-  const nextB = h('button', 'big gr-ask', last ? `${tr('Questions')} (${l.points.reduce((n, p) => n + p.questions.length, 0)})` : `${tr('Next')}: ${l.points[at + 1].pattern}`, { type: 'button' }) as HTMLButtonElement;
+  const nextB = h('button', 'big gr-ask', last ? `${tr('Questions')} (${l.points.reduce((n, p) => n + p.questions.length, 0)})` : `${tr('Next')}: ${patternName(l.points[at + 1].pattern)}`, { type: 'button' }) as HTMLButtonElement;
   nextB.onclick = () => (last ? quiz(l, guide, said) : openLesson(l, at + 1));
   const task = buildTask(g);
   // (the next step once the sentence is built — or straight away for a point read before)
-  const ready = !task || passed.has(g.id);
-  nextB.disabled = !ready;
-  if (!ready) nextB.title = tr('Build the sentence first');
+  // (round 12: the next step is always open — building the sentence is there to practise, not a gate)
   const main = h('div', 'gr-main');
   main.append(head, h('h4', 'gr-sub', tr('Formula')), formulaEl(g.pattern), h('h4', 'gr-sub', tr('How it is used')), rules, h('h4', 'gr-sub', tr('Examples')), ex);
-  if (task) main.append(buildEl(task, guide, said, () => { nextB.disabled = false; nextB.title = ''; }));
+  if (task) main.append(buildEl(task, guide, said, () => { /* built */ }));
   const top = h('div', 'gr-top');
   const talk = h('div', 'gr-talk');
   talk.append(said);
   top.append(guide, talk);
   const foot = h('div', 'gr-foot');
   foot.append(back);
-  if (at > 0) { const prev = h('button', 'pill', `← ${l.points[at - 1].pattern}`, { type: 'button' }); prev.onclick = () => openLesson(l, at - 1); foot.append(prev); }
+  if (at > 0) { const prev = h('button', 'pill', `← ${patternName(l.points[at - 1].pattern)}`, { type: 'button' }); prev.onclick = () => openLesson(l, at - 1); foot.append(prev); }
   foot.append(nextB);
   if (returnTo) { const r = returnTo; const home = h('button', 'pill', `← ${tr(r.label)}`, { type: 'button' }); home.onclick = () => { takeGrammarReturn(); r.back(); }; foot.prepend(home); } // (0.9.9.9.9.8)
-  box.replaceChildren(top, stepsEl(l, at), main, foot);
+  box.replaceChildren(top, stepsEl(l, at, (i) => (i >= l.points.length ? quiz(l, guide, said) : openLesson(l, i))), main, foot);
   window.scrollTo({ top: 0 });
   // (0.9.9.9.9.7 round 2: the point's own name, in Japanese)
   { const line = fumiLessonLine(g.pattern, passed.has(g.id)); playClip(fumiClip(line), () => sayWord(plainJp(line, true))); }
   typeText(said, at === 0
     ? `${tr(lessonPassed(l, passed) ? 'Again? Good - a lesson read twice stays.' : 'Today\'s lesson:')} ${t(l.title)}. ${tr('One topic at a time: the formula, how it is used, examples - then you build a sentence yourself.')}`
-    : `${g.pattern} - ${t(g.meaning)}. ${tr('Read it through, then build the sentence.')}`, guide);
+    : `${patternName(g.pattern)} - ${t(g.meaning)}. ${tr('Read it through, then build the sentence.')}`, guide);
 }
 
 /** every point's questions, point by point; a point passed with all but one right, the lesson with all of them */
@@ -284,7 +318,7 @@ function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement) {
   let i = 0;
   const area = h('div', 'gr-quiz');
   const top = box.querySelector('.gr-top')!;
-  box.replaceChildren(top, stepsEl(l, l.points.length), area);
+  box.replaceChildren(top, stepsEl(l, l.points.length, (i) => openLesson(l, i)), area);
   typeText(said, tr('Choose what goes in the gap.'), guide);
   fumiSays('quiz');
   const next = () => {
@@ -327,7 +361,7 @@ function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement) {
     if (all) { audio.sfx.win(); guideMood(guide, 'cheer'); } else guideMood(guide, 'think');
     fumiSays(all ? 'passed' : 'failed');
     const weak = l.points.filter((g) => !passed.has(g.id));
-    typeText(said, all ? `${tr('Lesson passed!')} ${total} / ${qs.length}.` : `${total} / ${qs.length}. ${tr('Read these topics once more and try again:')} ${weak.map((g) => g.pattern).join(', ')}`, guide);
+    typeText(said, all ? `${tr('Lesson passed!')} ${total} / ${qs.length}.` : `${total} / ${qs.length}. ${tr('Read these topics once more and try again:')} ${weak.map((g) => patternName(g.pattern)).join(', ')}`, guide);
     // each point kept on the account (all but one right) — and the day's grammar task, the achievements
     for (const g of l.points) {
       try { const r = await api.passGrammar(g.id, right.get(g.id) ?? 0); for (const id of r.passed) passed.add(id); for (const a of r.achievements ?? []) celebrate(a); } catch { /* offline: kept on this device */ }

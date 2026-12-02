@@ -278,7 +278,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   const dbg: { cam?: { pos: [number, number, number]; at: [number, number, number] } } | null = /[?&]kwdebug/.test(location.search) ? {} : null;
   // (round 11: every view in __kw3dAll — the battle's, Customize's, the arena picker's; __kw3d a preview's when there is one)
   if (dbg) {
-    const w = window as unknown as { __kw3d?: unknown; __kw3dAll?: unknown[] }, me = { dbg, scene, camera, THREE, preview: !!opts.preview, get renderer() { return renderer; } };
+    const w = window as unknown as { __kw3d?: unknown; __kw3dAll?: unknown[] }, me = { dbg, scene, camera, THREE, preview: !!opts.preview, get renderer() { return renderer; }, get state() { return { warm, compiling, active, inset, focus }; } };
     (w.__kw3dAll ??= []).push(me);
     if (opts.preview || !w.__kw3d) w.__kw3d = me;
   }
@@ -1277,56 +1277,76 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
    * disposed meanwhile — the arena rebuilt in the warm-up, a preview swapping models — and its promise never settled: the
    * arena wasn't drawn until the 6-8 s cap. The same compile, waited on here: a material gone (no program) counts as ready.
    */
-  function compileAll(): Promise<void> {
+  /**
+   * (round 12) compile `root` (the whole scene, or one new object in it — with the scene's lights) and wait without blocking
+   * until its programs are ready. `ready`: nothing new had to be compiled — every program was there already (a spark's
+   * material is new, its shader isn't): nothing to wait for.
+   */
+  function compileAll(root: THREE.Object3D = scene): { ready: boolean; job: Promise<void> } {
     let mats: Set<THREE.Material>;
-    try { mats = renderer.compile(scene, camera) as unknown as Set<THREE.Material>; } catch { return Promise.resolve(); }
-    if (!(mats instanceof Set)) return Promise.resolve();
+    try { mats = renderer.compile(root, camera, scene) as unknown as Set<THREE.Material>; } catch { return { ready: true, job: Promise.resolve() }; }
+    if (!(mats instanceof Set)) return { ready: true, job: Promise.resolve() };
     // (round 11: a program deleted meanwhile — its material changed or went — counts as ready: asking about it only filled the
     // console with "Program object expected"; and the waiting ends after 8 s whatever happens: it could go on for ever)
     const until = performance.now() + 8000;
-    return new Promise((resolve) => {
-      const check = () => {
-        for (const m of mats) {
-          const prog = (renderer.properties.get(m) as { currentProgram?: { program?: unknown; isReady(): boolean } }).currentProgram;
-          let ready = true;
-          try { ready = !prog || !prog.program || prog.isReady(); } catch { /* gone: ready */ }
-          if (ready) mats.delete(m);
-        }
-        if (mats.size && performance.now() < until) setTimeout(check, 10); else resolve();
-      };
-      // (without the parallel-compile extension asking blocks: a moment's wait first, as three.js does)
-      if (renderer.extensions.get('KHR_parallel_shader_compile')) check(); else setTimeout(check, 10);
+    const ext = !!renderer.extensions.get('KHR_parallel_shader_compile');
+    const sweep = () => {
+      for (const m of mats) {
+        const prog = (renderer.properties.get(m) as { currentProgram?: { program?: unknown; isReady(): boolean } }).currentProgram;
+        let ready = true;
+        try { ready = !prog || !prog.program || prog.isReady(); } catch { /* gone: ready */ }
+        if (ready) mats.delete(m);
+      }
+      return mats.size === 0;
+    };
+    // (with the parallel-compile extension asking doesn't block: what was compiled before is ready at once)
+    if (ext && sweep()) return { ready: true, job: Promise.resolve() };
+    const job = new Promise<void>((resolve) => {
+      const check = () => { if (!sweep() && performance.now() < until) setTimeout(check, 10); else resolve(); };
+      // (without the extension asking blocks: a moment's wait first, as three.js does)
+      setTimeout(check, 10);
     });
+    return { ready: false, job };
   }
   function warmUp(then?: () => void) {
     const gen = ++warmGen;
     warm = false; warmedFor = current;
     canvas.classList.add('warming');
-    const shown: THREE.Object3D[] = [];
-    scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } });
+    // (0.9.9.9.9.8 round 12, the owner: "on high graphics the fps is very low, and it is insanely laggy, unplayable": the
+    // hidden things were shown for this compile — and with them the hidden lights (the classic arena's four torches): every
+    // shader was compiled for lights that are never on, and the first real frame compiled all of them again, on the spot —
+    // a 10-13 s freeze. three.js compiles hidden objects' materials anyway; the lights are taken as they are.)
     let job: Promise<unknown>;
-    try { job = compileAll(); } catch { job = Promise.resolve(); }
-    for (const o of shown) o.visible = false;
+    try { job = compileAll().job; } catch { job = Promise.resolve(); }
     const done = () => { if (gen !== warmGen) return; warm = true; canvas.classList.remove('warming'); then?.(); };
     void Promise.race([job, new Promise((r) => setTimeout(r, 8000))]).then(done, done);
   }
   /** (round 9) the materials the renderer has compiled (a material object once seen compiled, never checked again) */
   const compiled = new WeakSet<THREE.Material>();
-  let compiling = false;
-  const eachVisibleMaterial = (fn: (m: THREE.Material) => void) => scene.traverseVisible((o) => {
-    const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-    if (!mat) return;
-    if (Array.isArray(mat)) mat.forEach(fn); else fn(mat);
-  });
-  function hasFreshMaterials() { let fresh = false; eachVisibleMaterial((m) => { if (!fresh && !compiled.has(m)) fresh = true; }); return fresh; }
-  function compileFresh() {
+  let compiling = false, heldFrames = 0;
+  const matsOf = (o: THREE.Object3D) => { const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; return !mat ? [] : Array.isArray(mat) ? mat : [mat]; };
+  /** the visible objects with a material never seen compiled */
+  function freshObjects() { const out: THREE.Object3D[] = []; scene.traverseVisible((o) => { if (matsOf(o).some((m) => !compiled.has(m))) out.push(o); }); return out; }
+  /**
+   * (round 12, the owner: "on high graphics the fps is very low … unplayable", "in customization cant preview omnipotence and
+   * combo pose") new objects compiled — only them, not the whole scene each time — and the frame held back only if a shader
+   * really had to be built. Every spark is a new material (the staff while you type, the Omnipotence flames): the scene was
+   * compiled again on each one and the frame skipped, so the previews were never drawn and battles stuttered. And a frame
+   * is held back at most 20 times in a row.
+   */
+  function compileFresh(objs: THREE.Object3D[]) {
+    let waiting = false;
+    const jobs: Promise<void>[] = [];
+    for (const o of objs) {
+      const r = compileAll(o);
+      if (r.ready) { for (const m of matsOf(o)) compiled.add(m); continue; }
+      waiting = true;
+      jobs.push(r.job.then(() => { for (const m of matsOf(o)) compiled.add(m); }));
+    }
+    if (!waiting) return;
     compiling = true;
-    const seen: THREE.Material[] = [];
-    eachVisibleMaterial((m) => seen.push(m));
-    let job: Promise<unknown>;
-    try { job = compileAll(); } catch { job = Promise.resolve(); }
-    const done = () => { for (const m of seen) compiled.add(m); compiling = false; };
-    void Promise.race([job, new Promise((r) => setTimeout(r, 6000))]).then(done, done);
+    const done = () => { compiling = false; };
+    void Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 6000))]).then(done, done);
   }
   function frame(nowMs: number) {
     raf = requestAnimationFrame(frame);
@@ -1825,11 +1845,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     if (dbg?.cam) { camera.position.set(...dbg.cam.pos); camera.lookAt(...dbg.cam.at); camera.updateMatrixWorld(); }
     // (round 9) a material not yet compiled (a model that came late, a spell's first flight): compiled in the background,
     // this frame not drawn — the last one stays — instead of the page waiting on the driver for a second or three
-    const fresh = !compiling && hasFreshMaterials();
-    if (fresh) compileFresh();
-    if (!compiling) { if (post) post.render(); else renderer.render(scene, camera); } // (0.9.9.9.9.1: on High, through the glow)
+    if (!compiling) { const fresh = freshObjects(); if (fresh.length) compileFresh(fresh); }
+    const hold = compiling && heldFrames < 20;
+    heldFrames = hold ? heldFrames + 1 : 0;
+    if (!hold) { if (post) post.render(); else renderer.render(scene, camera); } // (0.9.9.9.9.1: on High, through the glow)
     fp.visible = fpShown; trail.visible = trailShown;
-    if (inset && focus > 0.5 && !compiling) {
+    if (inset && focus > 0.5 && !hold) {
       // the same moment as you see it yourself: the camera back in your eyes, your hand and staff in front
       const pos = camera.position.clone(), quat = camera.quaternion.clone(), fpWas = fp.visible;
       camera.position.set(CAM.x, CAM.y + (camera.position.y - CAM.y) * 0, CAM.z);
