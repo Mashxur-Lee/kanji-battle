@@ -4,7 +4,7 @@ import { knowPlayer, setMentionSelf } from './mentions';
 import { initSongs, openSongs, setSongsAdmin, songsLeft, setSongLink, watchSong, songLive, unwatchSong, songWatching } from './songs';
 import { openGrammar, takeGrammarReturn } from './grammarui';
 import { showClashHistory, clashReconnected, clashSpectate, initClash, onClashError, onClashInvite, onClashQueue, onClashRoom, setClashUser } from './clash';
-import { chessLeft, chessReconnected, chessSpectate, initChess, onChessError, onChessInvite, onChessRoom, openChess, setChessUser, showChessHistory } from './chess';
+import { chessLeft, chessReconnected, chessSpectate, initChess, onChessError, onChessInvite, onChessRoom, chessTyping, openChess, setChessUser, showChessHistory } from './chess';
 import { setGifUser } from './gifpicker';
 import { initReminders, remindersSignedIn, remindersSignedOut } from './reminders';
 import './support'; // error reporting first, so early errors are caught too
@@ -501,6 +501,9 @@ function onMessage(msg: ServerMessage) {
       break;
     case 'chess': // 0.9.9.9.9.6: Kanji chess with a friend
       onChessRoom(msg.room);
+      break;
+    case 'chess_typing': // (0.9.9.9.9.8 round 9)
+      chessTyping(msg.name, msg.on);
       break;
     case 'chess_error':
       onChessError(msg.error);

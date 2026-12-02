@@ -189,6 +189,8 @@ export type ClientMessage =
   | { type: 'chess_ready'; id: string; on: boolean }
   | { type: 'chess_time'; id: string; base: number; inc: number }
   | { type: 'chess_chat'; id: string; text: string }
+  /** 0.9.9.9.9.8 (round 9): typing in the chess chat */
+  | { type: 'chess_typing'; id: string; on: boolean }
   | { type: 'chess_again'; id: string }
   /** 0.9.9.9.9.7 (round 4): a game against a chess wizard (played on the device) told to the server, so friends can watch it; end: it's over or left */
   | { type: 'chess_local'; bot?: string; botName?: string; color?: 'w' | 'b'; moves?: string[]; times?: number[]; base?: number; inc?: number; clocks?: { w: number; b: number }; result?: { winner: 'w' | 'b' | null; reason: string }; end?: boolean }
@@ -308,6 +310,8 @@ export type ServerMessage =
   | { type: 'auth_error'; message: string }
   /** 0.9.9.9.9.6: Kanji chess with a friend */
   | { type: 'chess'; room: ChessRoomView }
+  /** (round 9) the other player is typing in the chess chat */
+  | { type: 'chess_typing'; name: string; on: boolean }
   | { type: 'chess_error'; error: string }
   /** round 4: a friend challenges you to Kanji chess */
   | { type: 'chess_invite'; from: { id: string; name: string }; code: string }

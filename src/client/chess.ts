@@ -12,7 +12,7 @@ import type { ChessRoomView, ClientMessage } from '../shared/protocol';
 import { api, type ChessGame } from './api';
 import * as audio from './audio';
 import { miniPiece, pieceSvg } from './chesspieces';
-import { lang, tr } from './i18n';
+import { lang, locale, tr } from './i18n';
 import { showKanji, wordsTappable } from './kanjihelp';
 import * as ui from './ui';
 import { playClip, speakAs } from './voice';
@@ -20,6 +20,10 @@ import { dragonSvg, heroSvg } from './wizard';
 import { preloadPieces } from './chesspieces';
 import { celebrate } from './achievements';
 import { startReview, stopReview } from './chessreview';
+import { emojiPanel, insertAtCaret } from './emojis';
+import { attachMentionSuggest, type Mentionable } from './mentionsuggest';
+import { knowPlayer, mentionsMe, withMentions } from './mentions';
+import { knownFriends } from './friendrail';
 /** a bot's portrait (round 5: the Dragon is the boss's own) */
 const botPic = (id: BotId) => (id === 'dragon' ? dragonSvg() : heroSvg(id, 'opp'));
 
@@ -98,16 +102,40 @@ export function initChess(sender: (m: ClientMessage) => void) {
   for (const b of document.querySelectorAll<HTMLElement>('#chessTabs [data-tab]')) b.onclick = () => showSetup(b.dataset.tab as 'bot' | 'friend');
   // the lobby
   // (round 5: the lobby is the private game's; the chat beside the board stays)
-  for (const id of ['chessChatForm']) {
-    const f = $<HTMLFormElement>(id);
+  // 0.9.9.9.9.8 (round 9): the chat as the lobby's — emoji, @mentions, "… is typing"
+  {
+    const f = $<HTMLFormElement>('chessChatForm'), input = $<HTMLInputElement>('chessChatInput'), pick = $('chessEmojiPick');
+    let typingAt = 0, idle = 0;
+    const typing = (on: boolean) => {
+      if (mode.kind !== 'friend') return;
+      if (on && Date.now() - typingAt < 1500) return;
+      if (!on && !typingAt) return;
+      typingAt = on ? Date.now() : 0;
+      send({ type: 'chess_typing', id: mode.room.id, on });
+    };
     f.onsubmit = (e) => {
       e.preventDefault();
-      const input = f.querySelector('input')!;
       const text = input.value.trim();
+      pick.hidden = true;
       if (!text || mode.kind !== 'friend') return;
       send({ type: 'chess_chat', id: mode.room.id, text: text.slice(0, 200) });
       input.value = '';
+      clearTimeout(idle); typing(false);
     };
+    input.addEventListener('input', () => { if (!input.value.trim()) { typing(false); return; } typing(true); clearTimeout(idle); idle = window.setTimeout(() => typing(false), 3000); });
+    input.addEventListener('blur', () => typing(false));
+    $('chessEmoji').onclick = (e) => {
+      e.stopPropagation();
+      if (!pick.childElementCount) pick.append(emojiPanel((em) => insertAtCaret(input, em)));
+      pick.hidden = !pick.hidden;
+    };
+    document.addEventListener('pointerdown', (e) => { if (!pick.hidden && !(e.target as Element).closest('#chessEmojiPick, #chessEmoji')) pick.hidden = true; });
+    attachMentionSuggest(input, () => {
+      const out: Mentionable[] = [];
+      if (mode.kind === 'friend') for (const p of [mode.room.white, mode.room.black]) if (p && p.id !== meId()) out.push({ id: p.id, name: p.name, login: p.name });
+      for (const fr of knownFriends()?.friends ?? []) if (fr.status === 'accepted') out.push({ id: fr.id, name: fr.name ?? fr.username, login: fr.username, pic: fr.pic ?? null });
+      return out;
+    });
   }
   // the pieces, each tappable: its kanji and what it is
   $('chessLegend').replaceChildren(...(['k', 'q', 'r', 'b', 'n', 'p'] as Kind[]).map((k) => {
@@ -643,16 +671,29 @@ function say(moment: Moment) {
 // ── a game with a friend (the server's room) ──
 function chatList(list: HTMLElement, room: ChessRoomView) {
   const near = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  // (round 9) the lobby chat's lines: "Name: words", the time on the right, @mentions, a line that names you marked
+  const at = (t: number) => { try { return new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
   list.replaceChildren(...room.chat.map((c) => {
-    const li = h('li', c.from ? (c.from === meId() ? 'cc-me' : '') : 'cc-sys');
-    if (c.from) li.append(h('b', '', c.name));
-    li.append(h('span', '', c.from ? c.text : `${c.name} ${tr(c.text)}`));
+    const mine = c.from === meId(), toMe = !!c.from && !mine && mentionsMe(c.text);
+    const li = h('div', `chat-line${c.from ? '' : ' sys'}${mine ? ' mine' : ''}${toMe ? ' to-me' : ''}`);
+    const time = h('time', 'cl-time', at(c.at)); time.setAttribute('datetime', new Date(c.at).toISOString());
+    if (c.from) { knowPlayer(c.from, c.name); const text = h('span', 'cl-text'); text.append(withMentions(c.text)); li.append(h('b', '', mine ? tr('You') : c.name), text, time); }
+    else li.append(h('span', 'cl-text', `${c.name} ${tr(c.text)}`), time);
     return li;
   }));
   if (near || list.dataset.n !== String(room.chat.length)) list.scrollTop = list.scrollHeight;
   list.dataset.n = String(room.chat.length);
 }
 let chatSeen = 0;
+/** (round 9) "Ann is typing…" under the chess chat */
+export function chessTyping(name: string, on: boolean) {
+  const log = $('chessChat');
+  let el = log.nextElementSibling as HTMLElement | null;
+  if (!el?.classList.contains('chat-typing')) { el = h('div', 'chat-typing'); el.setAttribute('aria-live', 'polite'); log.after(el); }
+  clearTimeout(Number(el.dataset.t ?? 0));
+  el.classList.toggle('on', on);
+  if (on) { const dots = h('span', 'ct-dots'); dots.append(h('i'), h('i'), h('i')); el.replaceChildren(dots, document.createTextNode(tr(`${name} is typing…`))); el.dataset.t = String(window.setTimeout(() => chessTyping(name, false), 5000)); }
+}
 export function onChessRoom(room: ChessRoomView) {
   const fresh = mode.kind !== 'friend' || mode.room.id !== room.id;
   const prev = mode.kind === 'friend' ? mode.room : null;

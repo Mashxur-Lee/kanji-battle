@@ -755,3 +755,20 @@ test('0.9.9.9.9.8 (round 9) the Game review on Stockfish 18 (its own worker, UCI
   assert.ok(cr.includes("(wBest < 97 || (isMateScore(playedScore) && playedScore > 0))"), 'a sacrifice into mate is brilliant');
   assert.ok(src('public/style.css').includes('.crv-row .chess-boardwrap.crp-wrap { --size: calc(100cqi - 48px); }'));
 });
+
+import { ChessHub } from '../src/server/ChessHub';
+test('0.9.9.9.9.8 (round 9) the chess chat as the lobby\'s: times, @mentions, emoji, "… is typing" to the other player', async () => {
+  const sent: Array<[string, { type: string; room?: { id: string; code: string }; name?: string; on?: boolean }]> = [];
+  const hub = new ChessHub((id, m) => sent.push([id, m as never]), () => 1000, () => 0.1);
+  const last = (id: string) => [...sent].reverse().find(([to, m]) => to === id && m.type === 'chess')![1].room!;
+  await hub.handle({ id: 'a', name: 'Ann' }, { type: 'chess_new', base: 0, inc: 0 } as never);
+  await hub.handle({ id: 'b', name: 'Bob' }, { type: 'chess_join', code: last('a').code } as never);
+  await hub.handle({ id: 'a', name: 'Ann' }, { type: 'chess_typing', id: last('a').id, on: true } as never);
+  const toBob = sent.filter(([to, m]) => to === 'b' && m.type === 'chess_typing');
+  assert.deepEqual(toBob.map(([, m]) => [m.name, m.on]), [['Ann', true]], 'Bob sees Ann typing');
+  assert.ok(!sent.some(([to, m]) => to === 'a' && m.type === 'chess_typing'), 'not Ann herself');
+  const c = src('src/client/chess.ts'), html = src('public/index.html');
+  assert.ok(html.includes('<div id="chessChatBox" class="chess-chat in-game lobby-chat" hidden>') && html.includes('id="chessEmoji"') && html.includes('id="chessEmojiPick"'));
+  assert.ok(c.includes("const li = h('div', `chat-line${c.from ? '' : ' sys'}${mine ? ' mine' : ''}${toMe ? ' to-me' : ''}`);") && c.includes("time.setAttribute('datetime'"), 'the lobby\'s lines, with the time');
+  assert.ok(c.includes('attachMentionSuggest(input,') && c.includes('emojiPanel((em) => insertAtCaret(input, em))'));
+});
