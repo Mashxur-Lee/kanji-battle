@@ -83,6 +83,19 @@ from their own site, [kanji-wizards-voices](https://github.com/Mashxur-Lee/kanji
 
 The chess pieces' knocks (`public/sounds/chess/`) are from [Kenney](https://www.kenney.nl)'s "Impact Sounds" (CC0: free for any use; credited with thanks).
 
+## Rocks and logs in the arenas
+
+The arenas' rocks and fallen logs (`public/models/env.glb`) are shapes from [Poly Haven](https://polyhaven.com)'s scanned models,
+CC0 (free for any use), cut down to a few hundred faces and coloured by each arena. Credited with thanks:
+
+- Boulder 01 by Rico Cilliers — https://polyhaven.com/a/boulder_01
+- Rock 07 by Jenelle van Heerden — https://polyhaven.com/a/rock_07
+- Namaqualand Boulder 03 by Dario Barresi and Jenelle van Heerden — https://polyhaven.com/a/namaqualand_boulder_03
+- Namaqualand Boulder 05 by Dario Barresi and Jenelle van Heerden — https://polyhaven.com/a/namaqualand_boulder_05
+- Namaqualand Boulder 06 by Greg Zaal and Jenelle van Heerden — https://polyhaven.com/a/namaqualand_boulder_06
+- Dead Tree Trunk 02 by Jenelle van Heerden and Rico Cilliers — https://polyhaven.com/a/dead_tree_trunk_02
+- Dead Tree Trunk by Rob Tuytel — https://polyhaven.com/a/dead_tree_trunk
+
 ## AI players' pictures
 
 The AI players' profile pictures (`data/ai-avatars/`) are photos and paintings from Wikimedia Commons, each in the public

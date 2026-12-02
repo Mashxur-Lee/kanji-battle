@@ -49,24 +49,57 @@ export function rise(items: Element[], { step = 34, from = 14, start = 0, max = 
 }
 
 let lastScreen = '';
+/**
+ * 0.9.9.9.9.8 (round 11, the owner: "proper mobile animations and transitions"): how deep a page is — the menu, a page
+ * of the menu, a page of that, a room, a game. On a phone a page deeper than the last slides in from the right, a page
+ * nearer the menu from the left (Back), and one beside it (another tab) rises — as phone apps move; before, every
+ * page did the same quick fade.
+ */
+const DEPTH: Record<string, number> = {
+  menu: 0,
+  games: 1, study: 1, daily: 1, progress: 1, quizzes: 1, kana: 1, grammar: 1, customize: 1, history: 1, inbox: 1, friends: 1, dict: 1, admin: 1,
+  queue: 2, private: 2, modes: 2, songs: 2, chess: 2, gquiz: 2, quiz: 2, passage: 2, review: 2, kanaplay: 2, clash: 2,
+  lobby: 3, prep: 3, deck: 4, battle: 4, results: 4,
+};
+/** the parts of a page that move with it (fixed ones never: a transform would carry them off their place) */
+function partsOf(screen: HTMLElement) {
+  return [...screen.children].filter((c) => !c.matches(FIXED) && !c.querySelector(FIXED) && !(c as HTMLElement).hidden && alive(c));
+}
+/** a phone's page moving in: sideways (deeper / back), or rising (beside); `fade`: from half-seen */
+function slideIn(screen: HTMLElement, dir: number, fade: boolean) {
+  const items = partsOf(screen).slice(0, 10);
+  items.forEach((el, i) => el.animate(
+    [{ opacity: fade ? 0.35 : 1, translate: dir ? `${dir * 30}px 0` : '0 12px' }, { opacity: 1, translate: '0 0' }],
+    // (sideways: the page moves as one; rising: a little one after another)
+    { duration: dir ? 300 : 280, delay: dir ? 0 : Math.min(i, 5) * 28, easing: EASE_OUT, fill: 'backwards' },
+  ));
+}
 /** ui.show() calls this after switching: the new screen fades in, its parts rise */
 export function screenIn(id: string) {
   const prev = lastScreen;
   lastScreen = id;
   if (prev === id || STILL.has(id)) return;
-  // 0.9.9.9.6: phones — the main menu comes back without any fade or rise: its cards (see-through, over the moving
-  // picture) flickered black while a layer as big as the screen faded in over them
-  if (id === 'menu' && touch()) { dispatchEvent(new CustomEvent('kw:screenin', { detail: id })); return; }
+  const dir = Math.sign((DEPTH[id] ?? 1) - (DEPTH[prev] ?? 1));
+  // 0.9.9.9.6: phones — the main menu comes back without any fade: its cards (see-through, over the moving picture)
+  // flickered black while a layer as big as the screen faded in over them. (round 11: it slides back in from the left —
+  // moved, never faded: no flicker)
+  if (id === 'menu' && touch()) {
+    const menu = document.getElementById('menu');
+    if (menu && prev) slideIn(menu, -1, false);
+    dispatchEvent(new CustomEvent('kw:screenin', { detail: id }));
+    return;
+  }
   const screen = document.getElementById(id);
   if (!screen) return;
   const light = touch();
-  if (!light) screen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
-  else {
-    // 0.9.9.9.5.3: phones — the whole screen comes up in one quick fade (one layer: smooth), from half-seen rather
-    // than from nothing. Its parts used to start invisible and rise one by one: on a busy phone that showed as an
-    // empty, dark screen for a moment (the "black wave") and hardly as an animation.
-    screen.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+  if (light) {
+    screen.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    dispatchEvent(new CustomEvent('kw:screenin', { detail: id }));
+    slideIn(screen, dir, true);
+    return;
   }
+  // (0.9.9.9.5.3: phones had one quick fade here — round 11: they slide, above)
+  screen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
   dispatchEvent(new CustomEvent('kw:screenin', { detail: id }));
   const top = [...screen.children].filter((c) => !c.matches(FIXED) && !c.querySelector(FIXED) && !(c as HTMLElement).hidden && !c.querySelector('.mc-cards.carousel'));
   // (the menu's carousel deals its cards itself: menucarousel.ts)
@@ -74,9 +107,7 @@ export function screenIn(id: string) {
   // a part already rising as one of the top-level blocks isn't moved twice
   const parts = [...top.filter((t) => !deep.some((d) => t.contains(d))), ...deep];
   const ordered = parts.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
-  // (phones: the parts never start invisible — see above)
-  if (light) rise(ordered.slice(0, 8), { start: 0, step: 30, from: 14, max: 6, fade: 0.4 });
-  else rise(ordered, { start: 40 });
+  rise(ordered, { start: 40 });
 }
 
 // ── pressing anything: it gives a little, then springs back ──────────────────

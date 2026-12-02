@@ -7,6 +7,7 @@
 import * as ui from './ui';
 import { tr } from './i18n';
 import { applyUiZoom } from './zoom';
+import { rise } from './motion';
 
 const ICON: Record<string, string> = {
   home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/>',
@@ -76,6 +77,8 @@ function leaveCurrent(onward = false) {
   if (back) back.click(); else ui.show('menu');
 }
 
+/** (round 11) the tab highlight placed on the tab you are on */
+let placeInd: (pop: boolean) => void = () => {};
 export function initNav() {
   const nav = document.createElement('nav');
   nav.id = 'appNav'; nav.className = 'app-nav'; nav.hidden = true;
@@ -125,11 +128,33 @@ export function initNav() {
     c.onclick = () => { setMore(false); b.click(); };
     sheet.append(c);
   }
-  const setMore = (on: boolean) => { sheet.hidden = !on; more.setAttribute('aria-expanded', String(on)); more.classList.toggle('open', on); document.body.classList.toggle('nav-more', on); };
+  const setMore = (on: boolean) => {
+    sheet.hidden = !on; more.setAttribute('aria-expanded', String(on)); more.classList.toggle('open', on); document.body.classList.toggle('nav-more', on);
+    if (on) rise([...sheet.children], { step: 22, from: 12, max: 8 }); // (round 11: its pages rise in one after another)
+  };
   more.onclick = (e) => { e.stopPropagation(); setMore(sheet.hidden); };
   addEventListener('click', (e) => { if (!sheet.hidden && !sheet.contains(e.target as Node)) setMore(false); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) { setMore(false); more.focus(); } }); // (the keyboard too)
   nav.append(more, sheet);
+  // 0.9.9.9.9.8 (round 11, the owner: "proper mobile animations and transitions"): phones — a highlight that glides to the tab
+  // you are on (it jumped: one tab lit, the next unlit), and the tab's icon pops as it arrives
+  const ind = document.createElement('span');
+  ind.className = 'an-ind'; ind.setAttribute('aria-hidden', 'true');
+  nav.prepend(ind);
+  let indOn: HTMLElement | null = null;
+  placeInd = (pop: boolean) => {
+    const on = [...nav.querySelectorAll<HTMLElement>(':scope > .an-item.on')].find((b) => b.offsetParent !== null) ?? null;
+    nav.classList.toggle('ind-off', !on);
+    if (!on) { indOn = null; return; }
+    // (offsets in the page's own pixels, from the bar's edge: the UI scale doesn't move it)
+    nav.style.setProperty('--ix', `${on.offsetLeft}px`); nav.style.setProperty('--iy', `${on.offsetTop}px`);
+    nav.style.setProperty('--iw', `${on.offsetWidth}px`); nav.style.setProperty('--ih', `${on.offsetHeight}px`);
+    if (!indOn) nav.classList.add('ind-jump'); // (the first time it appears where it is, without gliding there)
+    else nav.classList.remove('ind-jump');
+    if (pop && on !== indOn) on.querySelector('svg')?.animate([{ scale: '1' }, { scale: '1.24' }, { scale: '1' }], { duration: 440, easing: 'cubic-bezier(.3, 1.5, .55, 1)' });
+    indOn = on;
+  };
+  addEventListener('resize', () => placeInd(false));
   document.body.append(nav);
   // the seals: wrapped round each page's title once; stamped in each time the page opens
   for (const [id, k] of Object.entries(SEALS)) {
@@ -165,5 +190,6 @@ export function initNav() {
     for (const b of nav.querySelectorAll<HTMLElement>('.an-item:not(.an-more)')) b.classList.toggle('on', ITEMS.find((x) => x.id === b.dataset.nav)!.screens.includes(s));
     // (More lights up when the page is one of its own)
     more.classList.toggle('on', ITEMS.some((x) => !x.phone && x.screens.includes(s)));
+    requestAnimationFrame(() => placeInd(true)); // (round 11: after the page's layout)
   });
 }

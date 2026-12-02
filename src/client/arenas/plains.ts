@@ -6,6 +6,7 @@ import {
   MB, clamp01, dayTheme, disposeGroup, drifters, emitMat, fbm2, flameGeo, glowMat, grass, ground, lerp3, mul3, noise2, pingpong, rad, rand, ridged2,
   skyFn, skyRig, sph, sstep, tone, vcMat, type C3, type Env, type P3, type Theme,
 } from './kit';
+import { envShapesReady, rockGeo } from './envshapes';
 
 const THEMES: Record<'SUNSET' | 'NIGHT', Theme> = {
   SUNSET: {
@@ -195,13 +196,13 @@ export function buildPlains(time: 'day' | 'sunset' | 'night', lite: boolean): En
   for (let i = 0; i < 12; i++) {
     const ang = rad(R.choice([R.uniform(195, 245), R.uniform(295, 345)])), r = R.uniform(13, 18), s = R.uniform(1, 2.2);
     const base: C3 = R.choice(T.stone), seed = R.uniform(0, 50), x = r * Math.cos(ang), y = r * Math.sin(ang), rz = R.uniform(0, 6.28);
-    const geo = new THREE.IcosahedronGeometry(1, 1), q = geo.attributes.position;
+    const scanned = envShapesReady(), geo = rockGeo(i), q = geo.attributes.position; // (round 11: a scanned rock)
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, gh(x, y) + 0.3 * s), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rz), new THREE.Vector3(s, s * 0.9, s * 0.7));
     const jit = new Map<string, number>();
     for (let k = 0; k < q.count; k += 3) {
       stone.f(...[0, 1, 2].map((j) => {
         const lx = q.getX(k + j), ly = q.getY(k + j), lz = q.getZ(k + j), key = `${lx.toFixed(3)},${ly.toFixed(3)},${lz.toFixed(3)}`;
-        let jj = jit.get(key); if (jj === undefined) { jj = R.uniform(0.8, 1.2); jit.set(key, jj); }
+        let jj = jit.get(key); if (jj === undefined) { jj = scanned ? 1 : R.uniform(0.8, 1.2); jit.set(key, jj); }
         const v = new THREE.Vector3(lx * jj, ly * jj, lz * jj).applyMatrix4(m);
         return stone.v([v.x, v.y, v.z], stoneColor(base, (lz + 1) / 2, noise2(lx * 2 + seed, ly * 2 + lz)));
       }));
