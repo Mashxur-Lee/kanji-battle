@@ -38,6 +38,11 @@ const PATCHES: Patch[] = [
       "The first battle after opening the game is smooth: the arena and its spells are prepared while you study the words, and the loading screen stays until the menu runs smoothly (the first seconds used to stutter, on phones most).",
       "The streak flames move twice as smoothly (on phones they had half the frames), and your best streak's flame moves too.",
       "On a phone, a tapped achievement's description opens right by its badge - on someone's profile it was hidden behind the window, at the bottom of the screen.",
+      "Fixed: since the last update the streak flames had a black background - they are see-through again (and still twice as smooth).",
+      "The Witch, the Goblin and the Knight now close their fingers round the staff or sword, as the Wizard does - their hands were curled round thin air beside it.",
+      "The AI players have profile pictures of their own - a fox, the moon, matcha, a daruma, Hokusai's Great Wave… (public-domain and CC0 photos and paintings from Wikimedia Commons).",
+      "Song lyrics on a phone: the line being sung is now the biggest thing on the cover, with the song's name smaller beside it; with the keyboard up the typing box is one line high and the song and its words get the room.",
+      "Fixed: the 3D arena (and the Customize preview) could stay empty for a few seconds when it was rebuilt while getting ready.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -69,6 +74,11 @@ const PATCHES: Patch[] = [
       "Первый бой после запуска игры идёт плавно: арена и её заклинания готовятся, пока вы учите слова, а экран загрузки держится, пока меню не заработает плавно (первые секунды раньше подтормаживали, особенно на телефоне).",
       "Огонь серии двигается вдвое плавнее (на телефоне у него было вдвое меньше кадров), и огонь лучшей серии теперь тоже двигается.",
       "На телефоне описание достижения открывается прямо у значка — в чужом профиле оно пряталось за окном, внизу экрана.",
+      "Исправлено: после прошлого обновления у огня серии был чёрный фон — он снова прозрачный (и по-прежнему вдвое плавнее).",
+      "Ведьма, Гоблин и Рыцарь теперь сжимают пальцы на посохе или мече, как Волшебник, — их руки сжимались вокруг пустоты рядом.",
+      "У ИИ-игроков свои фото профиля — лиса, луна, матча, дарума, «Большая волна» Хокусая… (фотографии и картины в общественном достоянии и под CC0 с Викисклада).",
+      "«Слова песен» на телефоне: строка, которая сейчас звучит, — самое крупное на обложке, название песни мельче рядом; при открытой клавиатуре поле ввода в одну строку, а песне и её словам достаётся место.",
+      "Исправлено: 3D-арена (и предпросмотр в «Облике») могла несколько секунд оставаться пустой, если её пересобирали во время подготовки.",
     ],
   },
   {

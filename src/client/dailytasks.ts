@@ -54,7 +54,8 @@ const doneCount = (p: Profile) => (p.tasks ?? []).filter((t) => t.value >= t.tar
 const PHONE = matchMedia('(pointer: coarse)').matches;
 // 0.9.9.9.9.8 (round 9, the owner: "the fire streaks have low fps animation"): the moving flames remade with twice the frames
 // (40 fps; scripts/streak-flames.mjs), phones' too (they had half — 8-10 fps); `?f=2`: a new address (browsers keep them a week)
-const FLAMES_V = '?f=2';
+// (round 10: ?f=3 — the ?f=2 ones came out on black, and browsers keep them a week)
+const FLAMES_V = '?f=3';
 const flameSrc = (src: string, still: boolean) => (still ? src.replace('/flames/', '/flames/s/').replace(/\.webp$/, '.png') : (PHONE ? src.replace('/flames/', '/flames/m/') : src) + FLAMES_V);
 export function streakFlame(n: number, lit: boolean, still = false): HTMLElement {
   const fl = flameOf(n);

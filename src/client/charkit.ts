@@ -214,6 +214,7 @@ export function holdStaff(arm: THREE.Group, hand: V3, materials: Character['mate
   arm.add(staffPivot);
   // arena3d drives staffPivot.rotation.x (the cast thrust), so the resting forward lean sits in its own group
   const lean = new THREE.Group();
+  lean.name = 'StaffLean'; // (0.9.9.9.9.8 round 10: the staff's axis, found by name — the debug camera measures the grip by it)
   lean.rotation.x = 0.3; // the top tips forward, out of the sleeve
   staffPivot.add(lean);
   const staff = buildStaff(skin, glowTex);

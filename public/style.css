@@ -8372,3 +8372,29 @@ body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (
 @keyframes achSheetIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 /* (round 9) a locked one's name in the page's text colour, as on the badge's own tip (silver was pale on white) */
 .ach-sheet:not(.got) b { color: var(--text); }
+
+/* ── 0.9.9.9.9.8 (round 10, the owner: "on mobile the 'type the word' box is big and the music with the lyrics are small, also
+   make the lyrics more noticable … it is the same size as the music name"): on a phone the line being sung has a row of its
+   own under the cover and the song's name, the biggest words on the cover; the name smaller beside the cover, the score in
+   its corner. With the keyboard up the box is one line high (it took all the room left — flex: 1) and the song, the line
+   and the words to type get it ── */
+@media (max-width: 600px) {
+  .sp-stage { grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 10px 12px; padding: 12px 12px 14px; min-height: 0; }
+  .sp-cover { grid-row: 1; width: 64px; height: 64px; align-self: center; }
+  .sp-head { grid-column: 2; grid-row: 1; align-self: center; padding-right: 108px; gap: 2px 10px; }
+  .sp-head .song-title { font-size: .76rem; gap: 2px 8px; }
+  .sp-head .song-title b { font-size: 1rem; flex-basis: 100%; }
+  .sp-jp { grid-column: 1 / -1; grid-row: 2; font-size: 1.55rem; line-height: 1.35; min-height: 1.35em; }
+  .sp-live { position: absolute; top: 12px; right: 12px; bottom: auto; left: auto; grid-column: auto; }
+}
+body.kb-up.song-playing #songPlay .sp-stage { grid-template-rows: auto auto; gap: 4px 10px; padding: 8px 10px 10px; }
+body.kb-up.song-playing #songPlay .sp-cover { grid-row: 1; width: 46px; height: 46px; }
+body.kb-up.song-playing #songPlay .sp-head { grid-column: 2; grid-row: 1; padding-right: 84px; }
+body.kb-up.song-playing #songPlay .sp-head .song-title { font-size: .72rem; }
+body.kb-up.song-playing #songPlay .sp-head .song-title b { font-size: .85rem; color: rgba(255, 255, 255, .8); }
+body.kb-up.song-playing #songPlay .sp-jp { grid-column: 1 / -1; grid-row: 2; font-size: 1.45rem; line-height: 1.3; min-height: 1.3em; }
+body.kb-up.song-playing #songPlay .sp-words { align-content: center; height: 100%; }
+body.kb-up.song-playing #songPlay .sl-row { font-size: 1.45rem; }
+body.kb-up.song-playing #songPlay .sl-tr { font-size: .95rem; }
+body.kb-up.song-playing #songPlay .sp-viz { height: 120px; }
+body.kb-up.song-playing #songPlay .song-input { flex: none; height: auto; min-height: 0; padding: 9px 12px; }

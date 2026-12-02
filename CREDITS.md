@@ -83,6 +83,32 @@ from their own site, [kanji-wizards-voices](https://github.com/Mashxur-Lee/kanji
 
 The chess pieces' knocks (`public/sounds/chess/`) are from [Kenney](https://www.kenney.nl)'s "Impact Sounds" (CC0: free for any use; credited with thanks).
 
+## AI players' pictures
+
+The AI players' profile pictures (`data/ai-avatars/`) are photos and paintings from Wikimedia Commons, each in the public
+domain or under CC0 (free for any use, no conditions), cut to a square. Credited with thanks:
+
+- Hikari — "Caspian Sea Sunrise Iran" by Zarei Fateme, CC0 — https://commons.wikimedia.org/wiki/File:Caspian_Sea_Sunrise_Iran.jpg
+- kenji_studies — "Late 2010 MacBook Air" by Alejandro Escamilla, CC0 — https://commons.wikimedia.org/wiki/File:Late_2010_MacBook_Air.jpg
+- MossyFox — "Vulpes lagopus in Iceland (cropped 3)" by Jonatan Pie (unsplash.com/@r3dmax), CC0 — https://commons.wikimedia.org/wiki/File:Vulpes_lagopus_in_Iceland_(cropped_3).jpg
+- Yuki.reads — "Forest road Slavne 2017 G8" by George Chernilevsky, public domain — https://commons.wikimedia.org/wiki/File:Forest_road_Slavne_2017_G8.jpg
+- TanukiTea — "Nyctereutes procyonoides - Proceedings of the Zoological Society of London, 1874" by an unknown author, public domain — https://commons.wikimedia.org/wiki/File:Nyctereutes_procyonoides_-_Proceedings_of_the_Zoological_Society_of_London,_1874.jpg
+- Ronin42 — "Katana exhibition at Matsumoto City Museum" by Syced, CC0 — https://commons.wikimedia.org/wiki/File:Katana_exhibition_at_Matsumoto_City_Museum.jpg
+- Matcha Mage — "Matcha layout with leaf, tea, and powder" by dungthuyvunguyen, CC0 — https://commons.wikimedia.org/wiki/File:Matcha_layout_with_leaf,_tea,_and_powder.jpg
+- kitsunebi — "Kuki Chōchin Matsuri 05" by Ocdp, CC0 — https://commons.wikimedia.org/wiki/File:Kuki_Ch%C5%8Dchin_Matsuri_05.jpg
+- Hoshi — "Milky Way and starry night sky (26972689115)" by NPS/Jacob W. Frank, public domain — https://commons.wikimedia.org/wiki/File:Milky_Way_and_starry_night_sky_(26972689115).jpg
+- daruma_d — "Daruma doll, cut out, 03 (cropped)" by Crisco 1492, public domain — https://commons.wikimedia.org/wiki/File:Daruma_doll,_cut_out,_03_(cropped).jpg
+- Akira learns — "Tokyo Tower at night from Shibuya Stream" by Syced, CC0 — https://commons.wikimedia.org/wiki/File:Tokyo_Tower_at_night_from_Shibuya_Stream.jpg
+- NekoMancer — "Tabby cat with blue eyes-3336579" by AdinaVoicu, CC0 — https://commons.wikimedia.org/wiki/File:Tabby_cat_with_blue_eyes-3336579.jpg
+- Tsuki — "Full moon. 010226" by Tumeiyo1, CC0 — https://commons.wikimedia.org/wiki/File:Full_moon._010226.jpg
+- Kaze — "Tsunami by hokusai 19th century" by Katsushika Hokusai, public domain — https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg
+- onigiri_kun — "Onigiri 001" by Ocdp, CC0 — https://commons.wikimedia.org/wiki/File:Onigiri_001.jpg
+- Sora — "Field, corn, Liechtenstein, Mountains, Alps, Vaduz, sky, clouds, landscape" by Paranoid, public domain — https://commons.wikimedia.org/wiki/File:Field,_corn,_Liechtenstein,_Mountains,_Alps,_Vaduz,_sky,_clouds,_landscape.jpg
+- Mizu — "Koi fish in pond 1" by JuicyTomato56, CC0 — https://commons.wikimedia.org/wiki/File:Koi_fish_in_pond_1.jpg
+- Ryuu — "Ukiyo-e dragon 2" by Yoshida Gen'ō (吉田源應, d. 1927), public domain — https://commons.wikimedia.org/wiki/File:Ukiyo-e_dragon_2.jpg
+- KanaKitten — "A kitten in the hand (Flickr)" by Leo Rodman, CC0 — https://commons.wikimedia.org/wiki/File:A_kitten_in_the_hand_(Flickr).jpg
+- Haru — "Cherry blossom in Yoyogi 2" by Syced, CC0 — https://commons.wikimedia.org/wiki/File:Cherry_blossom_in_Yoyogi_2.jpg
+
 ## Fonts
 
 - **Dela Gothic One** (titles) by artakana, and **M PLUS Rounded 1c** (everything else) by the M+ Fonts Project — both under the

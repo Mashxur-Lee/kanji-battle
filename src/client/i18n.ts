@@ -955,6 +955,8 @@ const RU: Record<string, string> = {
   "Keep studying": "Продолжить учёбу",
   "Search grammar - てから, because, nagara…": "Поиск по грамматике — てから, потому что, nagara…",
   "Chess sounds:": "Звуки шахмат:",
+  // 0.9.9.9.9.8 (round 10): the AI players' pictures in About
+  "AI players' pictures:": "Фото ИИ-игроков:", "- photos and paintings in the public domain or under CC0 (Hokusai's Great Wave among them), with thanks to their authors.": "— фотографии и картины в общественном достоянии или под CC0 (среди них «Большая волна» Хокусая), с благодарностью их авторам.",
   // 0.9.9.9.9.6 (round 7): Grammar Clash's sides and its Match history; the voices' credit
   "Voices (the chess wizards, Grammar):": "Голоса (шахматные волшебники, грамматика):",
   "Voices (the chess wizards, Grammar, the words you cast):": "Голоса (шахматные волшебники, грамматика, слова заклинаний):", "GIFs in messages:": "GIF в сообщениях:",
