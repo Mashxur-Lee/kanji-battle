@@ -12,14 +12,15 @@ export const UI_ZOOMS = [0.7, 0.8, 0.9, 1] as const;
 let scale = 1; // the zoom actually in effect (1 where the browser has no CSS zoom)
 export const uiScale = () => scale;
 
-export function uiZoomPref(): number {
-  try {
-    const v = Number(localStorage.getItem(KEY));
-    if (UI_ZOOMS.includes(v as (typeof UI_ZOOMS)[number])) return v;
-  } catch { /* private mode */ }
-  // phones and tablets (touch) and small windows stay at 100%
-  return 0.8; // 0.9.9.9: 80% by default again (100% from 0.9.9.5 crowded phones)
-}
+/**
+ * 0.9.9.9.9.8 (round 12, the owner: "UI scaling works wrong, it changes only some windows and menus … remove the option to
+ * change from the settings and make it 90% for everyone, the new default"): one size for everyone, 90%; the choice is gone
+ * from Settings (and any old choice is set aside) until it scales everything alike.
+ * (Then, the owner: "if there are too much bugs like these, just make the UI 80%": 80% — the default every page was made
+ * at; at 90% a 360-pixel phone in Russian ran the menu's labels out of their circles and broke Match history's tabs.)
+ */
+export const UI_ZOOM = 0.8;
+export function uiZoomPref(): number { return UI_ZOOM; }
 
 export function setUiZoomPref(z: number) {
   try { localStorage.setItem(KEY, String(z)); } catch { /* private mode */ }

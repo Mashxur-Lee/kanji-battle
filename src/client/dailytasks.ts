@@ -103,7 +103,18 @@ export function renderTasks(p: Profile) {
   }
   wasAll = all;
   const btn = $('tasksBtn');
-  btn.hidden = false;
+  // 0.9.9.9.9.8 (round 12, the owner: "if you complete the daily streak, just make the orange window in main menu disappear,
+  // and put a flame beside the message icon at the top, and when pressed show the stats"): the day done, the banner goes;
+  // your flame waits up at the top, beside Messages, and opens the streak window
+  btn.hidden = all;
+  const top = $('streakTopBtn');
+  top.hidden = !all;
+  if (all) {
+    const small = streakFlame(p.streak ?? 0, true, true);
+    small.classList.add('st-flame');
+    top.replaceChildren(small, Object.assign(document.createElement('b'), { className: 'st-n', textContent: String(p.streak ?? 0) }));
+    top.style.setProperty('--fc', flameOf(p.streak ?? 0).hex);
+  }
   btn.classList.toggle('done', all);
   const streak = p.streak ?? 0;
   const fl = flameOf(streak);
@@ -195,6 +206,13 @@ function fill(p: Profile) {
   );
   txt.style.setProperty('--fc', fl.hex);
   $('tasksStreak').replaceChildren(streakFlame(streak, all), txt);
+  // (round 12) the stats: the best streak, and the next flame and how far it is
+  const stat = (lbl: string, val: string, cls = '') => { const d = document.createElement('div'); d.className = `ts-stat ${cls}`; d.append(Object.assign(document.createElement('small'), { textContent: tr(lbl) }), Object.assign(document.createElement('b'), { textContent: val })); return d; };
+  const nextWeek = fl.week < FLAME_WEEKS ? fl.week + 1 : 0;
+  const stats = [stat('Best streak', String(Math.max(p.bestStreak ?? 0, streak)))];
+  if (nextWeek) { const nx = flameOf(weekStart(nextWeek)), left = weekStart(nextWeek) - streak; const s = stat('Next flame', `${tr(nx.name)} · ${tr(`in ${left} ${left === 1 ? 'day' : 'days'}`)}`, 'ts-next'); s.style.setProperty('--nc', nx.hex); stats.push(s); }
+  $('tasksStats').replaceChildren(...stats);
+  $('tasksTitle').textContent = tr(all ? 'Streak kept today - well done!' : 'Keep your daily streak');
   $('tasksList').replaceChildren(...tasks.map((t) => {
     const li = document.createElement('li');
     const ok = t.value >= t.target;
@@ -234,6 +252,7 @@ export function initTasks() {
   // (screenshots of every streak colour: the harness draws the banner itself — only with this local flag)
   if (store.get('kb:debugui') === '1') (window as unknown as { __kwRenderTasks: typeof renderTasks }).__kwRenderTasks = (p) => { wasAll = null; renderTasks(p); };
   $('tasksBtn').onclick = openTasks;
+  $('streakTopBtn').onclick = openTasks; // (round 12)
   $('ppTasks').onclick = () => { $('profilePop').hidden = true; openTasks(); };
   $('tasksOk').onclick = () => $<HTMLDialogElement>('tasksDialog').close();
   $<HTMLInputElement>('tasksNever').onchange = (e) => store.set(NEVER, (e.target as HTMLInputElement).checked ? '1' : '');

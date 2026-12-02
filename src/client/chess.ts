@@ -784,7 +784,14 @@ export function openChessReplay(g: ChessGame, opts: { fromStart?: boolean } = {}
     $('chessReplayBoard').replaceChildren(...boardCells(p, { flipped: g.color === 'b', last: at > 0 ? r.moves[at - 1] : undefined }));
     const list = $('chessReplayMoves');
     moveList(list, s, g.times, at - 1, (i) => { stop(); at = i + 1; show(); });
-    list.querySelector('.at')?.scrollIntoView({ block: 'nearest' });
+    // (0.9.9.9.9.8 round 12: the move in the middle of the list, once the review above it has laid out — the coach's words
+    // change height and left it half hidden; only the list scrolls, not the window)
+    requestAnimationFrame(() => {
+      const cur = list.querySelector<HTMLElement>('.at');
+      if (!cur) return;
+      const lr = list.getBoundingClientRect(), cr = cur.getBoundingClientRect();
+      list.scrollTop += cr.top - lr.top - (lr.height - cr.height) / 2;
+    });
     $('chessReplayStep').textContent = `${at} / ${r.moves.length}`;
     const m = material(p);
     const top = $('chessReplayOpp'), bottom = $('chessReplayMe');

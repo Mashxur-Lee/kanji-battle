@@ -23,7 +23,7 @@ export interface ChessGame { at: number; vs: string; vsBot?: string; /** (round 
 export interface ClashGame {
   at: number; ranked: boolean; level: string; place: number;
   players: Array<{ id: string; name: string; avatar: string; score: number; right: number; best: number }>;
-  rounds: Array<{ jp: string; options: string[]; answer: number; filled: string; en: string; ru: string; pattern: string; double: boolean;
+  rounds: Array<{ jp: string; options: string[]; answer: number; filled: string; en: string; ru: string; pattern: string; double: boolean; /** (round 12) a ★ question's whole sentence */ full?: string;
     picks: Record<string, { k: number | null; right: boolean; points: number }>; standings: Array<{ id: string; score: number }> }>;
 }
 export interface SavedReplay { id: string; savedAt: number; at: number; mode: string; label: string }

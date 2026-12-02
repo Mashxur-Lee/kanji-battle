@@ -26,7 +26,6 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Kanji Wizards">
-  <script>try { if (localStorage.getItem('kb:theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) { /* private mode */ }</script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -80,6 +79,9 @@
   <div id="modeTitle" class="mode-title" aria-live="off" hidden></div>
   <div id="netStatus" class="net-status" role="status" hidden></div>
   <div class="audio-ctl" role="group" aria-label="Settings">
+    <!-- 0.9.9.9.9.8 (round 12, the owner: "if you complete the daily streak, just make the orange window in main menu disappear, and
+         put a flame beside the message icon at the top, and when pressed show the stats"): the day's streak kept — your flame -->
+    <button id="streakTopBtn" class="pill settings-btn streak-top-btn" type="button" aria-label="Daily streak" title="Daily streak" hidden></button>
     <!-- 0.9.9.9.6.1: Messages — an envelope up here (it was a button at the bottom of the menu) -->
     <button id="inboxBtn" class="pill settings-btn inbox-btn" type="button" aria-label="Messages" title="Messages"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg><span id="inboxDot" class="badge inbox-dot" hidden></span></button>
     <!-- 0.9.9.9: one Settings button; the music, sounds and reminder switches moved into Settings (the name pill had no room) -->
@@ -102,8 +104,7 @@
     <section class="set-sec" data-sec="graphics">
       <label class="toggle-row">3D graphics <select id="arena3dMode" aria-label="3D graphics"><option value="full">High</option><option value="lite">Low</option><option value="off">Off (2D)</option></select></label>
       <p id="arena3dInfo" class="hint"></p>
-      <label class="toggle-row">UI size <select id="uiZoom" aria-label="UI size"></select></label>
-      <label class="toggle-row">Theme <select id="themeSel" aria-label="Theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+      <!-- 0.9.9.9.9.8 (round 12, the owner): no UI size choice (80% for everyone) and no light theme for now — it needs more work -->
       <label class="toggle-row">Menu weather <select id="weatherSel" aria-label="Menu weather"><option value="auto">Changes by itself</option><option value="clear">Clear sky</option><option value="leaves">Falling leaves</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option><option value="snow">Snow</option><option value="petals">Cherry petals</option><option value="seeds">Dandelion seeds</option><option value="spores">Glowing spores</option></select></label>
     </section>
     <section class="set-sec" data-sec="audio" hidden>
@@ -211,7 +212,7 @@
   <form method="dialog" class="fb-actions"><button class="big alt">Close</button></form>
 </dialog>
 <dialog id="aboutDialog" class="friend-dialog about-dialog" aria-label="About">
-  <h3>Kanji Wizards <small id="aboutVersion" class="hint"></small></h3>
+  <div class="dd-head"><h3>Kanji Wizards <small id="aboutVersion" class="hint"></small></h3><form method="dialog"><button class="pill dd-close">Close</button></form></div>
   <p>A game for learning Japanese: study words with spaced repetition, then cast them as spells.</p>
   <h4>Credits</h4>
   <ul class="credits">
@@ -224,6 +225,7 @@
     <li>Songs: <span lang="ja" data-no-i18n>白い手紙, 恋の魔法と放課後, 箱庭の炎, 運命を叩き起こせ, 抗え、宿命なんて, 稲妻を掴んで, 絶望を裂く翼, 金色の月が照らす道, 限界の先へ, 限界を笑い飛ばせ</span> - Kanji Wizards' own songs.</li>
     <li>Rocks and logs in the arenas: scanned models from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0) - by Rico Cilliers, Jenelle van Heerden, Dario Barresi, Greg Zaal and Rob Tuytel.</li>
     <li>AI players' pictures: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a> - photos and paintings in the public domain or under CC0 (Hokusai's Great Wave among them), with thanks to their authors.</li>
+    <li>Chess openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">lichess chess-openings</a> (CC0) - the openings' names and the book of the Game review.</li>
     <li>Chess sounds: <a href="https://www.kenney.nl" target="_blank" rel="noopener">Kenney</a> - Impact Sounds (CC0).</li>
     <li>GIFs in messages: <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY</a></li>
     <li>Chess Game review: <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> 18 (GNU GPL v3), as <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a> 18.0.5 - unmodified, run on its own; <a href="/stockfish/README.txt" target="_blank" rel="noopener">its licence and source code</a>.</li>
@@ -234,7 +236,6 @@
   <p class="hint">Contact: <a href="mailto:kanjiwizards.game@gmail.com">kanjiwizards.game@gmail.com</a></p>
   <h4>Privacy</h4>
   <p class="hint">We store your player name, a scrambled (hashed) password, your progress, match history, friends, your messages (text, photos, reactions, groups - seen only by the people in that chat) and - if you upload one - your profile picture. The Android app keeps a notification token so invites and messages reach your phone (through Google's Firebase). Bug reports and suggestions you send are kept with your player name; errors include your browser type. If the server has AI stories turned on, only your study words are sent to make a story. Nothing is sold. Delete your account (your card → Delete my account) and all of it is removed at once. <a href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="/terms.html" target="_blank" rel="noopener">Terms</a></p>
-  <form method="dialog" class="fb-actions"><button class="big">Close</button></form>
 </dialog>
  <dialog id="deckDialog" class="friend-dialog deck-dialog" aria-label="Spells">
   <div class="dd-head"><h3 id="deckTitle">Spells</h3><span id="deckCount" class="tag"></span><button id="deckClose" class="pill">Close</button></div>
@@ -266,9 +267,10 @@
   <div class="cf-btns"><button id="confirmNo" class="big alt">Stay</button><button id="confirmYes" class="big danger">Leave</button></div>
 </dialog>
 <dialog id="tasksDialog" class="friend-dialog tasks-dialog" aria-label="Daily streak">
-  <div class="dd-head"><h3>Keep your daily streak</h3></div>
+  <div class="dd-head"><h3 id="tasksTitle">Keep your daily streak</h3></div>
   <p class="hint">A day counts for your streak when all three tasks are done - and gives +500 XP. Your best streak unlocks magic staffs.</p>
   <div id="tasksStreak" class="tasks-streak"></div>
+  <div id="tasksStats" class="tasks-stats"></div>
   <ul id="tasksList" class="tasks-list"></ul>
   <label class="tasks-never"><input id="tasksNever" type="checkbox"> Don’t show this when I log in</label>
   <div class="tasks-foot"><button id="tasksOk" class="big">OK</button></div>
@@ -362,7 +364,7 @@
       <nav class="mc-nav" aria-label="Your wizard">
         <button id="customizeBtn" class="mc-nav-btn mn-cust" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M11.2 1.2c.3-.4.9-.3 1 .2l2.6 7.1c.1.3.4.5.7.5h1.4c.7 0 .9.9.3 1.2l-1.7.9c-.3.2-.4.5-.3.8l.4 1.2c.2.6-.4 1.1-1 .8l-.6-.3h-4l-.6.3c-.6.3-1.2-.2-1-.8l.4-1.2c.1-.3 0-.6-.3-.8l-1.7-.9c-.6-.3-.4-1.2.3-1.2h1.4c.3 0 .6-.2.7-.5z"/><path d="M8.6 13.4h6.8l2.7 8c.2.6-.2 1.1-.8 1.1H6.7c-.6 0-1-.5-.8-1.1z"/><path d="M19.3 6.5 18.6 22h-1.1l.9-15.5z" opacity=".85"/><circle cx="19" cy="5.6" r="1.6"/></svg></span><span class="mn-txt"><b>Customize</b><small>Look, staff, arena</small></span></button>
         <button id="progressBtn" class="mc-nav-btn mn-prog" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11M10 20V5M16 20v-6M21.5 20h-19"/><path d="m3 8 6-4 6 5 5-4"/></svg></span><span class="mn-txt"><b>Progress</b><small>Stats and badges</small></span></button>
-        <button id="historyBtn" class="mc-nav-btn mn-hist" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></span><span class="mn-txt"><b>Match history</b><small>Your recent games</small></span></button>
+        <button id="historyBtn" class="mc-nav-btn mn-hist" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></span><span class="mn-txt"><b>History</b><small>Your recent games</small></span></button>
         <button id="menuSettingsBtn" class="mc-nav-btn mn-set" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M19.78 10.13 L22.51 10.59 L22.51 13.41 L19.78 13.87 L18.82 16.18 L20.43 18.43 L18.43 20.43 L16.18 18.82 L13.87 19.78 L13.41 22.51 L10.59 22.51 L10.13 19.78 L7.82 18.82 L5.57 20.43 L3.57 18.43 L5.18 16.18 L4.22 13.87 L1.49 13.41 L1.49 10.59 L4.22 10.13 L5.18 7.82 L3.57 5.57 L5.57 3.57 L7.82 5.18 L10.13 4.22 L10.59 1.49 L13.41 1.49 L13.87 4.22 L16.18 5.18 L18.43 3.57 L20.43 5.57 L18.82 7.82ZM15.60 12a3.6 3.6 0 1 0-7.2 0a3.6 3.6 0 1 0 7.2 0Z"/></svg></span><span class="mn-txt"><b>Settings</b><small>Graphics, sound, language</small></span></button>
       </nav>
     </div>
@@ -1364,11 +1366,13 @@
   <form method="dialog"><button class="big">Got it</button></form>
 </dialog>
 <div id="guidePop" class="mode-guide guide-pop" role="tooltip" hidden></div>
+<!-- 0.9.9.9.9.8 (round 12, the owner: "update how to play? … the about and whats new close buttons are in different places even
+     though they are similar windows, same for how to play"): Close at the top right in all three; the text up to date -->
 <dialog id="howDialog" class="how">
   <form method="dialog">
-    <h2>How to play</h2>
+    <div class="dd-head"><h2>How to play</h2><button value="close" class="pill dd-close">Close</button></div>
     <ol>
-      <li><b>Create a room</b>, pick a mode, and send the 4-letter code to a friend. The battle starts when every player presses <b>Ready</b>. On a phone you can switch apps to send it - your seat is kept for 5 minutes.</li>
+      <li><b>Play online</b> - <i>Games</i> → <i>Online battle</i>: pick Ranked or Unranked and the modes you like; when nobody else is searching, one of the AI players takes the seat. Or <b>create a room</b>, pick a mode and send the 4-letter code to a friend; the battle starts when every player presses <b>Ready</b>. On a phone you can switch apps to send it - your seat is kept for 5 minutes.</li>
       <li><b>Pick your levels.</b> ひらがな (hiragana) and カタカナ (katakana) are the kana letters (romaji answers); N5 is easiest, N1 hardest. You pick your character in Customize → Character: the Goblin from the start; the Knight, the Witch and the Wizard unlock in the Daily challenge leagues N4, N3 and N2. Everyone holds the magic staff they equipped in Customize. Harder words hit harder, so your opponent gets more HP.</li>
       <li><b>Modes</b>
         <ul>
@@ -1379,18 +1383,26 @@
           <li><b>Deck Duel</b> - pick a hero, draft cards by colour, then cast them by writing their kanji. Bolt 90 dmg (10 mana), Frost 150 (20), Mana +60, Heal 140 (30), Inferno 340 (45). 15 s to choose a card, then 1 minute to read its meaning, look at the kanji and write it. +10 mana each turn. Out of cards → a new draft round (HP and mana stay). No mana for any of your cards → your turn is skipped (−100 HP). When time runs out: overtime, a Rapid duel. Every kanji of the duel joins your <i>All spells</i>.</li>
         </ul>
       </li>
+      <li><b>More games</b> (<i>Games</i>)
+        <ul>
+          <li><b>Grammar Clash</b> - 2 to 8 players (or AI players) answer the same grammar questions; right and fast scores most.</li>
+          <li><b>Song lyrics</b> - a Japanese song plays; type its missing words in time. Easy or Hard, scored from SS to F.</li>
+          <li><b>Kanji chess</b> - chess against the wizards or a friend, with a Game review of every move afterwards.</li>
+        </ul>
+      </li>
       <li><b>Your own words</b> - every battle plays the words of your levels from your All spells (marked ★ on the study cards); random words fill in when you have too few.</li>
       <li><b>Fast + correct = more damage.</b> Combos build up to ×1.5 (5 in a row sets you on fire). <b>Skip</b> (Esc) shows the answer.</li>
       <li><b>Study spells</b> - Anki-style flashcards in four decks: All spells, Struggling spells (the words you miss go there), Custom and Onomatopoeia. In All spells, set how many new words of each level you get a day (− / +, then Apply); Onomatopoeia has its own “New a day” number (0 until you set it). Every card you answer gives +5 XP (up to 500 a day); ↶ Undo takes the last answer back.</li>
-      <li><b>Practice</b> - the JLPT quiz, the Onomatopoeia quiz and the Reading passage: an AI writes one short story with 8 of your words, and you fill in the blanks from the context (up to 10 new stories a day - the counter shows how many are left; ★ starred words go in first, and the words you miss go to Struggling spells). Tap any kanji for its parts and a memory story.</li>
+      <li><b>Quizzes</b> - the JLPT quiz, the Onomatopoeia quiz, the Grammar quiz (JLPT-style forms, particles and ★ sentence order) and the Reading passage: an AI writes one short story with 8 of your words, and you fill in the blanks from the context (up to 10 new stories a day - the counter shows how many are left; ★ starred words go in first, and the words you miss go to Struggling spells). Tap any kanji for its parts and a memory story.</li>
+      <li><b>Grammar</b> - 75 lessons from N5 to N1, each with two to four points that belong together: Master Fumi shows each one's formula and examples, you build a sentence from its pieces, then answer three questions on each. Any topic can be opened at any time.</li>
       <li><b>Dictionary</b> (辞書, main menu, works offline) - type a word in kanji, kana, romaji, English or Russian: every meaning, its JLPT level, verb forms, an example, each kanji with its memory picture, other words with that kanji - and “+ Add to…” puts it in any deck.</li>
       <li><b>Combo pose</b> - in <i>Customize</i>, choose what your character does while on fire (5 in a row, or Omnipotence in Deck Duel): Channel, Duelist or Levitation - they unlock at 100, 200 and 300 spells learned. Everyone in the battle sees it.</li>
       <li><b>Kana</b> - hiragana and katakana have their own section, <i>Kana</i> (main menu): a chart that fills in as you master each one, and practice by rows - new kana are shown first, then asked with look-alike answers until each has its stars. Beginners battle with ひらがな until they tick “I’ve mastered hiragana” in Settings (mastering the 46 basic hiragana ticks it for you).</li>
       <li><b>XP</b> - win: 300 + accuracy%; loss: 50 + accuracy%; Deck Duel: 4000 / 1500. Forfeited matches give no XP. Each level needs 1000 XP more than the last (1000, then 2000, 3000 …) and unlocks backgrounds and flame colours in <i>Customize</i>.</li>
-      <li><b>Daily streak</b> - a day counts when you do all three daily tasks: study 10 spells, a JLPT quiz (7/10) or a reading passage (4/8), and the daily challenge. Your best streak unlocks magic staffs in <i>Customize</i>: Ember at 3 days, Tide at 5, Storm at 8, Void at 10.</li>
+      <li><b>Daily streak</b> - a day counts when you do the three daily tasks: 7/10 in any quiz (or 4/8 in a reading passage), a grammar lesson, and the daily challenge. Your best streak unlocks magic staffs in <i>Customize</i>: Ember at 3 days, Tide at 5, Storm at 8, Void at 10.</li>
     </ol>
     <!-- 0.9.9.9.9.6 (round 6): Master Fumi's page tours, once more -->
-    <div class="how-acts"><button id="toursAgain" type="button" class="pill">Show the page tours again</button><button value="close" class="big">Got it</button></div>
+    <div class="how-acts"><button id="toursAgain" type="button" class="pill">Show the page tours again</button></div>
   </form>
 </dialog>
 <!-- 0.9.9.7.3: the loading screen — part of the page, so it covers everything from the very first moment -->

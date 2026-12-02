@@ -12,6 +12,7 @@
 //   · accuracy per move (lichess's formula) and per player (the mean);
 //   · what Master Fumi says about it (a sentence to translate, and what fills its blanks).
 import { analyseMoves, colorOf, findMove, inCheck, isMateScore, kindOf, legalMoves, moveSan, moveUci, replay, type Color, type Kind, type Move, type Position } from './chess';
+import { bookEntry, parseOpening, type Opening, type OpeningBook } from './chessopenings';
 
 export type MoveClass = 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder';
 /** one position's search: each legal move (uci) with its score for the side to move */
@@ -26,8 +27,10 @@ export interface MoveReview {
   barAfter: number; labelAfter: string;
   /** what Master Fumi says: a sentence with {blanks}, and what goes in them */
   say: { text: string; vars: Record<string, string> };
+  /** (round 12) the opening the game is in after this move (the last named position it passed through), if any */
+  opening?: Opening | null;
 }
-export interface GameReview { moves: MoveReview[]; accuracy: Record<Color, number>; counts: Record<Color, Partial<Record<MoveClass, number>>>; barStart: number; labelStart: string }
+export interface GameReview { moves: MoveReview[]; accuracy: Record<Color, number>; counts: Record<Color, Partial<Record<MoveClass, number>>>; barStart: number; labelStart: string; /** (round 12) the opening played — the last named position in the book */ opening: Opening | null }
 
 export const CLASS_ORDER: MoveClass[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 export const CLASS_LABEL: Record<MoveClass, string> = { brilliant: 'Brilliant', great: 'Great move', best: 'Best', excellent: 'Excellent', good: 'Good', book: 'Book', inaccuracy: 'Inaccuracy', mistake: 'Mistake', miss: 'Miss', blunder: 'Blunder' };
@@ -72,9 +75,15 @@ function sacrifice(after: Position, m: Move): boolean {
  * the whole game: `an[i]` is the search of the position before move i (an[n] the last one's, if the game didn't end in mate
  * or stalemate there)
  */
-export function reviewGame(uci: string[], an: Array<PosScores | null>): GameReview {
+/**
+ * `book` (round 12): the opening book (lichess's openings, CC0 — chessopenings.ts): a move is Book while the game is still in it
+ * (as on chess.com: once out, never again) and the review names the opening. Without it, as before: a sound move in the first
+ * eight is Book.
+ */
+export function reviewGame(uci: string[], an: Array<PosScores | null>, book?: OpeningBook | null): GameReview {
   const g = replay(uci);
   const out: MoveReview[] = [];
+  let inBook = !!book, opening: Opening | null = null;
   const whiteCpAt = (i: number): number => {
     const s = an[i];
     const p = g.positions[i];
@@ -138,7 +147,12 @@ export function reviewGame(uci: string[], an: Array<PosScores | null>): GameRevi
       if (loss <= 2 && sacrifice(after, m) && wPlayed >= 50 && (wBest < 97 || (isMateScore(playedScore) && playedScore > 0))) cls = 'brilliant';
       else if (cls === 'best' && second !== undefined && ranked.length > 1 && wBest - winChance(second) >= 15 && wBest >= 30 && wBest < 97) cls = 'great';
     }
-    if (i < 8 && loss <= 10 && cls !== 'brilliant' && cls !== 'great') cls = 'book'; // (the opening: our search knows little theory — a sound move there is Book)
+    if (book) {
+      const e = inBook ? bookEntry(book, g.positions[i + 1]) : undefined;
+      inBook = e !== undefined;
+      if (e) opening = parseOpening(e) ?? opening;
+      if (inBook) cls = 'book';
+    } else if (i < 8 && loss <= 10 && cls !== 'brilliant' && cls !== 'great') cls = 'book'; // (the opening: our search knows little theory — a sound move there is Book)
     // the bar after the move: the two looks at it averaged — this position's search of the move, and the next position's own
     // (a shallow search swings a little between odd and even depths; a mate is taken as it is)
     const nextV = V[i + 1], nextTurn = after.turn;
@@ -155,14 +169,14 @@ export function reviewGame(uci: string[], an: Array<PosScores | null>): GameRevi
     else if (cls === 'brilliant') say = { text: 'A brilliant sacrifice: the {piece} is offered, and it works.', vars: { piece: PIECE_WORD[kindOf(m.promo ? (m.promo as never) : m.piece)] } };
     else if (cls === 'great') say = { text: 'The only good move here - well found!', vars: {} };
     else if (cls === 'best') say = { text: isMateScore(playedScore) && playedScore > 0 ? 'The best move - mate is coming.' : 'The best move.', vars: {} };
-    else if (cls === 'book') say = { text: 'A sound opening move.', vars: {} };
+    else if (cls === 'book') say = opening ? { text: 'A book move: {name}.', vars: { name: opening.name } } : { text: 'A sound opening move.', vars: {} };
     else if (cls === 'excellent') say = { text: 'Excellent - nearly as good as {best}.', vars: { best: bestSan } };
     else if (cls === 'good') say = { text: 'A good move; {best} was a little better.', vars: { best: bestSan } };
     else if (cls === 'miss') say = bestMove?.captured ? { text: 'You missed {best} - it wins the {piece}.', vars: { best: bestSan, piece: PIECE_WORD[kindOf(bestMove.captured)] } } : { text: 'You missed {best} - your opponent had just slipped.', vars: { best: bestSan } };
     else if ((cls === 'mistake' || cls === 'blunder') && reply?.captured && colorOf(reply.captured) === mover) say = { text: 'Now {reply} wins your {piece}. {best} was better.', vars: { reply: replySan, piece: PIECE_WORD[kindOf(reply.captured)], best: bestSan } };
     else if (cls === 'inaccuracy') say = { text: 'Not the best: {best} was better.', vars: { best: bestSan } };
     else say = { text: '{best} was much stronger.', vars: { best: bestSan } };
-    out.push({ ply: i, mover, cls, loss, accuracy: moveAccuracy(loss), /* (round 9: a Book move counts what it really gave away — it counted as perfect) */ best: bestUci, bestSan, san, barAfter: mated ? (mover === 'w' ? 100 : 0) : ended ? 50 : winChance(wcAfter), labelAfter: mated ? (mover === 'w' ? '1-0' : '0-1') : ended ? '½-½' : evalLabel(wcAfter), say });
+    out.push({ ply: i, mover, cls, loss, accuracy: moveAccuracy(loss), /* (round 9: a Book move counts what it really gave away — it counted as perfect) */ best: bestUci, bestSan, san, barAfter: mated ? (mover === 'w' ? 100 : 0) : ended ? 50 : winChance(wcAfter), labelAfter: mated ? (mover === 'w' ? '1-0' : '0-1') : ended ? '½-½' : evalLabel(wcAfter), say, opening });
     prevLoss = loss;
   }
   const accuracy = { w: 0, b: 0 } as Record<Color, number>;
@@ -177,7 +191,7 @@ export function reviewGame(uci: string[], an: Array<PosScores | null>): GameRevi
     for (const x of mine) counts[c][x.cls] = (counts[c][x.cls] ?? 0) + 1;
   }
   const start = whiteCpAt(0);
-  return { moves: out, accuracy, counts, barStart: winChance(start), labelStart: evalLabel(start) };
+  return { moves: out, accuracy, counts, barStart: winChance(start), labelStart: evalLabel(start), opening };
 }
 
 const sq = (i: number) => `${'abcdefgh'[i % 8]}${8 - Math.floor(i / 8)}`;

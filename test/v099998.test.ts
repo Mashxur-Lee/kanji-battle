@@ -779,7 +779,7 @@ test('0.9.9.9.9.8 (round 9) the first seconds: the loading screen until smooth; 
   assert.ok(src('src/client/main.ts').includes('ui.hideBootScreen(true);'), 'the waking-up screen still takes over at once');
   assert.ok(ar.includes('if (primedKey !== null && primedKey === setupKey(s)) { primedKey = null; pending = null;'), 'the battle no longer builds the arena a second time');
   assert.ok(a.includes('await Promise.race([Promise.all([...[...new Set(kinds)].map((k) => loadModel(k)), loadEnvShapes()]), new Promise((r) => setTimeout(r, 6000))]);'), 'the fighters\' models before the build (round 11: and the scanned rocks)');
-  assert.ok(a.includes('try { job = compileAll(); }') && a.includes('ready = !prog || !prog.program || prog.isReady();') && a.includes('if (!compiling) { if (post) post.render(); else renderer.render(scene, camera); }'), 'compiled off the thread; a frame with a fresh material isn\'t drawn');
+  assert.ok(a.includes('try { job = compileAll().job; }') && a.includes('ready = !prog || !prog.program || prog.isReady();') && a.includes('if (!hold) { if (post) post.render(); else renderer.render(scene, camera); }') /* (round 12: the hold) */, 'compiled off the thread; a frame with a fresh material isn\'t drawn');
   assert.ok(a.includes("for (const fx of [undefined, 'bolt', 'frost', 'fire'] as const)"), 'a spell of each kind warmed up, unseen');
   assert.ok(ai.includes("await this.store.setAvatar(u.id, { mime: 'image/webp', data: readFileSync(pic) });"));
   for (const p of AI_PERSONAS) assert.ok(existsSync(`data/ai-avatars/${p.key}.webp`), p.key);
@@ -827,8 +827,9 @@ test('0.9.9.9.9.8 (round 10) the streak flames see-through in every frame (they 
 test('0.9.9.9.9.8 (round 10) the arena\'s shader compile never hangs on a material that went away', () => {
   const a = src('src/client/arena3d.ts');
   assert.ok(!a.includes('renderer.compileAsync('), 'three.js\'s own wait threw ("reading \'isReady\'") and never settled');
-  assert.ok(a.includes('function compileAll(): Promise<void>') && a.includes('ready = !prog || !prog.program || prog.isReady();'));
-  assert.equal((a.match(/job = compileAll\(\)/g) ?? []).length, 2, 'the warm-up and the fresh materials both');
+  assert.ok(a.includes('function compileAll(root: THREE.Object3D = scene): { ready: boolean; job: Promise<void> }') /* (round 12) */ && a.includes('ready = !prog || !prog.program || prog.isReady();'));
+  // (round 12: the warm-up compiles the scene; a fresh material only its own object)
+  assert.ok(a.includes('job = compileAll().job;') && a.includes('const r = compileAll(o);'), 'the warm-up and the fresh materials both');
 });
 
 test('0.9.9.9.9.8 (round 10) the AI players\' pictures: public domain or CC0 photos and paintings, credited, given once per set', async () => {
@@ -986,5 +987,143 @@ test('0.9.9.9.9.8 (round 11) on High the characters\' surfaces have their own re
   assert.ok(cd.includes('m.customProgramCacheKey = () => `kw-rim-${surface}`;'));
   const a3 = src('src/client/arena3d.ts');
   assert.equal((a3.match(/setCharDetail\(!lite\)/g) ?? []).length, 3, 'High only, set before each build');
-  assert.ok(a3.includes('ready = !prog || !prog.program || prog.isReady();') && a3.includes('if (mats.size && performance.now() < until) setTimeout(check, 10); else resolve();'));
+  assert.ok(a3.includes('ready = !prog || !prog.program || prog.isReady();') && a3.includes('if (!sweep() && performance.now() < until) setTimeout(check, 10); else resolve();') /* (round 12) */);
+});
+
+// ── round 12 ──
+import { grammarQuiz as gq12, starQuestions as stars12 } from '../src/shared/grammarquiz';
+import { GrammarHub as Hub12, starAsClash, starCount } from '../src/server/GrammarHub';
+import { ACH_GROUPS, ACHIEVEMENTS as ACH12 } from '../src/shared/achievements';
+import { openingKey, parseOpening, type OpeningBook } from '../src/shared/chessopenings';
+import { START_FEN as START12, legalMoves as legal12, makeMove as make12, moveSan as san12, parseFen as fen12 } from '../src/shared/chess';
+
+test('0.9.9.9.9.8 (round 12) High graphics: no freeze from hidden lights; a fresh material compiles only its own object, and a frame waits 20 at most', () => {
+  const a = src('src/client/arena3d.ts');
+  assert.ok(!a.includes('o.visible = true') && !a.includes('const shown: THREE.Object3D[] = [];'), 'the warm-up shows nothing hidden (its lights compiled every shader for nothing, then again: 10-13 s)');
+  assert.ok(a.includes('function freshObjects()') && a.includes('scene.traverseVisible((o) => { if (matsOf(o).some((m) => !compiled.has(m))) out.push(o); })'));
+  assert.ok(a.includes('function compileFresh(objs: THREE.Object3D[])') && a.includes('const r = compileAll(o);'), 'each fresh object on its own');
+  assert.ok(a.includes('if (ext && sweep()) return { ready: true, job: Promise.resolve() };'), 'what is ready is drawn at once (the previews: a new spark each frame)');
+  assert.ok(a.includes('const hold = compiling && heldFrames < 20;') && a.includes('heldFrames = hold ? heldFrames + 1 : 0;'), 'never a frozen picture');
+  assert.ok(a.includes('if (inset && focus > 0.5 && !hold) {'));
+});
+
+test('0.9.9.9.9.8 (round 12) the Grammar quiz: several levels at once, the meaning shown, nothing read out, no English inside a sentence', () => {
+  const qs = gq12(['N5', 'N4'], 'mixed', 10);
+  assert.equal(qs.length, 10);
+  const one = gq12('N3', 'star', 10);
+  assert.equal(one.length, 10, 'one level still works');
+  for (const l of ['N5', 'N4', 'N3', 'N2', 'N1'] as const) for (const q of stars12(l)) {
+    assert.ok(!/[A-Za-z]/.test(q.full.replace(/\{[^}|]*\|[^}]*\}/g, '')), `${q.pointId}: no English in the pieces (見ない。（not watching）)`);
+    assert.equal(q.order?.length, 4);
+    assert.equal(q.order![q.star], q.options[q.answer], 'the ★ piece is the answer');
+  }
+  const c = src('src/client/grammarquiz.ts');
+  assert.ok(c.includes('let levels: GrammarLevel[]') && c.includes("tr('Levels - one or more')") && c.includes('run(grammarQuiz(levels, kind))'));
+  assert.ok(c.includes("const meaning = h('p', 'gr-tr gq-meaning', t(q.tr));"), 'the translation while you answer');
+  assert.ok(!c.includes('void readOut(q.full);') && c.includes('play.onclick = () => readOut(q.full);'), 'heard only when asked');
+});
+
+test('0.9.9.9.9.8 (round 12) Grammar lessons: any topic, any time', () => {
+  const g = src('src/client/grammarui.ts');
+  assert.ok(g.includes('function stepsEl(l: GrammarLesson, at: number, go: (i: number) => void): HTMLElement') && g.includes("h('button', 'gr-stepbtn'"), 'the steps are buttons');
+  assert.ok(!g.includes('Build the sentence first'), 'no topic waits on the one before');
+  assert.ok(g.includes("const on = s.querySelector<HTMLElement>('li.on');") && g.includes('s.scrollLeft += b.left - a.left - (a.width - b.width) / 2;'), 'on a phone the step you are on is in view');
+});
+
+test('0.9.9.9.9.8 (round 12) ★ sentence order in Grammar Clash', () => {
+  const s = stars12('N4')[0];
+  const c = starAsClash(s)!;
+  assert.ok(c.q.jp.includes('＿★＿') && (c.q.jp.match(/＿＿＿/g) ?? []).length === 3, 'four blanks, one ★');
+  assert.equal(c.q.options[0], s.options[s.answer], 'the right piece first, as in a lesson question');
+  assert.ok(c.full.includes(`【${s.order![s.star]}】`) && c.q.en === s.tr.en);
+  assert.equal(starCount(10), 2); assert.equal(starCount(20), 5); assert.equal(starCount(5), 1);
+  const hub = new Hub12(() => {}, Date.now, () => 0.3);
+  const qs = hub.pickQuestions('N5,N4', 20);
+  assert.equal(qs.length, 20);
+  assert.equal(qs.filter((q) => q.full).length, 5);
+  const gh = src('src/server/GrammarHub.ts'), cl = src('src/client/clash.ts');
+  assert.ok(gh.includes("...(q.full ? { star: true, ...(r.status !== 'question' ? { full: q.full } : {}) } : {})"), 'the whole sentence only once revealed');
+  assert.ok(cl.includes("const revealed = (x: { jp: string; filled?: string; full?: string }) => x.full ?? x.jp.replace('＿＿', `【${x.filled}】`);"));
+  assert.ok(cl.includes("ruby(h('span', 'gc-text'), o)"), 'the pieces with their readings, not {漢字|かな}');
+  assert.ok(cl.includes('const WJ = String.fromCharCode(0x2060);') && cl.includes("jpLine(r.status === 'question' ? keepBlanks(q.jp) : revealed(q), q.star && r.status === 'question' ? 'gc-q gc-q-star' : 'gc-q')") && src('public/style.css').includes('.gc-q.gc-q-star { word-break: keep-all; overflow-wrap: anywhere; }'), 'a blank never breaks over two lines, nor です in two');
+});
+
+test('0.9.9.9.9.8 (round 12) 80% for everyone, dark only, achievements in groups, Close at the top, the report box', () => {
+  assert.ok(src('src/client/zoom.ts').includes('export const UI_ZOOM = 0.8;'));
+  const html = src('public/index.html'), m = src('src/client/main.ts');
+  assert.ok(!html.includes('id="uiZoom"') && !html.includes('id="themeSel"') && !html.includes("localStorage.getItem('kb:theme')"), 'no UI size, no Theme');
+  assert.ok(m.includes("apply('dark');") && !m.includes('setUiZoomPref('));
+  // every achievement in exactly one group
+  const seen = new Map<string, string>();
+  for (const g of ACH_GROUPS) for (const id of g.ids) { assert.ok(ACH12.some((a) => a.id === id), `${g.id}: ${id} exists`); assert.ok(!seen.has(id), `${id} in ${seen.get(id)} and ${g.id}`); seen.set(id, g.id); }
+  assert.ok(ACH12.every((a) => seen.has(a.id)), `ungrouped: ${ACH12.filter((a) => !seen.has(a.id)).map((a) => a.id).join(', ')}`);
+  const i18n = src('src/client/i18n.ts');
+  for (const g of ACH_GROUPS) assert.ok(i18n.includes(`'${g.name}':`) || i18n.includes(`"${g.name}":`), `${g.name} in Russian`);
+  for (const d of ['howDialog', 'aboutDialog']) {
+    const at = html.indexOf(`id="${d}"`);
+    assert.ok(at > 0 && html.slice(at, at + 600).includes('class="dd-head"') && html.slice(at, at + 900).includes('dd-close'), `${d}: Close at the top right`);
+  }
+  assert.ok(!html.includes('<button value="close" class="big">Got it</button>'));
+  assert.ok(src('public/style.css').includes('dialog.how .dd-head .dd-close { width: auto; flex: none; }'), 'a small Close, not a full-width bar');
+  assert.ok(src('public/style.css').includes('.report-text { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--field, #0f0d27); color: var(--text);'), 'not a white box');
+});
+
+test('0.9.9.9.9.8 (round 12) the chess Game review: the openings by name (lichess, CC0), Book from the book, a phone layout', () => {
+  const book = JSON.parse(src('public/chess-openings.json')) as OpeningBook;
+  assert.ok(Object.keys(book).length > 5000);
+  const play = (sans: string[]) => {
+    let p = fen12(START12);
+    for (const s of sans) { const m = legal12(p).find((x) => san12(p, x).replace(/[+#]/g, '') === s); assert.ok(m, s); p = make12(p, m!); }
+    return p;
+  };
+  assert.deepEqual(parseOpening(book[openingKey(play(['e4', 'c5']))]), { eco: 'B20', name: 'Sicilian Defense' });
+  assert.equal(parseOpening(book[openingKey(play(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']))])?.name, 'Ruy Lopez');
+  const moves = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'];
+  const an = chessReplay(moves).positions.map((p) => analysePosition(p, 3, 250));
+  const r = reviewGame(moves, an, book);
+  assert.equal(r.moves[0].cls, 'book');
+  assert.ok(r.opening && r.opening.name.length > 3, 'the game\'s opening');
+  assert.equal(r.moves[5].cls, 'blunder', 'out of the book, judged as before');
+  let out = false;
+  for (const m of r.moves) { if (m.cls !== 'book') out = true; else assert.ok(!out, 'once out of the book, never back'); }
+  const c = src('src/client/chessreview.ts'), css = src('public/style.css');
+  assert.ok(c.includes("fetch('/chess-openings.json?v=1')") && c.includes("el('p', 'crv-opening')"));
+  assert.ok(src('CREDITS.md').includes('## Chess openings') && src('public/index.html').includes('lichess chess-openings'), 'credited');
+  assert.ok(css.includes('.chess-replay .crp-boardcol, .chess-replay .crv-panel { display: contents; }') && css.includes('height: calc(100 * var(--dvh, 1dvh));'), 'on a phone: one column, the whole screen');
+});
+
+test('0.9.9.9.9.8 (round 12) the streak kept: the banner steps aside, the flame waits by Messages and opens the stats', () => {
+  const d = src('src/client/dailytasks.ts'), html = src('public/index.html'), css = src('public/style.css');
+  assert.ok(d.includes('btn.hidden = all;') && d.includes("const top = $('streakTopBtn');") && d.includes('top.hidden = !all;'), 'the day done: the banner goes, the flame comes');
+  assert.ok(d.includes("$('streakTopBtn').onclick = openTasks;"), 'it opens the streak window');
+  assert.ok(d.includes("stat('Best streak', String(Math.max(p.bestStreak ?? 0, streak)))") && d.includes("stat('Next flame',"), 'the best streak and the next flame');
+  assert.ok(html.indexOf('id="streakTopBtn"') > 0 && html.indexOf('id="streakTopBtn"') < html.indexOf('id="inboxBtn"'), 'beside Messages');
+  assert.ok(!/id="streakTopBtn"[^>]*>[^<]*\p{Extended_Pictographic}/u.test(html), 'the game\'s own flame, not an emoji');
+  assert.ok(css.includes('.audio-ctl .streak-top-btn.settings-btn {') && css.includes('body:is([data-screen="battle"], [data-screen="prep"], [data-screen="deck"], [data-screen="auth"]) .streak-top-btn { display: none; }'));
+  assert.ok(src('src/client/i18n.ts').includes('"Best streak": "Лучшая серия",'));
+});
+
+test('0.9.9.9.9.8 (round 12) at 80% on any screen: the menu\'s round buttons, the tabs, the next flame, ★ blanks, What\'s new', () => {
+  const css = src('public/style.css'), html = src('public/index.html');
+  assert.ok(css.includes('#menu .mc-nav-btn .mn-txt b { white-space: nowrap; font-size: min(.82rem, 13.5cqw); letter-spacing: -.01em; }'), 'Кастомизация fits its circle');
+  assert.ok(html.includes('<span class="mn-txt"><b>History</b><small>Your recent games</small></span>'), 'one line, as in the side menu');
+  assert.ok(css.includes('.cust-tabs > .cust-tab { flex-shrink: 0; white-space: nowrap; }'), 'ひらがな not one letter a line');
+  assert.ok(css.includes('@media (max-width: 640px) { #historyTabs > button { flex: 1 1 auto; justify-content: center; } }'));
+  assert.ok(css.includes('#menu .tasks-btn .tn-text { flex-wrap: wrap; row-gap: 0; white-space: normal; }'), 'the next flame not cut off');
+  assert.ok(css.includes('.news-dialog .dd-head h3 { white-space: nowrap; }'));
+});
+
+test('0.9.9.9.9.8 (round 12) more of the game in Russian: the patterns\' notes, Spell mastery, the 3D setting, another tab', async () => {
+  const g = src('src/client/grammarui.ts');
+  const body = g.match(/const PATTERN_NOTE_RU: Record<string, string> = (\{[\s\S]*?\n\});/)![1];
+  const MAP = new Function(`return ${body}`)() as Record<string, string>;
+  const { GRAMMAR } = await import('../src/shared/grammar');
+  for (const x of GRAMMAR) {
+    const r = x.pattern.replace(/\(([^)]*[A-Za-z][^)]*)\)/g, (m, y: string) => (MAP[y] ? `(${MAP[y]})` : m)).replace(/-adjectives\b/g, '-прилагательные');
+    assert.ok(!/[A-Za-z]{3,}/.test(r), `${x.id}: ${r}`);
+  }
+  assert.ok(g.includes("if (at > 0) el.append(' ', h('span', 'pat-note', name.slice(at).trim(), { lang: lang() }));"), 'the note in the game\'s own letters (not full-width Cyrillic)');
+  const pr = src('src/client/progressui.ts');
+  assert.ok(pr.includes("tr(`${label} · ${n}`)") && pr.includes("tr(`Show more (${list.length - mShown} left)`)"));
+  assert.ok(src('src/server/Session.ts').includes("old.kick('You opened Kanji Wizards somewhere else.');") && src('src/client/main.ts').includes("ui.setError(`${tr(msg.message)} ${tr('Refresh this page to play here.')}`);"));
 });

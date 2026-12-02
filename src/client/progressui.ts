@@ -375,7 +375,7 @@ function renderMastery() {
   const bar = el('div', 'mg-filters');
   for (const [id, label, test] of filters) {
     const n = words.filter(([, m]) => test(m)).length;
-    const b = el('button', 'pill mg-f' + (id === mFilter ? ' on' : ''), `${label} · ${n}`) as HTMLButtonElement;
+    const b = el('button', 'pill mg-f' + (id === mFilter ? ' on' : ''), tr(`${label} · ${n}`)) as HTMLButtonElement; // (round 12: in Russian too)
     b.type = 'button';
     b.onclick = () => { mFilter = id; mShown = PAGE; renderMastery(); };
     bar.append(b);
@@ -399,7 +399,7 @@ function renderMastery() {
   const nodes: Node[] = [bar, tiles];
   if (!list.length) nodes.push(el('p', 'hint', 'Nothing here yet.'));
   if (list.length > mShown) {
-    const more = el('button', 'pill mg-more', `Show more (${list.length - mShown} left)`) as HTMLButtonElement;
+    const more = el('button', 'pill mg-more', tr(`Show more (${list.length - mShown} left)`)) as HTMLButtonElement; // (round 12: in Russian too)
     more.onclick = () => { mShown += PAGE * 2; renderMastery(); };
     nodes.push(more);
   }

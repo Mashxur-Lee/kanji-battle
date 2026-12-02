@@ -7,6 +7,7 @@
 //   · Master Fumi (the Grammar teacher) saying what it was and why;
 //   · each side's accuracy and how many of each kind of move.
 import { CLASS_LABEL, CLASS_MARK, CLASS_ORDER, reviewGame, type GameReview, type MoveClass, type PosScores } from '../shared/chessreview';
+import type { OpeningBook } from '../shared/chessopenings';
 import { legalMoves, replay, toFen, type Color } from '../shared/chess';
 import { fumiBust } from './fumibust';
 import { Stockfish } from './stockfish';
@@ -37,6 +38,10 @@ export interface ReviewHooks {
   redraw: () => void;
 }
 let running: { stop: () => void } | null = null;
+// 0.9.9.9.9.8 (round 12, the owner: "show openings like in chess com"): the opening book (lichess's openings, CC0 —
+// public/chess-openings.json, made by scripts/chess-openings.mts), fetched once, the first time a game is reviewed
+let bookLoad: Promise<OpeningBook | null> | null = null;
+const loadBook = () => (bookLoad ??= fetch('/chess-openings.json?v=1').then((r) => (r.ok ? (r.json() as Promise<OpeningBook>) : null)).catch(() => null));
 
 /** start a review of a game in the open replay window; returns what draws its parts onto the board and the list */
 export function startReview(uci: string[], me: Color, hooks: ReviewHooks) {
@@ -48,10 +53,12 @@ export function startReview(uci: string[], me: Color, hooks: ReviewHooks) {
   let next = 0;
   const todo = g.positions.map((p, i) => (legalMoves(p).length ? i : -1)).filter((i) => i >= 0);
   done = n - todo.length;
+  let book: OpeningBook | null = null;
+  void loadBook().then((b) => { book = b; if (!stopped && review) { review = reviewGame(uci, an, book); paint(); } });
   const got = (i: number, sc: PosScores) => {
     if (stopped) return;
     an[i] = sc; done++;
-    review = reviewGame(uci, an); // (every move whose position, and the next one, is searched)
+    review = reviewGame(uci, an, book); // (every move whose position, and the next one, is searched)
     paint();
   };
   // 0.9.9.9.9.8 (round 9): Stockfish (two of them on a computer, one on a phone); if it can't start, the game's own search
@@ -133,7 +140,11 @@ export function startReview(uci: string[], me: Color, hooks: ReviewHooks) {
     }
     const head = el('h4', 'crv-h', tr('Game review'));
     if (engine) head.append(el('small', 'crv-engine', engine === 'stockfish' ? 'Stockfish 18' : tr('the game\'s own engine')));
-    panel!.replaceChildren(head, sum, coach);
+    // (round 12) the opening, as chess.com names it: where the game is at this move (or, at the start, the one it played)
+    const op = (at > 0 ? review?.moves[at - 1]?.opening : null) ?? review?.opening ?? null;
+    const opening = op ? el('p', 'crv-opening') : null;
+    if (opening && op) { opening.append(el('small', '', tr('Opening')), el('b', '', op.name), el('span', 'crv-eco', op.eco)); opening.lang = 'en'; }
+    panel!.replaceChildren(head, ...(opening ? [opening] : []), sum, coach);
     // the bar: as it was after the move on the board
     const w = at === 0 ? (review?.barStart ?? 50) : review && known(at) && known(at - 1) ? review.moves[at - 1].barAfter : null;
     const label = at === 0 ? (review?.labelStart ?? '') : w !== null && review ? review.moves[at - 1].labelAfter : '';

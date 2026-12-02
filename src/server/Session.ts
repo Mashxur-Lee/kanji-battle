@@ -133,7 +133,8 @@ export class SessionHub {
     this.byUser.set(userId, s);
     if (!old) this.onlineSince.set(userId, Date.now());
     if (!old) this.presenceHook?.(userId, true); // (back from the background too: away → online)
-    if (old && old !== s) old.kick('You opened Kanji Battle somewhere else.');
+    // (0.9.9.9.9.8 round 12: the game's own name — and in Russian, the client translates it)
+    if (old && old !== s) old.kick('You opened Kanji Wizards somewhere else.');
   }
   release(userId: string, s: Session) {
     if (this.byUser.get(userId) !== s) return;

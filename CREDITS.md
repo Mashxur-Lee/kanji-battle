@@ -83,6 +83,11 @@ from their own site, [kanji-wizards-voices](https://github.com/Mashxur-Lee/kanji
 
 The chess pieces' knocks (`public/sounds/chess/`) are from [Kenney](https://www.kenney.nl)'s "Impact Sounds" (CC0: free for any use; credited with thanks).
 
+## Chess openings
+
+The Game review's opening names and its book (`public/chess-openings.json`, made by `scripts/chess-openings.mts`) come from
+lichess's [chess-openings](https://github.com/lichess-org/chess-openings) — public domain (CC0). With thanks.
+
 ## Rocks and logs in the arenas
 
 The arenas' rocks and fallen logs (`public/models/env.glb`) are shapes from [Poly Haven](https://polyhaven.com)'s scanned models,

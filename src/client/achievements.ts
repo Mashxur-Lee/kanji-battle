@@ -2,7 +2,7 @@
 // them) and the "Achievement unlocked!" celebration — shown the moment a combo milestone happens in a
 // battle, and for anything else as soon as the server reports it (end of a match, or a profile load).
 
-import { ACH_GOALS, ACH_PREFIX, ACHIEVEMENTS, achById, COMBO_ACHIEVEMENTS, type AchIcon, type AchievementDef } from '../shared/achievements';
+import { ACH_GOALS, ACH_GROUPS, ACH_PREFIX, ACHIEVEMENTS, achById, COMBO_ACHIEVEMENTS, type AchIcon, type AchievementDef } from '../shared/achievements';
 import * as audio from './audio';
 import * as ui from './ui';
 
@@ -151,9 +151,11 @@ export function renderAchievements(box: HTMLElement, unlocks: readonly string[] 
   const earned = ACHIEVEMENTS.filter((a) => has(unlocks, a.id)).length;
   const grid = document.createElement('div');
   grid.className = 'ach-grid';
+  const byId = new Map<string, HTMLDivElement>();
   for (const a of ACHIEVEMENTS) {
     const locked = !has(unlocks, a.id);
     const b = document.createElement('div');
+    b.dataset.id = a.id;
     b.className = `ach tier-${a.tier}` + (locked ? ' locked' : '');
     b.tabIndex = 0;
     b.style.setProperty('--ac', TIERS[a.tier]!.ink);
@@ -192,7 +194,7 @@ export function renderAchievements(box: HTMLElement, unlocks: readonly string[] 
       b.onclick = toggle;
       b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
     }
-    grid.append(b);
+    byId.set(a.id, b);
   }
   const head = document.createElement('h3');
   head.append('Achievements ');
@@ -201,7 +203,26 @@ export function renderAchievements(box: HTMLElement, unlocks: readonly string[] 
   const hint = document.createElement('p');
   hint.className = 'hint ach-hint';
   hint.textContent = `Click an earned badge to show it under your name (★ = on your profile, up to ${BADGES_MAX}).`;
-  box.replaceChildren(head, ...(onBadges && earned ? [hint] : []), grid);
+  // (round 12) in groups — Battles, Study, Grammar… — each with how many of its own are earned
+  const sections: HTMLElement[] = [];
+  const placed = new Set<string>();
+  const groups = [...ACH_GROUPS, { id: 'other', name: 'Other', ids: ACHIEVEMENTS.map((a) => a.id).filter((id) => !ACH_GROUPS.some((g) => g.ids.includes(id))) }];
+  for (const g of groups) {
+    const items = g.ids.map((id) => byId.get(id)).filter((x): x is HTMLDivElement => !!x && !placed.has(x.dataset.id ?? ''));
+    if (!items.length) continue;
+    for (const x of items) placed.add(x.dataset.id ?? '');
+    const sec = document.createElement('section'); sec.className = 'ach-group';
+    const h = document.createElement('h4'); h.className = 'ach-group-h';
+    const got = g.ids.filter((id) => has(unlocks, id)).length;
+    const n = document.createElement('small'); n.textContent = `${got} / ${items.length}`;
+    h.append(g.name, ' ', n);
+    const gg = document.createElement('div'); gg.className = 'ach-grid';
+    gg.append(...items);
+    sec.append(h, gg);
+    sections.push(sec);
+  }
+  void grid;
+  box.replaceChildren(head, ...(onBadges && earned ? [hint] : []), ...sections);
 }
 
 // ── the celebration ─────────────────────────────────────────────────────────

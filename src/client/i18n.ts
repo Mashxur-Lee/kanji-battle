@@ -969,6 +969,37 @@ const RU: Record<string, string> = {
   "Read it through, then build the sentence.": "Прочитайте, а потом соберите предложение.",
   "Read these topics once more and try again:": "Прочитайте эти темы ещё раз и попробуйте снова:",
   "Each lesson takes two to four grammar points that belong together: Master Fumi shows each one's formula and examples, you build a sentence with it, then answer its three questions. Get all but one right on every topic and the lesson is passed.": "Каждый урок — от двух до четырёх связанных грамматических тем: Мастер Фуми показывает формулу и примеры каждой, вы собираете с ней предложение, а потом отвечаете на три вопроса по ней. Ответьте верно на все, кроме одного, в каждой теме — и урок пройден.",
+  // 0.9.9.9.9.8 (round 12): the openings in the Game review
+  "Opening": "Дебют",
+  "A book move: {name}.": "Ход по теории: {name}.",
+  "Chess openings:": "Шахматные дебюты:",
+  "(CC0) - the openings' names and the book of the Game review.": "(CC0) — названия дебютов и теория в разборе партии.",
+  // 0.9.9.9.9.8 (round 12): How to play, up to date
+  "Play online": "Игра онлайн",
+  ": pick Ranked or Unranked and the modes you like; when nobody else is searching, one of the AI players takes the seat. Or": ": выберите рейтинговую или обычную игру и нужные режимы; если больше никто не ищет игру, место займёт один из ИИ-игроков. Или",
+  "create a room": "создайте комнату",
+  ", pick a mode and send the 4-letter code to a friend; the battle starts when every player presses": ", выберите режим и отправьте другу код из 4 букв; бой начнётся, когда все игроки нажмут",
+  "More games": "Другие игры",
+  "- 2 to 8 players (or AI players) answer the same grammar questions; right and fast scores most.": "— от 2 до 8 игроков (или ИИ-игроков) отвечают на одни и те же вопросы по грамматике; больше всего очков — за верный и быстрый ответ.",
+  "- a Japanese song plays; type its missing words in time. Easy or Hard, scored from SS to F.": "— звучит японская песня; печатайте пропущенные слова в такт. Легко или сложно, оценка от SS до F.",
+  "- chess against the wizards or a friend, with a Game review of every move afterwards.": "— шахматы против волшебников или друга, а потом разбор каждого хода.",
+  "- the JLPT quiz, the Onomatopoeia quiz, the Grammar quiz (JLPT-style forms, particles and ★ sentence order) and the Reading passage: an AI writes one short story with 8 of your words, and you fill in the blanks from the context (up to 10 new stories a day - the counter shows how many are left; ★ starred words go in first, and the words you miss go to Struggling spells). Tap any kanji for its parts and a memory story.": "— тест JLPT, тест по ономатопее, тест по грамматике (формы, частицы и порядок слов со ★, как на JLPT) и текст для чтения: ИИ пишет короткий рассказ с 8 вашими словами, а вы заполняете пропуски по смыслу (до 10 новых рассказов в день — счётчик показывает, сколько осталось; слова со ★ идут первыми, а пропущенные попадают в «Трудные заклинания»). Нажмите на любой кандзи, чтобы увидеть его части и историю для запоминания.",
+  "- 75 lessons from N5 to N1, each with two to four points that belong together: Master Fumi shows each one's formula and examples, you build a sentence from its pieces, then answer three questions on each. Any topic can be opened at any time.": "— 75 уроков от N5 до N1, в каждом от двух до четырёх связанных тем: Мастер Фуми показывает формулу и примеры каждой, вы собираете предложение из частей, а потом отвечаете на три вопроса по каждой теме. Любую тему можно открыть в любое время.",
+  "- a day counts when you do the three daily tasks: 7/10 in any quiz (or 4/8 in a reading passage), a grammar lesson, and the daily challenge. Your best streak unlocks magic staffs in": "— день засчитывается, когда выполнены три ежедневных задания: 7/10 в любом тесте (или 4/8 в тексте для чтения), урок грамматики и ежедневное испытание. Лучшая серия открывает магические посохи в",
+  // 0.9.9.9.9.8 (round 12): the achievements' groups; the Grammar quiz's levels
+  "Game modes and Ranked": "Режимы игры и рейтинг",
+  "Quizzes and reading": "Тесты и чтение",
+  "Daily and streaks": "Ежедневное и серии",
+  "Levels and friends": "Уровни и друзья",
+  "Studying words": "Изучение слов",
+  // (round 12) the streak window's stats
+  "Best streak": "Лучшая серия",
+  "First-person duel arena (move the mouse to look around). Low is lighter on phones and older computers; Off uses the classic 2D view.": "Арена дуэли от первого лица (двигайте мышь, чтобы осмотреться). «Низкая» легче для телефонов и старых компьютеров; «Выкл.» — классический 2D-вид.",
+  // (round 12) another tab took over
+  "You opened Kanji Wizards somewhere else.": "Вы открыли Kanji Wizards в другом месте.",
+  "Refresh this page to play here.": "Обновите страницу, чтобы играть здесь.",
+  "This account has been banned.": "Этот аккаунт заблокирован.",
+  "Levels - one or more": "Уровни — один или несколько",
   // 0.9.9.9.9.8 (round 10): the Grammar quiz
   "Grammar quiz": "Тест по грамматике",
   "JLPT-style grammar at your level: the right form, particles (に, へ, の, で…) and ★ sentence order.": "Грамматика как в JLPT на вашем уровне: верная форма, частицы (に, へ, の, で…) и порядок слов со ★.",
