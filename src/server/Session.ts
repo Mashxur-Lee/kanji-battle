@@ -167,7 +167,7 @@ export const SCREEN_ACTIVITY: Record<string, string> = {
   // 0.9.9.9.9.5: watching — friends see it (the owner: "if someone from your friend list is watching a replay, it should say so")
   replay: 'Watching a replay', watching: 'Watching a game',
   // 0.9.9.9.9.6 (round 5): chess against a wizard, the grammar lessons (games in a room say their mode by themselves)
-  chess: 'Playing Kanji chess', grammar: 'Learning grammar',
+  chess: 'Playing Kanji chess', grammar: 'Learning grammar', gquiz: 'Taking a grammar quiz', // (round 10: the Grammar quiz)
   // 0.9.9.9.9.8: Song lyrics — the song select (a song being sung says "Playing Song lyrics", from the song hub)
   songs: 'Choosing a song',
 };

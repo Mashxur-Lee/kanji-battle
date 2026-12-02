@@ -831,12 +831,18 @@
       <div id="songDone" class="song-done" hidden><b>Song finished!</b><div class="sd-result"><div id="songDoneGrade" class="sd-medal"></div><div class="sd-side"><div class="sd-scorebox"><span id="songDoneScore" class="sd-score">0</span><small>/ 100</small></div><span id="songDoneNote" class="sd-note"></span><span id="songDoneFriend" class="sd-note sd-friend" hidden></span><div id="songDoneStats" class="sd-stats"></div></div></div><div id="songRecap" class="sd-recap" hidden></div><div class="song-done-btns"><button id="songAgain" class="big" type="button">Sing again</button><button id="songBackList" class="pill" type="button">Other songs</button></div></div>
     </div>
   </section>
+  <!-- 0.9.9.9.9.8 (round 10): Quizzes → Grammar quiz -->
+  <section id="gquiz" class="screen gquiz-screen grammar-screen" hidden>
+    <button id="gquizBack" class="back" type="button">← Quizzes</button>
+    <div class="page-head"><h2>Grammar quiz</h2></div>
+    <div id="gquizBody" class="gq-body"></div>
+  </section>
   <section id="grammar" class="screen grammar-screen" hidden>
     <button id="grammarBack" class="back" type="button">← Menu</button>
     <div class="page-head"><h2>Grammar</h2></div>
     <div id="grammarList">
-      <p class="sub">Master Fumi explains each grammar point - what it means, how it is formed, examples - then asks a few questions. Get all but one right and the lesson is passed.</p>
-      <!-- 0.9.9.9.9.7: 210 lessons — a search over every level (the pattern, its meaning, its romaji) -->
+      <!-- 0.9.9.9.9.8 (round 10): 75 lessons of two to four points (src/shared/grammarlessons.ts) — a search over every level -->
+      <p class="sub">Each lesson takes two to four grammar points that belong together: Master Fumi shows each one's formula and examples, you build a sentence with it, then answer its three questions. Get all but one right on every topic and the lesson is passed.</p>
       <!-- 0.9.9.9.9.7 (round 2): the dictionary from Grammar too -->
       <!-- (round 3: a search bar, not a button — the owner) -->
       <input id="grammarSearch" class="gr-search" type="search" placeholder="Search grammar - てから, because, nagara…" autocomplete="off" maxlength="40" aria-label="Search grammar">
@@ -879,6 +885,15 @@
         <ul class="qz-facts"><li>A short story</li><li>Fill the blanks</li><li>≈ 5 min</li><li>Pass: half right</li></ul>
         <div class="qz-stats" data-stats="passage"></div>
         <button id="passageBtn" class="qz-go" type="button">Read a passage</button>
+      </article>
+      <!-- 0.9.9.9.9.8 (round 10): the Grammar quiz — JLPT-style forms, particles and ★ sentence order, N5 to N1 -->
+      <article class="qz-card" data-quiz="grammar" style="--qc:#9be37f">
+        <div class="qz-top"><span class="qz-ico" lang="ja" aria-hidden="true">法</span></div>
+        <h3>Grammar quiz</h3>
+        <p class="qz-desc">JLPT-style grammar at your level: the right form, particles (に, へ, の, で…) and ★ sentence order.</p>
+        <ul class="qz-facts"><li>10 questions</li><li>N5 - N1</li><li>≈ 4 min</li><li>Pass: 7 / 10</li></ul>
+        <div class="qz-stats" data-stats="grammar"></div>
+        <button id="gquizBtn" class="qz-go" type="button">Start the quiz</button>
       </article>
     </div>
   </section>

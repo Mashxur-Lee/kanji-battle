@@ -875,3 +875,75 @@ test('0.9.9.9.9.8 (round 10) the Witch, Goblin and Knight close their fists roun
   }
   assert.ok(src('src/client/charkit.ts').includes("lean.name = 'StaffLean';"));
 });
+
+import { GRAMMAR as GR_ALL, filledQuestion as grFilled, plainJp as grPlain } from '../src/shared/grammar';
+import { GRAMMAR_LESSONS as LESSON_LIST, formulasOf, lessonOfPoint, tilesOf } from '../src/shared/grammarlessons';
+import { grammarQuiz, particleQuestions, starQuestions } from '../src/shared/grammarquiz';
+import { QUIZ_KINDS } from '../src/shared/quizstats';
+
+test('0.9.9.9.9.8 (round 10) Grammar: 219 points in 75 lessons of two to four, the owner\'s groups among them', () => {
+  assert.equal(LESSON_LIST.length, 75);
+  const seen = new Map<string, number>();
+  for (const l of LESSON_LIST) {
+    assert.ok(l.points.length >= 2 && l.points.length <= 4, l.id);
+    for (const p of l.points) { seen.set(p.id, (seen.get(p.id) ?? 0) + 1); assert.equal(p.level, l.level, p.id); assert.ok(p.questions.length >= 3, `${p.id}: three questions`); }
+  }
+  assert.equal(seen.size, GR_ALL.length, 'every point in a lesson');
+  assert.ok([...seen.values()].every((n) => n === 1), 'each in one');
+  const same = (...ids: string[]) => new Set(ids.map((x) => lessonOfPoint(x)!.id)).size === 1;
+  assert.ok(same('n5-wa-desu', 'n5-janai', 'n5-ka', 'n5-mo'), 'です + じゃありません + か + も');
+  assert.ok(same('n5-kore', 'n5-kosoado'), 'これ + この');
+  assert.ok(same('n5-te-kudasai', 'n5-te-mo-ii', 'n5-te-wa-ikenai'), 'て + てもいい + てはいけません');
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(LESSON_LIST.filter((l) => l.level === lv).length <= 19, `${lv}: far fewer lessons`);
+});
+
+test('0.9.9.9.9.8 (round 10) Grammar: every sentence cut into pieces — whole again when joined, no reading split', () => {
+  let n = 0;
+  for (const g of GR_ALL) {
+    const all: [string, string][] = [...g.examples.map((e, i): [string, string] => [e.jp, `${g.id}:e${i}`]), ...g.questions.map((q, i): [string, string] => [grFilled(q), `${g.id}:q${i}`])];
+    for (const [jp, key] of all) {
+      const t = tilesOf(jp, key);
+      assert.ok(t, key);
+      assert.equal(t!.join(''), jp, key);
+      for (const piece of t!) assert.equal((piece.match(/\{/g) ?? []).length, (piece.match(/\}/g) ?? []).length, `${key}: ${piece}`);
+      n++;
+    }
+  }
+  assert.ok(n > 1000);
+  const t = tilesOf(GR_ALL.find((g) => g.id === 'n5-te-mo-ii')!.examples[1].jp, 'n5-te-mo-ii:e1')!.map((x) => grPlain(x));
+  assert.deepEqual(t, ['辞書', 'を', '使って', 'も', 'いいです。'], 'a particle its own piece, the て-form apart');
+  assert.deepEqual(formulasOf('AはBです').map((f) => f.map((p) => (p.slot ? `[${p.text}]` : p.text)).join(' ')), ['[A] は [B] です']);
+  assert.equal(formulasOf('AはBより〜・BよりAのほうが〜').length, 2, 'a line for each way of saying it');
+  const ui = src('src/client/grammarui.ts');
+  assert.ok(ui.includes("box.append(h('h4', 'gr-sub', tr('Build the sentence')), h('p', 'gr-prompt', task.prompt));") && ui.includes("main.append(head, h('h4', 'gr-sub', tr('Formula')), formulaEl(g.pattern)"));
+  assert.ok(ui.includes('for (const g of l.points) {\n      try { const r = await api.passGrammar(g.id, right.get(g.id) ?? 0);'), 'each point kept on the account, as before');
+});
+
+test('0.9.9.9.9.8 (round 10) the Grammar quiz: JLPT-style forms, particles (に, へ, の, で…) and ★ sentence order at each level', () => {
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1'] as const) {
+    const qs = grammarQuiz(lv, 'mixed', 10, rnd);
+    assert.equal(qs.length, 10, lv);
+    assert.deepEqual([...new Set(qs.map((q) => q.type))], ['form', 'particle', 'star'], `${lv}: as the test runs`);
+    assert.ok(particleQuestions(lv, rnd).length > 100 && starQuestions(lv, rnd).length > 100, lv);
+    for (const q of qs) {
+      assert.equal(q.options.length, 4); assert.equal(new Set(q.options.map((o) => grPlain(o))).size, 4, 'four different choices');
+      assert.ok(q.answer >= 0 && q.answer < 4);
+    }
+  }
+  for (const q of particleQuestions('N5', rnd)) {
+    assert.equal(grPlain(q.before + q.options[q.answer] + q.after), grPlain(q.full));
+    const a = q.options[q.answer];
+    if (a === 'に') assert.ok(!q.options.includes('へ'), 'に and へ are never each other\'s wrong answer');
+    if (['は', 'が', 'を', 'も'].includes(a)) assert.ok(!q.options.some((o) => o !== a && ['は', 'が', 'を', 'も'].includes(o)), 'nor は, が, を and も');
+  }
+  for (const q of starQuestions('N4', rnd)) {
+    assert.equal(q.blanks, 4); assert.ok(q.star >= 1 && q.star <= 3);
+    assert.ok(grPlain(q.full).startsWith(grPlain(q.before)));
+  }
+  assert.ok(QUIZ_KINDS.includes('grammar'), 'its results kept like the other quizzes');
+  const gq = src('src/client/grammarquiz.ts');
+  assert.ok(gq.includes("recordQuiz('grammar', score, qs.length, Date.now() - started);") && gq.includes("void api.task('quiz', score, qs.length)"), '7 / 10 counts for the daily task');
+  assert.ok(src('public/index.html').includes('<button id="gquizBtn" class="qz-go" type="button">Start the quiz</button>'));
+  assert.ok(src('src/server/Session.ts').includes("gquiz: 'Taking a grammar quiz'"));
+});

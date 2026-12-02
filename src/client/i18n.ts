@@ -955,6 +955,39 @@ const RU: Record<string, string> = {
   "Keep studying": "Продолжить учёбу",
   "Search grammar - てから, because, nagara…": "Поиск по грамматике — てから, потому что, nagara…",
   "Chess sounds:": "Звуки шахмат:",
+  // 0.9.9.9.9.8 (round 10): Grammar's lessons of several topics
+  "Formula": "Формула",
+  "Build the sentence": "Соберите предложение",
+  "Your sentence": "Ваше предложение",
+  "Lesson steps": "Шаги урока",
+  "Tap the pieces in order": "Нажимайте на части по порядку",
+  "Show the answer": "Показать ответ",
+  "Not quite - look at the formula and try again.": "Не совсем — посмотрите на формулу и попробуйте ещё раз.",
+  "Here it is - read it once more.": "Вот оно — прочитайте ещё раз.",
+  "Build the sentence first": "Сначала соберите предложение",
+  "One topic at a time: the formula, how it is used, examples - then you build a sentence yourself.": "По одной теме: формула, как она используется, примеры — а потом вы сами соберёте предложение.",
+  "Read it through, then build the sentence.": "Прочитайте, а потом соберите предложение.",
+  "Read these topics once more and try again:": "Прочитайте эти темы ещё раз и попробуйте снова:",
+  "Each lesson takes two to four grammar points that belong together: Master Fumi shows each one's formula and examples, you build a sentence with it, then answer its three questions. Get all but one right on every topic and the lesson is passed.": "Каждый урок — от двух до четырёх связанных грамматических тем: Мастер Фуми показывает формулу и примеры каждой, вы собираете с ней предложение, а потом отвечаете на три вопроса по ней. Ответьте верно на все, кроме одного, в каждой теме — и урок пройден.",
+  // 0.9.9.9.9.8 (round 10): the Grammar quiz
+  "Grammar quiz": "Тест по грамматике",
+  "JLPT-style grammar at your level: the right form, particles (に, へ, の, で…) and ★ sentence order.": "Грамматика как в JLPT на вашем уровне: верная форма, частицы (に, へ, の, で…) и порядок слов со ★.",
+  "N5 - N1": "N5 - N1",
+  "≈ 4 min": "≈ 4 мин",
+  "Particles": "Частицы",
+  "★ Sentence order": "★ Порядок слов",
+  "Grammar forms": "Грамматические формы",
+  "As the JLPT runs: forms, particles, then ★": "Как на JLPT: формы, частицы, потом ★",
+  "に, へ, の, で, を, が… taken out of a sentence": "に, へ, の, で, を, が… убраны из предложения",
+  "Four pieces in a row - which one goes in ★?": "Четыре части подряд — какая встанет на ★?",
+  "The right form for the gap": "Верная форма для пропуска",
+  "Grammar form": "Грамматическая форма",
+  "Particle": "Частица",
+  "Kind of questions": "Тип вопросов",
+  "Ten questions at your JLPT level, as the test asks them. 7 / 10 counts for your daily streak.": "Десять вопросов вашего уровня JLPT, как на экзамене. 7 / 10 засчитывается в ежедневную серию.",
+  "Put the four pieces in order - which one goes in ★?": "Расставьте четыре части по порядку — какая встанет на ★?",
+  "To read again": "Прочитать ещё раз",
+  "Other settings": "Другие настройки",
   // 0.9.9.9.9.8 (round 10): the AI players' pictures in About
   "AI players' pictures:": "Фото ИИ-игроков:", "- photos and paintings in the public domain or under CC0 (Hokusai's Great Wave among them), with thanks to their authors.": "— фотографии и картины в общественном достоянии или под CC0 (среди них «Большая волна» Хокусая), с благодарностью их авторам.",
   // 0.9.9.9.9.6 (round 7): Grammar Clash's sides and its Match history; the voices' credit
@@ -1399,7 +1432,7 @@ const RU: Record<string, string> = {
   'Do a JLPT quiz (7/10 or better)': 'Пройдите тест JLPT (7/10 или лучше)', 'A JLPT quiz (7/10) or a reading passage (4/8)': 'Тест JLPT (7/10) или текст для чтения (4/8)', 'Read a passage (4/8 or better)': 'Прочитайте текст (4/8 или лучше)',
   'For the daily task, get 7 out of 10 or better - try another quiz!': 'Для ежедневного задания нужно 7 из 10 или лучше — попробуйте ещё один тест!',
   'For the daily task, get half the blanks right (4 of 8) - try a new story!': 'Для ежедневного задания заполните верно половину пропусков (4 из 8) — попробуйте новый рассказ!',
-  'Studying spells': 'Изучает заклинания', 'Taking a JLPT quiz': 'Проходит тест JLPT', 'Reading a passage': 'Читает текст', 'Playing the daily challenge': 'Проходит ежедневное испытание',
+  'Studying spells': 'Изучает заклинания', 'Taking a JLPT quiz': 'Проходит тест JLPT', 'Taking a grammar quiz': 'Проходит тест по грамматике', 'Reading a passage': 'Читает текст', 'Playing the daily challenge': 'Проходит ежедневное испытание',
   'Customizing': 'Настраивает облик', 'Looking at their progress': 'Смотрит прогресс', 'Looking at match history': 'Смотрит историю матчей', 'With friends': 'С друзьями',
   // 0.9.9.4.2
   'Hiragana': 'Хирагана', 'Katakana': 'Катакана', 'Dakuon and handakuon (゛ ゜)': 'Дакутэн и хандакутэн (゛ ゜)', 'Combinations': 'Сочетания', 'Nothing here yet.': 'Здесь пока ничего нет.',
@@ -1529,7 +1562,7 @@ const RU: Record<string, string> = {
   "Learning grammar": "Учит грамматику",
   "Playing Kanji chess": "Играет в шахматы кандзи",
   "7/10 in any quiz": "7/10 в любом тесте",
-  "Today’s streak task: 7/10 in any quiz - JLPT or onomatopoeia - or half right in a reading passage.": "Задание серии на сегодня: 7/10 в любом тесте — JLPT или ономатопея — или половина верно в тексте для чтения.",
+  "Today’s streak task: 7/10 in any quiz - JLPT, grammar or onomatopoeia - or half right in a reading passage.": "Задание серии на сегодня: 7/10 в любом тесте — JLPT, грамматика или ономатопея — или половина верно в тексте для чтения.",
   // 0.9.9.9.9.6 (round 5): chess and Grammar Clash in the private game and the queue; the Dragon
   "Leave the room": "Покинуть комнату",
   "Rating": "Рейтинг",
@@ -1844,6 +1877,8 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^(\d+) right · best combo (\d+)$/, "Верно: $1 · лучшее комбо $2"],
   // 0.9.9.9.9.6 (round 4): Grammar
   [/^(\d+) of (\d+) passed$/, "Пройдено $1 из $2"],
+  [/^(\d+) of (\d+) lessons passed$/, "Пройдено уроков: $1 из $2"], // (0.9.9.9.9.8 round 10)
+  [/^Topic (\d+) of (\d+)$/, "Тема $1 из $2"],
   [/^You need (\d+) right - read the lesson once more and try again\.$/, "Нужно $1 верных — прочитайте урок ещё раз и попробуйте снова."],
   // 0.9.9.9.9.6 (round 4): the import's preview
   [/^(\d+) cards?$/, (_m, n) => `${n} ${plural(Number(n), 'карточка', 'карточки', 'карточек')}`],

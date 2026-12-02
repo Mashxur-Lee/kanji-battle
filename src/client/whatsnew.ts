@@ -43,6 +43,8 @@ const PATCHES: Patch[] = [
       "The AI players have profile pictures of their own - a fox, the moon, matcha, a daruma, Hokusai's Great Wave… (public-domain and CC0 photos and paintings from Wikimedia Commons).",
       "Song lyrics on a phone: the line being sung is now the biggest thing on the cover, with the song's name smaller beside it; with the keyboard up the typing box is one line high and the song and its words get the room.",
       "Fixed: the 3D arena (and the Customize preview) could stay empty for a few seconds when it was rebuilt while getting ready.",
+      "Grammar, reworked: 75 lessons instead of 219 - points that belong together are taught together (です, じゃありません, か and も; これ and この; 〜てください, 〜てもいい and 〜てはいけません…). Each topic shows its formula, how it is used and examples, then you build a sentence from its pieces; the lesson ends with three questions on each topic. Lessons you passed before stay passed.",
+      "A new Grammar quiz in Quizzes: ten JLPT-style questions at N5-N1 - the right form for the gap, particles (に, へ, の, で, を, が…) and ★ sentence order, mixed as the test runs or one kind at a time. 7 / 10 counts for your daily streak.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -79,6 +81,8 @@ const PATCHES: Patch[] = [
       "У ИИ-игроков свои фото профиля — лиса, луна, матча, дарума, «Большая волна» Хокусая… (фотографии и картины в общественном достоянии и под CC0 с Викисклада).",
       "«Слова песен» на телефоне: строка, которая сейчас звучит, — самое крупное на обложке, название песни мельче рядом; при открытой клавиатуре поле ввода в одну строку, а песне и её словам достаётся место.",
       "Исправлено: 3D-арена (и предпросмотр в «Облике») могла несколько секунд оставаться пустой, если её пересобирали во время подготовки.",
+      "Грамматика переработана: 75 уроков вместо 219 — связанные темы изучаются вместе (です, じゃありません, か и も; これ и この; 〜てください, 〜てもいい и 〜てはいけません…). В каждой теме — формула, как она используется, примеры, а потом вы собираете предложение из частей; урок заканчивается тремя вопросами по каждой теме. Пройденные раньше уроки остаются пройденными.",
+      "Новый тест по грамматике в «Тестах»: десять вопросов в стиле JLPT уровней N5–N1 — верная форма для пропуска, частицы (に, へ, の, で, を, が…) и порядок слов со ★, вперемешку, как на экзамене, или по одному типу. 7 / 10 засчитывается в ежедневную серию.",
     ],
   },
   {
