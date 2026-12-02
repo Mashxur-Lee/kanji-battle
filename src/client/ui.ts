@@ -35,12 +35,39 @@ const SCREENS = ['auth', 'menu', 'queue', 'admin', 'private', 'modes', 'lobby', 
 export type Screen = (typeof SCREENS)[number];
 /** (0.9.9.9.9.3: every listener — there was room for one, and the navigation's was replaced by main's) */
 const screenListeners: Array<(s: Screen) => void> = [];
-/** 0.9.9.7.3: the loading screen in index.html (it covers the page from the first moment) fades out */
-export function hideBootScreen() {
+/**
+ * 0.9.9.7.3: the loading screen in index.html (it covers the page from the first moment) fades out.
+ * 0.9.9.9.9.8 (round 9, the owner: "when you first time launch a game on mobile … it freezes and has very low fps, but after
+ * around 5 10 seconds it gets fixed … can you then make the loading screen?"): it stays until the page can run smoothly —
+ * the fonts in, the pictures on screen decoded, and six frames in a row drawn in under 34 ms (at most 4.5 s more). On a
+ * phone the first seconds were spent drawing the menu (its painted backgrounds decoded, laid out, painted): 3 fps, then
+ * 30, while it looked ready. `now`: at once (the server is asleep — its own waking-up screen comes next).
+ */
+let bootHiding = false;
+export function hideBootScreen(now = false) {
   const b = document.getElementById('bootScreen');
   if (!b || b.classList.contains('out')) return;
-  b.classList.add('out');
-  setTimeout(() => b.remove(), 450);
+  const out = () => { if (b.classList.contains('out')) return; b.classList.add('out'); setTimeout(() => b.remove(), 450); };
+  if (now) return out();
+  if (bootHiding) return;
+  bootHiding = true;
+  void whenSmooth(4500).then(out, out);
+}
+async function whenSmooth(maxMs: number) {
+  const start = performance.now();
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  try { await Promise.race([document.fonts?.ready, wait(1500)]); } catch { /* fine */ }
+  const seen = [...document.querySelectorAll<HTMLImageElement>('img')].filter((i) => !i.complete || i.offsetParent).slice(0, 40);
+  try { await Promise.race([Promise.allSettled(seen.map((i) => i.decode())), wait(2000)]); } catch { /* fine */ }
+  await new Promise<void>((res) => {
+    let good = 0, last = performance.now();
+    const tick = (t: number) => {
+      const d = t - last; last = t;
+      good = d < 34 ? good + 1 : 0;
+      if (good >= 6 || performance.now() - start > maxMs) res(); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
 export const onScreen = (fn: (s: Screen) => void) => { screenListeners.push(fn); };
 export const currentScreen = () => SCREENS.find((s) => !$(s).hidden);
@@ -184,6 +211,19 @@ export function picEl(url: string | null | undefined, cls = 'pic', border?: stri
  * 0.9.9.9.8: a profile picture, or a circle with the first letter of the name when there is none (or it can't load)
  * — the lobby showed nothing at all for a player without a picture, while the friends list showed their letter
  */
+/**
+ * 0.9.9.9.9.8 (round 9): a player's picture wherever they show — their own picture; a bot (no account), its character as a
+ * portrait (staff in hand); anyone else, the first letter of their name. The battle showed nobody's picture but an uploaded one.
+ */
+export function playerPic(p: { pic?: string | null; name: string; border?: string | null; bot?: string | null; ai?: boolean; avatar?: string; staff?: string }, cls = 'pic'): HTMLElement {
+  if (p.pic) return picOrLetter(p.pic, p.name, cls, p.border);
+  if (p.bot && !p.ai) {
+    const s = h('span', `${cls} pic-bot${borderCls(p.border)}`, undefined, { 'aria-hidden': 'true' });
+    s.innerHTML = avatarSvg((p.avatar ?? 'wizard') as Avatar, 'opp', p.staff);
+    return s;
+  }
+  return picOrLetter(null, p.name, cls, p.border);
+}
 export function picOrLetter(url: string | null | undefined, name: string, cls = 'pic', border?: string | null): HTMLElement {
   const letter = () => h('span', `${cls} pic-letter${borderCls(border)}`, (name.trim()[0] ?? '?').toUpperCase(), { 'aria-hidden': 'true' });
   const pic = picEl(url, cls, border);
@@ -300,7 +340,7 @@ export function streakCard(streak: number, best: number): HTMLElement {
   big.classList.add('pc-flame');
   const now = append(h('div', 'pc-s-now'), h('b', '', tr(streak === 1 ? '1 day' : `${streak} days`)), h('small', '', tr('daily streak')));
   const bestBox = h('div', 'pc-s-best');
-  const small = flameFn ? flameFn(best, best > 0, true) : h('span'); // (a still picture: it's small)
+  const small = flameFn ? flameFn(best, best > 0) : h('span'); // (0.9.9.9.9.8 round 9, the owner: "the best streak on profile does not have animation" — it moves too; it was a still picture)
   small.classList.add('pc-flame-sm');
   bestBox.append(small, append(h('div', 'pc-s-best-t'), h('small', '', tr('best')), h('b', '', tr(best === 1 ? '1 day' : `${best} days`))));
   card.style.setProperty('--fc', big.style.getPropertyValue('--fc') || '#9a9aae'); // (the flame's colour)
@@ -643,7 +683,7 @@ export function showLobby(code: string, mode: GameMode, players: PlayerView[], y
       if (mode !== 'deck') av.innerHTML = avatarSvg(p.avatar, p.id === you ? 'me' : 'opp', p.staff); else av.hidden = true;
       const who = h('span', 'who', p.id === you ? `${p.name} (you)` : p.name);
       if (p.id !== you) markProfile(who, p);
-      li.append(av, p.bot && !p.ai ? picEl(p.pic, 'pic', p.border) : picOrLetter(p.pic, p.name, 'pic', p.border), who); // (0.9.9.9.8: a letter without a picture)
+      li.append(av, playerPic(p), who); // (round 9: a bot's portrait too) // (0.9.9.9.8: a letter without a picture)
       if (p.ai) li.append(aiChip(), h('span', 'lv', `Lv ${p.level}`)); // (round 7)
       else if (p.bot) li.append(h('span', 'tag ai', p.bot === 'BEGINNER' ? 'Bot · beginner' : `Bot · knows ${p.bot}`));
       else li.append(netBars(p.id), h('span', 'lv', `Lv ${p.level}`));
@@ -790,7 +830,7 @@ function partyPanel(el: HTMLElement, players: PlayerView[], you: PlayerId) {
       const row = h('div', 'party-row mate' + (p.hp <= 0 ? ' down' : ''));
       const pn = h('span', 'n', p.name);
       markProfile(pn, p);
-      row.append(append(h('div', 'pname'), pn, ...(p.ai ? [aiChip()] : []), h('span', 'combo', p.combo >= 2 ? `×${p.combo}` : '')), thickBar(p.hp, p.maxHp, 'mate', p.hp <= 0 ? 'down' : `${p.hp}`, `hp:${p.id}`));
+      row.append(append(h('div', 'pname'), playerPic(p), pn, ...(p.ai ? [aiChip()] : []), h('span', 'combo', p.combo >= 2 ? `×${p.combo}` : '')), thickBar(p.hp, p.maxHp, 'mate', p.hp <= 0 ? 'down' : `${p.hp}`, `hp:${p.id}`));
       list.append(row);
     }
     // 0.9.9.9: the teammates sit inside the same green frame as you (one party), under your bar
@@ -841,7 +881,7 @@ function fighterCard(el: HTMLElement, p: PlayerView | undefined, label: string, 
   // (0.9.9.9.9: watching — the side you see is theirs: their name, and it opens their card)
   const nameEl = h('span', 'n', mine && watchingNow() ? p.name : label);
   if (!mine || watchingNow()) markProfile(nameEl, p);
-  const name = append(h('div', 'name'), append(h('span', 'n'), picEl(p.pic, 'pic', p.border), nameEl, ...(p.ai ? [aiChip()] : []), netBars(p.id), h('span', 'lv', `Lv ${p.level}`)) , h('span', 'combo', p.combo >= 2 ? `×${p.combo} combo` : ''));
+  const name = append(h('div', 'name'), append(h('span', 'n'), playerPic(p), nameEl, ...(p.ai ? [aiChip()] : []), netBars(p.id), h('span', 'lv', `Lv ${p.level}`)) , h('span', 'combo', p.combo >= 2 ? `×${p.combo} combo` : ''));
   // 0.9.9.9: one HP bar for every mode — thick, the numbers inside it (as in Boss Elimination and Deck Duel); green
   // for you, red for the opponent. The levels stay as a small line under it.
   const bar = thickBar(p.hp, p.maxHp, mine ? 'ally' : 'enemy', `${p.hp} / ${p.maxHp}`, `hp:${p.id}`);

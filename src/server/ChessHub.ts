@@ -100,6 +100,11 @@ export class ChessHub {
         room.base = t.base; room.inc = t.inc; room.ready.clear();
         return this.push(room);
       }
+      case 'chess_typing': { // (0.9.9.9.9.8 round 9: "… is typing" — to the other player)
+        if (!room || !inRoom) return;
+        for (const p of [room.host, room.guest]) if (p && p.id !== user.id) this.send(p.id, { type: 'chess_typing', name: user.name, on: msg.on === true });
+        return;
+      }
       case 'chess_chat': {
         if (!room || !inRoom) return;
         const text = String(msg.text ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);

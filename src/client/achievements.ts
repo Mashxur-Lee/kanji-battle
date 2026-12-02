@@ -293,19 +293,47 @@ document.addEventListener('focusin', keepTipOnScreen);
 
 // 0.9.9.9.9.5: phones — a tapped badge's tip opens as one card near the bottom of the screen (inside the badge it opened
 // above it: on the top row behind the bar, or clipped by the section); a tap anywhere else closes it
+// 0.9.9.9.9.8 (round 9, the owner: "when you press on an achievement from someone's profile, it shows the description of the
+// achievement on the bottom on mobile"): the card opens next to the badge — under it, or over it near the screen's foot, an
+// arrow pointing at it — and above everything: a popover goes in the top layer, over an open window (on someone's profile,
+// View profile, it was behind the window's dark backdrop, cut off at the bottom of the screen). Any scroll closes it.
 {
   let sheet: HTMLElement | null = null;
-  const close = () => { if (sheet) sheet.hidden = true; };
+  const pop = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
+  const close = () => {
+    if (!sheet || sheet.hidden) return;
+    sheet.hidden = true;
+    if (pop) try { sheet.hidePopover(); } catch { /* not open */ }
+  };
   document.addEventListener('click', (e) => {
     if (!matchMedia('(pointer: coarse)').matches) return;
     const ach = (e.target as Element | null)?.closest?.('.ach');
     const tip = ach?.querySelector<HTMLElement>('.ach-tip');
-    if (!tip) { close(); return; }
-    if (!sheet) { sheet = document.createElement('div'); sheet.className = 'ach-tip ach-sheet'; sheet.setAttribute('role', 'status'); document.body.append(sheet); }
-    sheet.style.cssText = ach!.getAttribute('style') ?? ''; // (the badge's own colour)
+    if (!tip || !ach) { close(); return; }
+    if (!sheet) {
+      sheet = document.createElement('div'); sheet.className = 'ach-tip ach-sheet'; sheet.setAttribute('role', 'status');
+      if (pop) sheet.setAttribute('popover', 'manual');
+    }
+    // (no popover: inside the open window, so it isn't behind it)
+    const host = pop ? document.body : (ach.closest('dialog[open]') ?? document.body);
+    if (sheet.parentElement !== host) host.append(sheet);
+    sheet.style.cssText = ach.getAttribute('style') ?? ''; // (the badge's own colour)
+    sheet.classList.toggle('got', !ach.classList.contains('locked'));
     sheet.replaceChildren(...[...tip.childNodes].map((n) => n.cloneNode(true)));
     sheet.hidden = false;
+    if (pop) { try { sheet.hidePopover(); } catch { /* not open */ } try { sheet.showPopover(); } catch { /* shown as it is */ } } // (again: on top of a window opened since)
+    // (measured on the screen; the UI scale (zoom.ts) makes the page's own pixels bigger or smaller — `z` turns one into the other)
+    const r = ach.getBoundingClientRect(), z = sheet.getBoundingClientRect().width / (sheet.offsetWidth || 1) || 1;
+    const w = sheet.offsetWidth * z, ht = sheet.offsetHeight * z, m = 12;
+    const left = Math.max(m, Math.min(innerWidth - m - w, r.left + r.width / 2 - w / 2));
+    const below = r.bottom + 10 + ht <= innerHeight - m || r.top - 10 - ht < m;
+    const top = Math.max(m, below ? Math.min(r.bottom + 10, innerHeight - m - ht) : r.top - 10 - ht);
+    sheet.classList.toggle('above', !below);
+    sheet.style.left = `${Math.round(left / z)}px`;
+    sheet.style.top = `${Math.round(top / z)}px`;
+    sheet.style.setProperty('--ax', `${Math.round(Math.max(18, Math.min(w - 18, r.left + r.width / 2 - left)) / z)}px`);
   }, true);
   addEventListener('kw:screenin', close);
-  addEventListener('scroll', close, { passive: true });
+  addEventListener('scroll', close, { passive: true, capture: true }); // (capture: a window's own list scrolling too)
+  addEventListener('resize', close);
 }

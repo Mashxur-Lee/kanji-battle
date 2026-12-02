@@ -34,7 +34,7 @@ test('0.9.9.9.7.3 the fly-in: the arena is built while you study, and the fly-in
   const main = src('src/client/main.ts'), a3 = src('src/client/arena3d.ts');
   assert.match(main, /case 'prep':[\s\S]{0,300}primeArena\(mode, players, you\)/, 'built during the study phase');
   assert.match(main, /case 'challenge':[\s\S]{0,120}arena\(\)\?\.endIntro\(\)/, 'the word is up: no more fly-in');
-  assert.match(a3, /prime\(s\) \{[\s\S]{0,600}renderer\.compile\(scene, camera\); renderer\.render\(scene, camera\)/, 'shaders and textures ready before the battle');
+  assert.match(a3, /async prime\(s\) \{[\s\S]{0,1600}warmUp\(\(\) => \{[\s\S]{0,200}renderer\.render\(scene, camera\)/, 'shaders and textures ready before the battle'); // (0.9.9.9.9.8 round 9: compiled off the thread)
   assert.match(a3, /endIntro\(\) \{[\s\S]{0,200}cine\.end = cine\.t/);
 });
 

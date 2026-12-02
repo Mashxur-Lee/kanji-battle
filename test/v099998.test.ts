@@ -3,7 +3,7 @@
 // games, 箱庭の炎 cut), the sword's hit along its wave, rain that costs less, one button shape, a smoother arm
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { VERSION } from '../src/shared/version';
 
 const src = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -700,7 +700,7 @@ test('0.9.9.9.9.8 (round 8) the characters live: blinks and smiles (morph target
   assert.ok(c.includes('nextBlink = t + (Math.random() < 0.16 ? 0.3 : 2 + Math.random() * 4)'), 'every 2-6 s, now and then twice');
   assert.ok(c.includes('spine.rotation.z = 0.022 * Math.sin(t * 0.42 + sway);'), 'the weight from foot to foot');
   assert.ok(c.includes("const gripL = scene.getObjectByName('GripL'), dirL = scene.getObjectByName('GripDirL');") && c.includes('function alignGrip('));
-  assert.ok(a.includes('if (!f.ko) m.face?.(time);') && a.includes("caster.model?.smile?.(1.6)"), 'every frame (previews too); a smile with a spell');
+  assert.ok(a.includes('if (!f.ko) m.face?.(time, ') && a.includes("caster.model?.smile?.(1.6)"), 'every frame (previews too); a smile with a spell');
 });
 
 import { reviewGame, winChance, evalLabel, analysePosition } from '../src/shared/chessreview';
@@ -726,4 +726,76 @@ test('0.9.9.9.9.8 (round 8) the chess Game review: each move judged, a mate carr
   assert.ok(c.includes("svg.innerHTML = m && !['best', 'book', 'brilliant', 'great'].includes(m.cls) ? arrow(m.best, hooks.flipped) : '';"), 'the best move as an arrow');
   assert.ok(ch.includes("review = startReview(g.moves, g.color,") && ch.includes("$('chessReview').onclick = () => {"), 'in the replay, and from a game just ended');
   assert.ok(src('src/shared/chess.ts').includes('export function analyseMoves(') && src('src/shared/chessreview.ts').includes('const up = (v: number) =>'), 'a deeper search; the game judged from its end back');
+});
+
+// ── round 9 ──
+test('0.9.9.9.9.8 (round 9) a changed model reaches players (its address carries its hash); the staff through the fist; gestures at rest', () => {
+  const b = src('scripts/build-client.mjs'), g = src('src/client/glbchars.ts'), k = src('src/client/charkit.ts'), a = src('src/client/arena3d.ts');
+  assert.ok(b.includes("createHash('sha1').update(readFileSync(r(`public/models/${x}`))).digest('hex').slice(0, 10)") && b.includes('define: { __KW_MODELS__: JSON.stringify(MODEL_HASH) }'));
+  assert.ok(g.includes('const h = MODEL_HASH[FILES[k]] ?? v;'), 'the models were kept a week under one address — the faces and fists reached nobody');
+  assert.ok(g.includes('hand.z + (gripL ? 0 : 0.02)') && k.includes('inFist ? 0 : 0.02'), 'in the fist, not 2 cm out of it');
+  assert.ok(g.includes("const GESTURES: Array<[Gesture, number]> = [['stretch', 2.8], ['hand', 2.4], ['shoulders', 1.6], ['neck', 2.2], ['tap', 1.3], ['foot', 1.5]];"));
+  assert.ok(g.includes('lowR.rotation.x = lowRRest; shoulders[0].rotation.x = 0; shoulders[1].rotation.x = 0;'), 'set afresh each frame (no drift)');
+  assert.ok(a.includes("m.face?.(time, lunge > 0 || hit > 0.02 || f.poseK > 0.05"), 'not while casting, hit or posing');
+  assert.ok(a.includes("/[?&]kwdebug/.test(location.search) ? {} : null"), 'the debug camera only with ?kwdebug');
+});
+
+test('0.9.9.9.9.8 (round 9) the Game review on Stockfish 18 (its own worker, UCI only, GPL credited with its source); fairer accuracy; the phone layout', () => {
+  const sf = src('src/client/stockfish.ts'), rv = src('src/client/chessreview.ts'), sec = src('src/server/security.ts'), idx = src('src/server/index.ts');
+  assert.ok(sf.includes("export const STOCKFISH_URL = '/stockfish/stockfish-18-lite-single.js';") && sf.includes("this.send(`go depth ${depth} movetime ${ms}`);"));
+  assert.ok(rv.includes("engine = 'own'; ownSearch();"), 'the game\'s own search if Stockfish can\'t start');
+  assert.ok(sec.includes("${wasm ? \"'wasm-unsafe-eval' \" : ''}") && idx.includes("securityHeaders(pageHashes, viaHttps(req), url.startsWith('/stockfish/'))"), 'WebAssembly only for the engine\'s files');
+  assert.ok(idx.includes("'.wasm': 'application/wasm'"));
+  const head = readFileSync('public/stockfish/stockfish-18-lite-single.js', 'utf8').slice(0, 400);
+  assert.ok(/Stockfish\.js 18 \(c\) 2026, Chess\.com/.test(head) && /License: GPLv3/.test(head), 'its notice kept');
+  assert.ok(src('public/stockfish/COPYING.txt').includes('GNU GENERAL PUBLIC LICENSE') && src('public/stockfish/README.txt').includes('https://github.com/nmrugg/stockfish.js'));
+  assert.ok(src('public/index.html').includes('Chess Game review: <a href="https://stockfishchess.org"') && src('CREDITS.md').includes('[Stockfish](https://stockfishchess.org) 18'));
+  const cr = src('src/shared/chessreview.ts');
+  assert.ok(cr.includes('const harmonic = mine.length ? mine.length / mine.reduce((a, x) => a + 1 / Math.max(1, x.accuracy), 0) : 0;') && cr.includes('accuracy: moveAccuracy(loss),'));
+  assert.ok(cr.includes("(wBest < 97 || (isMateScore(playedScore) && playedScore > 0))"), 'a sacrifice into mate is brilliant');
+  assert.ok(src('public/style.css').includes('.crv-row .chess-boardwrap.crp-wrap { --size: calc(100cqi - 48px); }'));
+});
+
+import { ChessHub } from '../src/server/ChessHub';
+test('0.9.9.9.9.8 (round 9) the chess chat as the lobby\'s: times, @mentions, emoji, "… is typing" to the other player', async () => {
+  const sent: Array<[string, { type: string; room?: { id: string; code: string }; name?: string; on?: boolean }]> = [];
+  const hub = new ChessHub((id, m) => sent.push([id, m as never]), () => 1000, () => 0.1);
+  const last = (id: string) => [...sent].reverse().find(([to, m]) => to === id && m.type === 'chess')![1].room!;
+  await hub.handle({ id: 'a', name: 'Ann' }, { type: 'chess_new', base: 0, inc: 0 } as never);
+  await hub.handle({ id: 'b', name: 'Bob' }, { type: 'chess_join', code: last('a').code } as never);
+  await hub.handle({ id: 'a', name: 'Ann' }, { type: 'chess_typing', id: last('a').id, on: true } as never);
+  const toBob = sent.filter(([to, m]) => to === 'b' && m.type === 'chess_typing');
+  assert.deepEqual(toBob.map(([, m]) => [m.name, m.on]), [['Ann', true]], 'Bob sees Ann typing');
+  assert.ok(!sent.some(([to, m]) => to === 'a' && m.type === 'chess_typing'), 'not Ann herself');
+  const c = src('src/client/chess.ts'), html = src('public/index.html');
+  assert.ok(html.includes('<div id="chessChatBox" class="chess-chat in-game lobby-chat" hidden>') && html.includes('id="chessEmoji"') && html.includes('id="chessEmojiPick"'));
+  assert.ok(c.includes("const li = h('div', `chat-line${c.from ? '' : ' sys'}${mine ? ' mine' : ''}${toMe ? ' to-me' : ''}`);") && c.includes("time.setAttribute('datetime'"), 'the lobby\'s lines, with the time');
+  assert.ok(c.includes('attachMentionSuggest(input,') && c.includes('emojiPanel((em) => insertAtCaret(input, em))'));
+});
+
+test('0.9.9.9.9.8 (round 9) the first seconds: the loading screen until smooth; the study phase builds the real battle; no frame waits on a shader; AI players\' and bots\' pictures', () => {
+  const ui = src('src/client/ui.ts'), a = src('src/client/arena3d.ts'), ar = src('src/client/arena.ts'), ai = src('src/server/AiPlayers.ts');
+  assert.ok(ui.includes('void whenSmooth(4500).then(out, out);') && ui.includes('good = d < 34 ? good + 1 : 0;'), 'six smooth frames, or 4.5 s at most');
+  assert.ok(src('src/client/main.ts').includes('ui.hideBootScreen(true);'), 'the waking-up screen still takes over at once');
+  assert.ok(ar.includes('if (primedKey !== null && primedKey === setupKey(s)) { primedKey = null; pending = null;'), 'the battle no longer builds the arena a second time');
+  assert.ok(a.includes('await Promise.race([Promise.all([...new Set(kinds)].map((k) => loadModel(k))), new Promise((r) => setTimeout(r, 6000))]);'), 'the fighters\' models before the build');
+  assert.ok(a.includes('job = renderer.compileAsync(scene, camera);') && a.includes('if (!compiling) { if (post) post.render(); else renderer.render(scene, camera); }'), 'compiled off the thread; a frame with a fresh material isn\'t drawn');
+  assert.ok(a.includes("for (const fx of [undefined, 'bolt', 'frost', 'fire'] as const)"), 'a spell of each kind warmed up, unseen');
+  assert.ok(ai.includes("await this.store.setAvatar(u.id, { mime: 'image/webp', data: readFileSync(pic) });"));
+  for (const p of AI_PERSONAS) assert.ok(existsSync(`data/ai-avatars/${p.key}.webp`), p.key);
+  assert.ok(ui.includes('export function playerPic(') && ui.includes("append(h('span', 'n'), playerPic(p), nameEl"), 'everyone\'s picture in the battle');
+});
+
+test('0.9.9.9.9.8 (round 9) the streak flames: twice the frames, phones\' too, a new address; the best streak moves; a tapped achievement\'s card by its badge, over an open window', () => {
+  const frames = (f: string) => { const b = readFileSync(f); let i = 12, n = 0; while (i < b.length) { const sz = b.readUInt32LE(i + 4); if (b.toString('ascii', i, i + 4) === 'ANMF') n++; i += 8 + sz + (sz & 1); } return n; };
+  const names = [...Array.from({ length: 30 }, (_, k) => `week-${String(k + 1).padStart(2, '0')}`), ...['classic', 'sparks', 'hitodama', 'arcane', 'blaze', 'trident'].map((s) => `lost-${s}`)];
+  for (const n of names) for (const dir of ['public/flames', 'public/flames/m']) assert.equal(frames(`${dir}/${n}.webp`), 48, `${dir}/${n}`);
+  const dt = src('src/client/dailytasks.ts');
+  assert.ok(dt.includes("const FLAMES_V = '?f=2';") && dt.includes(": (PHONE ? src.replace('/flames/', '/flames/m/') : src) + FLAMES_V);"), 'the new flames under a new address (the stills unchanged)');
+  assert.ok(src('src/client/ui.ts').includes('const small = flameFn ? flameFn(best, best > 0) : h(\'span\');'), 'the best streak\'s flame moves');
+  const ach = src('src/client/achievements.ts');
+  assert.ok(ach.includes("if (pop) sheet.setAttribute('popover', 'manual');") && ach.includes('sheet.showPopover();'), 'in the top layer: over View profile');
+  assert.ok(ach.includes('z = sheet.getBoundingClientRect().width / (sheet.offsetWidth || 1) || 1;') && ach.includes("sheet.style.top = `${Math.round(top / z)}px`;"), 'placed by the badge, with the UI scale');
+  assert.ok(ach.includes("addEventListener('scroll', close, { passive: true, capture: true });"));
+  assert.ok(!/ach-sheet[^{]*\{[^}]*bottom: calc\(100px/.test(src('public/style.css').split('(round 9): phones — a tapped achievement')[1] ?? ''), 'not at the foot of the screen');
 });

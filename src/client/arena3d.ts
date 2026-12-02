@@ -13,7 +13,7 @@
 import { ARM_REST } from './charkit';
 import * as THREE from 'three';
 import { buildCharacter, kindFor, type Character } from './models3d';
-import { buildDragon, buildGlbCharacter, onModelLoaded, preloadModels, type Dragon, type GlbKind } from './glbchars';
+import { buildDragon, buildGlbCharacter, loadModel, onModelLoaded, preloadModels, type Dragon, type GlbKind } from './glbchars';
 import { buildStaff, GEM_Y, type Staff } from './staffs3d';
 import { createHits } from './staffhits';
 import { buildFpHand, FP_WRIST, type FpHand } from './fphands';
@@ -46,7 +46,7 @@ export type SpellFx = 'bolt' | 'frost' | 'fire';
 export interface ArenaApi {
   setup(s: ArenaSetup): void;
   /** 0.9.9.9.7.3: build the coming battle's arena now, unseen (the study phase) — its first frames are quick then */
-  prime(s: ArenaSetup): void;
+  prime(s: ArenaSetup): Promise<boolean>; // (round 9: whether it built it — not while the arena is in use, or once a battle took over)
   /** 0.9.9.9.7.3: the first word is up: a fly-in still going glides into your eyes now */
   endIntro(): void;
   setActive(on: boolean): void;
@@ -274,6 +274,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   try { scene.environment = roomLight(renderer); scene.environmentIntensity = 0.3; } catch { /* without it */ }
   scene.fog = new THREE.Fog(0x1a1630, 20, 58);
   const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.05, 200);
+  const dbg: { cam?: { pos: [number, number, number]; at: [number, number, number] } } | null = /[?&]kwdebug/.test(location.search) ? {} : null;
+  if (dbg) (window as unknown as { __kw3d?: unknown }).__kw3d = { dbg, scene, camera, THREE, get renderer() { return renderer; } };
   const CAM = new THREE.Vector3(0, 1.75, 7.2);
   const LOOK = new THREE.Vector3(0, 1.45, 0);
   camera.position.copy(CAM);
@@ -1233,7 +1235,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   // adaptive quality: a slow machine drops to Lite (then lower resolution) by itself, instead of lagging
   let perfFrames = 0, perfTime = 0, perfSkip = 0;
   function watchPerf(ms: number) {
-    if (lowRes || document.hidden || filming) return;
+    if (lowRes || document.hidden || filming || warmingUp) return; // (round 9: not the unseen warm-up's frames)
     if (perfSkip < 45) { perfSkip++; return; } // the first frames compile shaders, upload textures
     perfFrames++; perfTime += ms;
     if (perfTime < 2500) return;
@@ -1243,8 +1245,47 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     if (!lite) api.setLite(true); else { lowRes = true; renderer.setPixelRatio(pixelRatio()); resize(); }
     dispatchEvent(new CustomEvent('kw:arena-lite', { detail: { fps: Math.round(fps), lowRes } }));
   }
+  /**
+   * 0.9.9.9.9.8 (round 9): the shaders, compiled before the arena is drawn. A battle's first frames waited on the graphics
+   * driver to finish compiling them — 4.9 s of one phone-speed run spent in getProgramParameter: 1-3 fps, then fine. Now
+   * every material in the scene (hidden ones too: the hand, the effects, whatever is switched off at the time) is compiled
+   * with compileAsync, which waits without blocking the page; until it's done the arena isn't drawn (the canvas fades in).
+   * Started by prime (the study phase) or, if the battle got here first, by setActive.
+   */
+  let warm = true, warmGen = 0, warmedFor: unknown = null, primeGen = 0, warmingUp = false;
+  function warmUp(then?: () => void) {
+    const gen = ++warmGen;
+    warm = false; warmedFor = current;
+    canvas.classList.add('warming');
+    const shown: THREE.Object3D[] = [];
+    scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } });
+    let job: Promise<unknown>;
+    try { job = renderer.compileAsync(scene, camera); } catch { job = Promise.resolve(); }
+    for (const o of shown) o.visible = false;
+    const done = () => { if (gen !== warmGen) return; warm = true; canvas.classList.remove('warming'); then?.(); };
+    void Promise.race([job, new Promise((r) => setTimeout(r, 8000))]).then(done, done);
+  }
+  /** (round 9) the materials the renderer has compiled (a material object once seen compiled, never checked again) */
+  const compiled = new WeakSet<THREE.Material>();
+  let compiling = false;
+  const eachVisibleMaterial = (fn: (m: THREE.Material) => void) => scene.traverseVisible((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (!mat) return;
+    if (Array.isArray(mat)) mat.forEach(fn); else fn(mat);
+  });
+  function hasFreshMaterials() { let fresh = false; eachVisibleMaterial((m) => { if (!fresh && !compiled.has(m)) fresh = true; }); return fresh; }
+  function compileFresh() {
+    compiling = true;
+    const seen: THREE.Material[] = [];
+    eachVisibleMaterial((m) => seen.push(m));
+    let job: Promise<unknown>;
+    try { job = renderer.compileAsync(scene, camera); } catch { job = Promise.resolve(); }
+    const done = () => { for (const m of seen) compiled.add(m); compiling = false; };
+    void Promise.race([job, new Promise((r) => setTimeout(r, 6000))]).then(done, done);
+  }
   function frame(nowMs: number) {
     raf = requestAnimationFrame(frame);
+    if (!warm) { last = nowMs; return; } // (round 9: the shaders aren't ready yet — nothing drawn, nothing waited on)
     if (!opts.preview && (document.body.classList.contains('paused') || document.body.classList.contains('replay-paused'))) { last = nowMs; return; } // 0.9.9.7: a paused game is a still picture (0.9.9.9.9.1: a paused replay too)
     if (!opts.preview) watchPerf(nowMs - last); // a Customize preview never switches the game to Lite
     const realDt = Math.min(1, Math.max(0, (nowMs - last) / 1000));
@@ -1608,7 +1649,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         }
         if (spinning && key === 'opp' && !f.ko) m.root.rotation.y += dt * 0.5;
         if (!f.ko) m.breathe?.(still ? 0 : time); // 0.9.9.9.5.4: the rigged models breathe
-        if (!f.ko) m.face?.(time); // 0.9.9.9.9.8 (round 8): blinks, smiles, the weight shifting
+        // 0.9.9.9.9.8 (round 8): blinks, smiles, the weight shifting; (round 9) gestures at rest — not while casting, hit or posing
+        if (!f.ko) m.face?.(time, lunge > 0 || hit > 0.02 || f.poseK > 0.05 || (key === 'me' && writing > 0.4) ? 0 : 1, !!opts.preview);
         m.flinch?.(hit); // 0.9.9.9.7.3: a hit snaps the chest back (after breathe: it sets the same bones)
         m.groundFix?.(); // 0.9.9.9.6.3: feet never under the floor (poses, the bob, the kneel)
       } else if (f.dragon) {
@@ -1734,9 +1776,15 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const inCine = cineW > 0.02, fpShown = fp.visible, trailShown = trail.visible;
     if (inCine && (cineW > 0.5 || performance.now() - thrustAt < SWING_MS)) fp.visible = false;
     if (inCine) trail.visible = false;
-    if (post) post.render(); else renderer.render(scene, camera); // (0.9.9.9.9.1: on High, through the glow)
+    // 0.9.9.9.9.8 (round 9): a debug camera for checking models up close (only with ?kwdebug in the address — never for players)
+    if (dbg?.cam) { camera.position.set(...dbg.cam.pos); camera.lookAt(...dbg.cam.at); camera.updateMatrixWorld(); }
+    // (round 9) a material not yet compiled (a model that came late, a spell's first flight): compiled in the background,
+    // this frame not drawn — the last one stays — instead of the page waiting on the driver for a second or three
+    const fresh = !compiling && hasFreshMaterials();
+    if (fresh) compileFresh();
+    if (!compiling) { if (post) post.render(); else renderer.render(scene, camera); } // (0.9.9.9.9.1: on High, through the glow)
     fp.visible = fpShown; trail.visible = trailShown;
-    if (inset && focus > 0.5) {
+    if (inset && focus > 0.5 && !compiling) {
       // the same moment as you see it yourself: the camera back in your eyes, your hand and staff in front
       const pos = camera.position.clone(), quat = camera.quaternion.clone(), fpWas = fp.visible;
       camera.position.set(CAM.x, CAM.y + (camera.position.y - CAM.y) * 0, CAM.z);
@@ -1801,13 +1849,46 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   const api: ArenaApi = {
     setup,
     fury(who, k) { if (who === 'me') myFury = k; else { const f = fighters.get(who); if (f) f.fury = k; } },
-    prime(s) {
+    async prime(s) {
       // 0.9.9.9.7.3: the arena, its fighters, every shader and texture, drawn once off screen — while you study.
       // Built at the start of the battle, its first frames took a second each: the fly-in ran on into the battle
       // (counted in frames), your word wasn't on screen yet, and the AI was already casting.
-      if (active) return;
+      if (active) return false;
+      // (round 9) the fighters' models first (built without them, the fighters were stand-ins, rebuilt when the models came
+      // — often in the battle, every material compiled again there)
+      const gen = ++primeGen;
+      const GLB = new Set<string>(['goblin', 'knight', 'witch', 'wizard']);
+      const kinds = [s.me.character, s.opp?.character, ...s.allies.map((a) => a.character)].filter((k): k is GlbKind => !!k && GLB.has(k));
+      if (s.boss) kinds.push('dragon');
+      await Promise.race([Promise.all([...new Set(kinds)].map((k) => loadModel(k))), new Promise((r) => setTimeout(r, 6000))]);
+      if (active || gen !== primeGen) return false;
       setup(s);
-      try { renderer.compile(scene, camera); renderer.render(scene, camera); } catch { /* drawn on the first frame then */ }
+      // every shader compiled off the page's thread; then a spell of each kind, drawn once unseen (their shaders too), and
+      // the arena set fresh for the battle
+      warmUp(() => {
+        if (active || gen !== primeGen) return;
+        try {
+          renderer.render(scene, camera);
+          if (s.opp || s.boss) {
+            const to: Who = s.opp ? 'opp' : 'boss';
+            for (const fx of [undefined, 'bolt', 'frost', 'fire'] as const) { void api.cast('me', to, '火', { damage: 0, fx }).catch(() => {}); void api.cast(to, 'me', '水', { damage: 0, fx }).catch(() => {}); }
+          }
+        } catch { /* the first battle frames compile what's left */ }
+        // the arena's own loop for a moment, unseen: the spells fly and land (their shaders compile now, not in the battle)
+        warmingUp = true;
+        const end = performance.now() + 1400;
+        const loop = (t: number) => {
+          if (active || gen !== primeGen) { warmingUp = false; return; }
+          try { frame(t); } catch { /* fine */ }
+          cancelAnimationFrame(raf);
+          if (t < end) { requestAnimationFrame(loop); return; }
+          warmingUp = false;
+          setup(s); // (the warm-up's spells and hits gone)
+          try { renderer.render(scene, camera); } catch { /* fine */ }
+        };
+        requestAnimationFrame(loop);
+      });
+      return true;
     },
     endIntro() {
       introPending = false; // (not started yet: no fly-in into a battle that's on)
@@ -1817,6 +1898,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (on === active) return;
       active = on;
       canvas.classList.toggle('on', on);
+      if (on && warmedFor !== current) warmUp(); // (round 9: not built in the study phase — compiled now, drawn when ready)
       if (on) { resize(); requestAnimationFrame(() => { if (active && (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH)) resize(); }); last = performance.now(); perfSkip = 0; perfFrames = 0; perfTime = 0; raf = requestAnimationFrame(frame); }
       else cancelAnimationFrame(raf);
     },

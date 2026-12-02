@@ -30,7 +30,10 @@ await build({
   minify: true,
   plugins: [browserServer], define: { 'process.env.RENDER': 'undefined', 'process.env.ADMIN_PASSWORD': 'undefined', __KW_BUILD__: JSON.stringify(BUILD_ID) }, logLevel: 'warning',
 });
-await build({ entryPoints: [r('src/client/arena3d.ts')], bundle: true, minify: true, outfile: r('public/arena3d.js'), target: 'es2020', logLevel: 'warning' });
+// 0.9.9.9.9.8 (round 9): each model file's address carries a hash of what is in it — the files are kept by browsers for a week,
+// and the patch's number doesn't change between its rounds: a model changed in Blender reached nobody (the faces, the fists)
+const MODEL_HASH = Object.fromEntries(readdirSync(r('public/models')).filter((x) => x.endsWith('.glb')).map((x) => [`/models/${x}`, createHash('sha1').update(readFileSync(r(`public/models/${x}`))).digest('hex').slice(0, 10)]));
+await build({ entryPoints: [r('src/client/arena3d.ts')], bundle: true, minify: true, outfile: r('public/arena3d.js'), target: 'es2020', logLevel: 'warning', define: { __KW_MODELS__: JSON.stringify(MODEL_HASH) } });
 // 0.9.9.9.9.6 (round 5): the chess bots think in a worker of their own (the Dragon searches for seconds)
 await build({ entryPoints: [r('src/client/chessworker.ts')], bundle: true, minify: true, outfile: r('public/chessworker.js'), target: 'es2020', logLevel: 'warning' });
 copyFileSync(r('data/vocab.json'), r('public/vocab.json'));

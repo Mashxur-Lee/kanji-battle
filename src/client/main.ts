@@ -4,7 +4,7 @@ import { knowPlayer, setMentionSelf } from './mentions';
 import { initSongs, openSongs, setSongsAdmin, songsLeft, setSongLink, watchSong, songLive, unwatchSong, songWatching } from './songs';
 import { openGrammar, takeGrammarReturn } from './grammarui';
 import { showClashHistory, clashReconnected, clashSpectate, initClash, onClashError, onClashInvite, onClashQueue, onClashRoom, setClashUser } from './clash';
-import { chessLeft, chessReconnected, chessSpectate, initChess, onChessError, onChessInvite, onChessRoom, openChess, setChessUser, showChessHistory } from './chess';
+import { chessLeft, chessReconnected, chessSpectate, initChess, onChessError, onChessInvite, onChessRoom, chessTyping, openChess, setChessUser, showChessHistory } from './chess';
 import { setGifUser } from './gifpicker';
 import { initReminders, remindersSignedIn, remindersSignedOut } from './reminders';
 import './support'; // error reporting first, so early errors are caught too
@@ -329,7 +329,7 @@ async function boot() {
   // 0.9.9.7.3: the loading screen covers the first 8 s (a phone's first connection can be slow); only then is it a
   // sleeping server, and the waking-up screen takes over
   if (!offline.isOffline() && navigator.onLine && !(await serverAnswers(8000))) {
-    ui.hideBootScreen();
+    ui.hideBootScreen(true);
     const r = await wakeServer();
     if (r === 'offline') { if (await offline.goOffline()) return void boot(); }
   }
@@ -501,6 +501,9 @@ function onMessage(msg: ServerMessage) {
       break;
     case 'chess': // 0.9.9.9.9.6: Kanji chess with a friend
       onChessRoom(msg.room);
+      break;
+    case 'chess_typing': // (0.9.9.9.9.8 round 9)
+      chessTyping(msg.name, msg.on);
       break;
     case 'chess_error':
       onChessError(msg.error);
@@ -1910,4 +1913,4 @@ addEventListener('keydown', firstGesture, { once: true });
 
 initI18n();
 void boot();
-setTimeout(() => ui.hideBootScreen(), 20_000); // (never stuck behind the loading screen)
+setTimeout(() => ui.hideBootScreen(true), 20_000); // (never stuck behind the loading screen)

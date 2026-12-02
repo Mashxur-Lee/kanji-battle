@@ -50,7 +50,7 @@ const mateIn = (cp: number) => Math.ceil((MATE - Math.abs(cp)) / 2);
 export function evalLabel(whiteCp: number): string {
   if (isMateScore(whiteCp)) return `${whiteCp > 0 ? '' : '-'}M${mateIn(whiteCp)}`;
   const p = whiteCp / 100;
-  return `${p > 0 ? '+' : ''}${p.toFixed(1)}`;
+  return Math.abs(p) >= 9.95 ? `${p > 0 ? '+' : '-'}${Math.round(Math.abs(p))}` : `${p > 0 ? '+' : ''}${p.toFixed(1)}`; // (round 9: 10 and over without the decimal — it fits the bar)
 }
 
 const best = (s: PosScores) => Object.entries(s.scores).sort((a, b) => b[1] - a[1]);
@@ -134,7 +134,8 @@ export function reviewGame(uci: string[], an: Array<PosScores | null>): GameRevi
     else cls = 'blunder';
     if ((cls === 'mistake' || cls === 'blunder' || cls === 'inaccuracy') && prevLoss >= 10 && loss >= 8 && wBest >= 60) cls = 'miss';
     if (cls === 'best' || cls === 'excellent') {
-      if (loss <= 2 && sacrifice(after, m) && wPlayed >= 50 && wBest < 97) cls = 'brilliant';
+      // (round 9: a sacrifice that forces mate is brilliant even from a won position — Morphy's Qb8+)
+      if (loss <= 2 && sacrifice(after, m) && wPlayed >= 50 && (wBest < 97 || (isMateScore(playedScore) && playedScore > 0))) cls = 'brilliant';
       else if (cls === 'best' && second !== undefined && ranked.length > 1 && wBest - winChance(second) >= 15 && wBest >= 30 && wBest < 97) cls = 'great';
     }
     if (i < 8 && loss <= 10 && cls !== 'brilliant' && cls !== 'great') cls = 'book'; // (the opening: our search knows little theory — a sound move there is Book)
@@ -161,14 +162,18 @@ export function reviewGame(uci: string[], an: Array<PosScores | null>): GameRevi
     else if ((cls === 'mistake' || cls === 'blunder') && reply?.captured && colorOf(reply.captured) === mover) say = { text: 'Now {reply} wins your {piece}. {best} was better.', vars: { reply: replySan, piece: PIECE_WORD[kindOf(reply.captured)], best: bestSan } };
     else if (cls === 'inaccuracy') say = { text: 'Not the best: {best} was better.', vars: { best: bestSan } };
     else say = { text: '{best} was much stronger.', vars: { best: bestSan } };
-    out.push({ ply: i, mover, cls, loss, accuracy: moveAccuracy(cls === 'book' || cls === 'brilliant' || cls === 'great' ? 0 : loss), best: bestUci, bestSan, san, barAfter: mated ? (mover === 'w' ? 100 : 0) : ended ? 50 : winChance(wcAfter), labelAfter: mated ? (mover === 'w' ? '1-0' : '0-1') : ended ? '½-½' : evalLabel(wcAfter), say });
+    out.push({ ply: i, mover, cls, loss, accuracy: moveAccuracy(loss), /* (round 9: a Book move counts what it really gave away — it counted as perfect) */ best: bestUci, bestSan, san, barAfter: mated ? (mover === 'w' ? 100 : 0) : ended ? 50 : winChance(wcAfter), labelAfter: mated ? (mover === 'w' ? '1-0' : '0-1') : ended ? '½-½' : evalLabel(wcAfter), say });
     prevLoss = loss;
   }
   const accuracy = { w: 0, b: 0 } as Record<Color, number>;
   const counts = { w: {}, b: {} } as GameReview['counts'];
   for (const c of ['w', 'b'] as Color[]) {
     const mine = out.filter((x) => x.mover === c);
-    accuracy[c] = mine.length ? mine.reduce((a, x) => a + x.accuracy, 0) / mine.length : 0;
+    // (round 9) as lichess: the mean and the harmonic mean, halved — one blunder costs a game's accuracy what it should
+    // (the plain mean left an 84% on a game chess.com gave 33)
+    const mean = mine.length ? mine.reduce((a, x) => a + x.accuracy, 0) / mine.length : 0;
+    const harmonic = mine.length ? mine.length / mine.reduce((a, x) => a + 1 / Math.max(1, x.accuracy), 0) : 0;
+    accuracy[c] = (mean + harmonic) / 2;
     for (const x of mine) counts[c][x.cls] = (counts[c][x.cls] ?? 0) + 1;
   }
   const start = whiteCpAt(0);

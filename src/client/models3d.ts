@@ -45,7 +45,7 @@ export interface Character {
    * 0.9.9.9.9.8 (round 8): the face, every frame — blinks (now and then two), a smile now and then, a weight shift and the
    * free hand's small moves; `smile(seconds)`: smile now (a spell landed, a win)
    */
-  face?: (time: number) => void;
+  face?: (time: number, calm?: number, lively?: boolean) => void;
   smile?: (seconds: number) => void;
   /** 0.9.9.9.6.3: keeps the feet (and a kneeling knee) on the floor — called after every pose (the rigged models) */
   groundFix?: () => void;

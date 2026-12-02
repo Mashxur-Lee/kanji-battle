@@ -52,7 +52,10 @@ const doneCount = (p: Profile) => (p.tasks ?? []).filter((t) => t.value >= t.tar
 // 0.9.9.9.6.3: phones get a lighter copy of the moving flame (smaller, half the frames — the full one was the menu's
 // biggest single cost there), and the small previews a still picture
 const PHONE = matchMedia('(pointer: coarse)').matches;
-const flameSrc = (src: string, still: boolean) => (still ? src.replace('/flames/', '/flames/s/').replace(/\.webp$/, '.png') : PHONE ? src.replace('/flames/', '/flames/m/') : src);
+// 0.9.9.9.9.8 (round 9, the owner: "the fire streaks have low fps animation"): the moving flames remade with twice the frames
+// (40 fps; scripts/streak-flames.mjs), phones' too (they had half — 8-10 fps); `?f=2`: a new address (browsers keep them a week)
+const FLAMES_V = '?f=2';
+const flameSrc = (src: string, still: boolean) => (still ? src.replace('/flames/', '/flames/s/').replace(/\.webp$/, '.png') : (PHONE ? src.replace('/flames/', '/flames/m/') : src) + FLAMES_V);
 export function streakFlame(n: number, lit: boolean, still = false): HTMLElement {
   const fl = flameOf(n);
   const k = kanjiNumber(n);

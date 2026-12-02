@@ -207,7 +207,7 @@ export function legRig(body: THREE.Object3D, x: number, hipY: number, kneeY: num
   const shin = new THREE.Group(); shin.position.set(-x, -kneeY, 0); knee.add(shin);
   return { hip, knee, thigh, shin };
 }
-export function holdStaff(arm: THREE.Group, hand: V3, materials: Character['materials'], glowTex: THREE.Texture, skin?: string, fist?: THREE.Object3D) {
+export function holdStaff(arm: THREE.Group, hand: V3, materials: Character['materials'], glowTex: THREE.Texture, skin?: string, fist?: THREE.Object3D, inFist = false) {
   const staffPivot = new THREE.Group();
   staffPivot.position.set(...hand);
   staffPivot.rotation.z = -0.68; // with the arm's own ARM_REST: the staff leans out ~20°
@@ -217,7 +217,7 @@ export function holdStaff(arm: THREE.Group, hand: V3, materials: Character['mate
   lean.rotation.x = 0.3; // the top tips forward, out of the sleeve
   staffPivot.add(lean);
   const staff = buildStaff(skin, glowTex);
-  staff.group.position.set(0, isSwordId(skin) ? 0 : 0.24, 0.02); // (0.9.9.9.9.5: a sword is held by its handle, which sits at the hand)
+  staff.group.position.set(0, isSwordId(skin) ? 0 : 0.24, inFist ? 0 : 0.02); // (0.9.9.9.9.5: a sword is held by its handle, which sits at the hand; 0.9.9.9.9.8 round 9: through the fist's middle, not 2 cm out)
   staff.group.scale.setScalar(STAFF_SCALE); // 0.9.9.3.3: a staff about as tall as its bearer, not towering over them
   lean.add(staff.group);
   // the hand grips the staff wherever it leans — 0.9.9.6: a bigger fist, so it reads as a hand at a distance

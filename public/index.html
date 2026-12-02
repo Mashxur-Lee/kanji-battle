@@ -224,6 +224,7 @@
     <li>Songs: <span lang="ja" data-no-i18n>白い手紙, 恋の魔法と放課後, 箱庭の炎, 運命を叩き起こせ, 抗え、宿命なんて, 稲妻を掴んで, 絶望を裂く翼, 金色の月が照らす道, 限界の先へ, 限界を笑い飛ばせ</span> - Kanji Wizards' own songs.</li>
     <li>Chess sounds: <a href="https://www.kenney.nl" target="_blank" rel="noopener">Kenney</a> - Impact Sounds (CC0).</li>
     <li>GIFs in messages: <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY</a></li>
+    <li>Chess Game review: <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> 18 (GNU GPL v3), as <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a> 18.0.5 - unmodified, run on its own; <a href="/stockfish/README.txt" target="_blank" rel="noopener">its licence and source code</a>.</li>
     <li>Art: the painted backgrounds, league frames and streak flames were generated with AI tools for this game by its author; the 3D characters, the dragon, staffs and arenas were modelled for it, and the 2D characters, icons and sounds are drawn and synthesised in code.</li>
     <li>Russian word meanings: translated for this game from the English meanings.</li>
   </ul>
@@ -646,8 +647,11 @@
       <div class="chess-moves-box">
         <ol id="chessMoves" class="chess-moves"></ol>
         <div class="chess-actions"><button id="chessUndo" class="pill" type="button">Take back</button><button id="chessDraw" class="pill" type="button" hidden>Offer a draw</button><button id="chessFlip" class="pill" type="button">Flip the board</button><button id="chessResign" class="pill chess-resign" type="button">Resign</button><button id="chessVoice" class="pill chess-voice" type="button" aria-pressed="true">Voice on</button></div>
-        <div id="chessChatBox" class="chess-chat in-game" hidden><ol id="chessChat" class="cc-list" aria-live="polite"></ol>
-          <form id="chessChatForm" class="cc-form"><input maxlength="200" placeholder="Say something…" autocomplete="off"><button class="pill" type="submit">Send</button></form></div>
+        <div id="chessChatBox" class="chess-chat in-game lobby-chat" hidden><h4>Chat</h4><div id="chessChat" class="chat-log cc-list" aria-live="polite"></div>
+          <form id="chessChatForm" class="chat-form cc-form" autocomplete="off">
+            <button id="chessEmoji" class="pill chat-emoji-btn" type="button" aria-label="Emoji" title="Emoji"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button>
+            <div id="chessEmojiPick" class="chat-emoji-pick" hidden></div>
+            <input id="chessChatInput" maxlength="200" placeholder="Say something…" autocomplete="off"><button class="pill" type="submit">Send</button></form></div>
       </div>
     </div>
     <!-- 0.9.9.9.9.6 (round 4): a kept game, watched again -->

@@ -15,7 +15,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = process.env.KW_PUBLIC_DIR ?? path.join(root, 'public');
 const OUT = process.env.KW_PRECOMPRESSED_DIR ?? path.join(root, 'dist', 'precompressed');
 /** the types the server compresses (src/server/index.ts: text, JSON, JavaScript, SVG, the 3D models) */
-const COMPRESSIBLE =/\.(html|js|css|svg|json|webmanifest|glb|txt)$/;
+const COMPRESSIBLE =/\.(html|js|css|svg|json|webmanifest|glb|txt|wasm)$/; // (0.9.9.9.9.8 round 9: + Stockfish's wasm)
 const br = promisify(brotliCompress), gz = promisify(gzip);
 
 async function* walk(dir) {
