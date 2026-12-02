@@ -779,7 +779,7 @@ test('0.9.9.9.9.8 (round 9) the first seconds: the loading screen until smooth; 
   assert.ok(src('src/client/main.ts').includes('ui.hideBootScreen(true);'), 'the waking-up screen still takes over at once');
   assert.ok(ar.includes('if (primedKey !== null && primedKey === setupKey(s)) { primedKey = null; pending = null;'), 'the battle no longer builds the arena a second time');
   assert.ok(a.includes('await Promise.race([Promise.all([...new Set(kinds)].map((k) => loadModel(k))), new Promise((r) => setTimeout(r, 6000))]);'), 'the fighters\' models before the build');
-  assert.ok(a.includes('job = renderer.compileAsync(scene, camera);') && a.includes('if (!compiling) { if (post) post.render(); else renderer.render(scene, camera); }'), 'compiled off the thread; a frame with a fresh material isn\'t drawn');
+  assert.ok(a.includes('try { job = compileAll(); }') && a.includes('ready = !prog || prog.isReady();') && a.includes('if (!compiling) { if (post) post.render(); else renderer.render(scene, camera); }'), 'compiled off the thread; a frame with a fresh material isn\'t drawn');
   assert.ok(a.includes("for (const fx of [undefined, 'bolt', 'frost', 'fire'] as const)"), 'a spell of each kind warmed up, unseen');
   assert.ok(ai.includes("await this.store.setAvatar(u.id, { mime: 'image/webp', data: readFileSync(pic) });"));
   for (const p of AI_PERSONAS) assert.ok(existsSync(`data/ai-avatars/${p.key}.webp`), p.key);
@@ -791,11 +791,159 @@ test('0.9.9.9.9.8 (round 9) the streak flames: twice the frames, phones\' too, a
   const names = [...Array.from({ length: 30 }, (_, k) => `week-${String(k + 1).padStart(2, '0')}`), ...['classic', 'sparks', 'hitodama', 'arcane', 'blaze', 'trident'].map((s) => `lost-${s}`)];
   for (const n of names) for (const dir of ['public/flames', 'public/flames/m']) assert.equal(frames(`${dir}/${n}.webp`), 48, `${dir}/${n}`);
   const dt = src('src/client/dailytasks.ts');
-  assert.ok(dt.includes("const FLAMES_V = '?f=2';") && dt.includes(": (PHONE ? src.replace('/flames/', '/flames/m/') : src) + FLAMES_V);"), 'the new flames under a new address (the stills unchanged)');
+  assert.ok(/const FLAMES_V = '\?f=\d+';/.test(dt) && dt.includes(": (PHONE ? src.replace('/flames/', '/flames/m/') : src) + FLAMES_V);"), 'the new flames under a new address (the stills unchanged)');
   assert.ok(src('src/client/ui.ts').includes('const small = flameFn ? flameFn(best, best > 0) : h(\'span\');'), 'the best streak\'s flame moves');
   const ach = src('src/client/achievements.ts');
   assert.ok(ach.includes("if (pop) sheet.setAttribute('popover', 'manual');") && ach.includes('sheet.showPopover();'), 'in the top layer: over View profile');
   assert.ok(ach.includes('z = sheet.getBoundingClientRect().width / (sheet.offsetWidth || 1) || 1;') && ach.includes("sheet.style.top = `${Math.round(top / z)}px`;"), 'placed by the badge, with the UI scale');
   assert.ok(ach.includes("addEventListener('scroll', close, { passive: true, capture: true });"));
   assert.ok(!/ach-sheet[^{]*\{[^}]*bottom: calc\(100px/.test(src('public/style.css').split('(round 9): phones — a tapped achievement')[1] ?? ''), 'not at the foot of the screen');
+});
+
+// ── 0.9.9.9.9.8 (round 10) ──
+import { AI_PIC } from '../src/server/AiPlayers';
+const webpFrames = (f: string) => {
+  const b = readFileSync(f); const out: { alpha: boolean }[] = []; let i = 12;
+  while (i < b.length) {
+    const sz = b.readUInt32LE(i + 4);
+    if (b.toString('ascii', i, i + 4) === 'ANMF') { let j = i + 24, alpha = false; while (j < i + 8 + sz) { const s2 = b.readUInt32LE(j + 4); if (b.toString('ascii', j, j + 4) === 'ALPH') alpha = true; j += 8 + s2 + (s2 & 1); } out.push({ alpha }); }
+    i += 8 + sz + (sz & 1);
+  }
+  return out;
+};
+
+test('0.9.9.9.9.8 (round 10) the streak flames see-through in every frame (they came out on black), under a new address', () => {
+  const names = [...Array.from({ length: 30 }, (_, k) => `week-${String(k + 1).padStart(2, '0')}`), ...['classic', 'sparks', 'hitodama', 'arcane', 'blaze', 'trident'].map((s) => `lost-${s}`)];
+  for (const n of names) for (const dir of ['public/flames', 'public/flames/m']) {
+    const fr = webpFrames(`${dir}/${n}.webp`);
+    assert.equal(fr.length, 48, `${dir}/${n}`);
+    assert.ok(fr.every((x) => x.alpha), `${dir}/${n}: every frame keeps its transparency`);
+  }
+  assert.ok(src('src/client/dailytasks.ts').includes("const FLAMES_V = '?f=3';"));
+  const s = src('scripts/streak-flames.mjs');
+  assert.ok(!s.includes('framerate=') && s.includes('function mid(a, b)'), 'the in-between frames blended here, not by ffmpeg (it drops the alpha)');
+});
+
+test('0.9.9.9.9.8 (round 10) the arena\'s shader compile never hangs on a material that went away', () => {
+  const a = src('src/client/arena3d.ts');
+  assert.ok(!a.includes('renderer.compileAsync('), 'three.js\'s own wait threw ("reading \'isReady\'") and never settled');
+  assert.ok(a.includes('function compileAll(): Promise<void>') && a.includes('ready = !prog || prog.isReady();'));
+  assert.equal((a.match(/job = compileAll\(\)/g) ?? []).length, 2, 'the warm-up and the fresh materials both');
+});
+
+test('0.9.9.9.9.8 (round 10) the AI players\' pictures: public domain or CC0 photos and paintings, credited, given once per set', async () => {
+  for (const p of AI_PERSONAS) {
+    const f = `data/ai-avatars/${p.key}.webp`;
+    assert.ok(existsSync(f), p.key);
+    const b = readFileSync(f);
+    assert.equal(b.toString('ascii', 8, 12), 'WEBP', p.key);
+    assert.ok(b.length < 40_000, `${p.key}: small`);
+  }
+  const credits = src('CREDITS.md');
+  assert.ok(credits.includes("## AI players' pictures"));
+  for (const p of AI_PERSONAS) assert.ok(credits.includes(`- ${p.nickname} — "`), `${p.nickname} credited`);
+  assert.ok(src('scripts/ai-avatars.mts').includes('/^(cc0|pd|public domain)/i.test(lic)'), 'the script takes nothing else');
+  // a new set replaces the old pictures once; later starts leave them be
+  const store = new MemoryStore();
+  const ai = new AiPlayers(store, {}, () => H(0), () => 0.5);
+  await ai.ensure();
+  const u = (await store.findByUsername('ai_matcha'))!;
+  assert.ok(u.avatarV > 0 && u.unlocks?.includes(AI_PIC));
+  const v = u.avatarV;
+  await new AiPlayers(store, {}, () => H(0), () => 0.5).ensure();
+  assert.equal((await store.findByUsername('ai_matcha'))!.avatarV, v, 'not set again');
+  await store.update(u.id, { unlocks: (u.unlocks ?? []).filter((x) => x !== AI_PIC).concat('aipic:1') });
+  await new AiPlayers(store, {}, () => H(0), () => 0.5).ensure();
+  const after = (await store.findByUsername('ai_matcha'))!;
+  assert.ok(after.avatarV > v && after.unlocks?.includes(AI_PIC) && !after.unlocks.includes('aipic:1'), 'an older set replaced');
+});
+
+test('0.9.9.9.9.8 (round 10) Song lyrics on a phone: the line being sung the biggest on the cover; with the keyboard up the box one line high', () => {
+  const css = src('public/style.css').split('(round 10, the owner: "on mobile the \'type the word\' box is big')[1] ?? '';
+  assert.ok(/\.sp-jp \{ grid-column: 1 \/ -1; grid-row: 2; font-size: 1\.55rem;/.test(css) && /\.sp-head \.song-title b \{ font-size: 1rem;/.test(css), 'the line bigger than the song\'s name');
+  assert.ok(css.includes('body.kb-up.song-playing #songPlay .song-input { flex: none;'), 'the box no longer takes the room left');
+  assert.ok(css.includes('body.kb-up.song-playing #songPlay .sl-row { font-size: 1.45rem; }'));
+});
+
+test('0.9.9.9.9.8 (round 10) the Witch, Goblin and Knight close their fists round the hilt', () => {
+  // (the grip markers moved in with the fingers: the hole's middle is ~1.2 cm from the nearest finger, as the Wizard's —
+  // measured in three.js by scratch scripts; here: the markers sit nearer the hand than the loose ones did)
+  const grip = (f: string) => { const b = readFileSync(f); const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))) as { nodes: { name: string; translation?: number[] }[] }; return j.nodes.find((n) => n.name === 'Grip.L')!.translation!; };
+  for (const [k, oldX] of [['witch', 0.0549], ['goblin', 0.0014], ['knight', 0.0488]] as const) {
+    const t = grip(`public/models/${k}.glb`);
+    assert.ok(Math.abs(Math.abs(t[0]) - oldX) > 0.01, `${k}: the marker moved (${t.map((x) => x.toFixed(4)).join(', ')})`);
+  }
+  assert.ok(src('src/client/charkit.ts').includes("lean.name = 'StaffLean';"));
+});
+
+import { GRAMMAR as GR_ALL, filledQuestion as grFilled, plainJp as grPlain } from '../src/shared/grammar';
+import { GRAMMAR_LESSONS as LESSON_LIST, formulasOf, lessonOfPoint, tilesOf } from '../src/shared/grammarlessons';
+import { grammarQuiz, particleQuestions, starQuestions } from '../src/shared/grammarquiz';
+import { QUIZ_KINDS } from '../src/shared/quizstats';
+
+test('0.9.9.9.9.8 (round 10) Grammar: 219 points in 75 lessons of two to four, the owner\'s groups among them', () => {
+  assert.equal(LESSON_LIST.length, 75);
+  const seen = new Map<string, number>();
+  for (const l of LESSON_LIST) {
+    assert.ok(l.points.length >= 2 && l.points.length <= 4, l.id);
+    for (const p of l.points) { seen.set(p.id, (seen.get(p.id) ?? 0) + 1); assert.equal(p.level, l.level, p.id); assert.ok(p.questions.length >= 3, `${p.id}: three questions`); }
+  }
+  assert.equal(seen.size, GR_ALL.length, 'every point in a lesson');
+  assert.ok([...seen.values()].every((n) => n === 1), 'each in one');
+  const same = (...ids: string[]) => new Set(ids.map((x) => lessonOfPoint(x)!.id)).size === 1;
+  assert.ok(same('n5-wa-desu', 'n5-janai', 'n5-ka', 'n5-mo'), 'です + じゃありません + か + も');
+  assert.ok(same('n5-kore', 'n5-kosoado'), 'これ + この');
+  assert.ok(same('n5-te-kudasai', 'n5-te-mo-ii', 'n5-te-wa-ikenai'), 'て + てもいい + てはいけません');
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(LESSON_LIST.filter((l) => l.level === lv).length <= 19, `${lv}: far fewer lessons`);
+});
+
+test('0.9.9.9.9.8 (round 10) Grammar: every sentence cut into pieces — whole again when joined, no reading split', () => {
+  let n = 0;
+  for (const g of GR_ALL) {
+    const all: [string, string][] = [...g.examples.map((e, i): [string, string] => [e.jp, `${g.id}:e${i}`]), ...g.questions.map((q, i): [string, string] => [grFilled(q), `${g.id}:q${i}`])];
+    for (const [jp, key] of all) {
+      const t = tilesOf(jp, key);
+      assert.ok(t, key);
+      assert.equal(t!.join(''), jp, key);
+      for (const piece of t!) assert.equal((piece.match(/\{/g) ?? []).length, (piece.match(/\}/g) ?? []).length, `${key}: ${piece}`);
+      n++;
+    }
+  }
+  assert.ok(n > 1000);
+  const t = tilesOf(GR_ALL.find((g) => g.id === 'n5-te-mo-ii')!.examples[1].jp, 'n5-te-mo-ii:e1')!.map((x) => grPlain(x));
+  assert.deepEqual(t, ['辞書', 'を', '使って', 'も', 'いいです。'], 'a particle its own piece, the て-form apart');
+  assert.deepEqual(formulasOf('AはBです').map((f) => f.map((p) => (p.slot ? `[${p.text}]` : p.text)).join(' ')), ['[A] は [B] です']);
+  assert.equal(formulasOf('AはBより〜・BよりAのほうが〜').length, 2, 'a line for each way of saying it');
+  const ui = src('src/client/grammarui.ts');
+  assert.ok(ui.includes("box.append(h('h4', 'gr-sub', tr('Build the sentence')), h('p', 'gr-prompt', task.prompt));") && ui.includes("main.append(head, h('h4', 'gr-sub', tr('Formula')), formulaEl(g.pattern)"));
+  assert.ok(ui.includes('for (const g of l.points) {\n      try { const r = await api.passGrammar(g.id, right.get(g.id) ?? 0);'), 'each point kept on the account, as before');
+});
+
+test('0.9.9.9.9.8 (round 10) the Grammar quiz: JLPT-style forms, particles (に, へ, の, で…) and ★ sentence order at each level', () => {
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1'] as const) {
+    const qs = grammarQuiz(lv, 'mixed', 10, rnd);
+    assert.equal(qs.length, 10, lv);
+    assert.deepEqual([...new Set(qs.map((q) => q.type))], ['form', 'particle', 'star'], `${lv}: as the test runs`);
+    assert.ok(particleQuestions(lv, rnd).length > 100 && starQuestions(lv, rnd).length > 100, lv);
+    for (const q of qs) {
+      assert.equal(q.options.length, 4); assert.equal(new Set(q.options.map((o) => grPlain(o))).size, 4, 'four different choices');
+      assert.ok(q.answer >= 0 && q.answer < 4);
+    }
+  }
+  for (const q of particleQuestions('N5', rnd)) {
+    assert.equal(grPlain(q.before + q.options[q.answer] + q.after), grPlain(q.full));
+    const a = q.options[q.answer];
+    if (a === 'に') assert.ok(!q.options.includes('へ'), 'に and へ are never each other\'s wrong answer');
+    if (['は', 'が', 'を', 'も'].includes(a)) assert.ok(!q.options.some((o) => o !== a && ['は', 'が', 'を', 'も'].includes(o)), 'nor は, が, を and も');
+  }
+  for (const q of starQuestions('N4', rnd)) {
+    assert.equal(q.blanks, 4); assert.ok(q.star >= 1 && q.star <= 3);
+    assert.ok(grPlain(q.full).startsWith(grPlain(q.before)));
+  }
+  assert.ok(QUIZ_KINDS.includes('grammar'), 'its results kept like the other quizzes');
+  const gq = src('src/client/grammarquiz.ts');
+  assert.ok(gq.includes("recordQuiz('grammar', score, qs.length, Date.now() - started);") && gq.includes("void api.task('quiz', score, qs.length)"), '7 / 10 counts for the daily task');
+  assert.ok(src('public/index.html').includes('<button id="gquizBtn" class="qz-go" type="button">Start the quiz</button>'));
+  assert.ok(src('src/server/Session.ts').includes("gquiz: 'Taking a grammar quiz'"));
 });

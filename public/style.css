@@ -8372,3 +8372,135 @@ body.kb-up.song-playing :is(.topbar, .whoami) { display: none !important; } /* (
 @keyframes achSheetIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 /* (round 9) a locked one's name in the page's text colour, as on the badge's own tip (silver was pale on white) */
 .ach-sheet:not(.got) b { color: var(--text); }
+
+/* ── 0.9.9.9.9.8 (round 10, the owner: "on mobile the 'type the word' box is big and the music with the lyrics are small, also
+   make the lyrics more noticable … it is the same size as the music name"): on a phone the line being sung has a row of its
+   own under the cover and the song's name, the biggest words on the cover; the name smaller beside the cover, the score in
+   its corner. With the keyboard up the box is one line high (it took all the room left — flex: 1) and the song, the line
+   and the words to type get it ── */
+@media (max-width: 600px) {
+  .sp-stage { grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 10px 12px; padding: 12px 12px 14px; min-height: 0; }
+  .sp-cover { grid-row: 1; width: 64px; height: 64px; align-self: center; }
+  .sp-head { grid-column: 2; grid-row: 1; align-self: center; padding-right: 108px; gap: 2px 10px; }
+  .sp-head .song-title { font-size: .76rem; gap: 2px 8px; }
+  .sp-head .song-title b { font-size: 1rem; flex-basis: 100%; }
+  .sp-jp { grid-column: 1 / -1; grid-row: 2; font-size: 1.55rem; line-height: 1.35; min-height: 1.35em; }
+  .sp-live { position: absolute; top: 12px; right: 12px; bottom: auto; left: auto; grid-column: auto; }
+}
+body.kb-up.song-playing #songPlay .sp-stage { grid-template-rows: auto auto; gap: 4px 10px; padding: 8px 10px 10px; }
+body.kb-up.song-playing #songPlay .sp-cover { grid-row: 1; width: 46px; height: 46px; }
+body.kb-up.song-playing #songPlay .sp-head { grid-column: 2; grid-row: 1; padding-right: 84px; }
+body.kb-up.song-playing #songPlay .sp-head .song-title { font-size: .72rem; }
+body.kb-up.song-playing #songPlay .sp-head .song-title b { font-size: .85rem; color: rgba(255, 255, 255, .8); }
+body.kb-up.song-playing #songPlay .sp-jp { grid-column: 1 / -1; grid-row: 2; font-size: 1.45rem; line-height: 1.3; min-height: 1.3em; }
+body.kb-up.song-playing #songPlay .sp-words { align-content: center; height: 100%; }
+body.kb-up.song-playing #songPlay .sl-row { font-size: 1.45rem; }
+body.kb-up.song-playing #songPlay .sl-tr { font-size: .95rem; }
+body.kb-up.song-playing #songPlay .sp-viz { height: 120px; }
+body.kb-up.song-playing #songPlay .song-input { flex: none; height: auto; min-height: 0; padding: 9px 12px; }
+
+/* ── 0.9.9.9.9.8 (round 10, the owner: "too many lessons per level … combine the lessons … formula for grammar, examples and
+   then make a user write the sentence with suggested words … 3 questions per each topic"): Grammar's lessons of two to four
+   points — the list, the steps across the top, the formula, building the sentence, each topic's result ── */
+.gr-item.gr-lessonitem { grid-template-rows: auto auto; align-items: start; }
+.gr-lessonitem .gr-n { align-self: center; grid-row: 1 / 3; }
+.gr-lessonitem .gr-title { grid-column: 2; font: 800 1.02rem/1.3 var(--ui, sans-serif); }
+.gr-pats { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; }
+.gr-chip { padding: 1px 8px; border-radius: 8px; font: 700 .85rem/1.6 var(--jp, serif); background: rgba(255, 255, 255, .06); border: 1px solid var(--line); color: var(--muted); }
+.gr-chip.done { color: #6ee7a8; border-color: rgba(110, 231, 168, .45); background: rgba(110, 231, 168, .1); }
+.gr-chip rt, .gr-steppat rt, .gr-qtopic rt, .gr-tpat rt { font-size: .5em; }
+.gr-lessonitem .gr-state { grid-row: 1 / 3; align-self: center; }
+.gr-steps { list-style: none; margin: 0; padding: 0 0 2px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.gr-steps li { flex: none; display: flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 999px; font: 700 .9rem/1.4 var(--jp, serif); background: rgba(255, 255, 255, .05); border: 1px solid var(--line); color: var(--muted); }
+.gr-steps li.done { color: var(--text); }
+.gr-steps li.passed::after { content: "✓"; font: 900 .75rem var(--ui, sans-serif); color: #6ee7a8; }
+.gr-steps li.on { color: var(--text); border-color: #9be37f; background: rgba(155, 227, 127, .16); }
+.gr-steps .gr-stepq { font-family: var(--ui, sans-serif); font-weight: 800; }
+.gr-ltitle { margin: 2px 0 0; color: var(--muted); font-weight: 700; font-size: .9rem; }
+/* the formula: what you put in (a slot), and the grammar itself */
+.gr-formula { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: rgba(155, 227, 127, .07); border: 1px dashed rgba(155, 227, 127, .45); }
+.gr-fline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gr-slot { display: inline-grid; place-items: center; min-width: 2.2em; padding: 3px 10px; border-radius: 10px; font: 800 1rem/1.3 var(--ui, sans-serif); background: rgba(185, 160, 255, .16); border: 1px solid rgba(185, 160, 255, .5); color: #d6c8ff; }
+.gr-fixed { font: 900 1.4rem/1.5 var(--jp, serif); color: #9be37f; }
+.gr-fixed rt { font-size: .45em; }
+.gr-plus { color: var(--muted); font-weight: 800; }
+/* building the sentence: the pieces below, tapped into the line above */
+.gr-build { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; padding: 14px; border-radius: 16px; background: rgba(0, 0, 0, .18); border: 1px solid var(--line); }
+.gr-build .gr-sub { margin: 0; }
+.gr-prompt { margin: 0; font-weight: 700; font-size: 1.05rem; }
+.gr-answer { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-radius: 14px; border: 2px dashed var(--line); transition: border-color .2s, background-color .2s; }
+.gr-answer.wrong { border-color: #ff6f8a; animation: grShake .35s; }
+.gr-answer.right { border-style: solid; border-color: #6ee7a8; background: rgba(110, 231, 168, .1); }
+.gr-answer.shown { border-style: solid; border-color: #ffb86b; background: rgba(255, 184, 107, .08); }
+.gr-hint { color: var(--muted); font-size: .9rem; }
+.gr-pool { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.gr-tile { margin: 0; padding: 6px 12px; border-radius: 12px; font: 800 1.2rem/1.6 var(--jp, serif); background: rgba(255, 255, 255, .07); border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line); color: var(--text); cursor: pointer; }
+.gr-tile rt { font-size: .5em; font-weight: 700; }
+.gr-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.gr-tile.used { opacity: .22; box-shadow: none; }
+.gr-tile:disabled { cursor: default; }
+.gr-answer .gr-tile { border-color: rgba(155, 227, 127, .5); }
+.gr-buildbtns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.gr-buildbtns .big, .gr-buildbtns .pill { margin: 0; }
+.gr-ask:disabled { opacity: .5; }
+/* the questions: which topic each is from; the result, topic by topic */
+.gr-qtopic { margin: 0; font: 700 .95rem/1.5 var(--jp, serif); color: #9be37f; }
+.gr-topicres { display: flex; flex-direction: column; gap: 6px; }
+.gr-trow { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
+.gr-trow.pass { border-color: rgba(110, 231, 168, .45); } .gr-trow.pass .gr-tmark { color: #6ee7a8; }
+.gr-trow.fail { border-color: rgba(255, 184, 107, .5); } .gr-trow.fail .gr-tmark { color: #ffb86b; }
+.gr-tmark { font-weight: 900; }
+.gr-tpat { font: 800 1.05rem/1.5 var(--jp, serif); }
+.gr-tscore { color: var(--muted); font-weight: 800; }
+:root[data-theme="light"] .gr-chip.done, :root[data-theme="light"] .gr-trow.pass .gr-tmark, :root[data-theme="light"] .gr-steps li.passed::after { color: #0c6a3c; }
+:root[data-theme="light"] .gr-steps li.on { border-color: #2c7a17; background: rgba(44, 122, 23, .1); }
+:root[data-theme="light"] .gr-formula { background: rgba(44, 122, 23, .06); border-color: rgba(44, 122, 23, .45); }
+:root[data-theme="light"] .gr-fixed, :root[data-theme="light"] .gr-qtopic { color: #2c7a17; }
+:root[data-theme="light"] .gr-slot { color: #4a2fa8; background: rgba(107, 63, 214, .1); border-color: rgba(107, 63, 214, .45); }
+:root[data-theme="light"] .gr-build { background: rgba(40, 30, 90, .04); }
+:root[data-theme="light"] .gr-tile { background: #fff; }
+:root[data-theme="light"] .gr-trow.fail .gr-tmark { color: #a35a00; }
+:root[data-theme="light"] .grammar-screen :is(.gr-build, .gr-steps, .gr-topicres) { --text: #1d1838; --muted: #555078; color: var(--text); }
+@media (max-width: 700px) {
+  .gr-tile { font-size: 1.05rem; padding: 5px 10px; }
+  .gr-fixed { font-size: 1.2rem; }
+  .gr-build { padding: 12px; }
+}
+
+/* ── 0.9.9.9.9.8 (round 10): the Grammar quiz (Quizzes) — the level and the kind, then the questions: one gap, or four
+   blanks with ★ in their row ── */
+.gq-body { display: flex; flex-direction: column; gap: 12px; max-width: 760px; margin: 0 auto; width: 100%; }
+.gq-levels { display: flex; gap: 6px; flex-wrap: wrap; }
+.gq-levels button { margin: 0; min-width: 64px; padding: 10px 14px; border-radius: 12px; font-weight: 900; background: rgba(255, 255, 255, .06); border: 2px solid var(--line); color: var(--text); box-shadow: none; }
+.gq-levels button.on { border-color: #9be37f; background: rgba(155, 227, 127, .16); }
+.gq-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.gq-kind { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border-radius: 14px; text-align: left; background: var(--card); border: 2px solid var(--line); color: var(--text); box-shadow: 0 3px 0 var(--line); }
+.gq-kind b { font-size: 1rem; } .gq-kind span { color: var(--muted); font-size: .86rem; font-weight: 600; }
+.gq-kind.on { border-color: #9be37f; background: rgba(155, 227, 127, .12); }
+.gq-start { align-self: center; margin: 6px 0 0; }
+.gq-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gq-type { padding: 2px 10px; border-radius: 999px; font: 800 .78rem/1.6 var(--ui, sans-serif); background: rgba(155, 227, 127, .14); color: #9be37f; }
+.gq-type.t-particle { background: rgba(120, 190, 255, .14); color: #8cc8ff; }
+.gq-type.t-star { background: rgba(255, 211, 77, .14); color: #ffd34d; }
+.gq-score { margin-left: auto; color: var(--muted); font-weight: 800; }
+.gq-how { margin: 0; color: var(--muted); font-weight: 700; }
+.gq-sentence { margin: 0; font: 700 1.5rem/2.3 var(--jp, serif); }
+.gq-sentence rt { font-size: .5em; }
+.gq-blank { display: inline-block; min-width: 2.4em; margin: 0 4px; padding: 0 6px; border-bottom: 3px solid var(--muted); text-align: center; line-height: 1.5; vertical-align: baseline; }
+.gq-blank.star { color: #ffd34d; border-bottom-color: #ffd34d; }
+.gq-sentence.gq-ok .gq-blank { border-bottom-color: #6ee7a8; color: #b6f5d2; }
+.gq-sentence.gq-no .gq-blank { border-bottom-color: #ffb86b; color: var(--text); }
+.gq-sentence.gq-ok .gq-blank.star, .gq-sentence.gq-no .gq-blank.star { background: rgba(255, 211, 77, .14); border-radius: 6px 6px 0 0; }
+.gq-opt rt { font-size: .5em; }
+.gq-after .gr-tr { margin: 0; }
+.gq-missed { display: flex; flex-direction: column; gap: 8px; }
+.gq-miss { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: rgba(0, 0, 0, .18); }
+.gq-miss .gr-jp, .gq-miss .gr-tr { grid-column: 2; margin: 0; }
+:root[data-theme="light"] .gquiz-screen :is(.gq-kind, .gq-levels button, .gq-card, .gq-end) { --text: #1d1838; --muted: #555078; color: var(--text); }
+:root[data-theme="light"] .gq-type { color: #2c7a17; background: rgba(44, 122, 23, .1); }
+:root[data-theme="light"] .gq-type.t-particle { color: #1f5fa8; background: rgba(31, 95, 168, .1); }
+:root[data-theme="light"] .gq-type.t-star, :root[data-theme="light"] .gq-blank.star { color: #8a5a00; border-bottom-color: #c08a00; }
+:root[data-theme="light"] .gq-sentence.gq-ok .gq-blank { color: #0c6a3c; }
+:root[data-theme="light"] .gq-kind.on, :root[data-theme="light"] .gq-levels button.on { border-color: #2c7a17; background: rgba(44, 122, 23, .08); }
+:root[data-theme="light"] .gq-miss { background: rgba(40, 30, 90, .05); }
+@media (max-width: 700px) { .gq-sentence { font-size: 1.25rem; } .gq-blank { min-width: 2em; margin: 0 2px; } }

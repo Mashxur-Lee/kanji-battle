@@ -1253,6 +1253,29 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
    * Started by prime (the study phase) or, if the battle got here first, by setActive.
    */
   let warm = true, warmGen = 0, warmedFor: unknown = null, primeGen = 0, warmingUp = false;
+  /**
+   * 0.9.9.9.9.8 (round 10): compileAsync's own wait threw ("reading 'isReady'") when a material it was waiting on was
+   * disposed meanwhile — the arena rebuilt in the warm-up, a preview swapping models — and its promise never settled: the
+   * arena wasn't drawn until the 6-8 s cap. The same compile, waited on here: a material gone (no program) counts as ready.
+   */
+  function compileAll(): Promise<void> {
+    let mats: Set<THREE.Material>;
+    try { mats = renderer.compile(scene, camera) as unknown as Set<THREE.Material>; } catch { return Promise.resolve(); }
+    if (!(mats instanceof Set)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const check = () => {
+        for (const m of mats) {
+          const prog = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram;
+          let ready = true;
+          try { ready = !prog || prog.isReady(); } catch { /* gone: ready */ }
+          if (ready) mats.delete(m);
+        }
+        if (mats.size) setTimeout(check, 10); else resolve();
+      };
+      // (without the parallel-compile extension asking blocks: a moment's wait first, as three.js does)
+      if (renderer.extensions.get('KHR_parallel_shader_compile')) check(); else setTimeout(check, 10);
+    });
+  }
   function warmUp(then?: () => void) {
     const gen = ++warmGen;
     warm = false; warmedFor = current;
@@ -1260,7 +1283,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const shown: THREE.Object3D[] = [];
     scene.traverse((o) => { if (!o.visible) { shown.push(o); o.visible = true; } });
     let job: Promise<unknown>;
-    try { job = renderer.compileAsync(scene, camera); } catch { job = Promise.resolve(); }
+    try { job = compileAll(); } catch { job = Promise.resolve(); }
     for (const o of shown) o.visible = false;
     const done = () => { if (gen !== warmGen) return; warm = true; canvas.classList.remove('warming'); then?.(); };
     void Promise.race([job, new Promise((r) => setTimeout(r, 8000))]).then(done, done);
@@ -1279,7 +1302,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const seen: THREE.Material[] = [];
     eachVisibleMaterial((m) => seen.push(m));
     let job: Promise<unknown>;
-    try { job = renderer.compileAsync(scene, camera); } catch { job = Promise.resolve(); }
+    try { job = compileAll(); } catch { job = Promise.resolve(); }
     const done = () => { for (const m of seen) compiled.add(m); compiling = false; };
     void Promise.race([job, new Promise((r) => setTimeout(r, 6000))]).then(done, done);
   }

@@ -21,6 +21,8 @@ const AI_LEVELS: Record<AiPersona['skill'], Level[]> = { BEGINNER: ['N5'], N5: [
 const STUDYING = new Set(['Studying spells', 'Studying kana', 'Taking a JLPT quiz', 'Reading a passage']);
 /** its words learned in all (an AI has no flashcards: the count is kept on the account) */
 export const AI_LEARNED = 'ai-learned:';
+/** 0.9.9.9.9.8 (round 10): which set of pictures an AI player has (a new set in data/ai-avatars: bump it) */
+export const AI_PIC = 'aipic:2';
 export const aiLearned = (unlocks: readonly string[] | undefined) => Number((unlocks ?? []).find((s) => s.startsWith(AI_LEARNED))?.slice(AI_LEARNED.length) ?? 0) || 0;
 const PASTIMES = ['Studying spells', 'Studying kana', 'Taking a JLPT quiz', 'Reading a passage', 'In the dictionary', 'Customizing', 'Choosing a quiz', 'Looking at their progress']; // (the labels a person shows: Session.SCREEN_ACTIVITY)
 /** a level's place: how far a league is above (or below) what the player really knows */
@@ -77,11 +79,18 @@ export class AiPlayers {
         await this.store.update(u.id, { unlocks: [...(u.unlocks ?? []), `${AI_LEARNED}${p.level * 38 + ((i * 17) % 60)}`] });
         u = (await this.store.findById(u.id))!;
       }
-      // (round 9, the owner: "bots need profile pictures") its portrait — its character and staff in the game's own art
-      // (data/ai-avatars/<key>.webp, made by scripts/ai-avatars), once
-      if (!(u.avatarV > 0)) {
+      // (round 9, the owner: "bots need profile pictures") its picture (data/ai-avatars/<key>.webp), once.
+      // (round 10, the owner: "give AIs custom random profile pictures from internet that are usable, not their portrait": a
+      // photo or painting of what its name is about — public domain or CC0, from Wikimedia Commons (CREDITS.md). AI_PIC says
+      // which set it has, so a new set replaces the old one once.)
+      if (!(u.unlocks ?? []).includes(AI_PIC)) {
         const pic = path.join(AI_AVATARS(), `${p.key}.webp`);
-        if (existsSync(pic)) { await this.store.setAvatar(u.id, { mime: 'image/webp', data: readFileSync(pic) }); u = (await this.store.findById(u.id))!; }
+        if (existsSync(pic)) {
+          await this.store.setAvatar(u.id, { mime: 'image/webp', data: readFileSync(pic) });
+          u = (await this.store.findById(u.id))!;
+          await this.store.update(u.id, { unlocks: [...(u.unlocks ?? []).filter((x) => !x.startsWith('aipic:')), AI_PIC] });
+          u = (await this.store.findById(u.id))!;
+        }
       }
       this.byId.set(u.id, { p, i, xp: u.xp, pic: u.avatarV > 0 ? `/api/avatar/${u.id}?v=${u.avatarV}` : null }); // (round 9: its picture in the battle too)
     }

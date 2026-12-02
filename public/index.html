@@ -222,6 +222,7 @@
     <li>Software: <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a> (MIT) for the 3D arena; <a href="https://github.com/websockets/ws" target="_blank" rel="noopener">ws</a> (MIT) and <a href="https://github.com/porsager/postgres" target="_blank" rel="noopener">Postgres.js</a> (Unlicense) on the server; <a href="https://www.electronjs.org/" target="_blank" rel="noopener">Electron</a> (MIT) for the Windows app; Firebase Cloud Messaging (Apache 2.0) for the Android app's notifications.</li>
     <li>Voices (the chess wizards, Grammar, the words you cast): <a href="https://voicevox.hiroshiba.jp/" target="_blank" rel="noopener">VOICEVOX</a> · <span lang="ja" data-no-i18n>VOICEVOX:栗田まろん, VOICEVOX:†聖騎士 紅桜†, VOICEVOX:九州そら, VOICEVOX:麒ヶ島宗麟, VOICEVOX:剣崎雌雄, VOICEVOX:雀松朱司</span></li>
     <li>Songs: <span lang="ja" data-no-i18n>白い手紙, 恋の魔法と放課後, 箱庭の炎, 運命を叩き起こせ, 抗え、宿命なんて, 稲妻を掴んで, 絶望を裂く翼, 金色の月が照らす道, 限界の先へ, 限界を笑い飛ばせ</span> - Kanji Wizards' own songs.</li>
+    <li>AI players' pictures: <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a> - photos and paintings in the public domain or under CC0 (Hokusai's Great Wave among them), with thanks to their authors.</li>
     <li>Chess sounds: <a href="https://www.kenney.nl" target="_blank" rel="noopener">Kenney</a> - Impact Sounds (CC0).</li>
     <li>GIFs in messages: <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY</a></li>
     <li>Chess Game review: <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> 18 (GNU GPL v3), as <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a> 18.0.5 - unmodified, run on its own; <a href="/stockfish/README.txt" target="_blank" rel="noopener">its licence and source code</a>.</li>
@@ -830,12 +831,18 @@
       <div id="songDone" class="song-done" hidden><b>Song finished!</b><div class="sd-result"><div id="songDoneGrade" class="sd-medal"></div><div class="sd-side"><div class="sd-scorebox"><span id="songDoneScore" class="sd-score">0</span><small>/ 100</small></div><span id="songDoneNote" class="sd-note"></span><span id="songDoneFriend" class="sd-note sd-friend" hidden></span><div id="songDoneStats" class="sd-stats"></div></div></div><div id="songRecap" class="sd-recap" hidden></div><div class="song-done-btns"><button id="songAgain" class="big" type="button">Sing again</button><button id="songBackList" class="pill" type="button">Other songs</button></div></div>
     </div>
   </section>
+  <!-- 0.9.9.9.9.8 (round 10): Quizzes → Grammar quiz -->
+  <section id="gquiz" class="screen gquiz-screen grammar-screen" hidden>
+    <button id="gquizBack" class="back" type="button">← Quizzes</button>
+    <div class="page-head"><h2>Grammar quiz</h2></div>
+    <div id="gquizBody" class="gq-body"></div>
+  </section>
   <section id="grammar" class="screen grammar-screen" hidden>
     <button id="grammarBack" class="back" type="button">← Menu</button>
     <div class="page-head"><h2>Grammar</h2></div>
     <div id="grammarList">
-      <p class="sub">Master Fumi explains each grammar point - what it means, how it is formed, examples - then asks a few questions. Get all but one right and the lesson is passed.</p>
-      <!-- 0.9.9.9.9.7: 210 lessons — a search over every level (the pattern, its meaning, its romaji) -->
+      <!-- 0.9.9.9.9.8 (round 10): 75 lessons of two to four points (src/shared/grammarlessons.ts) — a search over every level -->
+      <p class="sub">Each lesson takes two to four grammar points that belong together: Master Fumi shows each one's formula and examples, you build a sentence with it, then answer its three questions. Get all but one right on every topic and the lesson is passed.</p>
       <!-- 0.9.9.9.9.7 (round 2): the dictionary from Grammar too -->
       <!-- (round 3: a search bar, not a button — the owner) -->
       <input id="grammarSearch" class="gr-search" type="search" placeholder="Search grammar - てから, because, nagara…" autocomplete="off" maxlength="40" aria-label="Search grammar">
@@ -878,6 +885,15 @@
         <ul class="qz-facts"><li>A short story</li><li>Fill the blanks</li><li>≈ 5 min</li><li>Pass: half right</li></ul>
         <div class="qz-stats" data-stats="passage"></div>
         <button id="passageBtn" class="qz-go" type="button">Read a passage</button>
+      </article>
+      <!-- 0.9.9.9.9.8 (round 10): the Grammar quiz — JLPT-style forms, particles and ★ sentence order, N5 to N1 -->
+      <article class="qz-card" data-quiz="grammar" style="--qc:#9be37f">
+        <div class="qz-top"><span class="qz-ico" lang="ja" aria-hidden="true">法</span></div>
+        <h3>Grammar quiz</h3>
+        <p class="qz-desc">JLPT-style grammar at your level: the right form, particles (に, へ, の, で…) and ★ sentence order.</p>
+        <ul class="qz-facts"><li>10 questions</li><li>N5 - N1</li><li>≈ 4 min</li><li>Pass: 7 / 10</li></ul>
+        <div class="qz-stats" data-stats="grammar"></div>
+        <button id="gquizBtn" class="qz-go" type="button">Start the quiz</button>
       </article>
     </div>
   </section>

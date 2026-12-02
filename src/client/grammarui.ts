@@ -1,7 +1,8 @@
 // 0.9.9.9.9.6 (round 4): Grammar — the JLPT grammar, lesson by lesson. Master Fumi explains each point (what it
 // means, how it is formed and used, examples with furigana — each kanji tappable, each sentence spoken), then asks its
 // questions; all but one right and the lesson is passed (kept on your account). Levels N5 → N1.
-import { filledQuestion, GRAMMAR, patternFurigana, GRAMMAR_LEVELS, grammarOf, passMark, plainJp, shuffled, type GrammarLevel, type GrammarPoint } from '../shared/grammar';
+import { filledQuestion, patternFurigana, GRAMMAR_LEVELS, passMark, plainJp, shuffled, type GrammarLevel, type GrammarPoint } from '../shared/grammar';
+import { GRAMMAR_LESSONS, formulasOf, lessonOfPoint, lessonPassed, lessonsOf, tilesOf, type GrammarLesson } from '../shared/grammarlessons';
 import { toRomaji } from '../shared/kana';
 import { FUMI_LINES, fumiClip, fumiLessonLine, grammarClip, parseLine } from '../shared/chesslines';
 import { api } from './api';
@@ -69,28 +70,38 @@ export function jpLine(s: string, cls = 'gr-jp'): HTMLElement {
   return p;
 }
 
+// ── 0.9.9.9.9.8 (round 10, the owner: "too many lessons per level … combine the lessons we can … formula for grammar,
+// examples and then make a user write the sentence with suggested words … at the end 3 questions per each topic"): the
+// list is of lessons (grammarlessons.ts: two to four points that belong together); a lesson takes each point in turn —
+// its formula, how it is used, examples, then the sentence built from its pieces — and ends with every point's questions.
+// A point is passed with all but one of its questions right (as before, kept on the account); the lesson, with all of them.
+const lessonState = (l: GrammarLesson) => { const n = l.points.filter((p) => passed.has(p.id)).length; return { n, all: n === l.points.length }; };
+
 function showList() {
   $('grammarList').hidden = false; $('grammarLesson').hidden = true;
   $('grammarLevels').replaceChildren(...GRAMMAR_LEVELS.map((l) => {
-    const n = grammarOf(l).length;
+    const n = lessonsOf(l).length;
     const b = h('button', `word-tab${l === level ? ' on' : ''}`, l, { type: 'button', role: 'tab', 'aria-selected': String(l === level) }) as HTMLButtonElement;
     if (!n) { b.disabled = true; b.title = tr('Coming soon'); b.append(h('small', 'gr-soon', tr('soon'))); }
     b.onclick = () => { level = l; showList(); };
     return b;
   }));
-  // (0.9.9.9.9.7) a search: every level's lessons that match, each with its level; empty: this level's list
+  // (0.9.9.9.9.7) a search: every level's lessons with a point that matches, each with its level; empty: this level's list
   const q = norm(($('grammarSearch') as HTMLInputElement).value);
   const searching = q.length > 0;
   $('grammarLevels').hidden = searching;
-  const list = searching ? GRAMMAR.filter((g) => haystack(g).includes(q)) : grammarOf(level);
-  const done = list.filter((g) => passed.has(g.id)).length;
-  $('grammarProg').textContent = tr(`${done} of ${list.length} passed`);
+  const list = searching ? GRAMMAR_LESSONS.filter((l) => l.points.some((g) => haystack(g).includes(q))) : lessonsOf(level);
+  const done = list.filter((l) => lessonPassed(l, passed)).length;
+  $('grammarProg').textContent = tr(`${done} of ${list.length} lessons passed`);
   ($('grammarBar') as HTMLElement).style.width = `${list.length ? (done / list.length) * 100 : 0}%`;
-  $('grammarItems').replaceChildren(...list.map((g, i) => {
-    const b = h('button', `gr-item${passed.has(g.id) ? ' passed' : ''}`, undefined, { type: 'button' });
-    b.append(h('span', 'gr-n', searching ? g.level : String(i + 1)), patternEl('b', 'gr-pat', g.pattern), h('span', 'gr-mean', t(g.meaning)), h('span', 'gr-state', tr(passed.has(g.id) ? 'Passed' : 'Learn')));
-    b.querySelector('.gr-pat')!.setAttribute('lang', 'ja');
-    b.onclick = () => openLesson(g);
+  $('grammarItems').replaceChildren(...list.map((l, i) => {
+    const st = lessonState(l);
+    const b = h('button', `gr-item gr-lessonitem${st.all ? ' passed' : ''}`, undefined, { type: 'button' });
+    const pats = h('span', 'gr-pats');
+    for (const g of l.points) { const c = patternEl('span', `gr-chip${passed.has(g.id) ? ' done' : ''}`, g.pattern); pats.append(c); }
+    b.append(h('span', 'gr-n', searching ? l.level : String(i + 1)), h('b', 'gr-title', t(l.title)), pats,
+      h('span', 'gr-state', st.all ? tr('Passed') : st.n ? `${st.n} / ${l.points.length}` : tr('Learn')));
+    b.onclick = () => openLesson(l);
     return b;
   }));
 }
@@ -100,7 +111,7 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/[〜~・\s]/g, '');
 const hay = new Map<string, string>();
 function haystack(g: GrammarPoint): string {
   let x = hay.get(g.id);
-  if (!x) { x = norm([g.pattern, g.meaning.en, g.meaning.ru, toRomaji(g.pattern.replace(/[^\u3040-\u30ff]/g, ''))].join('|')); hay.set(g.id, x); }
+  if (!x) { x = norm([g.pattern, g.meaning.en, g.meaning.ru, toRomaji(g.pattern.replace(/[^぀-ヿ]/g, ''))].join('|')); hay.set(g.id, x); }
   return x;
 }
 /** 0.9.9.9.9.7 (round 3): straight into one lesson (a song's grammar) */
@@ -111,21 +122,117 @@ function haystack(g: GrammarPoint): string {
  */
 let returnTo: { label: string; back: () => void } | null = null;
 export function takeGrammarReturn() { const r = returnTo; returnTo = null; $('grammarBack').textContent = tr('← Menu'); return r; }
+/** (round 10) a grammar point's lesson, opened at that point */
 export function openGrammarLesson(id: string, from?: { label: string; back: () => void }) {
-  const g = GRAMMAR.find((x) => x.id === id);
+  const l = lessonOfPoint(id);
   openGrammar();
   returnTo = from ?? null;
   $('grammarBack').textContent = from ? `← ${tr(from.label)}` : tr('← Menu');
-  if (g) openLesson(g);
+  if (l) { level = l.level; openLesson(l, Math.max(0, l.points.findIndex((p) => p.id === id))); }
 }
-function openLesson(g: GrammarPoint) {
+
+/** the steps across the top: a dot for each point, then the questions */
+function stepsEl(l: GrammarLesson, at: number): HTMLElement {
+  const s = h('ol', 'gr-steps', undefined, { 'aria-label': tr('Lesson steps') });
+  l.points.forEach((g, i) => {
+    const li = h('li', `${i < at ? 'done' : i === at ? 'on' : ''}${passed.has(g.id) ? ' passed' : ''}`);
+    li.append(patternEl('span', 'gr-steppat', g.pattern));
+    s.append(li);
+  });
+  s.append(h('li', `gr-stepq${at >= l.points.length ? ' on' : ''}`, tr('Questions')));
+  return s;
+}
+
+/** the formula: the slots (what you put in) and the fixed part — one line for each way of saying it */
+function formulaEl(pattern: string): HTMLElement {
+  const box = h('div', 'gr-formula', undefined, { lang: 'ja' });
+  for (const f of formulasOf(pattern)) {
+    const line = h('div', 'gr-fline');
+    f.forEach((p, k) => {
+      if (k) line.append(h('span', 'gr-plus', '+', { 'aria-hidden': 'true' }));
+      if (p.slot) line.append(h('span', 'gr-slot', p.text));
+      else line.append(patternEl('span', 'gr-fixed', p.text));
+    });
+    box.append(line);
+  }
+  return box;
+}
+
+/** a piece of a sentence, its kanji with their readings over them */
+function tileEl(markup: string): HTMLButtonElement {
+  const b = h('button', 'gr-tile', undefined, { type: 'button', lang: 'ja' }) as HTMLButtonElement;
+  for (const part of parseLine(markup)) {
+    if (!part.reading) { b.append(part.text); continue; }
+    const r = h('ruby'); r.append(part.text, h('rt', '', part.reading)); b.append(r);
+  }
+  return b;
+}
+
+/** the sentence to build for a point: an example of 3-8 pieces, or a question's sentence; its translation is the prompt */
+function buildTask(g: GrammarPoint): { jp: string; tiles: string[]; prompt: string } | null {
+  const fits = (x: string[] | null): x is string[] => !!x && x.length >= 3 && x.length <= 8;
+  for (const [i, e] of g.examples.entries()) { const tl = tilesOf(e.jp, `${g.id}:e${i}`); if (fits(tl)) return { jp: e.jp, tiles: tl, prompt: t(e) }; }
+  for (const [i, q] of g.questions.entries()) { const jp = filledQuestion(q); const tl = tilesOf(jp, `${g.id}:q${i}`); if (fits(tl)) return { jp, tiles: tl, prompt: t(q) }; }
+  return null;
+}
+/**
+ * "Build the sentence": the pieces shuffled below, tapped into place above (a tap on a placed piece puts it back); Check
+ * says right or wrong — wrong, the pieces stay to try again, and the answer can be shown. `done` when it's right or shown.
+ */
+function buildEl(task: { jp: string; tiles: string[]; prompt: string }, guide: HTMLElement, said: HTMLElement, done: () => void): HTMLElement {
+  const box = h('section', 'gr-build');
+  box.append(h('h4', 'gr-sub', tr('Build the sentence')), h('p', 'gr-prompt', task.prompt));
+  const slots = h('div', 'gr-answer', undefined, { 'aria-label': tr('Your sentence') });
+  const pool = h('div', 'gr-pool');
+  let order = task.tiles.map((_, i) => i);
+  for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
+  if (order.every((x, i) => x === i) && order.length > 1) order = [...order.slice(1), order[0]]; // (never already in order)
+  const placed: number[] = [];
+  const check = h('button', 'big gr-check', tr('Check'), { type: 'button' }) as HTMLButtonElement;
+  const show = h('button', 'pill', tr('Show the answer'), { type: 'button' }) as HTMLButtonElement;
+  show.hidden = true;
+  let finished = false, tries = 0;
+  const paint = () => {
+    slots.replaceChildren(...placed.map((i) => { const b = tileEl(task.tiles[i]); b.onclick = () => { if (finished) return; placed.splice(placed.indexOf(i), 1); slots.classList.remove('wrong'); paint(); }; return b; }));
+    if (!placed.length) slots.append(h('span', 'gr-hint', tr('Tap the pieces in order')));
+    pool.replaceChildren(...order.map((i) => { const b = tileEl(task.tiles[i]); b.disabled = finished || placed.includes(i); b.classList.toggle('used', placed.includes(i)); b.onclick = () => { placed.push(i); slots.classList.remove('wrong'); paint(); }; return b; }));
+    check.disabled = finished || placed.length !== task.tiles.length;
+  };
+  const finish = (right: boolean) => {
+    finished = true;
+    placed.splice(0, placed.length, ...task.tiles.map((_, i) => i));
+    slots.classList.remove('wrong'); slots.classList.add(right ? 'right' : 'shown'); check.hidden = true; show.hidden = true;
+    paint();
+    pool.hidden = true; // (the sentence is whole: the used pieces go)
+    void readOut(task.jp);
+    done();
+  };
+  check.onclick = () => {
+    // (the same piece twice — は, は — either one can go in either place: the words are compared)
+    const ok = placed.map((i) => plainJp(task.tiles[i])).join('|') === task.tiles.map((x) => plainJp(x)).join('|');
+    tries++;
+    if (ok) { audio.sfx.correct(1); guideMood(guide, 'cheer'); typeText(said, tr('Right!'), guide); finish(true); return; }
+    audio.sfx.wrong(); guideMood(guide, 'think'); slots.classList.add('wrong');
+    typeText(said, tr('Not quite - look at the formula and try again.'), guide);
+    show.hidden = tries < 1;
+  };
+  show.onclick = () => { typeText(said, tr('Here it is - read it once more.'), guide); finish(false); };
+  const btns = h('div', 'gr-buildbtns');
+  btns.append(show, check);
+  box.append(slots, pool, btns);
+  paint();
+  return box;
+}
+
+function openLesson(l: GrammarLesson, at = 0) {
   $('grammarList').hidden = true;
   const box = $('grammarLesson');
   box.hidden = false;
+  const g = l.points[at];
   const guide = guideEl('big');
   const said = h('p', 'tut-said gr-said');
   const head = h('div', 'gr-head');
-  head.append(h('span', 'gr-lvl', g.level), patternEl('div', 'gr-pattern', g.pattern), h('p', 'gr-meaning', t(g.meaning)));
+  head.append(h('span', 'gr-lvl', l.level), h('p', 'gr-ltitle', `${t(l.title)} · ${tr(`Topic ${at + 1} of ${l.points.length}`)}`), patternEl('div', 'gr-pattern', g.pattern), h('p', 'gr-meaning', t(g.meaning)));
   head.querySelector('.gr-pattern')!.setAttribute('lang', 'ja');
   const rules = h('ol', 'gr-rules');
   for (const r of g.rules) rules.append(h('li', '', t(r)));
@@ -140,39 +247,52 @@ function openLesson(g: GrammarPoint) {
   }
   const back = h('button', 'pill', '← Lessons', { type: 'button' });
   back.onclick = () => showList();
-  const ask = h('button', 'big gr-ask', `${tr('Questions')} (${g.questions.length})`, { type: 'button' });
-  ask.onclick = () => quiz(g, guide, said);
+  const last = at === l.points.length - 1;
+  const nextB = h('button', 'big gr-ask', last ? `${tr('Questions')} (${l.points.reduce((n, p) => n + p.questions.length, 0)})` : `${tr('Next')}: ${l.points[at + 1].pattern}`, { type: 'button' }) as HTMLButtonElement;
+  nextB.onclick = () => (last ? quiz(l, guide, said) : openLesson(l, at + 1));
+  const task = buildTask(g);
+  // (the next step once the sentence is built — or straight away for a point read before)
+  const ready = !task || passed.has(g.id);
+  nextB.disabled = !ready;
+  if (!ready) nextB.title = tr('Build the sentence first');
   const main = h('div', 'gr-main');
-  main.append(head, h('h4', 'gr-sub', tr('How it is used')), rules, h('h4', 'gr-sub', tr('Examples')), ex);
+  main.append(head, h('h4', 'gr-sub', tr('Formula')), formulaEl(g.pattern), h('h4', 'gr-sub', tr('How it is used')), rules, h('h4', 'gr-sub', tr('Examples')), ex);
+  if (task) main.append(buildEl(task, guide, said, () => { nextB.disabled = false; nextB.title = ''; }));
   const top = h('div', 'gr-top');
   const talk = h('div', 'gr-talk');
   talk.append(said);
   top.append(guide, talk);
   const foot = h('div', 'gr-foot');
-  foot.append(back, ask);
+  foot.append(back);
+  if (at > 0) { const prev = h('button', 'pill', `← ${l.points[at - 1].pattern}`, { type: 'button' }); prev.onclick = () => openLesson(l, at - 1); foot.append(prev); }
+  foot.append(nextB);
   if (returnTo) { const r = returnTo; const home = h('button', 'pill', `← ${tr(r.label)}`, { type: 'button' }); home.onclick = () => { takeGrammarReturn(); r.back(); }; foot.prepend(home); } // (0.9.9.9.9.8)
-  box.replaceChildren(top, main, foot);
+  box.replaceChildren(top, stepsEl(l, at), main, foot);
   window.scrollTo({ top: 0 });
-  // (0.9.9.9.9.7 round 2: the lesson's own name, in Japanese — it was the same words every time)
+  // (0.9.9.9.9.7 round 2: the point's own name, in Japanese)
   { const line = fumiLessonLine(g.pattern, passed.has(g.id)); playClip(fumiClip(line), () => sayWord(plainJp(line, true))); }
-  typeText(said, `${tr(passed.has(g.id) ? 'Again? Good - a lesson read twice stays.' : 'Today\'s lesson:')} ${g.pattern} - ${t(g.meaning)}. ${tr('Read how it works and the examples, then I will ask you a few questions.')}`, guide);
+  typeText(said, at === 0
+    ? `${tr(lessonPassed(l, passed) ? 'Again? Good - a lesson read twice stays.' : 'Today\'s lesson:')} ${t(l.title)}. ${tr('One topic at a time: the formula, how it is used, examples - then you build a sentence yourself.')}`
+    : `${g.pattern} - ${t(g.meaning)}. ${tr('Read it through, then build the sentence.')}`, guide);
 }
 
-/** the lesson's questions, one at a time */
-function quiz(g: GrammarPoint, guide: HTMLElement, said: HTMLElement) {
+/** every point's questions, point by point; a point passed with all but one right, the lesson with all of them */
+function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement) {
   const box = $('grammarLesson');
-  const qs = [...g.questions].sort(() => Math.random() - 0.5);
-  let i = 0, right = 0;
+  const qs = l.points.flatMap((g) => [...g.questions].sort(() => Math.random() - 0.5).map((q) => ({ g, q })));
+  const right = new Map<string, number>(l.points.map((g) => [g.id, 0]));
+  let i = 0;
   const area = h('div', 'gr-quiz');
   const top = box.querySelector('.gr-top')!;
-  box.replaceChildren(top, area);
+  box.replaceChildren(top, stepsEl(l, l.points.length), area);
   typeText(said, tr('Choose what goes in the gap.'), guide);
   fumiSays('quiz');
   const next = () => {
     if (i >= qs.length) return end();
-    const q = qs[i];
+    const { g, q } = qs[i];
     const { options, answer } = shuffled(q);
     const step = h('p', 'gr-step', `${i + 1} / ${qs.length}`);
+    const topic = patternEl('div', 'gr-qtopic', g.pattern);
     const sentence = jpLine(q.jp, 'gr-q');
     const trn = h('p', 'gr-tr', t(q));
     const opts = h('div', 'gr-opts');
@@ -186,41 +306,51 @@ function quiz(g: GrammarPoint, guide: HTMLElement, said: HTMLElement) {
         const ok = k === answer;
         b.classList.add(ok ? 'right' : 'wrong');
         opts.children[answer].classList.add('right');
-        // the gap filled in with the right answer
         const filled = jpLine(q.jp.replace('＿＿', `【${q.options[0]}】`), 'gr-q');
         sentence.replaceWith(filled);
-        if (ok) { right++; audio.sfx.correct(1); guideMood(guide, 'cheer'); typeText(said, tr('Right!'), guide); }
+        if (ok) { right.set(g.id, (right.get(g.id) ?? 0) + 1); audio.sfx.correct(1); guideMood(guide, 'cheer'); typeText(said, tr('Right!'), guide); }
         else { audio.sfx.wrong(); guideMood(guide, 'think'); typeText(said, `${tr('Not quite - it is')} ${q.options[0]}.`, guide); }
-        // (round 7: "正解じゃ！" / "おしいのう。", then the whole sentence, read)
-        // (round 3: one after the other — they cut each other off; round 4, the owner: the sentence first, then Fumi's verdict)
-        const spoken = filledQuestion(q);
-        // (round 5, the owner: a wrong guess plays no sentence — only Fumi's "おしいのう")
-        if (ok) void readOut(spoken).then(() => { if (box.contains(opts)) void fumiSays('right'); });
+        if (ok) void readOut(filledQuestion(q)).then(() => { if (box.contains(opts)) void fumiSays('right'); });
         else void fumiSays('wrong');
         go.hidden = false; go.focus();
       };
       opts.append(b);
     });
-    area.replaceChildren(step, sentence, trn, opts, go);
+    area.replaceChildren(step, topic, sentence, trn, opts, go);
   };
   const end = async () => {
-    const ok = right >= passMark(g);
-    if (ok) { passed.add(g.id); keep(); audio.sfx.win(); guideMood(guide, 'cheer'); }
-    else guideMood(guide, 'think');
-    fumiSays(ok ? 'passed' : 'failed');
-    typeText(said, ok ? `${tr('Lesson passed!')} ${right} / ${qs.length}.` : `${right} / ${qs.length}. ${tr(`You need ${passMark(g)} right - read the lesson once more and try again.`)}`, guide);
-    try { const r = await api.passGrammar(g.id, right); for (const id of r.passed) passed.add(id); keep(); for (const a of r.achievements ?? []) celebrate(a); /* (round 8) */ } catch { /* offline: kept on this device */ }
-    const list = grammarOf(g.level);
-    const after = list[list.indexOf(g) + 1];
-    const again = h('button', 'pill', ok ? '← Lessons' : 'Read it again', { type: 'button' });
-    again.onclick = () => (ok ? showList() : openLesson(g));
-    const res = h('div', `gr-result ${ok ? 'pass' : 'fail'}`);
-    res.append(h('b', '', tr(ok ? 'Passed' : 'Not yet')), h('span', '', `${right} / ${qs.length}`));
+    const okOf = (g: GrammarPoint) => (right.get(g.id) ?? 0) >= passMark(g);
+    for (const g of l.points) if (okOf(g)) passed.add(g.id);
+    keep();
+    const all = lessonPassed(l, passed);
+    const total = [...right.values()].reduce((a, b) => a + b, 0);
+    if (all) { audio.sfx.win(); guideMood(guide, 'cheer'); } else guideMood(guide, 'think');
+    fumiSays(all ? 'passed' : 'failed');
+    const weak = l.points.filter((g) => !passed.has(g.id));
+    typeText(said, all ? `${tr('Lesson passed!')} ${total} / ${qs.length}.` : `${total} / ${qs.length}. ${tr('Read these topics once more and try again:')} ${weak.map((g) => g.pattern).join(', ')}`, guide);
+    // each point kept on the account (all but one right) — and the day's grammar task, the achievements
+    for (const g of l.points) {
+      try { const r = await api.passGrammar(g.id, right.get(g.id) ?? 0); for (const id of r.passed) passed.add(id); for (const a of r.achievements ?? []) celebrate(a); } catch { /* offline: kept on this device */ }
+    }
+    keep();
+    const rows = h('div', 'gr-topicres');
+    for (const g of l.points) {
+      const ok = okOf(g) || passed.has(g.id);
+      const row = h('div', `gr-trow ${ok ? 'pass' : 'fail'}`);
+      row.append(h('span', 'gr-tmark', ok ? '✓' : '✗', { 'aria-hidden': 'true' }), patternEl('span', 'gr-tpat', g.pattern), h('span', 'gr-tscore', `${right.get(g.id) ?? 0} / ${g.questions.length}`));
+      rows.append(row);
+    }
+    const list = lessonsOf(l.level);
+    const after = list[list.indexOf(l) + 1];
+    const again = h('button', 'pill', all ? '← Lessons' : 'Read it again', { type: 'button' });
+    again.onclick = () => (all ? showList() : openLesson(l, Math.max(0, l.points.findIndex((g) => !passed.has(g.id)))));
+    const res = h('div', `gr-result ${all ? 'pass' : 'fail'}`);
+    res.append(h('b', '', tr(all ? 'Passed' : 'Not yet')), h('span', '', `${total} / ${qs.length}`));
     const foot = h('div', 'gr-foot');
     foot.append(again);
-    if (ok && after) { const nx = h('button', 'big', `${tr('Next lesson')}: ${after.pattern}`, { type: 'button' }); nx.onclick = () => openLesson(after); foot.append(nx); }
-    else if (!ok) { const retry = h('button', 'big', 'Try again', { type: 'button' }); retry.onclick = () => quiz(g, guide, said); foot.append(retry); }
-    area.replaceChildren(res, foot);
+    if (all && after) { const nx = h('button', 'big', `${tr('Next lesson')}: ${t(after.title)}`, { type: 'button' }); nx.onclick = () => openLesson(after); foot.append(nx); }
+    else if (!all) { const retry = h('button', 'big', 'Try again', { type: 'button' }); retry.onclick = () => quiz(l, guide, said); foot.append(retry); }
+    area.replaceChildren(res, rows, foot);
   };
   next();
 }

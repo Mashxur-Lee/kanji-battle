@@ -1,7 +1,7 @@
 // 0.9.9.9.5.5: your quiz records (the Quizzes screen) — kept on the server with your account, so every device shows
 // the same (they were in each device's own storage: a phone and a computer showed different numbers).
-export type QuizKind = 'jlpt' | 'ono' | 'passage';
-export const QUIZ_KINDS: readonly QuizKind[] = ['jlpt', 'ono', 'passage'];
+export type QuizKind = 'jlpt' | 'ono' | 'passage' | 'grammar'; // (0.9.9.9.9.8 round 10: the Grammar quiz)
+export const QUIZ_KINDS: readonly QuizKind[] = ['jlpt', 'ono', 'passage', 'grammar'];
 /** one quiz's record: best and last score, plays, the average (correct out of 10) and the times */
 export interface QuizRecord {
   best: number; bestOf: number; last: number; lastOf: number; plays: number; at: number;

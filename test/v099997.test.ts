@@ -36,7 +36,7 @@ test('0.9.9.9.9.7 grammar: N5 to N1, 210 lessons, every one whole, read aloud �
     }
   }
   const ui = src('src/client/grammarui.ts');
-  assert.ok(src('public/index.html').includes('id="grammarSearch"') && ui.includes('const list = searching ? GRAMMAR.filter((g) => haystack(g).includes(q)) : grammarOf(level);'));
+  assert.ok(src('public/index.html').includes('id="grammarSearch"') && ui.includes('const list = searching ? GRAMMAR_LESSONS.filter((l) => l.points.some((g) => haystack(g).includes(q))) : lessonsOf(level);')); // (0.9.9.9.9.8 round 10: lessons of several points)
 });
 
 test('0.9.9.9.9.7 a tapped word is found: conjugated verbs, stems before another verb, numbers, compounds, names', async () => {
@@ -275,7 +275,7 @@ test('0.9.9.9.9.7 round 3: Song lyrics replays a line, no chime for a right word
   assert.ok(!songs.includes('audio.sfx.correct') && songs.includes('audio.sfx.zap()') && songs.includes('function replayLine()'));
   assert.ok(src('public/index.html').includes('id="songReplay"') && src('src/client/audio.ts').includes('  zap() {'));
   // (round 4, the owner: the sentence first, then Master Fumi's verdict)
-  assert.ok(src('src/client/grammarui.ts').includes("if (ok) void readOut(spoken).then(() => { if (box.contains(opts)) void fumiSays('right'); });")); // (round 5: a wrong guess, no sentence)
+  assert.ok(src('src/client/grammarui.ts').includes("if (ok) void readOut(filledQuestion(q)).then(() => { if (box.contains(opts)) void fumiSays('right'); });")) // (0.9.9.9.9.8 round 10); // (round 5: a wrong guess, no sentence)
   assert.ok(src('src/client/voice.ts').includes('export function playClip(url: string, fallback: () => void): Promise<void> {'), 'a clip says when it is over');
   const g = src('src/client/tutorguide.ts');
   assert.ok(g.includes("addEventListener('pointermove', onMove, { passive: true })") && g.includes("if (box.closest('[hidden]')) continue;"), 'hidden guides cost nothing');
@@ -336,7 +336,7 @@ test('0.9.9.9.9.7 round 4: Grammar — furigana over every kanji of a pattern; t
   }
   assert.equal(patternFurigana('〜を余儀なくされる'), '〜を{余儀|よぎ}なくされる');
   assert.equal(patternFurigana('〜一方(で)'), '〜{一方|いっぽう}(で)');
-  assert.ok(src('src/client/grammarui.ts').includes("patternEl('b', 'gr-pat', g.pattern)") && src('src/client/clash.ts').includes("patternEl('span', 'gc-why-pat', q.why.pattern)"));
+  assert.ok(src('src/client/grammarui.ts').includes("patternEl('span', `gr-chip${passed.has(g.id) ? ' done' : ''}`, g.pattern)") && src('src/client/clash.ts').includes("patternEl('span', 'gc-why-pat', q.why.pattern)"));
 });
 
 test('0.9.9.9.9.7 round 4: your character says the words you cast — its recordings from their own site, kept once heard', async () => {
