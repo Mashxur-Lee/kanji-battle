@@ -329,7 +329,7 @@ async function boot() {
   // 0.9.9.7.3: the loading screen covers the first 8 s (a phone's first connection can be slow); only then is it a
   // sleeping server, and the waking-up screen takes over
   if (!offline.isOffline() && navigator.onLine && !(await serverAnswers(8000))) {
-    ui.hideBootScreen();
+    ui.hideBootScreen(true);
     const r = await wakeServer();
     if (r === 'offline') { if (await offline.goOffline()) return void boot(); }
   }
@@ -1913,4 +1913,4 @@ addEventListener('keydown', firstGesture, { once: true });
 
 initI18n();
 void boot();
-setTimeout(() => ui.hideBootScreen(), 20_000); // (never stuck behind the loading screen)
+setTimeout(() => ui.hideBootScreen(true), 20_000); // (never stuck behind the loading screen)

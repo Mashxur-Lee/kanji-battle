@@ -158,10 +158,19 @@ export function arenaLook(id: string, yaw: number, pitch: number) {
   if (who) arena()?.look(who, yaw, pitch);
 }
 
+/**
+ * 0.9.9.9.9.8 (round 9): the battle the study phase has already built (primeArena) — the battle screen asks for the same one
+ * as it opens, and it was built all over again: every fighter, material and shader anew, a 1-3 s freeze on a phone as the
+ * battle began. The same setup is skipped once (the next battle, a rematch, builds its own).
+ */
+let primedKey: string | null = null;
+const setupKey = (s: Omit<ArenaSetup, 'bgSvg' | 'bgKey' | 'time'>) => JSON.stringify([s.layout, s.me, s.opp, s.allies, s.boss?.id ?? null, bg.id, bg.time]);
 function configure(s: Omit<ArenaSetup, 'bgSvg' | 'bgKey' | 'time'>) {
   whoById.clear();
   if (s.opp) whoById.set(s.opp.id, 'opp');
   for (const a of s.allies) whoById.set(a.id, `ally:${a.id}`);
+  if (primedKey !== null && primedKey === setupKey(s)) { primedKey = null; pending = null; if (api && onScreen && wanted()) void activate(); return; }
+  primedKey = null;
   pending = s;
   if (api && onScreen && wanted()) void activate();
 }
@@ -188,7 +197,12 @@ export function primeArena(mode: GameMode, players: PlayerView[], you: PlayerId)
   if (!wanted() || onScreen) return;
   arenaForBattle(mode, players, you);
   const s = pending;
-  void load().then((a) => { if (a && s && !onScreen && pending === s) a.prime({ ...s, bgSvg: artUrl(bg.id, bg.time), bgKey: `${bg.id}-${bg.time}`, time: bg.time, weather: weatherFor(bg.id) }); });
+  void load().then(async (a) => {
+    if (!(a && s && !onScreen && pending === s)) return;
+    if (!await a.prime({ ...s, bgSvg: artUrl(bg.id, bg.time), bgKey: `${bg.id}-${bg.time}`, time: bg.time, weather: weatherFor(bg.id) })) return;
+    if (onScreen || pending !== s) return; // (a battle got here first and set up its own)
+    pending = null; primedKey = setupKey(s); // (round 9: built — the battle screen's same request is skipped)
+  });
 }
 
 let deckKey = '';

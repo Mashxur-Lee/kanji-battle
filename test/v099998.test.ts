@@ -3,7 +3,7 @@
 // games, 箱庭の炎 cut), the sword's hit along its wave, rain that costs less, one button shape, a smoother arm
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { VERSION } from '../src/shared/version';
 
 const src = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -771,4 +771,17 @@ test('0.9.9.9.9.8 (round 9) the chess chat as the lobby\'s: times, @mentions, em
   assert.ok(html.includes('<div id="chessChatBox" class="chess-chat in-game lobby-chat" hidden>') && html.includes('id="chessEmoji"') && html.includes('id="chessEmojiPick"'));
   assert.ok(c.includes("const li = h('div', `chat-line${c.from ? '' : ' sys'}${mine ? ' mine' : ''}${toMe ? ' to-me' : ''}`);") && c.includes("time.setAttribute('datetime'"), 'the lobby\'s lines, with the time');
   assert.ok(c.includes('attachMentionSuggest(input,') && c.includes('emojiPanel((em) => insertAtCaret(input, em))'));
+});
+
+test('0.9.9.9.9.8 (round 9) the first seconds: the loading screen until smooth; the study phase builds the real battle; no frame waits on a shader; AI players\' and bots\' pictures', () => {
+  const ui = src('src/client/ui.ts'), a = src('src/client/arena3d.ts'), ar = src('src/client/arena.ts'), ai = src('src/server/AiPlayers.ts');
+  assert.ok(ui.includes('void whenSmooth(4500).then(out, out);') && ui.includes('good = d < 34 ? good + 1 : 0;'), 'six smooth frames, or 4.5 s at most');
+  assert.ok(src('src/client/main.ts').includes('ui.hideBootScreen(true);'), 'the waking-up screen still takes over at once');
+  assert.ok(ar.includes('if (primedKey !== null && primedKey === setupKey(s)) { primedKey = null; pending = null;'), 'the battle no longer builds the arena a second time');
+  assert.ok(a.includes('await Promise.race([Promise.all([...new Set(kinds)].map((k) => loadModel(k))), new Promise((r) => setTimeout(r, 6000))]);'), 'the fighters\' models before the build');
+  assert.ok(a.includes('job = renderer.compileAsync(scene, camera);') && a.includes('if (!compiling) { if (post) post.render(); else renderer.render(scene, camera); }'), 'compiled off the thread; a frame with a fresh material isn\'t drawn');
+  assert.ok(a.includes("for (const fx of [undefined, 'bolt', 'frost', 'fire'] as const)"), 'a spell of each kind warmed up, unseen');
+  assert.ok(ai.includes("await this.store.setAvatar(u.id, { mime: 'image/webp', data: readFileSync(pic) });"));
+  for (const p of AI_PERSONAS) assert.ok(existsSync(`data/ai-avatars/${p.key}.webp`), p.key);
+  assert.ok(ui.includes('export function playerPic(') && ui.includes("append(h('span', 'n'), playerPic(p), nameEl"), 'everyone\'s picture in the battle');
 });

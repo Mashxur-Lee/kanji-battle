@@ -2,6 +2,10 @@
 // they're doing (friends see it), a seat in a queued match for someone who has waited, the Daily challenge once a day in their
 // league, friend requests accepted a few minutes later, and a little XP from games of their own while they're online.
 import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+/** (round 9) the AI players' portraits */
+const AI_AVATARS = () => path.join((process as unknown as { cwd?: () => string }).cwd?.() ?? '.', 'data', 'ai-avatars'); // (offline in the browser: no files — existsSync is false there)
 import { AI_PERSONAS, aiHomeLeague, aiLook, aiOnlineAt, aiUsername, type AiPersona } from '../shared/aiplayers';
 import { xpForLevel } from '../shared/progress';
 import { MODE_LABEL, type GameMode, type Level } from '../shared/protocol';
@@ -27,10 +31,10 @@ export const aiIds = new Set<string>();
 export const isAiId = (id: string) => aiIds.has(id);
 
 export interface AiPresence { online: boolean; activity?: string; since?: number; lastSeen?: number; device?: 'web' }
-export interface AiSeat { id: string; name: string; skill: AiPersona['skill']; levels: Level[]; profile: { crit: number; xp: number; staff: string; flame: string; pose: string; character: string; border: string } }
+export interface AiSeat { id: string; name: string; skill: AiPersona['skill']; levels: Level[]; profile: { crit: number; xp: number; pic?: string | null; staff: string; flame: string; pose: string; character: string; border: string } }
 
 export class AiPlayers {
-  private byId = new Map<string, { p: AiPersona; i: number; xp: number }>();
+  private byId = new Map<string, { p: AiPersona; i: number; xp: number; pic?: string | null }>();
   private busy = new Map<string, { until: number; mode: GameMode }>();
   private doing = new Map<string, { what: string; until: number }>();
   /** friend requests first seen (an AI answers a few minutes later, like someone who looks at their phone) */
@@ -73,7 +77,13 @@ export class AiPlayers {
         await this.store.update(u.id, { unlocks: [...(u.unlocks ?? []), `${AI_LEARNED}${p.level * 38 + ((i * 17) % 60)}`] });
         u = (await this.store.findById(u.id))!;
       }
-      this.byId.set(u.id, { p, i, xp: u.xp });
+      // (round 9, the owner: "bots need profile pictures") its portrait — its character and staff in the game's own art
+      // (data/ai-avatars/<key>.webp, made by scripts/ai-avatars), once
+      if (!(u.avatarV > 0)) {
+        const pic = path.join(AI_AVATARS(), `${p.key}.webp`);
+        if (existsSync(pic)) { await this.store.setAvatar(u.id, { mime: 'image/webp', data: readFileSync(pic) }); u = (await this.store.findById(u.id))!; }
+      }
+      this.byId.set(u.id, { p, i, xp: u.xp, pic: u.avatarV > 0 ? `/api/avatar/${u.id}?v=${u.avatarV}` : null }); // (round 9: its picture in the battle too)
     }
   }
 
@@ -123,9 +133,9 @@ export class AiPlayers {
     const [id, x] = pool[Math.floor(this.rnd() * pool.length)];
     return this.seat(id, x);
   }
-  private seat(id: string, x: { p: AiPersona; i: number; xp: number }): AiSeat {
+  private seat(id: string, x: { p: AiPersona; i: number; xp: number; pic?: string | null }): AiSeat {
     const look = aiLook(x.i);
-    return { id, name: x.p.nickname, skill: x.p.skill, levels: AI_LEVELS[x.p.skill], profile: { crit: 0, xp: x.xp, staff: look.staff, flame: look.flame, pose: look.pose, character: look.character, border: look.border } };
+    return { id, name: x.p.nickname, skill: x.p.skill, levels: AI_LEVELS[x.p.skill], profile: { crit: 0, xp: x.xp, pic: x.pic ?? null, staff: look.staff, flame: look.flame, pose: look.pose, character: look.character, border: look.border } };
   }
   /** (round 8) how many are online now (the menu's "online" counts them) */
   onlineNow() { const at = this.now(); let n = 0; for (const [id, x] of this.byId) if (!this.off.has(id) && aiOnlineAt(x.p, at)) n++; return n; }
