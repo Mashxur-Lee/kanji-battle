@@ -15,7 +15,7 @@
 //   · An editor for admins: each line's start and end set while the song plays (or nudged), a line made "nothing to
 //     type", saved on the server for everyone (shared/songs.ts stays the default).
 // The game's own music is silent on this page (main.ts).
-import { isStudyWord, lineWords, sameWord, SONGS, songTimeline, startsWord, studyForms, type Song, type StudyWord, type StudyGrammar, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE, SONG_GRADES } from '../shared/songs';
+import { isStudyWord, lineWords, sameWord, SONGS, songTimeline, startsWord, studyForms, type Song, type StudyWord, type StudyGrammar, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE, SONG_GRADES, waitCost } from '../shared/songs';
 import { jpLine, openGrammarLesson, patternEl } from './grammarui';
 import { parseLine } from '../shared/chesslines';
 import { DECK_LABEL } from './decks';
@@ -69,6 +69,23 @@ let li = 0;
 /** (round 6) a line heard again after Back: shown with its words, until the next one is due */
 let review = -1;
 let mistakes = 0, waitedMs = 0, waitFrom = 0;
+// 0.9.9.9.9.8 (round 17, the owner: "the wait starts from 0 every line, and if its less than 1 second there is no penalty"):
+// the song's wait at each line, counted on its own (a line can be waited at more than once: a pause in between); waitedMs is
+// what counts for the score — the part past each line's first second
+const waitedAt = new Map<number, number>();
+let waitLine = 0;
+/** what the wait going on now (at waitLine) adds to waitedMs, in ms */
+function waitAdds(): number {
+  if (!waiting) return 0;
+  const had = waitedAt.get(waitLine) ?? 0, cur = performance.now() - waitFrom;
+  return (waitCost((had + cur) / 1000) - waitCost(had / 1000)) * 1000;
+}
+function endWait() {
+  if (!waiting) return;
+  waitedMs += waitAdds();
+  waitedAt.set(waitLine, (waitedAt.get(waitLine) ?? 0) + performance.now() - waitFrom);
+  waiting = false;
+}
 let player: HTMLAudioElement | null = null;
 let raf = 0;
 let waiting = false;
@@ -377,7 +394,7 @@ function scoringGuide() {
   box.append(h('h3', '', tr('How scoring works')));
   box.append(h('p', '', tr('Your score is out of 100: the share of the hidden words you typed right, less:')));
   const ul = h('ul', 'ssg-list');
-  for (const line of ['the time the song waited for you - 3 points a second, at most 40 (on Hard 1 point, at most 20)', 'words you asked to see (the hint, or Esc) - 4 points each, at most 30', 'typos past one in five words - 0.6 points each, at most 15']) ul.append(h('li', '', tr(line)));
+  for (const line of ['the time the song waited for you, past the first second at each line - 3 points a second, at most 40 (on Hard 1 point, at most 20)', 'words you asked to see (the hint, or Esc) - 4 points each, at most 30', 'typos past one in five words - 0.6 points each, at most 15']) ul.append(h('li', '', tr(line)));
   box.append(ul);
   const grades = h('div', 'ssg-grades');
   for (const [g, min] of SONG_GRADES) {
@@ -552,7 +569,7 @@ async function beforePlay(s: Song, m: Mode) {
 function start(s0: Song, m: Mode) {
   stop();
   const s = timed(s0);
-  song = s; mode = m; lines = songTimeline(s); li = 0; review = -1; mistakes = 0; waitedMs = 0; waiting = false; gap = false;
+  song = s; mode = m; lines = songTimeline(s); li = 0; review = -1; mistakes = 0; waitedMs = 0; waitedAt.clear(); waiting = false; gap = false;
   // (0.9.9.9.9.8 round 3: Easy hides the song's words to know first — the ones you type are the ones you learn)
   const forms = studyForms(s.words);
   ls = lines.map((l) => { const words = lineWords(l); return { words, state: pickHidden(words, m, !!l.unsure, Math.random, forms), typed: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false) }; });
@@ -762,7 +779,7 @@ function loop() {
   if (l && review < 0 && !watch && !lineDone(li) && !player.paused) {
     if (now >= stopAt) {
       player.pause(); player.volume = songVol;
-      waiting = true; waitFrom = performance.now();
+      waiting = true; waitFrom = performance.now(); waitLine = li;
       $('songWait').hidden = false;
     } else player.volume = now > stopAt - FADE ? songVol * Math.max(0, (stopAt - now) / FADE) : songVol;
   } else if (player.volume !== songVol) player.volume = songVol;
@@ -794,7 +811,7 @@ let liveShown = 0, liveTarget = 0, liveDrawn = -1;
 function liveScore(): number {
   const total = countHidden();
   if (!total) return 0;
-  const waited = waitedMs + (waiting ? performance.now() - waitFrom : 0);
+  const waited = waitedMs + waitAdds();
   return songScore({ total, right: countRight(), shown: countShown(), mistakes, waitedS: waited / 1000, hard: mode === 'hard' });
 }
 function drawLive(now: boolean) {
@@ -1006,7 +1023,7 @@ const countHidden = () => ls.reduce((n, s) => n + s.state.filter((x) => x !== 's
 const countRight = () => ls.reduce((n, s) => n + s.state.filter((x) => x === 'ok').length, 0);
 const countShown = () => ls.reduce((n, s) => n + s.state.filter((x) => x === 'hint').length, 0);
 
-function resume() { if (waiting && player) { waiting = false; waitedMs += performance.now() - waitFrom; $('songWait').hidden = true; void player.play(); } }
+function resume() { if (waiting && player) { endWait(); $('songWait').hidden = true; void player.play(); } }
 /** the line is typed: on to the next one (the song goes on if it was waiting) */
 function advance() {
   // (0.9.9.9.9.8: one line on — a following line with nothing to type is shown in its turn, then the loop moves past it;
@@ -1113,7 +1130,7 @@ function drawToggles() {
 function finish() {
   if (!song || watch) return;
   cancelAnimationFrame(raf); raf = 0;
-  if (waiting) { waitedMs += performance.now() - waitFrom; waiting = false; }
+  endWait();
   const total = countHidden(), right = countRight(), shown = countShown();
   const score = songScore({ total, right, shown, mistakes, waitedS: waitedMs / 1000, hard: mode === 'hard' });
   const was = best[song.id]?.[mode] ?? -1;

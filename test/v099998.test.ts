@@ -1396,3 +1396,102 @@ test('0.9.9.9.9.8 (round 16) What\'s new', () => {
   for (const k of ['takes you back to the game', 'keeps its time', 'Admins can delete their own messages to players', 'beside your name at the top of the main menu', 'prepared before the shaders']) assert.ok(w.includes(k), k);
   for (const k of ['возвращает в игру', 'сохраняет своё время', 'Админы теперь могут удалять', 'рядом с вашим именем', 'готовится до шейдеров']) assert.ok(w.includes(k), k);
 });
+
+test('0.9.9.9.9.8 (round 17) Song lyrics: the wait counts from zero at each line, its first second free', async () => {
+  const { waitCost, WAIT_FREE_S, songScore } = await import('../src/shared/songs');
+  assert.equal(WAIT_FREE_S, 1);
+  assert.equal(waitCost(0.9), 0); assert.equal(waitCost(1), 0); assert.ok(Math.abs(waitCost(2.5) - 1.5) < 1e-9);
+  // late at every one of twelve lines, under a second each: still 100
+  const waited = Array.from({ length: 12 }, () => waitCost(0.95)).reduce((a, b) => a + b, 0);
+  assert.equal(songScore({ total: 40, right: 40, shown: 0, mistakes: 0, waitedS: waited }), 100);
+  assert.equal(songScore({ total: 40, right: 40, shown: 0, mistakes: 0, waitedS: waitCost(3) }), 94, '3 s at one line: 2 s counted, 3 points each');
+  const c = src('src/client/songs.ts');
+  assert.ok(c.includes('const waitedAt = new Map<number, number>();') && c.includes('return (waitCost((had + cur) / 1000) - waitCost(had / 1000)) * 1000;'), 'each line its own wait, a second free (a line waited for twice adds up)');
+  assert.ok(c.includes('const waited = waitedMs + waitAdds();') && c.includes('waitedAt.clear();'), 'the live score counts it the same way; a new song starts clean');
+  assert.ok(c.includes("'the time the song waited for you, past the first second at each line - 3 points a second, at most 40 (on Hard 1 point, at most 20)'"));
+  assert.ok(src('src/client/i18n.ts').includes('сверх первой секунды на каждой строке'));
+});
+
+test('0.9.9.9.9.8 (round 17) Quizzes: the pass rate (7/10 for all), the passes and fails; plays from before counted when it is known', async () => {
+  const { addPlay, passFail, isPass, cleanRecord, mergeRecord, PASS_SHARE } = await import('../src/shared/quizstats');
+  assert.equal(PASS_SHARE, 0.7);
+  assert.ok(isPass(7, 10) && isPass(14, 20) && !isPass(6, 10) && !isPass(13, 20) && !isPass(0, 0));
+  let r = addPlay(undefined, 8, 10, 0, 1); r = addPlay(r, 5, 10, 0, 2); r = addPlay(r, 10, 10, 0, 3);
+  assert.deepEqual(passFail(r), { passes: 2, fails: 1, uncounted: 0, rate: 2 / 3 });
+  // a record from before: its best under 7/10, so every play failed; a best of 7/10 or more says nothing of the others
+  const old = { best: 6, bestOf: 10, last: 4, lastOf: 10, plays: 5, at: 1 };
+  assert.deepEqual(passFail(old), { passes: 0, fails: 5, uncounted: 0, rate: 0 });
+  const oldGood = { best: 9, bestOf: 10, last: 4, lastOf: 10, plays: 5, at: 1 };
+  assert.deepEqual(passFail(oldGood), { passes: 0, fails: 0, uncounted: 5, rate: null });
+  const next = addPlay(oldGood, 7, 10, 0, 2);
+  assert.deepEqual(passFail(next), { passes: 1, fails: 0, uncounted: 5, rate: 1 }, 'counted from now on');
+  assert.deepEqual(passFail(addPlay(old, 9, 10, 0, 2)), { passes: 1, fails: 5, uncounted: 0, rate: 1 / 6 });
+  // a device's record is checked; two devices' records add up
+  assert.equal(cleanRecord({ ...r, passes: 9, fails: 9 })?.passes, undefined, 'more than were played: dropped');
+  assert.equal(cleanRecord(r)?.passes, 2);
+  const m = mergeRecord(r, old)!;
+  assert.equal(m.plays, 8); assert.deepEqual(passFail(m), { passes: 2, fails: 6, uncounted: 0, rate: 0.25 });
+  const ui = src('src/client/quizzesui.ts');
+  assert.ok(ui.includes("ring.append(mk('i', '', pct === null ? '-' : `${pct}%`));") && ui.includes("ring.title = tr('Pass rate: 7/10 or better');"), 'the ring is the pass rate');
+  assert.ok(ui.includes("pass.append(mk('b', '', String(pf.passes)), mk('small', '', tr('Passed')));") && ui.includes("fail.append(mk('b', '', String(pf.fails)), mk('small', '', tr('Failed')));"));
+  assert.ok(ui.includes("tr('Earlier plays not in the pass rate')"));
+  const html = src('public/index.html');
+  assert.equal(html.split('<li>Pass: 7 / 10</li>').length - 1, 4, 'every card says 7/10'); assert.ok(!html.includes('<li>Pass: half right</li>'));
+  const css = src('public/style.css');
+  assert.ok(css.includes('.qz-stats .qs-tally') && css.includes('.qs-pass') && css.includes('.qs-fail'));
+  const i18n = src('src/client/i18n.ts');
+  for (const k of ['"Failed": "Не пройдено"', '"Pass rate: 7/10 or better": "Доля пройденных: 7/10 или лучше"', '"Earlier plays not in the pass rate": "Прежние попытки вне доли пройденных"']) assert.ok(i18n.includes(k), k);
+});
+
+test('0.9.9.9.9.8 (round 17) the main menu\'s cards come in each at its place (they piled up, see-through, for a second)', () => {
+  const c = src('src/client/menucarousel.ts');
+  const deal = c.slice(c.indexOf('function dealIn() {'), c.indexOf('function enable() {'));
+  assert.ok(deal.includes("for (const it of items) { it.getAnimations().forEach((x) => x.cancel()); it.style.transition = 'none'; }"), 'no slide fighting the deal');
+  assert.ok(deal.includes('const from = d === 0 ? `translate(0px, 22px) ${t}` : `translate(${Math.sign(d) * 40}px, 0px) ${t}`;'), 'from its own place, not from behind the middle card');
+  assert.ok(deal.includes("[{ transform: from, opacity: 0 }, { transform: `translate(0px, 0px) ${t}`, opacity: o }]") && deal.includes("fill: 'backwards'"));
+  assert.ok(!deal.includes('translateY(60px) scale(.82)'));
+});
+
+test('0.9.9.9.9.8 (round 17) High graphics: fewer lights (the lanterns by the camera left out), a flash borrows one', () => {
+  const a = src('src/client/arena3d.ts');
+  assert.ok(a.includes('const NEAR_LANTERN_Z = 2;') && a.includes('const far = (l: Env[\'lights\'][number]) => !l.flicker || fromBlender(l.pos, env!.floor).z < NEAR_LANTERN_Z;'));
+  assert.ok(a.includes('for (const l of lite ? env.lights.slice(0, 2) : env.lights.filter(far)) {'));
+  assert.ok(a.includes('const l = envLights.find((x) => !x.userData.flicker) ?? flashLight;'), 'a steady arena light, not a new one (a new light rebuilds every lit shader)');
+  assert.ok(a.includes('l.color.copy(flashHome.color); l.position.copy(flashHome.pos); l.intensity = flashHome.intensity; l.distance = flashHome.distance;'), 'put back after');
+  assert.ok(a.includes('flashLight.visible = !env;'), 'the classic arena keeps its own');
+  assert.ok(a.includes('if (flashing && performance.now() > flashUntil) flashEnd();'));
+});
+
+test('0.9.9.9.9.8 (round 17) the Castle arena: a castle worth the name', () => {
+  const c = src('src/client/arenas/castle.ts');
+  const castle = c.slice(c.indexOf('// ── the castles ──'), c.indexOf('// ── the battle round the arena ──'));
+  assert.ok(!castle.includes('const pyramid = ('), 'no four-sided roofs on square towers');
+  for (const k of ['const roundTower = (', 'const cone = (', 'const machi = (', 'const dormer = (', 'const gable = (', 'const wall = (', '// the gatehouse', '// the portcullis, half raised', '// the drawbridge, down', '// the keep', '// the stair tower', '// the hall', '// the chapel', "(its tracery)"]) assert.ok(castle.includes(k), k);
+  assert.ok(castle.includes("vcMat({ surface: 'brick' })") && castle.includes("vcMat({ surface: 'tiles' })") && castle.includes("vcMat({ double: true, surface: 'planks' })"), 'the same materials');
+  assert.ok(castle.includes('const SEG = lite ? 14 : 28;') && castle.includes('if (!lite) for (let s = 0.55;'), 'the light mode leaves out the small parts');
+  assert.ok(castle.includes("const litShare = time === 'day' ? 0.3 : 0.8;"), 'by day most windows are dark glass');
+  assert.ok(castle.includes("if (idx === 0) lights.push({ pos: W([sx, -6, 5.6]), color: TH.torch_col, intensity: 0.6, dist: 12, flicker: 0.3 });"), 'the gate torches\' lights as before (the light budget)');
+  assert.ok(!castle.includes('R2.') && castle.includes('const RC = rand(71 + idx);'), 'its own dice: the battle round it stays where it was drawn');
+  assert.ok(castle.includes('/** an arrow slit, its foot splayed'), 'not a cross (from afar they looked like graves)');
+});
+
+test('0.9.9.9.9.8 (round 17) the Castle arena\'s battle: every figure moves on the graphics card, one mesh', () => {
+  const c = src('src/client/arenas/castle.ts');
+  assert.ok(!c.includes('class Sil') && !c.includes('morphTargetInfluences![0] = ia'), 'the two-pose duels are gone');
+  assert.ok(c.includes("g.setAttribute('kwRoot'") && c.includes("g.setAttribute('kwAnim'") && c.includes("g.setAttribute('kwPivot'"));
+  assert.ok(c.includes("crowdMat.customProgramCacheKey = () => 'kwcrowd';") && c.includes('crowdMesh.frustumCulled = false;'));
+  assert.ok(c.includes('crowdT.value = f / 30; // (seconds)'));
+  // the shader: a bout drawn for each, the shield and a step back, a cry in the army, runners and riders over the ground
+  for (const k of ['float who = h < 0.15 ? -1.0 : (h < 0.575 ? 0.0 : 1.0);', 'kwThrust = 0.6 * hit;', 'aShield = 0.8 * (smoothstep(0.25, 0.42, u) - smoothstep(0.65, 0.95, u));', 'kwSpin = 0.5 * sin(kwT * 0.21 + kwAnim.y * 3.0);', '1.3 * smoothstep(0.6, 0.95, sin(kwT * 0.31 + kwAnim.w * 40.0))', 'aFore = 0.6 * sin(w); aHind = 0.6 * sin(w + 1.7);', 'kwP.z += kwGround(f2.xy) - kwFeet.z;']) assert.ok(c.includes(k), k);
+  // the ground in the shader is gh()'s
+  const gh = c.slice(c.indexOf('const gh = (x: number, y: number) => {'), c.indexOf('const roadW'));
+  assert.ok(gh.includes('clamp01((r - 12) / 10) * 0.35 * (Math.sin(x * 0.09) + Math.cos(y * 0.11) + 0.5 * Math.sin((x + y) * 0.19))') && gh.includes('clamp01((r - 60) / 60) * 3 * Math.sin(x * 0.05 + 1) * Math.cos(y * 0.04)') && gh.includes('sstep(22, 40,'));
+  assert.ok(c.includes('float h = clamp((r - 12.0) / 10.0, 0.0, 1.0) * 0.35 * (sin(p.x * 0.09) + cos(p.y * 0.11) + 0.5 * sin((p.x + p.y) * 0.19));') && c.includes('h += clamp((r - 60.0) / 60.0, 0.0, 1.0) * 3.0 * sin(p.x * 0.05 + 1.0) * cos(p.y * 0.04);'));
+  for (const k of ['// duels, three to a knot', '// the fallen', '// the army further out, in clumps', '// squads running round the field, riders galloping round it the other way']) assert.ok(c.includes(k), k);
+});
+
+test('0.9.9.9.9.8 (round 17) What\'s new', () => {
+  const w = src('src/client/whatsnew.ts');
+  for (const k of ["The Castle arena's castle is rebuilt", "The Castle arena's battle comes alive", 'the first second at every line costs nothing', 'the ring shows your pass rate', "The main menu's cards no longer pile up", 'fewer lights in the Castle']) assert.ok(w.includes(k), k);
+  for (const k of ['Замок на арене «Замок» перестроен', 'Битва на арене «Замок» ожила', 'первая секунда на каждой строке ничего не стоит', 'кольцо показывает долю пройденных', 'Карточки главного меню больше не громоздятся', 'меньше источников света']) assert.ok(w.includes(k), k);
+});

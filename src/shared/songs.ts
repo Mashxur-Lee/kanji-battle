@@ -760,6 +760,13 @@ export function pickHidden(words: string[], m: 'easy' | 'hard', unsure: boolean,
   return words.map((_, i) => (take.has(i) ? 'todo' : 'shown'));
 }
 
+/**
+ * 0.9.9.9.9.8 (round 17, the owner: "make the wait in song lyrics a bit more forgiving, lets say the wait starts from 0 every
+ * line, and if its less than 1 second there is no penalty"): the song's wait at each line is counted on its own, its first
+ * second free. Only what goes past it is the waited time the score loses points for.
+ */
+export const WAIT_FREE_S = 1;
+export const waitCost = (lineWaitS: number) => Math.max(0, lineWaitS - WAIT_FREE_S);
 /** a finished song's score out of 100: the words typed, less the time the song waited, the wrong letters and the words shown */
 // (round 4, the owner: "the waited time should penalize less" on Hard — typing every word is slower than the singing):
 // on Hard the song waiting costs 1 point a second, at most 20 (Easy: 3, at most 40)

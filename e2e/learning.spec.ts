@@ -68,7 +68,10 @@ test('study cards: new words a day set, a card answered, its XP counted once eve
   await expect(page.locator('#rateRow')).toBeVisible();
   await page.locator('#rateRow .rate.good').dblclick();
   // one answer: +5 XP (a card), not +10
-  await expect.poll(async () => (await api<{ studyXpToday?: number }>(page, token, 'GET', '/api/study')).json?.studyXpToday ?? 0).toBe(5);
+  // (0.9.9.9.9.8 round 17: asked for the player's own day, as the game asks — after midnight here and before it in UTC the
+  // server's day was yesterday's, and the card's XP, counted on the player's day, read 0)
+  const today = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+  await expect.poll(async () => (await api<{ studyXpToday?: number }>(page, token, 'GET', `/api/study?today=${today}`)).json?.studyXpToday ?? 0).toBe(5);
   expect(errors).toEqual([]);
 });
 

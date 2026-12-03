@@ -87,20 +87,29 @@ export function turn(by: number) {
 }
 function focusOn(i: number) { active = i; layout(); }
 
-/** coming to the menu: the cards are dealt out from the middle, the nearest first */
+/**
+ * coming to the menu: the cards are dealt out, the middle one first.
+ * 0.9.9.9.9.8 (round 17, the owner: "the main menu card is buggy in the first 1-2 seconds after you return from another
+ * menu"): each card comes in at its own place, the side ones sliding in from a little further out. They came out from
+ * behind the middle card, all fading in together, and through the half-clear cards the others' kanji and names showed,
+ * piled up, for half a second (longer on a slower computer). The row's own slide (a transition, which outranks an
+ * animation) is turned off while it is placed, so it can't pull the cards somewhere else meanwhile.
+ */
 function dealIn() {
   if (!on) return;
+  for (const it of items) { it.getAnimations().forEach((x) => x.cancel()); it.style.transition = 'none'; }
   size(); layout(); // (sized now: while the menu was hidden its size was unknown)
+  void box.offsetWidth;
+  for (const it of items) it.style.transition = '';
   const w = items[0]?.offsetWidth || 300;
-  const from = place(0, w).t;
   items.forEach((it, i) => {
     const d = offset(i);
     const { a, o, t } = place(d, w);
     if (!o) return;
-    it.getAnimations().forEach((x) => { if (x instanceof CSSTransition) return; x.cancel(); });
+    const from = d === 0 ? `translate(0px, 22px) ${t}` : `translate(${Math.sign(d) * 40}px, 0px) ${t}`;
     it.animate(
-      [{ transform: `${from} translateY(60px) scale(.82)`, opacity: 0 }, { transform: t, opacity: o }],
-      { duration: 640, delay: 60 + a * 95, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' },
+      [{ transform: from, opacity: 0 }, { transform: `translate(0px, 0px) ${t}`, opacity: o }],
+      { duration: 460, delay: a * 80, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' },
     );
   });
 }

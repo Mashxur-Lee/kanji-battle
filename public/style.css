@@ -8740,3 +8740,24 @@ body:not([data-screen="menu"]) .whoami .streak-top-btn { display: none; }
   78% { transform: scale(.88, .74) rotate(-1deg); opacity: .45; }
   88% { transform: scale(.93, .86); opacity: .7; }
 }
+
+/* ── 0.9.9.9.9.8 (round 17, the owner: "in quiz the percentage should show the pass rate not the score, also alongside that pass
+   rate show how many times passed and how many times failed"): the quiz card's head — the pass rate's ring, the plays, then
+   the passes and fails on the right ── */
+.qz-stats .qs-tally { display: flex !important; flex-direction: row !important; gap: 6px; margin-left: auto; }
+.qz-stats .qs-tally > span { display: flex; flex-direction: column; align-items: center; min-width: 54px; padding: 4px 8px; border-radius: 10px; line-height: 1.1; }
+.qz-stats .qs-tally b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.qz-stats .qs-tally small { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.qz-stats .qs-pass { background: rgba(93, 255, 168, .1); box-shadow: inset 0 0 0 1px rgba(93, 255, 168, .22); }
+.qz-stats .qs-pass b { color: #7dffb8; }
+.qz-stats .qs-fail { background: rgba(255, 107, 107, .1); box-shadow: inset 0 0 0 1px rgba(255, 107, 107, .22); }
+.qz-stats .qs-fail b { color: #ff9a9a; }
+.qz-stats .qs-early { font-size: .74rem; font-style: italic; color: #a29dc4; }
+/* (round 17: a narrow card - four in a row on a computer - puts the tally on a line of its own, its labels whole: in Russian
+   "Не пройдено" broke in two and squeezed "Played · Last" into three lines) */
+.qz-stats .qs-head { flex-wrap: wrap; row-gap: 8px; }
+.qz-stats .qs-played { flex: 1 1 7.5em; }
+.qz-stats .qs-tally small { white-space: nowrap; }
+:root[data-theme="light"] .qz-stats .qs-pass b { color: #12804a; }
+:root[data-theme="light"] .qz-stats .qs-fail b { color: #b8333b; }
+:root[data-theme="light"] .qz-stats .qs-early { color: #555078; }

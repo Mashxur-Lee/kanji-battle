@@ -834,7 +834,7 @@ const RU: Record<string, string> = {
   "Lesson passed": "Урок пройден",
   "How scoring works": "Как считаются очки",
   "Your score is out of 100: the share of the hidden words you typed right, less:": "Оценка — из 100: доля скрытых слов, напечатанных верно, минус:",
-  "the time the song waited for you - 3 points a second, at most 40 (on Hard 1 point, at most 20)": "время, которое песня вас ждала, — 3 очка в секунду, не больше 40 (на «Сложно» 1 очко, не больше 20)",
+  "the time the song waited for you, past the first second at each line - 3 points a second, at most 40 (on Hard 1 point, at most 20)": "время, которое песня вас ждала, сверх первой секунды на каждой строке, — 3 очка в секунду, не больше 40 (на «Сложно» 1 очко, не больше 20)", // (0.9.9.9.9.8 round 17)
   "words you asked to see (the hint, or Esc) - 4 points each, at most 30": "слова, которые вы попросили показать (подсказка или Esc), — по 4 очка, не больше 30",
   "typos past one in five words - 0.6 points each, at most 15": "опечатки сверх одной на пять слов — по 0,6 очка, не больше 15",
   "Score {n} on Easy to open Hard for that song. Your score counts up as you sing, so you always see where you stand.": "Наберите {n} на «Легко», чтобы открыть «Сложно» для этой песни. Счёт растёт прямо во время пения — всегда видно, где вы сейчас.",
@@ -1668,6 +1668,10 @@ const RU: Record<string, string> = {
   "Master Fumi explains each grammar point - what it means, how it is formed, examples - then asks a few questions. Get all but one right and the lesson is passed.": "Мастер Фуми объясняет каждую грамматическую конструкцию — что она значит, как строится, примеры — и задаёт несколько вопросов. Ответьте верно на все, кроме одного, и урок пройден.",
   "soon": "скоро",
   "Passed": "Пройдено",
+  // 0.9.9.9.9.8 (round 17): the quiz cards - the pass rate, passes and fails
+  "Failed": "Не пройдено",
+  "Pass rate: 7/10 or better": "Доля пройденных: 7/10 или лучше",
+  "Earlier plays not in the pass rate": "Прежние попытки вне доли пройденных",
   "Learn": "Учить",
   "← Lessons": "← Уроки",
   "Questions": "Вопросы",
