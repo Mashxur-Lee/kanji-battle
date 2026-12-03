@@ -110,10 +110,14 @@ export function renderTasks(p: Profile) {
   const top = $('streakTopBtn');
   top.hidden = !all;
   if (all) {
+    // (round 13, the owner: "just big fire emoji itself without anything"): the flame alone, bigger — no box, no number (the
+    // number is in its name for a screen reader, and in the window it opens)
     const small = streakFlame(p.streak ?? 0, true, true);
     small.classList.add('st-flame');
-    top.replaceChildren(small, Object.assign(document.createElement('b'), { className: 'st-n', textContent: String(p.streak ?? 0) }));
+    top.replaceChildren(small);
     top.style.setProperty('--fc', flameOf(p.streak ?? 0).hex);
+    const label = `${tr('Daily streak')}: ${tr(`${p.streak ?? 0} days`)}`;
+    top.setAttribute('aria-label', label); top.title = label;
   }
   btn.classList.toggle('done', all);
   const streak = p.streak ?? 0;

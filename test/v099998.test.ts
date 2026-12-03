@@ -99,7 +99,7 @@ test('0.9.9.9.9.8 a sword hit cuts along its wave; rain costs less; one button s
   assert.ok(css.includes('body.has-3d #bg * { animation-play-state: paused !important; }') && css.includes('body.has-3d #bg .art-fx { display: none; }'), 'the painted weather stops behind the 3D arena');
   assert.ok(css.includes(':is(button.big, button.alt, button.primary, button.danger, .pill,') && css.includes('button { border-radius: 999px; }'), 'every action button round-ended');
   assert.ok(src('public/index.html').includes('<span class="ss-seal" lang="ja" aria-hidden="true">歌</span>'), 'Sing is our seal');
-  assert.ok(src('src/client/fphands.ts').includes('function sleeveGeo(') && src('src/client/glbchars.ts').includes("function rimLight(m: THREE.MeshStandardMaterial, name = '')")); // (round 11: and the surface's relief)
+  assert.ok(src('src/client/fphands.ts').includes('function sleeveGeo(') && src('src/client/glbchars.ts').includes('function rimLight(m: THREE.MeshStandardMaterial) {')); // (round 11: and the surface's relief; round 13: taken out again)
 });
 
 // ── round 2 ──
@@ -779,7 +779,7 @@ test('0.9.9.9.9.8 (round 9) the first seconds: the loading screen until smooth; 
   assert.ok(src('src/client/main.ts').includes('ui.hideBootScreen(true);'), 'the waking-up screen still takes over at once');
   assert.ok(ar.includes('if (primedKey !== null && primedKey === setupKey(s)) { primedKey = null; pending = null;'), 'the battle no longer builds the arena a second time');
   assert.ok(a.includes('await Promise.race([Promise.all([...[...new Set(kinds)].map((k) => loadModel(k)), loadEnvShapes()]), new Promise((r) => setTimeout(r, 6000))]);'), 'the fighters\' models before the build (round 11: and the scanned rocks)');
-  assert.ok(a.includes('try { job = compileAll().job; }') && a.includes('ready = !prog || !prog.program || prog.isReady();') && a.includes('if (!hold) { if (post) post.render(); else renderer.render(scene, camera); }') /* (round 12: the hold) */, 'compiled off the thread; a frame with a fresh material isn\'t drawn');
+  assert.ok(a.includes('try { job = Promise.all([compileEvery().job, compileGlow()]); }') /* (round 13) */ && a.includes('ready = !prog.program || prog.isReady();') && a.includes('if (!hold) { if (post) post.render(); else renderer.render(scene, camera); }') /* (round 12: the hold) */, 'compiled off the thread; a frame with a fresh material isn\'t drawn');
   assert.ok(a.includes("for (const fx of [undefined, 'bolt', 'frost', 'fire'] as const)"), 'a spell of each kind warmed up, unseen');
   assert.ok(ai.includes("await this.store.setAvatar(u.id, { mime: 'image/webp', data: readFileSync(pic) });"));
   for (const p of AI_PERSONAS) assert.ok(existsSync(`data/ai-avatars/${p.key}.webp`), p.key);
@@ -827,9 +827,9 @@ test('0.9.9.9.9.8 (round 10) the streak flames see-through in every frame (they 
 test('0.9.9.9.9.8 (round 10) the arena\'s shader compile never hangs on a material that went away', () => {
   const a = src('src/client/arena3d.ts');
   assert.ok(!a.includes('renderer.compileAsync('), 'three.js\'s own wait threw ("reading \'isReady\'") and never settled');
-  assert.ok(a.includes('function compileAll(root: THREE.Object3D = scene): { ready: boolean; job: Promise<void> }') /* (round 12) */ && a.includes('ready = !prog || !prog.program || prog.isReady();'));
+  assert.ok(a.includes('function compileAll(root: THREE.Object3D = scene, rt: THREE.WebGLRenderTarget | null = null, lit: THREE.Scene = scene): { ready: boolean; job: Promise<void> }') /* (round 12; round 13: into a target, lit by a scene) */ && a.includes('ready = !prog.program || prog.isReady();'));
   // (round 12: the warm-up compiles the scene; a fresh material only its own object)
-  assert.ok(a.includes('job = compileAll().job;') && a.includes('const r = compileAll(o);'), 'the warm-up and the fresh materials both');
+  assert.ok(a.includes('job = Promise.all([compileEvery().job, compileGlow()]);') && a.includes('const r = compileEvery(o);'), 'the warm-up and the fresh materials both'); // (round 13: every way a frame is drawn)
 });
 
 test('0.9.9.9.9.8 (round 10) the AI players\' pictures: public domain or CC0 photos and paintings, credited, given once per set', async () => {
@@ -950,7 +950,6 @@ test('0.9.9.9.9.8 (round 10) the Grammar quiz: JLPT-style forms, particles (に,
 });
 
 // ── 0.9.9.9.9.8 (round 11) ──
-import { surfaceOf } from '../src/client/chardetail';
 
 test('0.9.9.9.9.8 (round 11) phones move like an app: pages slide by how deep they are, the tab highlight glides, sheets rise', () => {
   const mo = src('src/client/motion.ts'), nav = src('src/client/nav.ts'), css = src('public/style.css');
@@ -979,15 +978,12 @@ test('0.9.9.9.9.8 (round 11) the arenas\' rocks and logs are Poly Haven scans (C
   for (const id of ['boulder_01', 'rock_07', 'namaqualand_boulder_03', 'namaqualand_boulder_05', 'namaqualand_boulder_06', 'dead_tree_trunk_02', 'dead_tree_trunk']) assert.ok(credits.includes(`https://polyhaven.com/a/${id}`), id);
 });
 
-test('0.9.9.9.9.8 (round 11) on High the characters\' surfaces have their own relief; the shader wait can\'t run for ever', () => {
-  assert.equal(surfaceOf('Cloak'), 'cloth'); assert.equal(surfaceOf('Robe'), 'cloth'); assert.equal(surfaceOf('Belt'), 'leather');
-  assert.equal(surfaceOf('Plate'), 'metal'); assert.equal(surfaceOf('Scale'), 'scale'); assert.equal(surfaceOf('Skin'), 'none'); assert.equal(surfaceOf('EyeWhite'), 'none');
-  const cd = src('src/client/chardetail.ts');
-  assert.ok(cd.includes("vKwObj = transformed;") && cd.includes('vKwON = objectNormal;'), 'in the model\'s own space: it moves with the body');
-  assert.ok(cd.includes('m.customProgramCacheKey = () => `kw-rim-${surface}`;'));
-  const a3 = src('src/client/arena3d.ts');
-  assert.equal((a3.match(/setCharDetail\(!lite\)/g) ?? []).length, 3, 'High only, set before each build');
-  assert.ok(a3.includes('ready = !prog || !prog.program || prog.isReady();') && a3.includes('if (!sweep() && performance.now() < until) setTimeout(check, 10); else resolve();') /* (round 12) */);
+test('0.9.9.9.9.8 (round 11) the shader wait can\'t run for ever (the surfaces\' relief on High: taken out in round 13)', () => {
+  // (round 13, the owner: "high graphics still very laggy, revert to how it was": chardetail.ts is gone, the rim light as before)
+  assert.ok(!existsSync('src/client/chardetail.ts'));
+  const a3 = src('src/client/arena3d.ts'), gl = src('src/client/glbchars.ts');
+  assert.ok(!a3.includes('setCharDetail') && !gl.includes('chardetail') && gl.includes("m.customProgramCacheKey = () => 'kw-rim';"));
+  assert.ok(a3.includes('ready = !prog.program || prog.isReady();') && a3.includes('if (!sweep() && performance.now() < until) setTimeout(check, 10); else resolve();') /* (round 12) */);
 });
 
 // ── round 12 ──
@@ -1001,9 +997,10 @@ test('0.9.9.9.9.8 (round 12) High graphics: no freeze from hidden lights; a fres
   const a = src('src/client/arena3d.ts');
   assert.ok(!a.includes('o.visible = true') && !a.includes('const shown: THREE.Object3D[] = [];'), 'the warm-up shows nothing hidden (its lights compiled every shader for nothing, then again: 10-13 s)');
   assert.ok(a.includes('function freshObjects()') && a.includes('scene.traverseVisible((o) => { if (matsOf(o).some((m) => !compiled.has(m))) out.push(o); })'));
-  assert.ok(a.includes('function compileFresh(objs: THREE.Object3D[])') && a.includes('const r = compileAll(o);'), 'each fresh object on its own');
+  assert.ok(a.includes('function compileFresh(objs: THREE.Object3D[])') && a.includes('const r = compileEvery(o);'), 'each fresh object on its own (round 13: every way it is drawn)');
   assert.ok(a.includes('if (ext && sweep()) return { ready: true, job: Promise.resolve() };'), 'what is ready is drawn at once (the previews: a new spark each frame)');
-  assert.ok(a.includes('const hold = compiling && heldFrames < 20;') && a.includes('heldFrames = hold ? heldFrames + 1 : 0;'), 'never a frozen picture');
+  // (round 13: held by time, 1.5 s at most — see the round 13 test)
+  assert.ok(a.includes('const hold = compiling && (holdSince === 0 || now - holdSince < 1500);'), 'never a frozen picture for long');
   assert.ok(a.includes('if (inset && focus > 0.5 && !hold) {'));
 });
 
@@ -1126,4 +1123,88 @@ test('0.9.9.9.9.8 (round 12) more of the game in Russian: the patterns\' notes, 
   const pr = src('src/client/progressui.ts');
   assert.ok(pr.includes("tr(`${label} · ${n}`)") && pr.includes("tr(`Show more (${list.length - mShown} left)`)"));
   assert.ok(src('src/server/Session.ts').includes("old.kick('You opened Kanji Wizards somewhere else.');") && src('src/client/main.ts').includes("ui.setError(`${tr(msg.message)} ${tr('Refresh this page to play here.')}`);"));
+});
+
+// ── 0.9.9.9.9.8 (round 13) ──
+test('0.9.9.9.9.8 (round 13) High graphics: the arena draws the screen\'s pixels, not the zoomed page\'s', () => {
+  const a = src('src/client/arena3d.ts');
+  // the canvas sits in the zoomed page: its own size is the window's ÷ the zoom (2400×1500 for a 1440×900 window at 60%)
+  assert.ok(a.includes('const shownScale = () => { const cw = canvas.clientWidth; const k = cw > 0 ? canvas.getBoundingClientRect().width / cw : 1; return k > 0.2 && k < 5 ? k : 1; };'));
+  assert.ok(a.includes('const pixelRatio = () => (lowRes ? 0.75 : lite ? 1 : Math.min(devicePixelRatio || 1, 1.5)) * shownScale();'));
+  assert.ok(a.includes('renderer.setPixelRatio(pixelRatio()); // (round 13: the zoom may have changed with the window)\n    renderer.setSize(w, h, false);'), 'set again on every resize');
+  assert.ok(src('src/client/staffpreview.ts').includes('renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * (k > 0.2 && k < 5 ? k : 1));'), 'the staff preview too');
+});
+
+test('0.9.9.9.9.8 (round 13) High graphics: shaders built for the way High draws, kept, and the glow\'s own ready — no freeze as a battle starts', () => {
+  const a = src('src/client/arena3d.ts'), look = src('src/client/arenalook.ts');
+  // compiled with the target bound: the glow's buffer makes shaders of another kind (linear colour, no tone mapping)
+  assert.ok(a.includes('try { renderer.setRenderTarget(rt); mats = renderer.compile(root, camera, lit)') && a.includes('finally { try { renderer.setRenderTarget(was); } catch { /* fine */ } }'));
+  assert.ok(a.includes('const ways: Array<[THREE.WebGLRenderTarget | null, boolean]> = post ? [[post.target, true], [post.target, false], [null, true]] : [[null, true], [null, false]];'), 'the glow with your hand and without, and the first-person picture; Lite: the screen');
+  assert.ok(a.includes('for (const [rt, hand] of ways) { fp.visible = hand;') && a.includes('} finally { fp.visible = handWas; }'), 'the hand put back as it was');
+  // the programs a compile made are kept as it makes them (the material's own is replaced by the next kind)
+  assert.ok(a.includes('for (const m of mats) { const p = (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram; if (p) progs.add(p); }'));
+  assert.ok(a.includes("try { job = Promise.all([compileEvery().job, compileGlow()]); } catch { job = Promise.resolve(); }"), 'the warm-up: every kind, and the glow');
+  assert.ok(look.includes('    target,\n') && look.includes('for (const p of composer.passes) for (const v of Object.values(p)) {'), 'the glow tells what it draws into and its materials');
+  assert.ok(a.includes('const jobs = [compileAll(tmp, post.target, tmp).job, compileAll(tmp, null, tmp).job];'), 'its passes: no lights, into a buffer or onto the screen');
+  // a material let go keeps its shader if no other kept one does
+  assert.ok(a.includes('const keepers = new Map<string, THREE.Material>();') && a.includes('if (progs) for (const k of progs.keys()) if (!keepers.has(k)) { keepers.set(k, m); keep = true; }') && a.includes('if (!keep) m.dispose();'));
+  assert.equal((a.match(/drop\(/g) ?? []).length, 12, 'the fighters, the spells, the sparks, the bolts, the numbers');
+  assert.ok(!/\(p\.sprite\.material as THREE\.Material\)\.dispose\(\)/.test(a), 'no spark lets its shader go');
+  assert.ok(a.includes('for (const m of new Set(keepers.values())) m.dispose(); keepers.clear();'), 'all go with the arena');
+  assert.ok(a.includes('const hold = compiling && (holdSince === 0 || now - holdSince < 1500);') && a.includes('holdSince = hold ? holdSince || now : 0;'));
+});
+
+test('0.9.9.9.9.8 (round 13) Song lyrics: nothing measured on every frame; the count right at the end', () => {
+  const s = src('src/client/songs.ts'), z = src('src/client/zoom.ts');
+  assert.ok(!s.includes('cv.offsetParent === null') && !/draw\(on: boolean\) \{[\s\S]{0,400}getBoundingClientRect\(\), d = /.test(s), 'the visualizer asks no layout each frame');
+  assert.ok(s.includes('ro = typeof ResizeObserver === \'function\' ? new ResizeObserver(() => {'), 'its size from a ResizeObserver');
+  assert.ok(s.includes("if (bar !== shownBar) { shownBar = bar; $<HTMLElement>('songBar').style.width = bar; }") && s.includes("if (clk !== shownClock) { shownClock = clk; $('songClock').textContent = clk; }") && s.includes("if (note !== shownNote) { shownNote = note; $('songGapNote').textContent = note; }"));
+  assert.ok(s.includes('if (!force && performance.now() - liveSentAt < 250) return;'), 'nothing built between two sends');
+  // the count before the end's early return (it said "51 of 52 words" under a finished 52 of 52)
+  const d = s.slice(s.indexOf('function draw() {'));
+  assert.ok(d.indexOf("$('songScore').textContent") > 0 && d.indexOf("$('songScore').textContent") < d.indexOf('if (!l) { box.replaceChildren(); return; }'));
+  // the page centring: not for a text alone
+  assert.ok(z.includes("const grows = (recs: MutationRecord[]) => recs.some((r) => r.type === 'attributes' || [...r.addedNodes, ...r.removedNodes].some((n) => n.nodeType === 1));"));
+  assert.ok(z.includes('new MutationObserver((recs) => { if (grows(recs)) refit(); })') && !z.includes('new MutationObserver(refit)'));
+});
+
+test('0.9.9.9.9.8 (round 13) the streak flame at the top: the flame alone, bigger', () => {
+  const d = src('src/client/dailytasks.ts'), css = src('public/style.css');
+  assert.ok(d.includes('top.replaceChildren(small);') && !d.includes("className: 'st-n'"), 'no number beside it');
+  assert.ok(d.includes("const label = `${tr('Daily streak')}: ${tr(`${p.streak ?? 0} days`)}`;") && d.includes("top.setAttribute('aria-label', label);"), 'the number in its name');
+  const block = css.slice(css.indexOf('/* ── 0.9.9.9.9.8 (round 13, the owner: "just big fire emoji itself without anything")'));
+  assert.ok(block.includes('.audio-ctl .streak-top-btn.settings-btn { width: 44px !important; height: 44px; padding: 0 !important; background: none; border: 0; box-shadow: none; overflow: visible; }'));
+  assert.ok(block.includes('.streak-top-btn .sf.st-flame { width: 62px; margin: -9px;'), 'the flame bigger than its place');
+});
+
+test('0.9.9.9.9.8 (round 13) the pages use more of a computer screen', () => {
+  const css = src('public/style.css');
+  const block = css.slice(css.indexOf('/* ── 0.9.9.9.9.8 (round 13, the owner: "still a lot of space on the sides")'));
+  assert.ok(block.includes('body.has-nav .grammar-screen { max-width: calc(1720px + var(--nav-pad)); }'), 'Grammar: the navigation\'s room on top, as the others since 0.9.9.9.9.5');
+  assert.ok(block.includes('@media (min-width: 1400px) { #quizzes .qz-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }'));
+  assert.ok(block.includes('body.has-nav #history { max-width: calc(1180px + var(--nav-pad)); }') && block.includes('body.has-nav .inbox-screen { max-width: calc(1500px + var(--nav-pad)); }'));
+  assert.ok(!block.includes('.gr-lesson {') && block.includes('#grammarList > .sub { max-width: 92ch; }'), 'a lesson as wide as the list, under its title; the text a comfortable width');
+});
+
+test('0.9.9.9.9.8 (round 13) the chess Game review: analysing first, the marks on the board, the counts lead to their moves', () => {
+  const r = src('src/client/chessreview.ts'), c = src('src/client/chess.ts'), css = src('public/style.css'), i18n = src('src/client/i18n.ts');
+  // nothing of the results until every move is judged (and the animation at least 1.4 s)
+  assert.ok(r.includes('const MIN_ANALYSE_MS = 1400;') && r.includes('const ready = done >= total && !!review && left <= 0;'));
+  assert.ok(r.includes("panel!.replaceChildren(head, analysingCard(pct));") && r.includes("dlg.querySelectorAll('#chessReplayMoves .crv-mark').forEach((x) => x.remove());"), 'only the animation while it works');
+  assert.ok(r.includes('if (fresh) countUp(acc, r.accuracy[c]);'), 'the accuracy counts up once');
+  // the mark on the corner of the square the piece went to
+  assert.ok(r.includes("const [x, y] = square(uci[at - 1].slice(2, 4), hooks.flipped);") && css.includes('.crv-badge { position: absolute; z-index: 4; left: calc((var(--bx) + 1) * 12.5%); top: calc(var(--by) * 12.5%);'));
+  // the counts: the first of the kind, then the next each press, round again
+  assert.ok(r.includes("const idx = cycle && cycle.key === key && hooks.at() === list[cycle.idx] + 1 ? (cycle.idx + 1) % list.length : 0;") && r.includes('hooks.go(list[idx] + 1);'));
+  assert.ok(r.includes("const list = review.moves.map((mv, j) => (mv.mover === c && mv.cls === k ? j : -1)).filter((j) => j >= 0);"), 'that side\'s moves of that kind');
+  assert.ok(c.includes('go: (i) => { stop(); at = Math.max(0, Math.min(r.moves.length, i)); show(); }'));
+  assert.ok(css.includes('button.crv-cnt { margin: 0; padding: 2px 8px;'), 'a button that looks like the chip');
+  for (const k of ['Analysing your game…', 'Checking every move - the results come when all are done.', 'press to see the first, again for the next', 'press to see it']) assert.ok(i18n.includes(`"${k}":`), k);
+});
+
+test('0.9.9.9.9.8 (round 13) What\'s new tells it, in English and Russian', () => {
+  const w = src('src/client/whatsnew.ts');
+  assert.ok(w.includes('High graphics, smooth for real:') && w.includes('Высокое качество графики — теперь по-настоящему плавно:'));
+  assert.ok(w.includes('Song lyrics no longer lag:') && w.includes('Слова песен больше не тормозят:'));
+  assert.ok(w.includes('Kanji chess Game review: the analysing comes first') && w.includes('Разбор партии в шахматах кандзи: сначала идёт анализ'));
 });

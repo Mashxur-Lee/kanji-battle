@@ -813,7 +813,7 @@ export function openChessReplay(g: ChessGame, opts: { fromStart?: boolean } = {}
   $('chessReplayClose').onclick = () => { stop(); d.close(); };
   d.onclose = () => { stop(); stopReview(); };
   d.onkeydown = (e) => { if (e.key === 'ArrowLeft') { stop(); step(-1); } else if (e.key === 'ArrowRight') { stop(); step(1); } };
-  review = startReview(g.moves, g.color, { board: () => $('chessReplayBoard'), flipped: g.color === 'b', at: () => at, redraw: show });
+  review = startReview(g.moves, g.color, { board: () => $('chessReplayBoard'), flipped: g.color === 'b', at: () => at, redraw: show, go: (i) => { stop(); at = Math.max(0, Math.min(r.moves.length, i)); show(); } }); // (round 13: go — a count by the accuracy jumps to its move)
   if (opts.fromStart) at = 0; // (round 8: a review starts at the first move)
   show();
   stop();

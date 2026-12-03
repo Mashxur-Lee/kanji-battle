@@ -133,8 +133,11 @@ export function centerScreens() {
     queued = requestAnimationFrame(() => { queued = 0; document.querySelectorAll<HTMLElement>('.screen:not([hidden])').forEach(fit); });
   };
   // a page changes height when its content arrives (or a section opens): fit again, once per frame at most
+  // (0.9.9.9.9.8 round 13, the owner: "song lyrics lagging": not for a text alone — a song's clock, its score, a timer change
+  // their text every frame, and the page was measured again each time, laid out on the spot: a third of a song's time)
+  const grows = (recs: MutationRecord[]) => recs.some((r) => r.type === 'attributes' || [...r.addedNodes, ...r.removedNodes].some((n) => n.nodeType === 1));
   for (const s of document.querySelectorAll<HTMLElement>('.screen')) {
-    new MutationObserver(refit).observe(s, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
+    new MutationObserver((recs) => { if (grows(recs)) refit(); }).observe(s, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
   }
   addEventListener('resize', () => { if (!kbResize) refit(); });
   refit();
