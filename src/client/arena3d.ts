@@ -13,7 +13,7 @@
 import { ARM_REST } from './charkit';
 import * as THREE from 'three';
 import { buildCharacter, kindFor, type Character } from './models3d';
-import { buildDragon, buildGlbCharacter, loadModel, onModelLoaded, preloadModels, setCharDetail, type Dragon, type GlbKind } from './glbchars';
+import { buildDragon, buildGlbCharacter, loadModel, onModelLoaded, preloadModels, type Dragon, type GlbKind } from './glbchars';
 import { buildStaff, GEM_Y, type Staff } from './staffs3d';
 import { createHits } from './staffhits';
 import { buildFpHand, FP_WRIST, type FpHand } from './fphands';
@@ -262,7 +262,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     renderer.debug.checkShaderErrors = location.search.includes('debug3d');
   } catch { return null; }
   let lowRes = false; // slow even in Lite: render at ¾ resolution
-  const pixelRatio = () => (lowRes ? 0.75 : lite ? 1 : Math.min(devicePixelRatio || 1, 1.5));
+  // 0.9.9.9.9.8 (round 13, the owner: "high graphics still very laggy, revert to how it was"): the canvas sits in the zoomed
+  // page (body { zoom: --ui-zoom }), so its own size is the window's ÷ the zoom — at the UI's 80% (60% on a 1440 window) it
+  // was drawn 1.25-1.7× wider and taller than it shows: 2400×1500 pixels, glow and all, for a 1440×900 window. Now the
+  // pixels it draws are the ones on the screen.
+  const shownScale = () => { const cw = canvas.clientWidth; const k = cw > 0 ? canvas.getBoundingClientRect().width / cw : 1; return k > 0.2 && k < 5 ? k : 1; };
+  const pixelRatio = () => (lowRes ? 0.75 : lite ? 1 : Math.min(devicePixelRatio || 1, 1.5)) * shownScale();
   renderer.setPixelRatio(pixelRatio());
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15; // 0.9.7.1: a little brighter
@@ -441,7 +446,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     let dragon: Dragon | null = null;
     let height = 1.95, glb = false;
     // 0.9.9.9.5.2: the dragon as a model (its picture until the model has loaded)
-    setCharDetail(!lite); // (round 11: the surfaces' relief on High)
     if (key === 'boss' && (dragon = buildDragon())) {
       dragon.root.scale.setScalar(DRAGON_SCALE);
       height = dragon.height * DRAGON_SCALE; glb = true;
@@ -487,13 +491,27 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   }
   // (a model's shape is shared by every copy of it: only its own materials go)
   function disposeTree(o: THREE.Object3D) {
-    o.traverse((x) => { const m = x as THREE.Mesh; if (!m.geometry?.userData?.shared) m.geometry?.dispose?.(); const mm = m.material as THREE.Material | undefined; mm?.dispose?.(); });
+    o.traverse((x) => { const m = x as THREE.Mesh; if (!m.geometry?.userData?.shared) m.geometry?.dispose?.(); drop(m.material as THREE.Material | undefined); });
+  }
+  /**
+   * 0.9.9.9.9.8 (round 13, the owner: "high graphics still very laggy"): a material let go — but one is kept for each shader,
+   * so the shader stays. three.js deletes a shader when the last material using it goes: the fighters set up again at the
+   * end of the study phase (its practice spells cleared) took their shaders with them, and the battle built them all again
+   * on the spot — 1.5-3 s frozen; and each kind of spark, when the last one faded, the same, spell after spell. Kept, the
+   * next material of the kind finds its shader ready. (A few hundred at most: one per shader, not per spark.)
+   */
+  const keepers = new Map<string, THREE.Material>();
+  function drop(m: THREE.Material | undefined | null) {
+    if (!m) return;
+    const progs = (renderer.properties.get(m) as { programs?: Map<string, unknown> }).programs;
+    let keep = false;
+    if (progs) for (const k of progs.keys()) if (!keepers.has(k)) { keepers.set(k, m); keep = true; }
+    if (!keep) m.dispose();
   }
   /** 0.9.9.9.5.2: a character from its model (the shapes built in code while it loads) */
   function buildModel(key: string, art: FighterArt): Character & { glb?: boolean } {
     // (0.9.9.9.5.3: allies look like you — no green team clothes)
     const kind = kindFor(art.character ?? 'wizard'), side = key === 'me' || key.startsWith('ally:') ? 'me' : 'opp';
-    setCharDetail(!lite);
     const m = kind === 'kid' || kind === 'human' ? null : buildGlbCharacter(kind, side, sparkTex, art.staff);
     return m ? Object.assign(m, { glb: true }) : buildCharacter(kind, side, sparkTex, art.staff);
   }
@@ -502,7 +520,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     for (const [key, f] of fighters) {
       if (f.glb || f.ko) continue;
       if (k === 'dragon' && key === 'boss' && f.sprite) {
-        setCharDetail(!lite);
         const d = buildDragon();
         if (!d) continue;
         d.root.scale.setScalar(DRAGON_SCALE);
@@ -1012,14 +1029,14 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   function clearEffects() {
     fxGen++;
     for (const fl of flights.splice(0)) {
-      scene.remove(fl.sprite); (fl.sprite.material as THREE.Material).dispose();
+      scene.remove(fl.sprite); drop(fl.sprite.material as THREE.Material);
       if (fl.gem) scene.remove(fl.gem);
-      if (fl.wave) { scene.remove(fl.wave); fl.wave.geometry.dispose(); (fl.wave.material as THREE.Material).dispose(); }
+      if (fl.wave) { scene.remove(fl.wave); fl.wave.geometry.dispose(); drop(fl.wave.material as THREE.Material); }
       // (its done() is never called: the cast waiting on it was the old battle's)
     }
-    for (const p of particles.splice(0)) { scene.remove(p.sprite); (p.sprite.material as THREE.Material).dispose(); }
-    for (const b of bolts.splice(0)) { scene.remove(b.line); b.line.geometry.dispose(); (b.line.material as THREE.Material).dispose(); }
-    for (const f of floats.splice(0)) { scene.remove(f.sprite); (f.sprite.material as THREE.SpriteMaterial).map?.dispose(); (f.sprite.material as THREE.Material).dispose(); }
+    for (const p of particles.splice(0)) { scene.remove(p.sprite); drop(p.sprite.material as THREE.Material); }
+    for (const b of bolts.splice(0)) { scene.remove(b.line); b.line.geometry.dispose(); drop(b.line.material as THREE.Material); }
+    for (const f of floats.splice(0)) { scene.remove(f.sprite); (f.sprite.material as THREE.SpriteMaterial).map?.dispose(); drop(f.sprite.material as THREE.Material); }
     hits.clear();
     trailPts.length = 0; trail.visible = false;
     shake = 0; flashUntil = 0; dragonBreathUntil = 0; inhaling = false; thrustAt = -1e9;
@@ -1148,6 +1165,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     lastW = canvas.clientWidth; lastH = canvas.clientHeight;
     if (opts.preview && (!lastW || !lastH)) return;
     const w = lastW || innerWidth, h = lastH || innerHeight;
+    renderer.setPixelRatio(pixelRatio()); // (round 13: the zoom may have changed with the window)
     renderer.setSize(w, h, false);
     post?.setSize(w, h);
     camera.aspect = w / h;
@@ -1282,22 +1300,28 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
    * until its programs are ready. `ready`: nothing new had to be compiled — every program was there already (a spark's
    * material is new, its shader isn't): nothing to wait for.
    */
-  function compileAll(root: THREE.Object3D = scene): { ready: boolean; job: Promise<void> } {
+  function compileAll(root: THREE.Object3D = scene, rt: THREE.WebGLRenderTarget | null = null, lit: THREE.Scene = scene): { ready: boolean; job: Promise<void> } {
     let mats: Set<THREE.Material>;
-    try { mats = renderer.compile(root, camera, scene) as unknown as Set<THREE.Material>; } catch { return { ready: true, job: Promise.resolve() }; }
+    // (round 13) with the target the frame is drawn into bound: its shaders are another kind (see compileEvery)
+    const was = renderer.getRenderTarget();
+    try { renderer.setRenderTarget(rt); mats = renderer.compile(root, camera, lit) as unknown as Set<THREE.Material>; } catch { return { ready: true, job: Promise.resolve() }; } finally { try { renderer.setRenderTarget(was); } catch { /* fine */ } }
     if (!(mats instanceof Set)) return { ready: true, job: Promise.resolve() };
+    // (round 13) the programs this compile made, kept now: the next compile of the same material (another kind) replaces
+    // the material's own — asking it later asked about the wrong one
+    type Prog = { program?: unknown; isReady(): boolean };
+    const progs = new Set<Prog>();
+    for (const m of mats) { const p = (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram; if (p) progs.add(p); }
     // (round 11: a program deleted meanwhile — its material changed or went — counts as ready: asking about it only filled the
     // console with "Program object expected"; and the waiting ends after 8 s whatever happens: it could go on for ever)
     const until = performance.now() + 8000;
     const ext = !!renderer.extensions.get('KHR_parallel_shader_compile');
     const sweep = () => {
-      for (const m of mats) {
-        const prog = (renderer.properties.get(m) as { currentProgram?: { program?: unknown; isReady(): boolean } }).currentProgram;
+      for (const prog of progs) {
         let ready = true;
-        try { ready = !prog || !prog.program || prog.isReady(); } catch { /* gone: ready */ }
-        if (ready) mats.delete(m);
+        try { ready = !prog.program || prog.isReady(); } catch { /* gone: ready */ }
+        if (ready) progs.delete(prog);
       }
-      return mats.size === 0;
+      return progs.size === 0;
     };
     // (with the parallel-compile extension asking doesn't block: what was compiled before is ready at once)
     if (ext && sweep()) return { ready: true, job: Promise.resolve() };
@@ -1308,6 +1332,39 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     });
     return { ready: false, job };
   }
+  /**
+   * 0.9.9.9.9.8 (round 13, the owner: "high graphics still very laggy"): compiled for every way a frame is drawn. On High
+   * the scene goes into the glow's buffer — shaders of another kind (linear colour, no tone mapping) than the screen's, and
+   * only the screen's were compiled: the first frame on High built the rest on the spot, 3-6 s of a frozen battle; every new
+   * spell's shader the same, in the battle. The first-person picture and Lite draw to the screen. And your hand (its
+   * staff's light) hidden — a cinematic, the opponent in focus — is one light fewer: every lit shader built again.
+   * (The light count is in every shader's name, even one no light shines on: drawn the other way, it was built again too.)
+   */
+  function compileEvery(root: THREE.Object3D = scene): { ready: boolean; job: Promise<void> } {
+    // [where it is drawn, your hand in view]: on High the glow's buffer, with your hand and without, and the first-person
+    // picture (always with it); on Lite the screen, with and without
+    const ways: Array<[THREE.WebGLRenderTarget | null, boolean]> = post ? [[post.target, true], [post.target, false], [null, true]] : [[null, true], [null, false]];
+    const handWas = fp.visible, jobs: Promise<void>[] = [];
+    let ready = true;
+    try {
+      for (const [rt, hand] of ways) { fp.visible = hand; const r = compileAll(root, rt); if (!r.ready) { ready = false; jobs.push(r.job); } }
+    } finally { fp.visible = handWas; }
+    return { ready, job: ready ? Promise.resolve() : Promise.all(jobs).then(() => undefined) };
+  }
+  /**
+   * (round 13) the glow's own shaders — its bright-pass, five blurs, the grade, the vignette — built in the background: the
+   * first frame through the glow built them all on the spot (0.6-0.9 s frozen). Each pass draws a square with no lights,
+   * into a buffer (the last one onto the screen): compiled so, in a scene of their own.
+   */
+  let glowFor: unknown = null;
+  function compileGlow(): Promise<void> {
+    if (!post || glowFor === post) return Promise.resolve();
+    glowFor = post;
+    const tmp = new THREE.Scene(), geo = new THREE.PlaneGeometry(2, 2);
+    for (const m of post.materials()) tmp.add(new THREE.Mesh(geo, m));
+    const jobs = [compileAll(tmp, post.target, tmp).job, compileAll(tmp, null, tmp).job];
+    return Promise.all(jobs).then(() => { tmp.clear(); geo.dispose(); });
+  }
   function warmUp(then?: () => void) {
     const gen = ++warmGen;
     warm = false; warmedFor = current;
@@ -1317,13 +1374,13 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // shader was compiled for lights that are never on, and the first real frame compiled all of them again, on the spot —
     // a 10-13 s freeze. three.js compiles hidden objects' materials anyway; the lights are taken as they are.)
     let job: Promise<unknown>;
-    try { job = compileAll().job; } catch { job = Promise.resolve(); }
+    try { job = Promise.all([compileEvery().job, compileGlow()]); } catch { job = Promise.resolve(); } // (round 13: every kind a frame uses, and the glow's own)
     const done = () => { if (gen !== warmGen) return; warm = true; canvas.classList.remove('warming'); then?.(); };
     void Promise.race([job, new Promise((r) => setTimeout(r, 8000))]).then(done, done);
   }
   /** (round 9) the materials the renderer has compiled (a material object once seen compiled, never checked again) */
   const compiled = new WeakSet<THREE.Material>();
-  let compiling = false, heldFrames = 0;
+  let compiling = false, holdSince = 0; // (round 13: when the frames began to be held, 0 when they are not)
   const matsOf = (o: THREE.Object3D) => { const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; return !mat ? [] : Array.isArray(mat) ? mat : [mat]; };
   /** the visible objects with a material never seen compiled */
   function freshObjects() { const out: THREE.Object3D[] = []; scene.traverseVisible((o) => { if (matsOf(o).some((m) => !compiled.has(m))) out.push(o); }); return out; }
@@ -1338,7 +1395,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     let waiting = false;
     const jobs: Promise<void>[] = [];
     for (const o of objs) {
-      const r = compileAll(o);
+      // (round 13: every way it is drawn — the screen's kind was compiled, and High drew into the glow's buffer)
+      const r = compileEvery(o);
       if (r.ready) { for (const m of matsOf(o)) compiled.add(m); continue; }
       waiting = true;
       jobs.push(r.job.then(() => { for (const m of matsOf(o)) compiled.add(m); }));
@@ -1802,9 +1860,9 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         spark(fl.sprite.position, fl.color, { size: rnd(0.05, 0.13) * fl.size, life: 0.35, opacity: 0.8, vel: new THREE.Vector3(rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(-0.3, 0.3)) });
       }
       if (t >= 1) {
-        scene.remove(fl.sprite); mat.dispose(); // (the orb texture is shared)
+        scene.remove(fl.sprite); drop(mat); // (the orb texture is shared)
         if (fl.gem) scene.remove(fl.gem);
-        if (fl.wave) { scene.remove(fl.wave); fl.wave.geometry.dispose(); (fl.wave.material as THREE.Material).dispose(); }
+        if (fl.wave) { scene.remove(fl.wave); fl.wave.geometry.dispose(); drop(fl.wave.material as THREE.Material); }
         flights.splice(i, 1);
         fl.done();
       }
@@ -1812,7 +1870,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life += dt;
-      if (p.life >= p.max) { scene.remove(p.sprite); (p.sprite.material as THREE.Material).dispose(); particles.splice(i, 1); continue; }
+      if (p.life >= p.max) { scene.remove(p.sprite); drop(p.sprite.material as THREE.Material); particles.splice(i, 1); continue; }
       p.vel.y += p.gravity * dt;
       p.sprite.position.addScaledVector(p.vel, dt);
       if (p.grow) p.sprite.scale.multiplyScalar(1 + p.grow * dt);
@@ -1825,14 +1883,14 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const b = bolts[i];
       b.life += dt;
       (b.line.material as THREE.LineBasicMaterial).opacity = b.life < 0.08 || (b.life > 0.14 && b.life < 0.2) ? 1 : 0.15;
-      if (b.life > 0.32) { scene.remove(b.line); b.line.geometry.dispose(); (b.line.material as THREE.Material).dispose(); bolts.splice(i, 1); }
+      if (b.life > 0.32) { scene.remove(b.line); b.line.geometry.dispose(); drop(b.line.material as THREE.Material); bolts.splice(i, 1); }
     }
     for (let i = floats.length - 1; i >= 0; i--) {
       const f = floats[i];
       f.life += dt;
       f.sprite.position.y += dt * 0.8;
       (f.sprite.material as THREE.SpriteMaterial).opacity = Math.min(1, 2.2 - f.life * 2);
-      if (f.life > 1.1) { scene.remove(f.sprite); (f.sprite.material as THREE.SpriteMaterial).map?.dispose(); (f.sprite.material as THREE.Material).dispose(); floats.splice(i, 1); }
+      if (f.life > 1.1) { scene.remove(f.sprite); (f.sprite.material as THREE.SpriteMaterial).map?.dispose(); drop(f.sprite.material as THREE.Material); floats.splice(i, 1); }
     }
     if (cineW > 0.001) fp.position.y -= cineW * 1.6; // (your hand out of the shot)
     // 0.9.9.9.9.7 (round 6, the owner: "you can see the swing in cinematic hit"): a swing lifts the hand back into the
@@ -1846,8 +1904,10 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // (round 9) a material not yet compiled (a model that came late, a spell's first flight): compiled in the background,
     // this frame not drawn — the last one stays — instead of the page waiting on the driver for a second or three
     if (!compiling) { const fresh = freshObjects(); if (fresh.length) compileFresh(fresh); }
-    const hold = compiling && heldFrames < 20;
-    heldFrames = hold ? heldFrames + 1 : 0;
+    // (round 13: held for up to 1.5 s, not 20 frames — drawn sooner, the page waited on the driver for the rest, a frozen page;
+    // with the shaders kept and compiled for every way a frame is drawn, a hold is rare and short)
+    const hold = compiling && (holdSince === 0 || now - holdSince < 1500);
+    holdSince = hold ? holdSince || now : 0;
     if (!hold) { if (post) post.render(); else renderer.render(scene, camera); } // (0.9.9.9.9.1: on High, through the glow)
     fp.visible = fpShown; trail.visible = trailShown;
     if (inset && focus > 0.5 && !hold) {
@@ -2245,6 +2305,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       removeEventListener('resize', resize);
       overlay.remove();
       if (env) { env.dispose(); env = null; }
+      for (const m of new Set(keepers.values())) m.dispose(); keepers.clear(); // (round 13: the shaders kept go with the arena)
       renderer.dispose();
     },
   };

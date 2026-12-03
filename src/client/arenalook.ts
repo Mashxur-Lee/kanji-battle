@@ -59,6 +59,17 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   composer.addPass(new ShaderPass(VIGNETTE));
   return {
     bloom,
+    /** (0.9.9.9.9.8 round 13) what the scene is drawn into: shaders for it are compiled with it bound (their own kind) */
+    target,
+    /** (round 13) the glow's own materials (its blur, its grade…): compiled in the warm-up, not on the first frame through it */
+    materials() {
+      const out = new Set<THREE.Material>();
+      for (const p of composer.passes) for (const v of Object.values(p)) {
+        if (v instanceof THREE.Material) out.add(v);
+        else if (Array.isArray(v)) for (const x of v) if (x instanceof THREE.Material) out.add(x);
+      }
+      return [...out];
+    },
     render() { composer.render(); },
     setSize(w: number, h: number) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); },
     dispose() { composer.dispose(); target.dispose(); },

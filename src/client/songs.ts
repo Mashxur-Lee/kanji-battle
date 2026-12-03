@@ -729,6 +729,8 @@ const target = () => ls[li]?.state.findIndex((s) => s === 'todo') ?? -1;
 /** nothing to type right now: before the current line is due, after the last one — the visualizer's moment */
 let gap = false;
 
+/** (round 13) what the bar, the clock and the gap's note show now */
+let shownBar = '', shownClock = '', shownNote = '';
 /** each frame: the song waits at a line's end until its words are typed; the bar, the clock, the visualizer */
 function loop() {
   raf = requestAnimationFrame(loop);
@@ -753,14 +755,19 @@ function loop() {
       $('songWait').hidden = false;
     } else player.volume = now > stopAt - FADE ? VOLUME * Math.max(0, (stopAt - now) / FADE) : VOLUME;
   } else if (player.volume !== VOLUME) player.volume = VOLUME;
-  $<HTMLElement>('songBar').style.width = `${Math.min(100, (now / dur) * 100)}%`;
-  $('songClock').textContent = `${clock(now)} / ${clock(dur)}`;
+  // (0.9.9.9.9.8 round 13, the owner: "song lyrics lagging": the bar, the clock and the note written only when they change —
+  // each write had the page laid out again, every frame)
+  const bar = `${Math.min(100, (now / dur) * 100).toFixed(1)}%`;
+  if (bar !== shownBar) { shownBar = bar; $<HTMLElement>('songBar').style.width = bar; }
+  const clk = `${clock(now)} / ${clock(dur)}`;
+  if (clk !== shownClock) { shownClock = clk; $('songClock').textContent = clk; }
   // (round 6: the words and the box step aside while nothing is to be typed)
   const g = review < 0 && (!l || now < l.start - LEAD);
   if (g !== gap) { gap = g; $('songPlay').classList.toggle('gap', g); if (!g) $<HTMLInputElement>('songInput').focus(); }
   if (g) {
     const left = l ? l.start - now : 0;
-    $('songGapNote').textContent = l ? (left > 1.2 ? tr('Next line in {s}').replace('{s}', String(Math.ceil(left - 0.2))) : tr('Get ready')) : tr('Listen to the end');
+    const note = l ? (left > 1.2 ? tr('Next line in {s}').replace('{s}', String(Math.ceil(left - 0.2))) : tr('Get ready')) : tr('Listen to the end');
+    if (note !== shownNote) { shownNote = note; $('songGapNote').textContent = note; }
   }
   viz.draw(g);
   stageJp(); revealTr(); // (round 3: the Japanese appears as it is sung; round 4: the line the music is on)
@@ -798,6 +805,7 @@ export function setSongLink(send: NonNullable<typeof sendLink>) { sendLink = sen
 let liveOn = false, liveSig = '', liveSentAt = 0;
 function pushLive(force: boolean) {
   if (!sendLink || !song || !liveOn || watch) return;
+  if (!force && performance.now() - liveSentAt < 250) return; // (round 13: nothing built at all between two sends)
   const l = ls[li];
   const state = { song: song.id, mode, t: Math.round((player?.currentTime ?? 0) * 100) / 100, waiting, li, states: l?.state ?? [], typed: l?.typed ?? [], score: Math.round(liveTarget), typos: mistakes };
   const sig = JSON.stringify([state.li, state.states, state.typed, state.score, state.waiting, state.typos, song.id]);
@@ -967,6 +975,9 @@ function draw() {
   $('songCount').textContent = `${Math.min(k + 1, lines.length)} / ${lines.length}`;
   $('songPart').textContent = l?.part ? tr(l.part) : '';
   stageJp();
+  // (0.9.9.9.9.8 round 13: counted before the end's early return — the last word typed, the line said "51 of 52 words"
+  // under the "Song finished!" that counted 52 of 52)
+  $('songScore').textContent = tr(`${countRight()} of ${countHidden()} words`) + (mistakes ? ` · ${tr(`${mistakes} mistyped`)}` : '');
   if (!l) { box.replaceChildren(); return; }
   const s = ls[k], cur = review >= 0 ? -1 : target();
   const row = h('p', 'sl-row');
@@ -979,7 +990,6 @@ function draw() {
   trEl = showTr ? h('p', 'sl-tr', t(l)) : null; trFor = k;
   box.replaceChildren(row, ...(trEl ? [trEl] : []));
   revealTr();
-  $('songScore').textContent = tr(`${countRight()} of ${countHidden()} words`) + (mistakes ? ` · ${tr(`${mistakes} mistyped`)}` : '');
 }
 const countHidden = () => ls.reduce((n, s) => n + s.state.filter((x) => x !== 'shown').length, 0);
 const countRight = () => ls.reduce((n, s) => n + s.state.filter((x) => x === 'ok').length, 0);
@@ -1145,6 +1155,8 @@ const viz = (() => {
   const BARS = 56;
   const level = new Float32Array(BARS);
   let phase = 0;
+  // (round 13) the canvas watched for its size, that size in pixels, and its colours
+  let ro: ResizeObserver | null = null, sized: HTMLCanvasElement | null = null, vw = 0, vh = 0, c1 = '#4fd1c5', c2 = '#a48bff';
   return {
     attach(p: HTMLAudioElement) {
       try {
@@ -1162,17 +1174,29 @@ const viz = (() => {
     draw(on: boolean) {
       phase += 0.016;
       const cv = document.getElementById('songViz') as HTMLCanvasElement | null;
-      if (!cv || !on || cv.offsetParent === null) return;
-      const r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
-      const w = Math.max(1, Math.round(r.width * d)), hh = Math.max(1, Math.round(r.height * d));
+      if (!cv || !on) return;
+      // (0.9.9.9.9.8 round 13, the owner: "song lyrics lagging": its size and colours were asked of the page every frame —
+      // offsetParent, getBoundingClientRect, getComputedStyle — each one laying the page out again: two thirds of the
+      // time a song took. A ResizeObserver tells the size, and the colours are read when it changes)
+      if (sized !== cv) {
+        ro?.disconnect(); sized = cv; vw = 0; vh = 0;
+        ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+          // (asked here the page is laid out already: nothing extra to work out — the size on the screen, zoom and all)
+          const d = Math.min(2, window.devicePixelRatio || 1), r = cv.getBoundingClientRect();
+          vw = Math.round(r.width * d); vh = Math.round(r.height * d);
+          const css = getComputedStyle(cv);
+          c1 = css.getPropertyValue('--viz-a').trim() || '#4fd1c5'; c2 = css.getPropertyValue('--viz-b').trim() || '#a48bff';
+        }) : null;
+        ro?.observe(cv);
+      }
+      if (vw < 2 || vh < 2) return; // (not on the screen: nothing to draw)
+      const w = vw, hh = vh;
       if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
       const g = cv.getContext('2d');
       if (!g) return;
       if (an && freq) an.getByteFrequencyData(freq);
       const playing = !!player && !player.paused;
       g.clearRect(0, 0, w, hh);
-      const css = getComputedStyle(cv);
-      const c1 = css.getPropertyValue('--viz-a').trim() || '#4fd1c5', c2 = css.getPropertyValue('--viz-b').trim() || '#a48bff';
       const grad = g.createLinearGradient(0, 0, w, 0);
       grad.addColorStop(0, c1); grad.addColorStop(0.5, c2); grad.addColorStop(1, c1);
       const mid = hh / 2, gapX = w / BARS, bw = Math.max(2, gapX * 0.55);

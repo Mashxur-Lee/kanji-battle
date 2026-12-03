@@ -999,6 +999,11 @@ const RU: Record<string, string> = {
   "You opened Kanji Wizards somewhere else.": "Вы открыли Kanji Wizards в другом месте.",
   "Refresh this page to play here.": "Обновите страницу, чтобы играть здесь.",
   "This account has been banned.": "Этот аккаунт заблокирован.",
+  // 0.9.9.9.9.8 (round 13): the Game review analyses first, then shows everything; its counts lead to their moves
+  "Analysing your game…": "Разбираю вашу партию…",
+  "Checking every move - the results come when all are done.": "Проверяю каждый ход — итоги появятся, когда всё будет готово.",
+  "press to see the first, again for the next": "нажмите, чтобы увидеть первый, ещё раз — следующий",
+  "press to see it": "нажмите, чтобы увидеть",
   "Levels - one or more": "Уровни — один или несколько",
   // 0.9.9.9.9.8 (round 10): the Grammar quiz
   "Grammar quiz": "Тест по грамматике",

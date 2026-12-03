@@ -53,6 +53,9 @@ export function createStaffPreview(canvas: HTMLCanvasElement): StaffPreview | nu
   function size() {
     sizedW = canvas.clientWidth; sizedH = canvas.clientHeight;
     const w = canvas.clientWidth || 300, h = canvas.clientHeight || 420;
+    // (0.9.9.9.9.8 round 13: in the zoomed page its own size is bigger than it shows — drawn at the pixels it shows, as the arena)
+    const k = canvas.clientWidth > 0 ? canvas.getBoundingClientRect().width / canvas.clientWidth : 1;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * (k > 0.2 && k < 5 ? k : 1));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // the whole staff fits, whatever the box's shape
