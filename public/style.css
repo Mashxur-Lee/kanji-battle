@@ -8643,6 +8643,20 @@ body:is([data-screen="battle"], [data-screen="prep"], [data-screen="deck"], [dat
    small"): the moving flame with its kanji, bigger still — spilling below its 44-pixel place rather than above */
 .streak-top-btn .sf.st-flame { width: 84px; margin: -10px -20px -30px; }
 .streak-top-btn .sf.st-flame .sf-k { display: block; }
+/* (round 15, the owner: "when you hover on a daily streak flame the number kanji disappears, and the location is bad, on pc it
+   is in a weird spot and when you open a friends bar it is above the friends bar"; "it shows the daily streak flame even in
+   battle, it should be on main menu's only"): centred on its place, level with Messages (it hung below it, over the top of
+   the friends bar); the hover moves the picture only (the whole flame turned under its glow took the kanji with it in
+   Chrome); on the main menu only (the round-12 rule lost to the button's own display) */
+.streak-top-btn .sf.st-flame { width: 76px; margin: -20px -16px -12px; filter: none; transition: none; }
+.streak-top-btn:is(:hover, :active) .sf.st-flame { transform: none; }
+.streak-top-btn .sf.st-flame .sf-img { filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--fc, #ff9a3c) 55%, transparent)); transform-origin: 50% 80%; transition: transform .2s cubic-bezier(.3, 1.5, .55, 1); }
+.streak-top-btn:hover .sf.st-flame .sf-img { transform: scale(1.1) rotate(-3deg); }
+.streak-top-btn:active .sf.st-flame .sf-img { transform: scale(.92); }
+body:not([data-screen="menu"]) .audio-ctl .streak-top-btn.settings-btn { display: none; }
+/* (round 15, the owner: "the high graphics is still cooked, at least when you first start a battle"): the menu's veil — a
+   blur of the whole page behind it and two big soft glows — gone once it has faded out, not kept (unseen) over every battle */
+body:not([data-screen="menu"]) .menu-veil { visibility: hidden; transition: opacity .6s, visibility 0s .6s; }
 
 /* ── 0.9.9.9.9.8 (round 13, the owner: "still a lot of space on the sides"): on a computer the pages take more of the window.
    Grammar and the Grammar quiz were 522 of the 1,700 pixels beside the navigation (their width still counted the

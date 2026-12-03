@@ -1,7 +1,7 @@
 import { characterOf } from '../shared/progress';
 import { prefetchWords, setWordCharacter } from './wordvoice';
 import { knowPlayer, setMentionSelf } from './mentions';
-import { initSongs, openSongs, setSongsAdmin, songsLeft, setSongLink, watchSong, songLive, unwatchSong, songWatching } from './songs';
+import { initSongs, openSongs, setSongsAdmin, songsLeft, setSongLink, watchSong, songLive, unwatchSong, songWatching, getSongVolume, setSongVolume } from './songs';
 import { openGrammar, takeGrammarReturn } from './grammarui';
 import { showClashHistory, clashReconnected, clashSpectate, initClash, onClashError, onClashInvite, onClashQueue, onClashRoom, setClashUser } from './clash';
 import { chessLeft, chessReconnected, chessSpectate, initChess, onChessError, onChessInvite, onChessRoom, chessTyping, openChess, setChessUser, showChessHistory } from './chess';
@@ -1170,6 +1170,7 @@ let pendingAi: { mode: GameMode; level: string } | null = null;
 setPlayAi((m, level, levels) => {
   if (!canPlay(m)) { ui.toast(lockText(m), 5000); return; }
   pendingAi = { mode: m, level };
+  ui.holdLobby(8000); // 0.9.9.9.9.8 (round 15): the AI game starts by itself — no lobby on the way
   socket.send({ type: 'create', mode: m, levels: levels.length ? levels : savedLevels() });
 });
 // 0.9.9.6: picking a mode shows that it's working; if the server doesn't answer (a dead connection on a phone)
@@ -1839,7 +1840,7 @@ async function squarePicture(file: File): Promise<string> {
 // volume sliders (saved in this browser)
 {
   const panel = ui.$('volPanel');
-  const music = ui.$<HTMLInputElement>('musicVol'), fx = ui.$<HTMLInputElement>('sfxVol'), vo = ui.$<HTMLInputElement>('voiceVol');
+  const music = ui.$<HTMLInputElement>('musicVol'), fx = ui.$<HTMLInputElement>('sfxVol'), vo = ui.$<HTMLInputElement>('voiceVol'), sv = ui.$<HTMLInputElement>('songVol');
   ui.$('voiceGet').onclick = () => {
     if (!voice.installAndroidVoice()) { ui.$('voiceHelp').textContent = voice.voiceHelp(); ui.$('voiceGet').hidden = true; }
   };
@@ -1859,7 +1860,8 @@ async function squarePicture(file: File): Promise<string> {
     const v = audio.getVolumes();
     music.value = String(Math.round(v.music * 100)); fx.value = String(Math.round(v.sfx * 100));
     ui.$('musicVolVal').textContent = `${music.value}%`; ui.$('sfxVolVal').textContent = `${fx.value}%`;
-    for (const r of [music, fx, vo]) r.style.setProperty('--p', `${r.value}%`); // (the filled part of the track)
+    sv.value = String(Math.round(getSongVolume() * 100)); ui.$('songVolVal').textContent = `${sv.value}%`; // (0.9.9.9.9.8 round 15: the songs' own)
+    for (const r of [music, fx, vo, sv]) r.style.setProperty('--p', `${r.value}%`); // (the filled part of the track)
     ui.setAudioButtons(audio.isRadioOn(), audio.isSfxOn());
   };
   // 0.9.9.9: Settings is a window with tabs. In a game against the AI only it pauses the game while open; with other
@@ -1897,6 +1899,7 @@ async function squarePicture(file: File): Promise<string> {
   fx.onchange = () => audio.previewSfx();
   vo.oninput = () => { voice.setVoiceVolume(Number(vo.value) / 100); show(); };
   vo.onchange = () => voice.say('かんじ');
+  sv.oninput = () => { setSongVolume(Number(sv.value) / 100); show(); }; // (round 15: a song playing is heard at the new volume at once)
   // a tap on the dimmed backdrop closes it
   panel.addEventListener('click', (e) => { if (e.target === panel) open(false); });
 }

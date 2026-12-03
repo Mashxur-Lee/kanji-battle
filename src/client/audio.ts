@@ -533,7 +533,11 @@ function recordLoop(STEP: number, intro: number, cycle: number, play: (step: num
     // finished first — ~9 s on a computer, longer on a phone, in the first seconds after the game opens. It is made in
     // steps now: it pauses every 2 s of music and goes on when this page says so — a page being left never does
     const end = (loopEnd + REC_TAIL) - 0.5;
-    if (typeof off.suspend === 'function') for (let t = 2; t < end; t += 2) off.suspend(t).then(() => off.resume()).catch(() => { /* the page is gone */ });
+    // 0.9.9.9.9.8 (round 15, the owner: "there are still freezes during gameplay of song lyrics"): and it waits while a song is
+    // sung — the game's own music isn't playing then, and the recording (a busy second of a phone's time for each 2 s of
+    // music, over and over in the first minute after the game opens) took that time from the song
+    const goOn = () => { if (document.body.classList.contains('song-playing')) setTimeout(goOn, 500); else off.resume().catch(() => { /* the page is gone */ }); };
+    if (typeof off.suspend === 'function') for (let t = 2; t < end; t += 2) off.suspend(t).then(goOn).catch(() => { /* the page is gone */ });
     let rendered: AudioBuffer;
     try { rendered = await off.startRendering(); } catch { return null; }
     if (!ctx) return null;

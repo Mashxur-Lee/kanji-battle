@@ -255,7 +255,7 @@ test('0.9.9.9.9.8 (round 5) logging out at once: the sign-in page straight away,
   const m = src('src/client/main.ts'), a = src('src/client/audio.ts'), api = src('src/client/api.ts');
   assert.ok(m.includes('  showAuth(message);\n') && m.includes('const cap = new Promise<void>((done) => setTimeout(done, 1000));') && m.includes('void Promise.race([Promise.allSettled([reminders, push, offline.signedOut()]), cap]).finally(() => location.reload());'));
   // the real cause: a page being left waited for the music's recording (~18 s of work for one theme) to finish
-  assert.ok(a.includes("if (typeof off.suspend === 'function') for (let t = 2; t < end; t += 2) off.suspend(t).then(() => off.resume())"), 'paused every 2 s of music, resumed only by a page still here');
+  assert.ok(a.includes("if (typeof off.suspend === 'function') for (let t = 2; t < end; t += 2) off.suspend(t).then(goOn)") && a.includes('else off.resume().catch('), 'paused every 2 s of music, resumed only by a page still here'); // (round 15: and not while a song is sung)
   assert.ok(api.includes("pushUnregister: (token: string) => fetch('/api/push', { method: 'DELETE', keepalive: true,"), 'the phone\'s token handed back even as the page reloads');
 });
 
@@ -779,7 +779,7 @@ test('0.9.9.9.9.8 (round 9) the first seconds: the loading screen until smooth; 
   assert.ok(src('src/client/main.ts').includes('ui.hideBootScreen(true);'), 'the waking-up screen still takes over at once');
   assert.ok(ar.includes('if (primedKey !== null && primedKey === setupKey(s)) { primedKey = null; pending = null;'), 'the battle no longer builds the arena a second time');
   assert.ok(a.includes('await Promise.race([Promise.all([...[...new Set(kinds)].map((k) => loadModel(k)), loadEnvShapes()]), new Promise((r) => setTimeout(r, 6000))]);'), 'the fighters\' models before the build (round 11: and the scanned rocks)');
-  assert.ok(a.includes('try { job = Promise.all([compileEvery().job, compileGlow()]); }') /* (round 13) */ && a.includes('ready = !prog.program || prog.isReady();') && a.includes('if (!hold) { if (post) post.render(); else renderer.render(scene, camera); }') /* (round 12: the hold) */, 'compiled off the thread; a frame with a fresh material isn\'t drawn');
+  assert.ok(a.includes('try { job = Promise.all([compileEvery().job, compileGlow()]); }') /* (round 13) */ && a.includes('ready = !prog.program || prog.isReady();') && a.includes('if (!hold) drawFrame();') && a.includes('function drawFrame() { if (post) post.render(); else renderer.render(scene, camera); }') /* (round 12: the hold; round 15: drawFrame) */, 'compiled off the thread; a frame with a fresh material isn\'t drawn');
   assert.ok(a.includes("for (const fx of [undefined, 'bolt', 'frost', 'fire'] as const)"), 'a spell of each kind warmed up, unseen');
   assert.ok(ai.includes("await this.store.setAvatar(u.id, { mime: 'image/webp', data: readFileSync(pic) });"));
   for (const p of AI_PERSONAS) assert.ok(existsSync(`data/ai-avatars/${p.key}.webp`), p.key);
@@ -1131,7 +1131,7 @@ test('0.9.9.9.9.8 (round 13) High graphics: the arena draws the screen\'s pixels
   // the canvas sits in the zoomed page: its own size is the window's ÷ the zoom (2400×1500 for a 1440×900 window at 60%)
   assert.ok(a.includes('const shownScale = () => { const cw = canvas.clientWidth; const k = cw > 0 ? canvas.getBoundingClientRect().width / cw : 1; return k > 0.2 && k < 5 ? k : 1; };'));
   assert.ok(a.includes('const pixelRatio = () => (lowRes ? 0.75 : lite ? 1 : Math.min(devicePixelRatio || 1, 1.5)) * shownScale();'));
-  assert.ok(a.includes('renderer.setPixelRatio(pixelRatio()); // (round 13: the zoom may have changed with the window)\n    renderer.setSize(w, h, false);'), 'set again on every resize');
+  assert.ok(a.includes('if (Math.floor(w * pr) !== had.x || Math.floor(h * pr) !== had.y) renderer.setDrawingBufferSize(w, h, pr);'), 'set again on every resize (round 15: at once, and only when the pixels change)');
   assert.ok(src('src/client/staffpreview.ts').includes('renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * (k > 0.2 && k < 5 ? k : 1));'), 'the staff preview too');
 });
 
@@ -1139,8 +1139,9 @@ test('0.9.9.9.9.8 (round 13) High graphics: shaders built for the way High draws
   const a = src('src/client/arena3d.ts'), look = src('src/client/arenalook.ts');
   // compiled with the target bound: the glow's buffer makes shaders of another kind (linear colour, no tone mapping)
   assert.ok(a.includes('try { renderer.setRenderTarget(rt); mats = renderer.compile(root, camera, lit)') && a.includes('finally { try { renderer.setRenderTarget(was); } catch { /* fine */ } }'));
-  assert.ok(a.includes('const ways: Array<[THREE.WebGLRenderTarget | null, boolean]> = post ? [[post.target, true], [post.target, false], [null, true]] : [[null, true], [null, false]];'), 'the glow with your hand and without, and the first-person picture; Lite: the screen');
-  assert.ok(a.includes('for (const [rt, hand] of ways) { fp.visible = hand;') && a.includes('} finally { fp.visible = handWas; }'), 'the hand put back as it was');
+  // (round 15: one way only — see the round-15 test)
+  assert.ok(a.includes('const ways: Array<THREE.WebGLRenderTarget | null> = post ? [post.target] : [null];'), 'the glow on High; Lite: the screen');
+  assert.ok(a.includes('fp.visible = true;\n      for (const rt of ways) {') && a.includes('} finally { fp.visible = handWas; }'), 'the hand put back as it was');
   // the programs a compile made are kept as it makes them (the material's own is replaced by the next kind)
   assert.ok(a.includes('for (const m of mats) { const p = (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram; if (p) progs.add(p); }'));
   assert.ok(a.includes("try { job = Promise.all([compileEvery().job, compileGlow()]); } catch { job = Promise.resolve(); }"), 'the warm-up: every kind, and the glow');
@@ -1227,4 +1228,68 @@ test('0.9.9.9.9.8 (round 14) the streak flame at the top: moving, with its kanji
   assert.ok(d.includes("if (top.dataset.n !== key || !top.querySelector('.st-flame')) {"), 'made again only for a new day count (its fire not started over)');
   const block = css.slice(css.indexOf('/* (round 14, the owner: "the daily streak image in the top right is just image'));
   assert.ok(block.includes('.streak-top-btn .sf.st-flame { width: 84px; margin: -10px -20px -30px; }') && block.includes('.streak-top-btn .sf.st-flame .sf-k { display: block; }'));
+});
+
+// ── 0.9.9.9.9.8 (round 15) ─────────────────────────────────────────────────────────────────────────────────────────
+test('0.9.9.9.9.8 (round 15) the streak flame at the top: its kanji kept on hover, level with Messages, on the main menu only', () => {
+  const css = src('public/style.css');
+  const block = css.slice(css.indexOf('/* (round 15, the owner: "when you hover on a daily streak flame the number kanji disappears'));
+  assert.ok(block.includes('.streak-top-btn .sf.st-flame { width: 76px; margin: -20px -16px -12px; filter: none; transition: none; }'), 'centred on its place (it hung below it, over the friends bar)');
+  assert.ok(block.includes('.streak-top-btn:is(:hover, :active) .sf.st-flame { transform: none; }') && block.includes('.streak-top-btn:hover .sf.st-flame .sf-img { transform: scale(1.1) rotate(-3deg); }'), 'the hover moves the picture only (the whole flame turned under its glow lost the kanji)');
+  assert.ok(block.includes('.streak-top-btn .sf.st-flame .sf-img { filter: drop-shadow('), 'the glow on the picture');
+  // the round-12 rule (battle, prep…) lost to the button's own display: inline-flex
+  assert.ok(block.includes('body:not([data-screen="menu"]) .audio-ctl .streak-top-btn.settings-btn { display: none; }'), 'the main menu only');
+  assert.ok(block.includes('body:not([data-screen="menu"]) .menu-veil { visibility: hidden; transition: opacity .6s, visibility 0s .6s; }'), 'the menu\'s blurred veil gone outside the menu');
+});
+
+test('0.9.9.9.9.8 (round 15) a match from the queue starts without its lobby flashing up', () => {
+  const ui = src('src/client/ui.ts'), q = src('src/client/queue.ts'), m = src('src/client/main.ts');
+  assert.ok(ui.includes('export const holdLobby = (ms: number) => { lobbyHoldUntil = ms > 0 ? Date.now() + ms : 0; clearTimeout(lobbyHoldTimer); };'));
+  assert.ok(ui.includes("if (screen !== 'queue' && lobbyHoldUntil) holdLobby(0);"), 'the game up (or elsewhere): the hold ends');
+  assert.ok(ui.includes("if (held > 0) { clearTimeout(lobbyHoldTimer); lobbyHoldTimer = window.setTimeout(() => { if (currentScreen() === 'queue') show('lobby'); }, held); }"), 'the lobby only if the game never came');
+  assert.ok(q.includes("if (msg.state === 'matched') {\n    ui.holdLobby(6000);"), 'held from the moment the match is made');
+  assert.ok(q.includes("if (ui.lobbyHeld() && !ui.$('qSearching').hidden) { searching = false; clearInterval(tick); showAiOffer(false); return; }"), '"Player found - Starting…" stays meanwhile');
+  assert.ok(m.includes("pendingAi = { mode: m, level };\n  ui.holdLobby(8000);"), 'the AI game while you wait too');
+});
+
+test('0.9.9.9.9.8 (round 15) the Halo and Celestial blades without their rings', async () => {
+  const sw = src('src/client/swords3d.ts');
+  assert.ok(!sw.includes('TorusGeometry(0.16, 0.0035') && !sw.includes('ring2') && !/ring: '#/.test(sw), 'no halo rings');
+  const { staffSvg } = await import('../src/client/art2d');
+  assert.ok(!staffSvg('dragonfang').includes('stroke-width="1.1" opacity=".55"'), 'nor in 2D');
+  assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 8, 'Customize\'s pictures made again');
+  const p = src('src/shared/progress.ts');
+  assert.ok(!p.includes('under a ring of light') && !p.includes('a halo and stars'), 'their descriptions say so');
+});
+
+test('0.9.9.9.9.8 (round 15) High graphics, the first battle: one kind of shader, the light count fixed, the canvas sized once', () => {
+  const a = src('src/client/arena3d.ts'), look = src('src/client/arenalook.ts');
+  // your hand hidden (a cinematic, a KO) took the gem's light out of the count: every lit shader built again for it
+  assert.ok(a.includes('const gemLight = new THREE.PointLight(staff.color, 0.6, 4, 2);\n  scene.add(gemLight);') && !a.includes('staffGroup.add(gemLight)'), 'the gem\'s light in the scene, not in the hand');
+  assert.ok(a.includes('if (fp.visible) { staffGroup.updateWorldMatrix(true, false); gemLight.position.set(0, gemAt, 0).applyMatrix4(staffGroup.matrixWorld); } else gemLight.intensity = 0;'), 'where the gem is, dark while the hand is hidden');
+  assert.ok(a.includes('const gemWas = placeGemLight();') && a.includes('gemLight.intensity = gemWas;'), 'its own brightness back after the frame');
+  // on High the battle is drawn through the glow only: the warm-up drew onto the screen (another kind) and compiled it too
+  assert.ok(a.includes('const ways: Array<THREE.WebGLRenderTarget | null> = post ? [post.target] : [null];'));
+  assert.equal((a.match(/drawFrame\(\)/g) ?? []).length, 4, 'its definition, the frame and the warm-up\'s two draws');
+  assert.ok(!/warmUp\(\(\) => \{[\s\S]{0,300}renderer\.render\(scene, camera\)/.test(a), 'no draw straight onto the screen in the warm-up');
+  // the battle's start set the zoom's pixel ratio, then the size: every buffer made twice (864×540, then 1440×900 again)
+  assert.ok(a.includes('if (Math.floor(w * pr) !== had.x || Math.floor(h * pr) !== had.y) renderer.setDrawingBufferSize(w, h, pr);'));
+  assert.ok(look.includes('composer.setPixelRatio(1); composer.setSize(size.x, size.y);') && look.includes("setSize(pw: number, ph: number) { const k = `${pw}x${ph}`; if (k === made) return; made = k; composer.setSize(pw, ph); },"), 'the glow in the canvas\'s pixels, made again only for new ones');
+  assert.ok(a.includes('const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(sz.x, sz.y);'));
+});
+
+test('0.9.9.9.9.8 (round 15) Song lyrics: the music\'s recording waits while you sing; the songs\' own volume in Settings', () => {
+  const a = src('src/client/audio.ts'), s = src('src/client/songs.ts'), m = src('src/client/main.ts'), html = src('public/index.html');
+  assert.ok(a.includes("const goOn = () => { if (document.body.classList.contains('song-playing')) setTimeout(goOn, 500); else off.resume()"), 'the recording held while a song plays');
+  assert.ok(html.includes('<label>Song lyrics volume <span id="songVolVal"></span><input id="songVol" type="range" min="0" max="100" step="1"></label>'));
+  assert.ok(s.includes("const SONG_VOL = 'kw:songVol';") && s.includes('export function setSongVolume(v: number) {') && !s.includes('VOLUME'), 'saved; every song volume reads it');
+  assert.ok(s.includes('if (player && !player.paused) player.volume = songVol;'), 'heard at once');
+  assert.ok(m.includes('sv.oninput = () => { setSongVolume(Number(sv.value) / 100); show(); };') && m.includes('for (const r of [music, fx, vo, sv])'));
+  assert.ok(src('src/client/i18n.ts').includes("'Song lyrics volume': 'Громкость песен',"));
+});
+
+test('0.9.9.9.9.8 (round 15) What\'s new', () => {
+  const w = src('src/client/whatsnew.ts');
+  for (const k of ['keeps its kanji when you point at it', "the room's lobby no longer flashes up first", 'no longer have the spinning rings', 'less than half as many shaders', 'now waits while you sing', 'a Song lyrics volume']) assert.ok(w.includes(k), k);
+  for (const k of ['иероглифы больше не пропадают при наведении', 'лобби комнаты больше не мелькает', 'вращающихся колец', 'меньше половины прежних шейдеров', 'ждёт, пока вы поёте', 'громкость песен']) assert.ok(w.includes(k), k);
 });

@@ -10,7 +10,7 @@
 //       Crystal Longsword  a crystal blade with shards growing from its base, a guard of crystal spikes
 //       Amethyst Saber     a curved single-edged saber that widens near the tip, a knuckle-bow guard
 //       Halo Blade         a katana: a gentle curve, a glowing hamon along its edge, a round tsuba, a long wrapped grip
-//       Celestial Blade    a wavy flame blade, a winged crown guard with a great gem, a halo
+//       Celestial Blade    a wavy flame blade, a winged crown guard with a great gem (its halo rings gone in 0.9.9.9.9.8 round 15)
 //   · The streams of light (the old helixes) leave the guard's gem, hug the blade's flat and run up it to the tip — a
 //     comet of light travelling, faster as the charge grows — and a band of light sweeps up the blade.
 // Staff units: the hand grips the middle of the handle at y = 0; the blade points up (+y), its flat facing ±z, its
@@ -31,7 +31,7 @@ export interface SwordDef {
   tip: number; // where the point starts (0–1 of the blade)
   guardKind: Guard; gripLen: number; pommel: 'disc' | 'crystal' | 'cap' | 'ring' | 'gem';
   fuller?: boolean; hamon?: boolean; shards?: number;
-  streams: string[]; ring?: string; sparkles: number;
+  streams: string[]; sparkles: number; // (0.9.9.9.9.8 round 15: no halo rings — the owner: "remove the circle animations on katana and celestial blade")
 }
 /** the five, weakest first */
 export const SWORD_LOOKS: Record<string, SwordDef> = {
@@ -53,12 +53,12 @@ export const SWORD_LOOKS: Record<string, SwordDef> = {
   katana: {
     id: 'katana', level: 15, blade: '#e1eaf8', edge: '#ffffff', glow: '#7fefff', guard: '#2c2f3a', gem: '#4fdcff', grip: '#1b2140', stripe: '#e8edf8',
     len: 1.4, width: 0.07, curve: 0.09, wave: 0, single: true, tip: 0.9, guardKind: 'tsuba', gripLen: 0.4, pommel: 'ring',
-    hamon: true, streams: ['#8ff0ff'], ring: '#cdbcff', sparkles: 9,
+    hamon: true, streams: ['#8ff0ff'], sparkles: 9,
   },
   dragonfang: {
     id: 'dragonfang', level: 20, blade: '#e3dcff', edge: '#ffffff', glow: '#b48cff', guard: '#d8c27a', gem: '#a8e2ff', grip: '#2a1d44', stripe: '#e9d38a',
     len: 1.46, width: 0.1, curve: 0, wave: 0.2, single: false, tip: 0.84, guardKind: 'crown', gripLen: 0.32, pommel: 'gem',
-    streams: ['#b48cff', '#8fe6ff', '#ffe7a3'], ring: '#d6caff', sparkles: 14,
+    streams: ['#b48cff', '#8fe6ff', '#ffe7a3'], sparkles: 14,
   },
 };
 export const isSword = (id: string | null | undefined) => !!id && id in SWORD_LOOKS;
@@ -304,17 +304,11 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
   else if (d.pommel === 'ring') add(new THREE.TorusGeometry(0.026, 0.007, 6, 16), guardMat, py - 0.018);
   else { add(new THREE.ConeGeometry(0.03, 0.05, 6).rotateX(Math.PI), guardMat, py - 0.02); gem(0.024, py - 0.055); }
 
-  // ── the light: streams up the blade, the band sweeping it, the halo, the sparkles, the glint at the tip ──
+  // ── the light: streams up the blade, the band sweeping it, the sparkles, the glint at the tip ──
   const streams = d.streams.map((c, i) => { const m = lit(c, 1.6); const s = add(streamGeo(d, (i / d.streams.length) * Math.PI * 2), m); s.visible = false; return { s, m, n: s.geometry.index?.count ?? 0, ph: i / d.streams.length }; });
   const sweepMat = lit(d.edge, 1.1);
   sweepMat.map = glowTex; // (a soft band, not a hard bar)
   const sweep = add(new THREE.PlaneGeometry(d.width * 1.6, 0.16), sweepMat);
-  let ring: THREE.Mesh | null = null, ring2: THREE.Mesh | null = null;
-  if (d.ring) {
-    ring = add(new THREE.TorusGeometry(0.16, 0.0035, 6, 56), lit(d.ring, 1.1), gy + 0.06);
-    ring2 = add(new THREE.TorusGeometry(0.19, 0.003, 4, 56), lit(d.ring, 0.9), gy + 0.06);
-    ring2.rotation.x = 0.35;
-  }
   const sparkMat = lit(d.glow, 1.7);
   const sparks = Array.from({ length: d.sparkles }, (_, i) => {
     const s = add(new THREE.OctahedronGeometry(0.011 + 0.006 * ((i * 37) % 3), 0), sparkMat);
@@ -376,10 +370,6 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
       sweep.scale.x = Math.max(0.2, (ss.xR - ss.xL) / (d.width * 1.2));
       sweepMat.opacity = c * 0.7 * (u < 1 ? Math.sin(u * Math.PI) : 0);
       if (hamon) hamon.opacity = 0.15 + 0.75 * c * (0.7 + 0.3 * Math.sin(clock * 6));
-      if (ring && ring2) {
-        (ring.material as THREE.MeshBasicMaterial).opacity = 0.55 * ct; (ring2.material as THREE.MeshBasicMaterial).opacity = 0.4 * ct; ring.visible = ring2.visible = ct > 0.01;
-        ring.rotation.z = clock * (0.3 + c); ring2.rotation.y = clock * (0.8 + c * 2);
-      }
       sparkMat.opacity = c * 0.95;
       for (const s of sparks) {
         const uu = s.userData as { x: number; y: number; ph: number };
