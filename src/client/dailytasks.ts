@@ -105,27 +105,27 @@ export function renderTasks(p: Profile) {
   const btn = $('tasksBtn');
   // 0.9.9.9.9.8 (round 12, the owner: "if you complete the daily streak, just make the orange window in main menu disappear,
   // and put a flame beside the message icon at the top, and when pressed show the stats"): the day done, the banner goes;
-  // your flame waits up at the top, beside Messages, and opens the streak window
+  // your flame waits up at the top and opens the streak window
   btn.hidden = all;
   const top = $('streakTopBtn');
-  top.hidden = !all;
-  if (all) {
-    // (round 13, the owner: "just big fire emoji itself without anything"): the flame alone, bigger — no box, no number (the
-    // number is in its name for a screen reader, and in the window it opens)
-    // (round 14, the owner: "the daily streak image in the top right is just image, also it doesn't have the kanji on it, and
-    // is small"): the moving flame, as in the banner, with its kanji, bigger — made again only when the streak changes (a
-    // profile update would start its fire over)
-    const key = String(p.streak ?? 0);
-    if (top.dataset.n !== key || !top.querySelector('.st-flame')) {
-      const flame = streakFlame(p.streak ?? 0, true);
-      flame.classList.add('st-flame');
-      top.replaceChildren(flame);
-      top.dataset.n = key;
-    }
-    top.style.setProperty('--fc', flameOf(p.streak ?? 0).hex);
-    const label = `${tr('Daily streak')}: ${tr(`${p.streak ?? 0} days`)}`;
-    top.setAttribute('aria-label', label); top.title = label;
+  // (round 13, the owner: "just big fire emoji itself without anything"): the flame alone, bigger — no box, no number (the number
+  // is in its name for a screen reader, and in the window it opens). (round 14: the moving flame, with its kanji — made again
+  // only when it changes: a profile update would start its fire over)
+  // (round 16, the owner: "come up with a good location for daily streak icon, not beside messages, and if its not done, it
+  // should turn gray and its animation should be slow as if about to die"): beside your name, there every day — lit once the
+  // day is kept; before that grey, its still picture (a moving one can't be slowed) flickering slowly, as if about to go out
+  top.hidden = false;
+  top.classList.toggle('dying', !all);
+  const key = `${p.streak ?? 0}${all ? '' : ' dying'}`;
+  if (top.dataset.n !== key || !top.querySelector('.st-flame')) {
+    const flame = streakFlame(p.streak ?? 0, all, !all);
+    flame.classList.add('st-flame');
+    top.replaceChildren(flame);
+    top.dataset.n = key;
   }
+  top.style.setProperty('--fc', flameOf(p.streak ?? 0).hex);
+  const topName = `${tr('Daily streak')}: ${tr(`${p.streak ?? 0} days`)}${all ? '' : ` - ${tr('not kept today yet')}`}`;
+  top.setAttribute('aria-label', topName); top.title = topName;
   btn.classList.toggle('done', all);
   const streak = p.streak ?? 0;
   const fl = flameOf(streak);

@@ -148,7 +148,9 @@ function goBack(): boolean {
   if (!scr || scr === 'menu' || scr === 'auth') return false;
   // (0.9.9.9.9.6 round 2: in an open chat, back to the list of chats — it went to the menu)
   const chatBack = document.querySelector<HTMLElement>('#inbox.thread-open .msg-back');
-  if (scr === 'inbox' && chatBack) { chatBack.click(); return true; }
+  // (0.9.9.9.9.8 round 16: only where it shows — on a computer the chat sits beside the list, and Back leaves Messages
+  // for the game or lesson it was opened from)
+  if (scr === 'inbox' && chatBack && chatBack.getClientRects().length > 0) { chatBack.click(); return true; }
   // (0.9.9.9.9.6: on the pages with the navigation, its Back — one step back, not to the menu)
   const navBack = document.querySelector<HTMLElement>('body.has-nav .app-nav:not([hidden]) .an-back');
   if (navBack) { navBack.click(); return true; }

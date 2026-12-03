@@ -56,6 +56,10 @@
     </button>
     <!-- 0.9.9.9.6.9: playing as a guest — keep what you've done -->
     <button id="guestSave" class="guest-save" hidden title="Make it your account: a login, a password and your email">Save progress</button>
+    <!-- 0.9.9.9.9.8 (round 12: your flame at the top, it opens the streak window; round 16, the owner: "come up with a good location for
+         daily streak icon, not beside messages, and if its not done, it should turn gray and its animation should be slow as if
+         about to die"): beside your name — your level, picture, name and streak together, like a status bar; there each day -->
+    <button id="streakTopBtn" class="streak-top-btn" type="button" aria-label="Daily streak" title="Daily streak" hidden></button>
     <div id="profilePop" class="profile-pop" hidden>
       <div class="pp-head">
         <div id="ppPic" class="pp-pic">✦</div>
@@ -79,9 +83,6 @@
   <div id="modeTitle" class="mode-title" aria-live="off" hidden></div>
   <div id="netStatus" class="net-status" role="status" hidden></div>
   <div class="audio-ctl" role="group" aria-label="Settings">
-    <!-- 0.9.9.9.9.8 (round 12, the owner: "if you complete the daily streak, just make the orange window in main menu disappear, and
-         put a flame beside the message icon at the top, and when pressed show the stats"): the day's streak kept — your flame -->
-    <button id="streakTopBtn" class="pill settings-btn streak-top-btn" type="button" aria-label="Daily streak" title="Daily streak" hidden></button>
     <!-- 0.9.9.9.6.1: Messages — an envelope up here (it was a button at the bottom of the menu) -->
     <button id="inboxBtn" class="pill settings-btn inbox-btn" type="button" aria-label="Messages" title="Messages"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg><span id="inboxDot" class="badge inbox-dot" hidden></span></button>
     <!-- 0.9.9.9: one Settings button; the music, sounds and reminder switches moved into Settings (the name pill had no room) -->

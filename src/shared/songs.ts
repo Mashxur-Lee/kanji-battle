@@ -675,7 +675,11 @@ export function songTimeline(song: Song): TimedLine[] {
   if (!playable(song)) return [];
   const sung = song.lines.map((l, i) => ({ ...l, i, start: song.times![i] })).filter((l): l is SongLine & { i: number; start: number } => l.start !== null);
   // (round 4: its own end when known — then a gap to the next line; else until the next line starts)
-  return sung.map((l, k) => { const next = Math.min(song.length, sung[k + 1]?.start ?? song.length); const own = song.ends?.[l.i]; return { ...l, end: own && own > l.start ? Math.min(own, next) : next }; });
+  // 0.9.9.9.9.8 (round 16, the owner: "i put the lines right on their starting time, and i did one on top of another … even
+  // if the song already sung the line, there should be a little of time for you to write down the words of the previous
+  // line"): an end past the next line's start is kept — the line can still be typed while the next one is sung, and the
+  // song waits only there (it was cut to the next start: the song stopped just as the next line began)
+  return sung.map((l, k) => { const next = Math.min(song.length, sung[k + 1]?.start ?? song.length); const own = song.ends?.[l.i]; return { ...l, end: own && own > l.start ? Math.min(own, song.length) : next }; });
 }
 
 export const lineWords = (l: SongLine) => l.romaji.split(/\s+/).filter(Boolean);

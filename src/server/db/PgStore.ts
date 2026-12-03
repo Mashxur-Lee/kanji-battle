@@ -619,6 +619,10 @@ export class PgStore implements Store {
     if (!Object.keys(set).length) return;
     await this.sql`update kw_messages set ${this.sql(set)} where id = ${id}`;
   }
+  async messagesFromBetween(fromId: string, after: number, before: number): Promise<DirectMessage[]> {
+    const rows = await this.sql<MsgRow[]>`select * from kw_messages where from_id = ${fromId} and at between ${after} and ${before} order by at`;
+    return rows.map(toMsg);
+  }
   async messagesTo(toId: string, limit: number, before = Number.MAX_SAFE_INTEGER): Promise<DirectMessage[]> {
     const rows = await this.sql<MsgRow[]>`select * from kw_messages where to_id = ${toId} and at < ${before} order by at desc limit ${limit}`;
     return rows.map(toMsg).reverse();

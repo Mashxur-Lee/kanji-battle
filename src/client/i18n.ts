@@ -119,6 +119,8 @@ const RU: Record<string, string> = {
   'Unranked': 'Без ранга', 'All ranks': 'Все ранги', 'Find match': 'Найти бой', 'Levels': 'Уровни',
   'Weapon': 'Оружие',
   '← Back to the lesson': '← Назад к уроку',
+  '← Back to the game': '← Назад к игре', // 0.9.9.9.9.8 (round 16)
+  '← Back to the results': '← Назад к результатам',
   'They are studying their spells - the battle opens here when it starts ({s} s)': 'Игроки учат заклинания — бой откроется здесь, когда начнётся ({s} с)',
   // 0.9.9.9.9.5: the swords
   'A plain steel blade with a violet gem. Its slash flies true.': 'Простой стальной клинок с фиолетовым камнем. Его взмах летит точно в цель.',
@@ -609,6 +611,7 @@ const RU: Record<string, string> = {
   'No messages yet': 'Сообщений пока нет', 'Message deleted': 'Сообщение удалено', 'Photo': 'Фото', 'Only @mentions': 'Только @упоминания',
   'Forwarded from': 'Переслано от', 'edited': 'изменено', 'React': 'Реакция', 'Reply': 'Ответить', 'More emoji': 'Ещё эмодзи', 'Copied': 'Скопировано',
   'Forward': 'Переслать', 'Edit': 'Изменить', 'Delete': 'Удалить', 'Delete this message?': 'Удалить сообщение?', 'It is deleted for everyone in the chat.': 'Оно удалится у всех в чате.',
+  'It is deleted for everyone in the chat. A message to everyone is deleted for every player.': 'Оно удалится у всех в чате. Сообщение всем игрокам удалится у каждого из них.', // 0.9.9.9.9.8 (round 16)
   'Forwarded': 'Переслано', 'Forward to…': 'Переслать…', 'Editing': 'Редактирование', 'New group': 'Новая группа', 'Say hi to the group!': 'Поздоровайтесь с группой!',
   'Group info': 'О группе', 'group': 'группа', 'You’re no longer in this group': 'Вы больше не в этой группе',
   'Search friends': 'Поиск друзей', 'No one by that name': 'Никого с таким именем', 'Add friends first - then you can put them in a group.': 'Сначала добавьте друзей — потом их можно позвать в группу.',
@@ -1415,6 +1418,7 @@ const RU: Record<string, string> = {
   'Memorise how each word is written. In battle you only get the meaning (and a half-second glimpse).': 'Запомните, как пишется каждое слово. В бою будет только значение (и взгляд на полсекунды).',
   'Each player picks their own. The dragon gets tougher when the party picks harder levels.': 'Каждый игрок выбирает свои. Дракон сильнее, если команда выбирает уровни посложнее.',
   'Daily streak': 'Ежедневная серия', 'Apprentice border': 'Рамка «Ученик»', 'Adept border': 'Рамка «Адепт»', 'Master border': 'Рамка «Мастер»', 'Archmage border': 'Рамка «Архимаг»',
+  'not kept today yet': 'сегодня ещё не сохранена', // 0.9.9.9.9.8 (round 16: the top flame's name before the day is kept)
   '- a day counts when you do all three daily tasks: study 10 spells, a JLPT quiz (7/10) or a reading passage (4/8), and the daily challenge. Your best streak unlocks magic staffs in': '— день засчитывается, когда выполнены все три ежедневных задания: изучить 10 заклинаний, тест JLPT (7/10) или текст для чтения (4/8) и ежедневный вызов. Лучшая серия открывает магические посохи в',
   'Your last story is still being written - try “New passage” again in a moment.': 'Предыдущий рассказ ещё пишется — нажмите «Новый текст» чуть позже.',
   // 0.9.9.4.4.5
