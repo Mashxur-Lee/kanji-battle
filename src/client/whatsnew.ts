@@ -64,6 +64,8 @@ const PATCHES: Patch[] = [
       "Kanji chess Game review: the analysing comes first - Master Fumi at work and a bar filling - and the accuracy, the counts and the marks come in together when it's done, instead of changing as it went. The move's mark (blunder, great move…) sits on the corner of its square, as on chess.com. Press a count by the accuracy to go to that move; press it again for the next one.",
       "Your daily streak's flame at the top is just the flame now - bigger, no box, no number.",
       "On a computer the pages use more of the screen: Grammar (the lessons four or five across, and a lesson the whole page wide), the Grammar quiz, Quizzes (four cards in a row), Messages and Match history.",
+      "Combo poses in Customize: going from one pose to another (Channel, Duelist, Levitation) moves too now - out of the one and into the next - instead of jumping.",
+      "The streak flame at the top right moves again, carries its kanji for the days, and is bigger.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -121,6 +123,8 @@ const PATCHES: Patch[] = [
       "Разбор партии в шахматах кандзи: сначала идёт анализ — Мастер Фуми за работой и заполняющаяся полоса, — а точность, счётчики и отметки появляются все вместе, когда он закончен, а не меняются по ходу. Отметка хода (зевок, отличный ход…) стоит в углу его клетки, как на chess.com. Нажмите на счётчик рядом с точностью, чтобы перейти к такому ходу; ещё раз — к следующему.",
       "Пламя ежедневной серии наверху теперь просто пламя — крупнее, без рамки и без числа.",
       "На компьютере страницы занимают больше экрана: «Грамматика» (уроки по четыре-пять в ряд, а сам урок — во всю страницу), тест по грамматике, «Тесты» (четыре карточки в ряд), «Сообщения» и «История матчей».",
+      "Позы комбо в «Кастомизации»: переход от одной позы к другой (Концентрация, Дуэлянт, Левитация) теперь тоже плавный — персонаж выходит из одной позы и встаёт в новую, а не перескакивает.",
+      "Пламя серии вверху справа снова живое и с иероглифами дней, и стало крупнее.",
     ],
   },
   {

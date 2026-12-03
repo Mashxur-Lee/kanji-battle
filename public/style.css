@@ -8639,6 +8639,10 @@ body:is([data-screen="battle"], [data-screen="prep"], [data-screen="deck"], [dat
 .streak-top-btn:hover .sf.st-flame { transform: scale(1.1) rotate(-3deg); }
 .streak-top-btn:active .sf.st-flame { transform: scale(.92); }
 .streak-top-btn .st-n { display: none; }
+/* (round 14, the owner: "the daily streak image in the top right is just image, also it doesn't have the kanji on it, and is
+   small"): the moving flame with its kanji, bigger still — spilling below its 44-pixel place rather than above */
+.streak-top-btn .sf.st-flame { width: 84px; margin: -10px -20px -30px; }
+.streak-top-btn .sf.st-flame .sf-k { display: block; }
 
 /* ── 0.9.9.9.9.8 (round 13, the owner: "still a lot of space on the sides"): on a computer the pages take more of the window.
    Grammar and the Grammar quiz were 522 of the 1,700 pixels beside the navigation (their width still counted the

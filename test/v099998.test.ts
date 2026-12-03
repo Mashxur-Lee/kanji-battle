@@ -1170,7 +1170,7 @@ test('0.9.9.9.9.8 (round 13) Song lyrics: nothing measured on every frame; the c
 
 test('0.9.9.9.9.8 (round 13) the streak flame at the top: the flame alone, bigger', () => {
   const d = src('src/client/dailytasks.ts'), css = src('public/style.css');
-  assert.ok(d.includes('top.replaceChildren(small);') && !d.includes("className: 'st-n'"), 'no number beside it');
+  assert.ok(d.includes('top.replaceChildren(flame);') /* (round 14: the moving one) */ && !d.includes("className: 'st-n'"), 'no number beside it');
   assert.ok(d.includes("const label = `${tr('Daily streak')}: ${tr(`${p.streak ?? 0} days`)}`;") && d.includes("top.setAttribute('aria-label', label);"), 'the number in its name');
   const block = css.slice(css.indexOf('/* ── 0.9.9.9.9.8 (round 13, the owner: "just big fire emoji itself without anything")'));
   assert.ok(block.includes('.audio-ctl .streak-top-btn.settings-btn { width: 44px !important; height: 44px; padding: 0 !important; background: none; border: 0; box-shadow: none; overflow: visible; }'));
@@ -1207,4 +1207,24 @@ test('0.9.9.9.9.8 (round 13) What\'s new tells it, in English and Russian', () =
   assert.ok(w.includes('High graphics, smooth for real:') && w.includes('Высокое качество графики — теперь по-настоящему плавно:'));
   assert.ok(w.includes('Song lyrics no longer lag:') && w.includes('Слова песен больше не тормозят:'));
   assert.ok(w.includes('Kanji chess Game review: the analysing comes first') && w.includes('Разбор партии в шахматах кандзи: сначала идёт анализ'));
+});
+
+// ── 0.9.9.9.9.8 (round 14) ──
+test('0.9.9.9.9.8 (round 14) Combo pose preview: from one pose to another it moves, through standing, as from Standing', () => {
+  const a = src('src/client/arena3d.ts');
+  // a pose held: the new one waits (it used to swap at full strength — a snap)
+  assert.ok(a.includes('if (p === f.pose) f.poseNext = undefined;\n      else if (f.pose !== \'none\' && f.poseK > 0.03) f.poseNext = p;\n      else { f.pose = p; f.poseNext = undefined; }'));
+  assert.ok(a.includes("if (p === myPose) myPoseNext = null;\n        else if (myPose !== 'none' && myPoseK > 0.03) myPoseNext = p;"), 'the first-person corner too');
+  // the old one eases out (quicker), then the new one comes in
+  assert.ok(a.includes('if (f.poseNext !== undefined && f.poseK < 0.03) { f.pose = f.poseNext; f.poseNext = undefined; }'));
+  assert.ok(a.includes("f.poseK += ((f.poseNext === undefined && f.flame && f.pose !== 'none' ? 1 : 0) - f.poseK) * Math.min(1, dt * (f.poseNext === undefined ? 3 : 7));"));
+  assert.ok(a.includes('if (myPoseNext !== null && myPoseK < 0.03) { myPose = myPoseNext; myPoseNext = null; }') && a.includes('myPoseK = 0; myPoseNext = null;'));
+});
+
+test('0.9.9.9.9.8 (round 14) the streak flame at the top: moving, with its kanji, bigger', () => {
+  const d = src('src/client/dailytasks.ts'), css = src('public/style.css');
+  assert.ok(d.includes('const flame = streakFlame(p.streak ?? 0, true);') && !d.includes('streakFlame(p.streak ?? 0, true, true)'), 'the moving picture, not the still one');
+  assert.ok(d.includes("if (top.dataset.n !== key || !top.querySelector('.st-flame')) {"), 'made again only for a new day count (its fire not started over)');
+  const block = css.slice(css.indexOf('/* (round 14, the owner: "the daily streak image in the top right is just image'));
+  assert.ok(block.includes('.streak-top-btn .sf.st-flame { width: 84px; margin: -10px -20px -30px; }') && block.includes('.streak-top-btn .sf.st-flame .sf-k { display: block; }'));
 });
