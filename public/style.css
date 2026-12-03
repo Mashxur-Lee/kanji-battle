@@ -8720,3 +8720,23 @@ button.crv-cnt.on { box-shadow: 0 0 0 2px #fff; }
   .crv-an-title { font-size: .9rem; }
   .crv-an-note { font-size: .72rem; }
 }
+
+/* 0.9.9.9.9.8 (round 16, the owner: "come up with a good location for daily streak icon, not beside messages, and if its not done, it
+   should turn gray and its animation should be slow as if about to die"): your flame beside your name, top left — your level,
+   picture, name and streak together, like a status bar — on the main menu only, every day. Not kept today: grey, the still
+   picture flickering slowly — sinking, dimming, swaying — as if about to go out (an animated picture can't be slowed) */
+.whoami .streak-top-btn { position: relative; display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; color: inherit; overflow: visible; cursor: pointer; }
+.whoami .streak-top-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--fc, #ff9a3c) 80%, #fff); outline-offset: 1px; border-radius: 12px; }
+body:not([data-screen="menu"]) .whoami .streak-top-btn { display: none; }
+.whoami .streak-top-btn .sf.st-flame { width: 70px; margin: -18px -13px -8px; }
+.streak-top-btn.dying .sf.st-flame .sf-img { filter: grayscale(.9) brightness(.7) drop-shadow(0 1px 3px rgba(0, 0, 0, .45)); transform-origin: 50% 90%; animation: stDying 4.6s ease-in-out infinite; }
+.streak-top-btn.dying .sf.st-flame .sf-k { color: #d2d2de; opacity: .8; }
+.streak-top-btn.dying:hover .sf.st-flame .sf-img { filter: grayscale(.6) brightness(.85) drop-shadow(0 1px 3px rgba(0, 0, 0, .45)); }
+@keyframes stDying {
+  0%, 100% { transform: scale(.95, .9); opacity: .8; }
+  22% { transform: scale(.97, .98) rotate(-2deg); opacity: .92; }
+  45% { transform: scale(.91, .8) rotate(1.5deg); opacity: .58; }
+  60% { transform: scale(.95, .9) rotate(.5deg); opacity: .82; }
+  78% { transform: scale(.88, .74) rotate(-1deg); opacity: .45; }
+  88% { transform: scale(.93, .86); opacity: .7; }
+}

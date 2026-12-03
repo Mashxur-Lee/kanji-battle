@@ -175,8 +175,9 @@ test('0.9.9.9.9.5 the swords in the arena: their own model, a tremor (no ∞), a
 
 test('0.9.9.9.9.5 Messages from a lesson leads back to it, as you left it (it went to the menu); a new kana\u2019s card waits meanwhile', () => {
   const ib = src('src/client/inbox.ts');
-  assert.ok(ib.includes("const LESSONS = new Set(['study', 'review', 'quiz', 'passage', 'quizzes', 'kana', 'kanaplay', 'daily', 'dict']);"));
-  assert.ok(ib.includes("if (from && from !== 'inbox') returnTo = LESSONS.has(from) ? from : null;"));
+  // (0.9.9.9.9.8 round 16: the grammar lessons and quiz too, and the games — GAMES)
+  assert.ok(ib.includes("const LESSONS = new Set(['study', 'review', 'quiz', 'passage', 'quizzes', 'kana', 'kanaplay', 'daily', 'dict', 'grammar', 'gquiz']);"));
+  assert.ok(ib.includes("if (from && from !== 'inbox') returnTo = LESSONS.has(from) || GAMES.has(from) ? from : null;"));
   assert.ok(ib.includes("ui.show(ui.isLobbyAside() ? 'lobby' : (to as ui.Screen | null) ?? 'menu');"));
   assert.ok(src('src/client/kanaui.ts').includes("if (sc === 'kanaplay' && practice && question?.intro && !locked)"));
 });

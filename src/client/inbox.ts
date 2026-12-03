@@ -22,6 +22,8 @@ import { openPhotoSheet, viewPhoto } from './photopick';
 import { openGroupInfo, openNewGroup } from './groupui';
 import { knownFriends } from './friendrail';
 import { showPlayer } from './playerview';
+import { openSongs } from './songs';
+import { openChess } from './chess';
 
 const $ = ui.$;
 const SUPPORT = 'support';
@@ -346,7 +348,9 @@ function splitQuote(text: string): { quote: string; body: string } {
   return { quote: lines.slice(0, i).map((l) => l.slice(2)).join('\n'), body: lines.slice(i).join('\n') };
 }
 const canEdit = (m: DmView) => m.from === myId() && !m.deleted && m.kind !== 'sys' && m.kind !== 'invite' && !m.fwd && Date.now() - m.at < 48 * 3600_000;
-const canDelete = (m: DmView) => !m.deleted && m.kind !== 'sys' && (m.from === myId() || (!!openWith?.group && openWith.group.role !== 'member'));
+// (0.9.9.9.9.8 round 16: an admin, the team's messages wherever they show — a message to everyone in their own chat with the team too)
+const teamMsg = (m: DmView) => isAdmin && m.from === SUPPORT && !openWith?.group;
+const canDelete = (m: DmView) => !m.deleted && m.kind !== 'sys' && (m.from === myId() || teamMsg(m) || (!!openWith?.group && openWith.group.role !== 'member'));
 
 function bubble(m: DmView, prev?: DmView, next?: DmView) {
   const newDay = !prev || new Date(prev.at).toDateString() !== new Date(m.at).toDateString();
@@ -535,7 +539,7 @@ function openMenu(m: DmView, anchor: HTMLElement) {
   if (side === 'me' && m.kind !== 'invite') item(ICON.fwd, tr('Forward'), () => forwardDialog(m));
   if (canEdit(m)) item(ICON.edit, tr('Edit'), () => startEdit(m));
   if (canDelete(m)) item(ICON.del, tr('Delete'), () => void (async () => {
-    if (!(await ui.confirmBox(tr('Delete this message?'), tr('It is deleted for everyone in the chat.'), tr('Delete'), tr('Cancel')))) return;
+    if (!(await ui.confirmBox(tr('Delete this message?'), tr(teamMsg(m) ? 'It is deleted for everyone in the chat. A message to everyone is deleted for every player.' : 'It is deleted for everyone in the chat.'), tr('Delete'), tr('Cancel')))) return;
     try { onDmUpdate((await api.deleteMessage(m.id)).message); } catch (e) { ui.toast((e as Error).message); }
   })(), true);
   place(pop, anchor);
@@ -797,7 +801,11 @@ export async function openThread(id: string) {
   sync();
 }
 /** 0.9.9.9.9.5: the lessons Messages returns to, and the one it was opened from */
-const LESSONS = new Set(['study', 'review', 'quiz', 'passage', 'quizzes', 'kana', 'kanaplay', 'daily', 'dict']);
+const LESSONS = new Set(['study', 'review', 'quiz', 'passage', 'quizzes', 'kana', 'kanaplay', 'daily', 'dict', 'grammar', 'gquiz']);
+// 0.9.9.9.9.8 (round 16, the owner: "i was playing chess, and then i opened messages, chatted, and when i press back i am on
+// the menu now and my game is lost"): the games Messages can be opened from — Back (its own, the navigation's, the
+// phone's or the mouse's) leads back into the game as you left it (leaving Kanji chess doesn't end it)
+const GAMES = new Set(['chess', 'clash', 'songs', 'results']);
 let returnTo: string | null = null;
 export async function openInbox(with_?: string, asTeam = false, quote = '') {
   side = asTeam && isAdmin ? 'support' : 'me';
@@ -810,11 +818,11 @@ export async function openInbox(with_?: string, asTeam = false, quote = '') {
   const aside = from === 'lobby' || (from === 'inbox' && ui.isLobbyAside());
   // 0.9.9.9.9.5: from a lesson (study cards, kana, a quiz, a reading, the daily challenge) — back leads there, as you left
   // it (it went to the menu: you lost your place)
-  if (from && from !== 'inbox') returnTo = LESSONS.has(from) ? from : null;
+  if (from && from !== 'inbox') returnTo = LESSONS.has(from) || GAMES.has(from) ? from : null;
   ui.show('inbox');
   ui.setLobbyAside(aside);
   const back = $('inboxBack');
-  back.textContent = tr(aside ? '← Back to the room' : returnTo ? '← Back to the lesson' : '← Menu');
+  back.textContent = tr(aside ? '← Back to the room' : returnTo === 'results' ? '← Back to the results' : returnTo && GAMES.has(returnTo) ? '← Back to the game' : returnTo ? '← Back to the lesson' : '← Menu');
   back.classList.toggle('to-menu', !aside && !returnTo); // (the navigation's Back uses it when it leads somewhere else)
   await loadList();
   setQuote('');
@@ -990,7 +998,13 @@ function mentionables(): Mentionable[] {
 export function initInbox() {
   swipeToReply($('msgLog'));
   $('inboxBtn').onclick = () => void openInbox();
-  $('inboxBack').onclick = () => { const to = returnTo; returnTo = null; ui.show(ui.isLobbyAside() ? 'lobby' : (to as ui.Screen | null) ?? 'menu'); };
+  $('inboxBack').onclick = () => {
+    const to = returnTo; returnTo = null;
+    // (round 16: Song lyrics stops its song when left — back to its list; Kanji chess, to the game as it was)
+    if (!ui.isLobbyAside() && to === 'songs') { openSongs(); return; }
+    if (!ui.isLobbyAside() && to === 'chess') { openChess(); return; }
+    ui.show(ui.isLobbyAside() ? 'lobby' : (to as ui.Screen | null) ?? 'menu');
+  };
   $('msgForm').addEventListener('submit', (e) => { e.preventDefault(); void send(); });
   const input = $<HTMLTextAreaElement>('msgInput');
   input.addEventListener('input', () => { grow(); if (input.value.trim() && !editing) iAmTyping(); else stopTyping(); });

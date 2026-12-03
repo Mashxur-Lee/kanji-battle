@@ -72,6 +72,11 @@ const PATCHES: Patch[] = [
       "High graphics, your first battle: the arena prepares less than half as many shaders as before (it looks the same), so the pause while it gets ready during the study phase is about half as long; and the glow is no longer rebuilt twice over in the battle's first moment.",
       "Song lyrics: the game's own music, recorded in the background in the first minute after the game opens, now waits while you sing - it took the phone's time from the song.",
       "Settings - Audio: a Song lyrics volume.",
+      "Messages from a game: Back (on the page, or your phone's or computer's Back) takes you back to the game - Kanji chess as you left it, Grammar Clash, Song lyrics, the results - instead of the menu.",
+      "Song lyrics: a line timed to end after the next one starts keeps its time - you can still type the last words while the next line is being sung, and if you finish early, the waves show until the next line.",
+      "Admins can delete their own messages to players: a message from the Kanji Wizards team, and a message sent to everyone (deleted for every player).",
+      "Your daily streak's flame now sits beside your name at the top of the main menu. Until today's tasks are done it is grey, dim and slow, like a flame about to go out; once they are done it is lit.",
+      "High graphics, smoother: the sky mirrored in wet stone and water is prepared before the shaders instead of waiting behind them (about a second less of freezing while you study), the glow's last step is ready before the battle, the arena's build and its shaders no longer freeze the page in one go, and an arena seen again reuses its painted sky.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -137,6 +142,11 @@ const PATCHES: Patch[] = [
       "Высокое качество графики, первый бой: арена готовит меньше половины прежних шейдеров (выглядит так же), поэтому пауза на подготовку, пока вы учите слова, примерно вдвое короче; а свечение больше не пересоздаётся дважды в первый миг боя.",
       "Слова песен: музыка самой игры, которая записывается в фоне в первую минуту после запуска, теперь ждёт, пока вы поёте — она отнимала у песни время телефона.",
       "Настройки — Звук: громкость песен.",
+      "Сообщения из игры: «Назад» (на странице или кнопка «Назад» телефона или компьютера) возвращает в игру — в шахматы кандзи как они были, в Грамматическую битву, в «Слова песен», к результатам, — а не в меню.",
+      "Слова песен: строка, которая по времени заканчивается после начала следующей, сохраняет своё время — последние слова можно допечатать, пока поётся следующая строка, а если вы закончили раньше, до следующей строки видны волны.",
+      "Админы теперь могут удалять свои сообщения игрокам: сообщение от команды Kanji Wizards и сообщение всем игрокам (удаляется у каждого).",
+      "Пламя ежедневной серии теперь рядом с вашим именем вверху главного меню. Пока задания на сегодня не выполнены, оно серое, тусклое и медленное, как огонь, который вот-вот погаснет; когда выполнены — горит.",
+      "Высокое качество графики плавнее: небо, отражённое в мокром камне и воде, готовится до шейдеров, а не ждёт их (примерно на секунду меньше зависания, пока вы учите слова), последний шаг свечения готов ещё до боя, сборка арены и её шейдеры больше не замораживают страницу разом, а арена, которую вы уже видели, берёт готовое нарисованное небо.",
     ],
   },
   {

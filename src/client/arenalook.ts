@@ -54,7 +54,19 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.6, 0.5, 1.0); // (only what is brighter than white glows: lights, gems, spells)
   composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  // 0.9.9.9.9.8 (round 16, the owner: "optimize the highest graphics to the fullest"): its colour settings set now, as its first
+  // draw would set them — set there, they built its shader again on the spot (0.23 s of the first frame), after the warm-up had
+  // compiled it without them
+  const output = new OutputPass();
+  const out = output as unknown as { _outputColorSpace: string | null; _toneMapping: THREE.ToneMapping | null; material: THREE.RawShaderMaterial };
+  out._outputColorSpace = renderer.outputColorSpace; out._toneMapping = renderer.toneMapping;
+  const defs: Record<string, string> = {};
+  if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) defs.SRGB_TRANSFER = '';
+  const TONE: Partial<Record<THREE.ToneMapping, string>> = { [THREE.LinearToneMapping]: 'LINEAR', [THREE.ReinhardToneMapping]: 'REINHARD', [THREE.CineonToneMapping]: 'CINEON', [THREE.ACESFilmicToneMapping]: 'ACES_FILMIC', [THREE.AgXToneMapping]: 'AGX', [THREE.NeutralToneMapping]: 'NEUTRAL' };
+  const tone = TONE[renderer.toneMapping];
+  if (tone) defs[`${tone}_TONE_MAPPING`] = '';
+  out.material.defines = defs;
+  composer.addPass(output);
   composer.addPass(new ShaderPass(GRADE));
   composer.addPass(new ShaderPass(VIGNETTE));
   // 0.9.9.9.9.8 (round 15, the owner: "the high graphics is still cooked, at least when you first start a battle"): sized in

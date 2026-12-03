@@ -142,6 +142,24 @@ function makeCanvas(W: number, H: number) {
   const g = c.getContext('2d')!;
   return { c, g, img: g.createImageData(W, H) };
 }
+/**
+ * 0.9.9.9.9.8 (round 16, the owner: "please optimize the game, without any lags or freezes"): the sky, its clouds and its sun or
+ * moon, painted pixel by pixel when an arena is built — 0.6 s of a battle's study phase on High, every battle. The last few
+ * pictures are kept (as pictures: each arena makes its own texture of one, and lets it go), so an arena seen again skips it.
+ */
+const PAINTED_KEEP = 9;
+const painted = new Map<string, { c: HTMLCanvasElement; stars?: ReturnType<typeof starList> | null }>();
+const paintKey = (...parts: unknown[]) => { try { return JSON.stringify(parts); } catch { return null; } };
+function keptPaint(key: string | null) {
+  const had = key ? painted.get(key) : undefined;
+  if (had && key) { painted.delete(key); painted.set(key, had); } // (the newest last)
+  return had;
+}
+function keepPaint(key: string | null, v: { c: HTMLCanvasElement; stars?: ReturnType<typeof starList> | null }) {
+  if (!key) return;
+  painted.set(key, v);
+  while (painted.size > PAINTED_KEEP) painted.delete(painted.keys().next().value as string);
+}
 function finishTex(c: HTMLCanvasElement, clamp = false) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -152,6 +170,8 @@ function finishTex(c: HTMLCanvasElement, clamp = false) {
 
 /** The sky dome picture (equirectangular: u = azimuth, v = elevation), like bake_sky(). */
 export function paintSky(th: Theme, W: number, o: SkyOpts) {
+  const key = paintKey('sky', th, W, o), had = keptPaint(key); // (round 16)
+  if (had) return { tex: finishTex(had.c), stars: had.stars ?? null };
   const H = W / 2;
   const { c, g, img } = makeCanvas(W, H);
   const sky = skyFn(th, o.bodies);
@@ -212,6 +232,7 @@ export function paintSky(th: Theme, W: number, o: SkyOpts) {
   }
   const stars = (th.stars ?? 0) > 0 ? starList(W, H, th.star_n, th.stars, mtn, lum) : null;
   g.putImageData(img, 0, 0);
+  keepPaint(key, { c, stars });
   return { tex: finishTex(c), stars };
 }
 /** the painted star field, as points (crisp at any screen size): position on the dome, colour */
@@ -235,6 +256,8 @@ function starList(W: number, H: number, n: number, vis: number, mtn: Float32Arra
 }
 /** The cloud dome picture, lit from the sun / moon (bake_clouds()). */
 export function paintClouds(th: Theme, W: number, body: P3) {
+  const key = paintKey('clouds', th, W, body), had = keptPaint(key); // (round 16)
+  if (had) return finishTex(had.c);
   const H = W / 2;
   const { c, g, img } = makeCanvas(W, H);
   const ex = th.exposure ?? 1, cmax = th.cloud_max ?? 99;
@@ -265,11 +288,14 @@ export function paintClouds(th: Theme, W: number, body: P3) {
     }
   }
   g.putImageData(img, 0, 0);
+  keepPaint(key, { c });
   return finishTex(c);
 }
 export interface BodyOpts { span?: number; tint?: C3; halo?: C3; rings?: Array<[number, number]>; sunInner?: C3; sunHalo?: number; moonGain?: number }
 /** The sun (a glowing disc) or the moon (a cratered disc), with halo rings (body_image()). */
 export function paintBody(kind: 'sun' | 'moon', size: number, o: BodyOpts = {}) {
+  const key = paintKey('body', kind, size, o), had = keptPaint(key); // (round 16)
+  if (had) return finishTex(had.c, true);
   const span = o.span ?? 1.4;
   const { c, g, img } = makeCanvas(size, size);
   const tint = o.tint ?? (kind === 'sun' ? [1, 0.97, 0.88] : [0.96, 0.98, 1.05]);
@@ -300,6 +326,7 @@ export function paintBody(kind: 'sun' | 'moon', size: number, o: BodyOpts = {}) 
     img.data[i + 3] = Math.round(255 * clamp01(a));
   }
   g.putImageData(img, 0, 0);
+  keepPaint(key, { c });
   return finishTex(c, true);
 }
 

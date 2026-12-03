@@ -280,6 +280,10 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   const scene = new THREE.Scene();
   // 0.9.9.9.9.1: light from all round (a soft studio, reflected): metal and stone aren't flat colours any more
   try { scene.environment = roomLight(renderer); scene.environmentIntensity = 0.3; } catch { /* without it */ }
+  // 0.9.9.9.9.8 (round 16): the sky's blur for wet stone (bakeEnvMaps) — its shaders compiled now, in the background, not
+  // waited on in the study phase
+  let pmrem: THREE.PMREMGenerator | null = null;
+  try { pmrem = new THREE.PMREMGenerator(renderer); pmrem.compileEquirectangularShader(); } catch { pmrem = null; }
   scene.fog = new THREE.Fog(0x1a1630, 20, 58);
   const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.05, 200);
   const dbg: { cam?: { pos: [number, number, number]; at: [number, number, number] } } | null = /[?&]kwdebug/.test(location.search) ? {} : null;
@@ -1320,7 +1324,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     if (!(mats instanceof Set)) return { ready: true, job: Promise.resolve() };
     // (round 13) the programs this compile made, kept now: the next compile of the same material (another kind) replaces
     // the material's own — asking it later asked about the wrong one
-    type Prog = { program?: unknown; isReady(): boolean };
+    type Prog = { program?: unknown; isReady(): boolean; getUniforms?(): unknown };
     const progs = new Set<Prog>();
     for (const m of mats) { const p = (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram; if (p) progs.add(p); }
     // (round 11: a program deleted meanwhile — its material changed or went — counts as ready: asking about it only filled the
@@ -1331,7 +1335,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       for (const prog of progs) {
         let ready = true;
         try { ready = !prog.program || prog.isReady(); } catch { /* gone: ready */ }
-        if (ready) progs.delete(prog);
+        if (!ready) continue;
+        // 0.9.9.9.9.8 (round 16, the owner: "without any lags or freezes"): a program's uniforms, read as soon as it's built.
+        // three.js reads them on the program's first draw, a wait on the graphics driver each time, so the warm-up's first
+        // frame (every program's first draw) held the page for 0.45 s. Read here, they come a few at a time.
+        try { if (prog.program) prog.getUniforms?.(); } catch { /* read on its first draw, as before */ }
+        progs.delete(prog);
       }
       return progs.size === 0;
     };
@@ -1381,16 +1390,55 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const jobs = [compileAll(tmp, post.target, tmp).job, compileAll(tmp, null, tmp).job];
     return Promise.all(jobs).then(() => { tmp.clear(); geo.dispose(); });
   }
+  /**
+   * 0.9.9.9.9.8 (round 16, the owner: "please optimize the game, without any lags or freezes. and optimize the highest graphics to
+   * the fullest"): a sky mirrored in water or wet stone is a flat picture that three.js turns into a cube (or, for stone, its
+   * blurred PMREM) on first use — inside the warm-up's compile, after the shaders it had already sent off, so it waited for
+   * all of them: 0.9 s of the study phase's freeze. Turned here, before the compile, with nothing waiting: a few ms. Each
+   * picture once; let go with it.
+   */
+  const bakedCube = new WeakMap<THREE.Texture, THREE.Texture>(), bakedBlur = new WeakMap<THREE.Texture, THREE.Texture>();
+  function bakeEnvMaps(root: THREE.Object3D = scene) {
+    root.traverse((o) => {
+      for (const m of matsOf(o) as Array<THREE.Material & { envMap?: THREE.Texture | null; isMeshStandardMaterial?: boolean }>) {
+        const src = m.envMap;
+        if (!src || (src.mapping !== THREE.EquirectangularReflectionMapping && src.mapping !== THREE.EquirectangularRefractionMapping)) continue;
+        const pbr = !!m.isMeshStandardMaterial, cache = pbr ? bakedBlur : bakedCube;
+        let out = cache.get(src);
+        if (!out) {
+          try {
+            if (pbr) {
+              if (!pmrem) continue;
+              const rt = pmrem.fromEquirectangular(src);
+              out = rt.texture;
+              src.addEventListener('dispose', () => rt.dispose());
+            } else {
+              const rt = new THREE.WebGLCubeRenderTarget(Math.max(16, (src.image as { height?: number } | null)?.height ?? 512));
+              rt.fromEquirectangularTexture(renderer, src);
+              if (src.mapping === THREE.EquirectangularRefractionMapping) rt.texture.mapping = THREE.CubeRefractionMapping;
+              out = rt.texture;
+              src.addEventListener('dispose', () => rt.dispose());
+            }
+          } catch { continue; } // (three.js turns it on first use, as before)
+          cache.set(src, out);
+        }
+        m.envMap = out; m.needsUpdate = true;
+      }
+    });
+  }
   function warmUp(then?: () => void) {
     const gen = ++warmGen;
     warm = false; warmedFor = current;
     canvas.classList.add('warming');
+    try { bakeEnvMaps(); } catch { /* fine: turned on first use */ }
     // (0.9.9.9.9.8 round 12, the owner: "on high graphics the fps is very low, and it is insanely laggy, unplayable": the
     // hidden things were shown for this compile — and with them the hidden lights (the classic arena's four torches): every
     // shader was compiled for lights that are never on, and the first real frame compiled all of them again, on the spot —
     // a 10-13 s freeze. three.js compiles hidden objects' materials anyway; the lights are taken as they are.)
     let job: Promise<unknown>;
-    try { job = Promise.all([compileEvery().job, compileGlow()]); } catch { job = Promise.resolve(); } // (round 13: every kind a frame uses, and the glow's own)
+    // (round 13: every kind a frame uses, and the glow's own. Round 16: still all at once. Sent a few at a time, with each few
+    // waited on, the warm-up took 6-9 s and a battle that started meanwhile froze on the rest; without the waits, the page froze)
+    try { job = Promise.all([compileEvery().job, compileGlow()]); } catch { job = Promise.resolve(); }
     const done = () => { if (gen !== warmGen) return; warm = true; canvas.classList.remove('warming'); then?.(); };
     void Promise.race([job, new Promise((r) => setTimeout(r, 8000))]).then(done, done);
   }
@@ -2020,6 +2068,10 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       await Promise.race([Promise.all([...[...new Set(kinds)].map((k) => loadModel(k)), loadEnvShapes()]), new Promise((r) => setTimeout(r, 6000))]); // (round 11: and the scanned rocks)
       if (active || gen !== primeGen) return false;
       setup(s);
+      // (0.9.9.9.9.8 round 16, "without any lags or freezes": a frame drawn between the arena's build and its shaders, two
+      // short pauses instead of one long one)
+      await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 60); });
+      if (active || gen !== primeGen) return false;
       // every shader compiled off the page's thread; then a spell of each kind, drawn once unseen (their shaders too), and
       // the arena set fresh for the battle
       warmUp(() => {
@@ -2347,6 +2399,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       overlay.remove();
       if (env) { env.dispose(); env = null; }
       for (const m of new Set(keepers.values())) m.dispose(); keepers.clear(); // (round 13: the shaders kept go with the arena)
+      pmrem?.dispose(); pmrem = null; // (round 16)
       renderer.dispose();
     },
   };

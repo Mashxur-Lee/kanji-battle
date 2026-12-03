@@ -153,6 +153,8 @@ export interface Store {
   updateMessage(id: string, patch: MessagePatch): Promise<void>;
   /** a group's messages (sent "to" g:<id>), the newest `limit` before `before`, oldest first */
   messagesTo(toId: string, limit: number, before?: number): Promise<DirectMessage[]>;
+  /** 0.9.9.9.9.8 (round 16): what `fromId` sent between two moments (a message to everyone: its copies) */
+  messagesFromBetween(fromId: string, after: number, before: number): Promise<DirectMessage[]>;
   /** each group's last message and how many came after `since` (not from `me`), by group */
   groupSummaries(groups: Array<{ to: string; since: number }>, me: string): Promise<Map<string, { last: DirectMessage | null; unread: number }>>;
   createGroup(g: Omit<ChatGroup, 'id'>, members: Array<Omit<GroupMember, 'groupId'>>): Promise<ChatGroup>;
@@ -529,6 +531,7 @@ export class MemoryStore implements Store {
   async message(id: string) { const m = this.dms.find((x) => x.id === id); return m ? { ...m } : null; }
   async updateMessage(id: string, patch: MessagePatch) { const m = this.dms.find((x) => x.id === id); if (m) { Object.assign(m, patch); this.persist(); } }
   async messagesTo(toId: string, limit: number, before = Infinity) { return this.dms.filter((m) => m.toId === toId && m.at < before).slice(-limit).map((m) => ({ ...m })); }
+  async messagesFromBetween(fromId: string, after: number, before: number) { return this.dms.filter((m) => m.fromId === fromId && m.at >= after && m.at <= before).map((m) => ({ ...m })); }
   async groupSummaries(groups: Array<{ to: string; since: number }>, me: string) {
     const out = new Map<string, { last: DirectMessage | null; unread: number }>();
     for (const g of groups) {

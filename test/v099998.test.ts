@@ -1091,10 +1091,10 @@ test('0.9.9.9.9.8 (round 12) the chess Game review: the openings by name (liches
 
 test('0.9.9.9.9.8 (round 12) the streak kept: the banner steps aside, the flame waits by Messages and opens the stats', () => {
   const d = src('src/client/dailytasks.ts'), html = src('public/index.html'), css = src('public/style.css');
-  assert.ok(d.includes('btn.hidden = all;') && d.includes("const top = $('streakTopBtn');") && d.includes('top.hidden = !all;'), 'the day done: the banner goes, the flame comes');
+  assert.ok(d.includes('btn.hidden = all;') && d.includes("const top = $('streakTopBtn');") && d.includes('top.hidden = false;') && d.includes("top.classList.toggle('dying', !all);"), 'the day done: the banner goes, the flame is lit (round 16: there every day, grey until then)');
   assert.ok(d.includes("$('streakTopBtn').onclick = openTasks;"), 'it opens the streak window');
   assert.ok(d.includes("stat('Best streak', String(Math.max(p.bestStreak ?? 0, streak)))") && d.includes("stat('Next flame',"), 'the best streak and the next flame');
-  assert.ok(html.indexOf('id="streakTopBtn"') > 0 && html.indexOf('id="streakTopBtn"') < html.indexOf('id="inboxBtn"'), 'beside Messages');
+  assert.ok(html.indexOf('id="streakTopBtn"') > html.indexOf('id="whoami"') && html.indexOf('id="streakTopBtn"') < html.indexOf('id="profilePop"'), 'by your name (round 16: it was beside Messages)');
   assert.ok(!/id="streakTopBtn"[^>]*>[^<]*\p{Extended_Pictographic}/u.test(html), 'the game\'s own flame, not an emoji');
   assert.ok(css.includes('.audio-ctl .streak-top-btn.settings-btn {') && css.includes('body:is([data-screen="battle"], [data-screen="prep"], [data-screen="deck"], [data-screen="auth"]) .streak-top-btn { display: none; }'));
   assert.ok(src('src/client/i18n.ts').includes('"Best streak": "Лучшая серия",'));
@@ -1172,7 +1172,7 @@ test('0.9.9.9.9.8 (round 13) Song lyrics: nothing measured on every frame; the c
 test('0.9.9.9.9.8 (round 13) the streak flame at the top: the flame alone, bigger', () => {
   const d = src('src/client/dailytasks.ts'), css = src('public/style.css');
   assert.ok(d.includes('top.replaceChildren(flame);') /* (round 14: the moving one) */ && !d.includes("className: 'st-n'"), 'no number beside it');
-  assert.ok(d.includes("const label = `${tr('Daily streak')}: ${tr(`${p.streak ?? 0} days`)}`;") && d.includes("top.setAttribute('aria-label', label);"), 'the number in its name');
+  assert.ok(d.includes("const topName = `${tr('Daily streak')}: ${tr(`${p.streak ?? 0} days`)}") && d.includes("top.setAttribute('aria-label', topName);"), 'the number in its name (round 16: and whether the day is kept)');
   const block = css.slice(css.indexOf('/* ── 0.9.9.9.9.8 (round 13, the owner: "just big fire emoji itself without anything")'));
   assert.ok(block.includes('.audio-ctl .streak-top-btn.settings-btn { width: 44px !important; height: 44px; padding: 0 !important; background: none; border: 0; box-shadow: none; overflow: visible; }'));
   assert.ok(block.includes('.streak-top-btn .sf.st-flame { width: 62px; margin: -9px;'), 'the flame bigger than its place');
@@ -1224,7 +1224,7 @@ test('0.9.9.9.9.8 (round 14) Combo pose preview: from one pose to another it mov
 
 test('0.9.9.9.9.8 (round 14) the streak flame at the top: moving, with its kanji, bigger', () => {
   const d = src('src/client/dailytasks.ts'), css = src('public/style.css');
-  assert.ok(d.includes('const flame = streakFlame(p.streak ?? 0, true);') && !d.includes('streakFlame(p.streak ?? 0, true, true)'), 'the moving picture, not the still one');
+  assert.ok(d.includes('const flame = streakFlame(p.streak ?? 0, all, !all);') && !d.includes('streakFlame(p.streak ?? 0, true, true)'), 'the moving picture once the day is kept (round 16: before that the still one, grey)');
   assert.ok(d.includes("if (top.dataset.n !== key || !top.querySelector('.st-flame')) {"), 'made again only for a new day count (its fire not started over)');
   const block = css.slice(css.indexOf('/* (round 14, the owner: "the daily streak image in the top right is just image'));
   assert.ok(block.includes('.streak-top-btn .sf.st-flame { width: 84px; margin: -10px -20px -30px; }') && block.includes('.streak-top-btn .sf.st-flame .sf-k { display: block; }'));
@@ -1292,4 +1292,107 @@ test('0.9.9.9.9.8 (round 15) What\'s new', () => {
   const w = src('src/client/whatsnew.ts');
   for (const k of ['keeps its kanji when you point at it', "the room's lobby no longer flashes up first", 'no longer have the spinning rings', 'less than half as many shaders', 'now waits while you sing', 'a Song lyrics volume']) assert.ok(w.includes(k), k);
   for (const k of ['иероглифы больше не пропадают при наведении', 'лобби комнаты больше не мелькает', 'вращающихся колец', 'меньше половины прежних шейдеров', 'ждёт, пока вы поёте', 'громкость песен']) assert.ok(w.includes(k), k);
+});
+
+// ── 0.9.9.9.9.8 (round 16) ─────────────────────────────────────────────────────────────────────────────────────────
+test('0.9.9.9.9.8 (round 16) Messages opened from a game: Back leads back into it, not to the menu', () => {
+  const ib = src('src/client/inbox.ts'), sh = src('src/client/appshell.ts');
+  assert.ok(ib.includes("const GAMES = new Set(['chess', 'clash', 'songs', 'results']);"));
+  assert.ok(ib.includes('if (from && from !== \'inbox\') returnTo = LESSONS.has(from) || GAMES.has(from) ? from : null;'), 'where it was opened from is kept');
+  assert.ok(ib.includes("returnTo === 'results' ? '← Back to the results' : returnTo && GAMES.has(returnTo) ? '← Back to the game'"), 'its Back says where it goes');
+  // Kanji chess's game goes on while you are away (leaving it only stops watching); Song lyrics stops its song: its list
+  assert.ok(ib.includes("if (!ui.isLobbyAside() && to === 'chess') { openChess(); return; }") && ib.includes("if (!ui.isLobbyAside() && to === 'songs') { openSongs(); return; }"));
+  assert.ok(ib.includes("const LESSONS = new Set(['study', 'review', 'quiz', 'passage', 'quizzes', 'kana', 'kanaplay', 'daily', 'dict', 'grammar', 'gquiz']);"), 'the grammar lessons and quiz too');
+  // a computer's Back (the mouse's, Alt+←): the chat's own Back is hidden there (the chat sits beside the list) — it left
+  // Messages for nowhere; now it goes on to Messages' own Back
+  assert.ok(sh.includes("if (scr === 'inbox' && chatBack && chatBack.getClientRects().length > 0) { chatBack.click(); return true; }"));
+  const ru = src('src/client/i18n.ts');
+  assert.ok(ru.includes("'← Back to the game': '← Назад к игре',") && ru.includes("'← Back to the results': '← Назад к результатам',"));
+});
+
+test('0.9.9.9.9.8 (round 16) Song lyrics: a line that ends after the next one starts keeps its end', async () => {
+  const { SONGS, songTimeline, playable } = await import('../src/shared/songs');
+  const s = SONGS.find(playable)!;
+  const times = s.lines.map((_, i) => 10 + i * 4);
+  const ends = s.lines.map((_, i) => 10 + i * 4 + 5); // each one a second into the next
+  const tl = songTimeline({ ...s, times, ends, length: 10 + s.lines.length * 4 + 10 });
+  assert.equal(tl[0].start, 10);
+  assert.equal(tl[0].end, 15, 'kept past the next line\'s start (14): time to finish its words while the next is sung');
+  assert.ok(tl[1].start < tl[0].end);
+  const plain = songTimeline({ ...s, times, ends: undefined, length: 10 + s.lines.length * 4 + 10 });
+  assert.equal(plain[0].end, 14, 'without its own end: until the next line, as before');
+  const short = songTimeline({ ...s, times, ends: s.lines.map((_, i) => 10 + i * 4 + 2), length: 10 + s.lines.length * 4 + 10 });
+  assert.equal(short[0].end, 12, 'an end before the next line: a gap (the waves) until it');
+  const long = songTimeline({ ...s, times, ends: s.lines.map(() => 9999), length: 10 + s.lines.length * 4 + 10 });
+  assert.ok(long.every((l) => l.end <= 10 + s.lines.length * 4 + 10), 'never past the song');
+});
+
+test('0.9.9.9.9.8 (round 16) an admin deletes the team\'s messages: a reply, and a message to everyone from every chat', async () => {
+  const { MemoryStore, SUPPORT_ID } = await import('../src/server/db/Store');
+  const { MessageService } = await import('../src/server/study/MessageService');
+  const store = new MemoryStore();
+  let now = Date.parse('2026-12-03T10:00:00Z');
+  const messages = new MessageService(store, { deliver: () => {} }, () => now);
+  const boss = (await store.findById((await store.create({ username: 'boss', passwordHash: 'x', role: 'admin' } as never)).id))!;
+  const [ann, bob, cat] = await Promise.all(['ann', 'bob', 'cat'].map(async (n) => (await store.findById((await store.create({ username: n, passwordHash: 'x', role: 'user' } as never)).id))!));
+  // a reply from the team: the admin deletes it; the player can't
+  const reply = await messages.send(boss, ann.id, 'thanks for the report', true);
+  await assert.rejects(messages.remove(ann, reply.id), /your own messages/);
+  assert.ok((await messages.remove(boss, reply.id)).deleted);
+  // a message to everyone: each player's copy, and the admin's own (in their chat with the team: it was "not yours")
+  now += 120_000;
+  assert.equal((await messages.broadcast(boss, 'servers down at 9')).sent, 4);
+  const copies = (await store.messagesFromBetween(SUPPORT_ID, now - 1, now + 1)).filter((m) => m.text === 'servers down at 9');
+  assert.equal(copies.length, 4);
+  const own = copies.find((m) => m.toId === boss.id)!;
+  await assert.rejects(messages.remove(bob, copies.find((m) => m.toId === bob.id)!.id), /your own messages/, 'a player can\'t');
+  assert.ok((await messages.remove(boss, own.id)).deleted, 'deleted from the admin\'s own chat');
+  const after = await Promise.all(copies.map((m) => store.message(m.id)));
+  assert.ok(after.every((m) => m!.deleted && m!.text === ''), 'gone from every player\'s chat');
+  // one reply is one message: another player's reply with the same words stays
+  now += 120_000;
+  const r1 = await messages.send(boss, ann.id, 'ok', true), r2 = await messages.send(boss, cat.id, 'ok', true);
+  await messages.remove(boss, r1.id);
+  assert.ok(!(await store.message(r2.id))!.deleted, 'two replies alike are not a message to everyone');
+  const c = src('src/client/inbox.ts');
+  assert.ok(c.includes('const teamMsg = (m: DmView) => isAdmin && m.from === SUPPORT && !openWith?.group;') && c.includes('(m.from === myId() || teamMsg(m) ||'), 'Delete in the admin\'s menu');
+  assert.ok(src('src/server/db/PgStore.ts').includes('select * from kw_messages where from_id = ${fromId} and at between ${after} and ${before} order by at'));
+  assert.ok(src('src/client/i18n.ts').includes("'It is deleted for everyone in the chat. A message to everyone is deleted for every player.': '"));
+});
+
+test('0.9.9.9.9.8 (round 16) the streak flame by your name, there every day: grey and slow until the day is kept', () => {
+  const html = src('public/index.html'), d = src('src/client/dailytasks.ts'), css = src('public/style.css');
+  const who = html.slice(html.indexOf('<div id="whoami"'), html.indexOf('<div id="profilePop"'));
+  assert.ok(who.includes('<button id="streakTopBtn" class="streak-top-btn" type="button"'), 'in the name bar, not with Messages');
+  assert.ok(!html.slice(html.indexOf('<div class="audio-ctl"'), html.indexOf('id="inboxBtn"')).includes('streakTopBtn'));
+  assert.ok(d.includes("const key = `${p.streak ?? 0}${all ? '' : ' dying'}`;"), 'made again when it is lit');
+  assert.ok(d.includes("${all ? '' : ` - ${tr('not kept today yet')}`}"), 'its name says so');
+  assert.ok(css.includes('body:not([data-screen="menu"]) .whoami .streak-top-btn { display: none; }'), 'the main menu only');
+  assert.ok(css.includes('.streak-top-btn.dying .sf.st-flame .sf-img { filter: grayscale(.9) brightness(.7)') && css.includes('animation: stDying 4.6s ease-in-out infinite;'), 'grey, a slow dying flicker');
+  assert.ok(/@keyframes stDying \{[^}]*opacity: \.8;/.test(css));
+  assert.ok(src('src/client/i18n.ts').includes("'not kept today yet': 'сегодня ещё не сохранена',"));
+});
+
+test('0.9.9.9.9.8 (round 16) High graphics: the sky\'s reflections and the glow\'s last step ready before the battle; the sky kept', () => {
+  const a = src('src/client/arena3d.ts'), look = src('src/client/arenalook.ts'), kit = src('src/client/arenas/kit.ts');
+  // three.js turned a reflected sky into a cube (or its blur) inside the compile, after every shader it had sent: it waited for all of them
+  assert.ok(a.includes('try { pmrem = new THREE.PMREMGenerator(renderer); pmrem.compileEquirectangularShader(); } catch { pmrem = null; }'));
+  assert.ok(a.includes('function bakeEnvMaps(root: THREE.Object3D = scene) {') && a.includes('rt.fromEquirectangularTexture(renderer, src);') && a.includes('const rt = pmrem.fromEquirectangular(src);'));
+  assert.ok(/try \{ bakeEnvMaps\(\); \} catch[^\n]*\n[\s\S]{0,1200}try \{ job = Promise\.all\(\[compileEvery\(\)\.job, compileGlow\(\)\]\); \}/.test(a), 'turned before the compile, which is all at once (a few at a time was slower)');
+  assert.ok(!a.includes('compileSpread') && !a.includes('__kwSpread'), 'no test switches left in');
+  assert.ok(a.includes('pmrem?.dispose(); pmrem = null;'));
+  // the glow's last step set up on its first draw (a shader built again in the battle's first frame)
+  assert.ok(look.includes('out._outputColorSpace = renderer.outputColorSpace; out._toneMapping = renderer.toneMapping;') && look.includes('out.material.defines = defs;'));
+  // the arena built, a frame drawn, then the shaders sent: two shorter pauses, not one long one
+  assert.ok(a.includes('await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 60); });\n      if (active || gen !== primeGen) return false;'));
+  assert.ok(a.includes('try { if (prog.program) prog.getUniforms?.(); } catch'), 'each program\'s uniforms read as it\'s built, not all on the first frame');
+  // the painted sky, clouds and sun or moon kept: an arena seen again skips 0.6 s
+  assert.ok(kit.includes('const PAINTED_KEEP = 9;') && kit.includes("const key = paintKey('sky', th, W, o), had = keptPaint(key);") && kit.includes("paintKey('clouds', th, W, body)") && kit.includes("paintKey('body', kind, size, o)"));
+  assert.ok(kit.includes('if (had) return { tex: finishTex(had.c), stars: had.stars ?? null };'), 'each arena its own texture of it (an arena lets its own go)');
+});
+
+test('0.9.9.9.9.8 (round 16) What\'s new', () => {
+  const w = src('src/client/whatsnew.ts');
+  for (const k of ['takes you back to the game', 'keeps its time', 'Admins can delete their own messages to players', 'beside your name at the top of the main menu', 'prepared before the shaders']) assert.ok(w.includes(k), k);
+  for (const k of ['возвращает в игру', 'сохраняет своё время', 'Админы теперь могут удалять', 'рядом с вашим именем', 'готовится до шейдеров']) assert.ok(w.includes(k), k);
 });

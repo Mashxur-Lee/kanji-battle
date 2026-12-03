@@ -534,9 +534,18 @@ export class MessageService {
     const { m, as, group } = await this.visible(u, id);
     // your own; in a group, its owner and admins can remove anyone's
     const mod = group && group.me.role !== 'member' && m.fromId !== group.group.ownerId;
-    if (m.fromId !== as && !mod && !(group && group.me.role === 'owner')) throw new MessageError('You can delete your own messages', 403);
+    // 0.9.9.9.9.8 (round 16, the owner: "I as admin cant delete my own messeges sent to players"): the team's messages are
+    // an admin's own wherever they show — the copy a message to everyone left in the admin's own chat with the team too
+    const team = u.role === 'admin' && m.fromId === SUPPORT_ID && !group;
+    if (m.fromId !== as && !team && !mod && !(group && group.me.role === 'owner')) throw new MessageError('You can delete your own messages', 403);
     if (m.deleted) return view(m);
     await this.store.updateMessage(m.id, { deleted: true, text: '', media: null, reactions: null });
+    // (and a message to everyone goes from every player's chat: its copies — the same words from the same admin, sent while
+    // it went out, to two players or more besides; a reply to one player stays one)
+    if (team && m.by) {
+      const copies = (await this.store.messagesFromBetween(SUPPORT_ID, m.at - 600_000, m.at + 600_000)).filter((x) => x.id !== m.id && !x.deleted && x.by === m.by && x.text === m.text && !GROUP.test(x.toId));
+      if (copies.length >= 2) for (const x of copies) { await this.store.updateMessage(x.id, { deleted: true, text: '', media: null, reactions: null }); await this.updated(x); }
+    }
     return this.updated(m);
   }
 
