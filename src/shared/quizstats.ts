@@ -6,6 +6,24 @@ export const QUIZ_KINDS: readonly QuizKind[] = ['jlpt', 'ono', 'passage', 'gramm
 export interface QuizRecord {
   best: number; bestOf: number; last: number; lastOf: number; plays: number; at: number;
   sum10?: number; bestMs?: number; lastMs?: number; sumMs?: number; timed?: number;
+  /** 0.9.9.9.9.8 (round 17): plays passed (7/10 or better) and failed — counted since then (see passFail) */
+  passes?: number; fails?: number;
+}
+/**
+ * 0.9.9.9.9.8 (round 17, the owner: "in quiz the percentage should show the pass rate not the score, also alongside that pass
+ * rate show how many times passed and how many times failed (pass is 7/10 for all)")
+ */
+export const PASS_SHARE = 0.7;
+export const isPass = (score: number, total: number) => total > 0 && score / total >= PASS_SHARE - 1e-9;
+/**
+ * a record's passes and fails, and its plays from before they were counted. A record whose best is under 7/10 failed every
+ * time (that much is known); otherwise the earlier plays' results weren't kept, and they are left out of the pass rate.
+ */
+export function passFail(r: QuizRecord): { passes: number; fails: number; uncounted: number; rate: number | null } {
+  let passes = r.passes ?? 0, fails = r.fails ?? 0;
+  if (r.passes === undefined && r.fails === undefined && !isPass(r.best, r.bestOf)) fails = r.plays;
+  const uncounted = Math.max(0, r.plays - passes - fails);
+  return { passes, fails, uncounted, rate: passes + fails ? passes / (passes + fails) : null };
 }
 export type QuizStats = Partial<Record<QuizKind, QuizRecord>>;
 
@@ -16,9 +34,12 @@ export function addPlay(rec: QuizRecord | undefined, score: number, total: numbe
   const r: QuizRecord = rec ? { ...rec } : { best: 0, bestOf: total, last: 0, lastOf: total, plays: 0, at: 0 };
   // (records from 0.9.9.9.5.2 had no average: it starts from what they had, the last score for each play)
   if (r.sum10 === undefined) r.sum10 = r.plays * (r.last / Math.max(1, r.lastOf)) * 10;
+  // (round 17: the passes and fails — a record from before starts with what is known of it)
+  if (r.passes === undefined || r.fails === undefined) { const pf = passFail(r); r.passes = pf.passes; r.fails = pf.fails; }
   if (r.plays === 0 || score / total > r.best / Math.max(1, r.bestOf)) { r.best = score; r.bestOf = total; }
   r.last = score; r.lastOf = total; r.plays++; r.at = at;
   r.sum10 += (score / total) * 10;
+  if (isPass(score, total)) r.passes!++; else r.fails!++;
   // a time that makes sense (not a quiz left open overnight)
   if (ms > 2000 && ms < 45 * 60_000) {
     r.lastMs = ms; r.bestMs = Math.min(r.bestMs ?? Infinity, ms);
@@ -37,6 +58,8 @@ export function cleanRecord(x: unknown): QuizRecord | null {
   const best = Math.min(num(o.best, 1000) ?? 0, bestOf), last = Math.min(num(o.last, 1000) ?? 0, lastOf);
   const r: QuizRecord = { best, bestOf, last, lastOf, plays: Math.round(plays), at: num(o.at, 1e14) ?? 0 };
   const sum10 = num(o.sum10, plays * 10); if (sum10 !== undefined) r.sum10 = sum10;
+  const passes = num(o.passes, plays), fails = num(o.fails, plays); // (round 17)
+  if (passes !== undefined && fails !== undefined && passes + fails <= plays) { r.passes = Math.round(passes); r.fails = Math.round(fails); }
   const timed = num(o.timed, plays);
   if (timed) {
     r.timed = Math.round(timed);
@@ -60,6 +83,9 @@ export function mergeRecord(a: QuizRecord | undefined, b: QuizRecord | undefined
   const better = b.best / Math.max(1, b.bestOf) > a.best / Math.max(1, a.bestOf) ? b : a;
   const later = b.at > a.at ? b : a;
   const r: QuizRecord = { best: better.best, bestOf: better.bestOf, last: later.last, lastOf: later.lastOf, plays: a.plays + b.plays, at: later.at, sum10: avg(a) + avg(b) };
+  // (round 17) the passes and fails add up (a record from before brings what is known of its own)
+  const pa = passFail(a), pb = passFail(b);
+  r.passes = pa.passes + pb.passes; r.fails = pa.fails + pb.fails;
   const timed = (a.timed ?? 0) + (b.timed ?? 0);
   if (timed) {
     r.timed = timed; r.sumMs = (a.sumMs ?? 0) + (b.sumMs ?? 0);

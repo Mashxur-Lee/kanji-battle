@@ -289,7 +289,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   const dbg: { cam?: { pos: [number, number, number]; at: [number, number, number] } } | null = /[?&]kwdebug/.test(location.search) ? {} : null;
   // (round 11: every view in __kw3dAll — the battle's, Customize's, the arena picker's; __kw3d a preview's when there is one)
   if (dbg) {
-    const w = window as unknown as { __kw3d?: unknown; __kw3dAll?: unknown[] }, me = { dbg, scene, camera, THREE, preview: !!opts.preview, get renderer() { return renderer; }, get state() { return { warm, compiling, active, inset, focus }; } };
+    const w = window as unknown as { __kw3d?: unknown; __kw3dAll?: unknown[] }, me = { dbg, scene, camera, THREE, preview: !!opts.preview, get renderer() { return renderer; }, get state() { return { warm, compiling, active, inset, focus }; }, get api() { return api; } /* (round 17: the arena and its time, set from a test) */ };
     (w.__kw3dAll ??= []).push(me);
     if (opts.preview || !w.__kw3d) w.__kw3d = me;
   }
@@ -813,12 +813,38 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     }
     // 0.9.9.8.2: one flash light that is always in the scene (adding a light makes three.js recompile every material —
     // the first Bolt of a Deck Duel froze the game for a moment before the lightning showed)
-    flashLight.color.set(color); flashLight.position.copy(to).add(new THREE.Vector3(0, 2, 1)); flashLight.intensity = 60; flashUntil = performance.now() + 160;
+    flashAt(color, to.clone().add(new THREE.Vector3(0, 2, 1)), 60, 160);
     burst(to, color, 30, 4, 0.18);
   }
   const flashLight = new THREE.PointLight(0xbfe6ff, 0, 16, 2);
   scene.add(flashLight);
   let flashUntil = 0;
+  /**
+   * 0.9.9.9.9.8 (round 17, the owner: "yes you can try the lights, but dont make the arena too dark"): every light is in every
+   * lit shader, for each of its pixels, even one that is dark — and the flash light was dark but for a fifth of a second
+   * a hit. In a 3D arena the flash borrows the arena's steady light over the ring (its glow is lost under the flash's
+   * anyway), put back after it; only the classic arena keeps a light of its own for it (flashLight, shown with it).
+   */
+  let flashing: THREE.PointLight | null = null;
+  const flashHome = { color: new THREE.Color(), pos: new THREE.Vector3(), intensity: 0, distance: 0 };
+  function flashAt(color: THREE.ColorRepresentation, at: THREE.Vector3, power: number, ms: number) {
+    const l = envLights.find((x) => !x.userData.flicker) ?? flashLight;
+    if (flashing !== l) {
+      flashEnd();
+      if (l !== flashLight) { flashHome.color.copy(l.color); flashHome.pos.copy(l.position); flashHome.intensity = l.intensity; flashHome.distance = l.distance; }
+      flashing = l;
+    }
+    l.color.set(color); l.position.copy(at); l.intensity = power; l.distance = 16;
+    flashUntil = performance.now() + ms;
+  }
+  /** the flash over: the borrowed light back as it was */
+  function flashEnd() {
+    const l = flashing;
+    flashing = null;
+    if (!l) return;
+    if (l === flashLight) { l.intensity = 0; return; }
+    l.color.copy(flashHome.color); l.position.copy(flashHome.pos); l.intensity = flashHome.intensity; l.distance = flashHome.distance;
+  }
   // (and a line that is always there, invisible, so the lightning's line shader is ready before the first bolt)
   {
     const warm = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -50, 0), new THREE.Vector3(0, -50.01, 0)]), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -928,11 +954,14 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   scene.add(envKey, envKey.target);
   applyLook(); // (0.9.9.9.9.1)
   const fromBlender = (p: readonly number[], floor: number) => new THREE.Vector3(p[0], p[2] - floor, -p[1]);
+  /** (round 17) a lantern this far towards the camera (it stands at z 7.2) is behind or beside it */
+  const NEAR_LANTERN_Z = 2;
   /** (round 11) the arena on show, and whether it was built before the scanned rocks had come */
   let envArgs: [string, TimeOfDay] | null = null, envPlain = false;
   function setEnv(id: string, time: TimeOfDay) {
     envArgs = [id, time]; envPlain = !envShapesReady();
     if (env) { scene.remove(env.group); if (!opts.preview) env.dispose(); env = null; }
+    flashEnd(); // (round 17: a borrowed light goes with its arena)
     for (const l of envLights) scene.remove(l);
     envLights.length = 0;
     // a Customize preview keeps the arenas it has built: switching back and forth is instant (0.9.9.3.3)
@@ -940,6 +969,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     try { env = (opts.preview && envCache.get(ck)) || buildEnv(id, time, lite); } catch (e) { console.warn('3D arena failed, using the classic one', e); env = null; }
     if (env && opts.preview) envCache.set(ck, env);
     classic.visible = !env;
+    flashLight.visible = !env; // (round 17: a 3D arena's flash borrows its light — see flashAt)
     rune.position.y = env ? 0.1 : 0.03;
     wear.position.y = env ? 0.06 : 0.012;
     envKey.visible = !!env;
@@ -958,7 +988,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       (m.material as THREE.Material).dispose();
       m.material = wetStone(sky, !m.userData.smooth, time === 'day' ? 0.3 : time === 'sunset' ? 0.5 : 0.9, time === 'sunset' ? 0.72 : 0.42); // (a bright day sky, or a low sun, glared off it — at sunset a rougher floor spreads the sun's glint)
     });
-    for (const l of lite ? env.lights.slice(0, 2) : env.lights) { // Lite: only the main glow lights
+    // (0.9.9.9.9.8 round 17, the owner: "yes you can try the lights, but dont make the arena too dark": on High the lanterns on
+    // the camera's side are left out — beside and behind you, never in sight in a battle, their light only reached the near
+    // floor; the ones across the ring, whose pools you see, stay)
+    const far = (l: Env['lights'][number]) => !l.flicker || fromBlender(l.pos, env!.floor).z < NEAR_LANTERN_Z;
+    for (const l of lite ? env.lights.slice(0, 2) : env.lights.filter(far)) { // Lite: only the main glow lights
       const p = new THREE.PointLight(new THREE.Color(...l.color), l.intensity * 8, l.dist, 2);
       p.position.copy(fromBlender(l.pos, env.floor));
       p.userData.base = p.intensity; p.userData.flicker = l.flicker ?? 0;
@@ -1953,7 +1987,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (p.grow) p.sprite.scale.multiplyScalar(1 + p.grow * dt);
       (p.sprite.material as THREE.SpriteMaterial).opacity = 1 - p.life / p.max;
     }
-    if (flashLight.intensity > 0 && performance.now() > flashUntil) flashLight.intensity = 0;
+    if (flashing && performance.now() > flashUntil) flashEnd();
     hits.step(dt); // (0.9.9.9.9.1: the staffs' hits)
     weather?.update(dt);
     for (let i = bolts.length - 1; i >= 0; i--) {
@@ -2024,7 +2058,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   // a black hole. The seasonal staffs do what their classic staff does.
   const hits = createHits({
     scene, camera, sparkTex, lite: () => lite, spark, burst,
-    flash: (c, at, power, ms) => { flashLight.color.set(c); flashLight.position.copy(at).add(new THREE.Vector3(0, 1.2, 1)); flashLight.intensity = power; flashUntil = performance.now() + ms; },
+    flash: (c, at, power, ms) => flashAt(c, at.clone().add(new THREE.Vector3(0, 1.2, 1)), power, ms), // (round 17)
   });
   const staffIdOf = (who: Who) => (who === 'me' ? staffSkin : fighters.get(who)?.staffId) ?? 'verdant';
   /** the colour a staff's spell flies in (its gem), as a CSS colour */
