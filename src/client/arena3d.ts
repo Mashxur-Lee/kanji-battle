@@ -241,6 +241,8 @@ interface Fighter {
   look: { yaw: number; pitch: number; at: number; curYaw: number; curPitch: number; seed: number };
   /** 0.9.9.7: the combo pose and how far into it they are (0 → 1) */
   pose: PoseId; poseK: number;
+  /** 0.9.9.9.9.8 (round 14): the pose to go into once the one held has eased out (a change of pose animates through standing) */
+  poseNext?: PoseId;
   /** 0.9.9.7.2: typing / writing right now (the AI: always while a word is up) */
   typing: boolean;
 }
@@ -667,6 +669,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   let eightAmp = 0, eightPhase = 0;
   let myFlame: THREE.Color | null = null;
   let myPose: PoseId = 'none', myPoseK = 0; // 0.9.9.7: your combo pose, in first person
+  let myPoseNext: PoseId | null = null; // (round 14: as a fighter's poseNext)
   let inset = false;
   let meDown = false;
 
@@ -1053,7 +1056,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     cine = null; cineW = 0; introPending = true; lastImpact = -1e9; // (0.9.9.9.6.9: each battle opens with the fly-in)
     koGen++; koWait.clear();
     myFlame = null; fireU.uAmount.value = 0; fireBand.visible = false; // a new game starts without last game's flames
-    myPose = isPose(s.me.pose) ? s.me.pose : 'none'; myPoseK = 0;
+    myPose = isPose(s.me.pose) ? s.me.pose : 'none'; myPoseK = 0; myPoseNext = null;
     if (s.opp) makeFighter('opp', s.opp);
     if (s.boss) makeFighter('boss', s.boss);
     for (const a of s.allies) makeFighter(`ally:${a.id}`, a);
@@ -1588,7 +1591,10 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       }
       // 0.9.9.7: your combo pose, as you see it — floating lifts your view; Duelist points the staff's core
       // straight ahead; Channel and Lotus bring the staff to the middle, upright, in both hands
-      myPoseK += ((myFlame && myPose !== 'none' && !meDown ? 1 : 0) - myPoseK) * Math.min(1, realDt * 3);
+      // 0.9.9.9.9.8 (round 14, the owner: "when you switch between the 3 poses other than standard, they don't have the
+      // animation"): a new pose waits for the old one to ease out (quicker), then comes in as from standing
+      if (myPoseNext !== null && myPoseK < 0.03) { myPose = myPoseNext; myPoseNext = null; }
+      myPoseK += ((myPoseNext === null && myFlame && myPose !== 'none' && !meDown ? 1 : 0) - myPoseK) * Math.min(1, realDt * (myPoseNext === null ? 3 : 7));
       const pk0 = myPoseK * myPoseK * (3 - 2 * myPoseK);
       // 0.9.9.9.9.7 (round 5, the owner: "with a sword, in the Duelist pose the animations are weird"): the pose held the
       // arm and blade still at full strength, fighting every slash — it steps aside for the swing and comes back after
@@ -1730,7 +1736,9 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         m.crystal.rotation.y += dt * (0.8 + glowLevel * 6);
         m.staff.update(time, dt, glowLevel, f.fury ?? 0);
         // 0.9.9.7: on fire, they strike their combo pose (Customize)
-        f.poseK += ((f.flame && f.pose !== 'none' ? 1 : 0) - f.poseK) * Math.min(1, dt * 3);
+        // (round 14: a change of pose eases the old one out first — quicker — then the new one in, as from standing)
+        if (f.poseNext !== undefined && f.poseK < 0.03) { f.pose = f.poseNext; f.poseNext = undefined; }
+        f.poseK += ((f.poseNext === undefined && f.flame && f.pose !== 'none' ? 1 : 0) - f.poseK) * Math.min(1, dt * (f.poseNext === undefined ? 3 : 7));
         // (round 5: a sword's slash isn't fought by the pose — it steps aside for the swing)
         const swingEnv3 = swordF && lunge > 0 ? Math.min(1, Math.sin(Math.PI * (1 - lunge)) * 1.8) : 0;
         applyPose(m, f.pose, f.poseK * (1 - swingEnv3), time, swordF); // (always: back to standing resets the last pose — 0.9.9.7.3)
@@ -2191,9 +2199,19 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     },
     setPose(who, pose) {
       const p = isPose(pose) ? pose : 'none';
-      if (who === 'me') { myPose = p; return; }
+      // 0.9.9.9.9.8 (round 14): held in a pose, the new one waits for it to ease out (the frame loop swaps them); back to
+      // the one held, it simply comes back
+      if (who === 'me') {
+        if (p === myPose) myPoseNext = null;
+        else if (myPose !== 'none' && myPoseK > 0.03) myPoseNext = p;
+        else { myPose = p; myPoseNext = null; }
+        return;
+      }
       const f = fighters.get(who);
-      if (f) f.pose = p;
+      if (!f) return;
+      if (p === f.pose) f.poseNext = undefined;
+      else if (f.pose !== 'none' && f.poseK > 0.03) f.poseNext = p;
+      else { f.pose = p; f.poseNext = undefined; }
     },
     focusOpp(on) { focusOn = on; fp.visible = !on; },
     spin(on) { if (spinning && !on) placeFighters(); spinning = on; },

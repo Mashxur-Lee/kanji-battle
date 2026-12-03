@@ -112,9 +112,16 @@ export function renderTasks(p: Profile) {
   if (all) {
     // (round 13, the owner: "just big fire emoji itself without anything"): the flame alone, bigger — no box, no number (the
     // number is in its name for a screen reader, and in the window it opens)
-    const small = streakFlame(p.streak ?? 0, true, true);
-    small.classList.add('st-flame');
-    top.replaceChildren(small);
+    // (round 14, the owner: "the daily streak image in the top right is just image, also it doesn't have the kanji on it, and
+    // is small"): the moving flame, as in the banner, with its kanji, bigger — made again only when the streak changes (a
+    // profile update would start its fire over)
+    const key = String(p.streak ?? 0);
+    if (top.dataset.n !== key || !top.querySelector('.st-flame')) {
+      const flame = streakFlame(p.streak ?? 0, true);
+      flame.classList.add('st-flame');
+      top.replaceChildren(flame);
+      top.dataset.n = key;
+    }
     top.style.setProperty('--fc', flameOf(p.streak ?? 0).hex);
     const label = `${tr('Daily streak')}: ${tr(`${p.streak ?? 0} days`)}`;
     top.setAttribute('aria-label', label); top.title = label;
