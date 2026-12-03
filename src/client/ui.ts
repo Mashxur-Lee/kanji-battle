@@ -79,8 +79,18 @@ export const currentScreen = () => SCREENS.find((s) => !$(s).hidden);
 let lobbyAside = false;
 export const setLobbyAside = (on: boolean) => { lobbyAside = on; };
 export const isLobbyAside = () => lobbyAside && currentScreen() === 'inbox';
+/**
+ * 0.9.9.9.9.8 (round 15, the owner: "when you start a online queue and press accept it shows you private lobby for a brief
+ * second, then starts the match"): a room from the queue (and the AI game while you wait) starts by itself, so its lobby
+ * is passed by — "Player found - Starting…" stays until the game is up; the lobby shows only if the game hasn't started
+ * when the hold runs out (a game that never came)
+ */
+let lobbyHoldUntil = 0, lobbyHoldTimer = 0;
+export const holdLobby = (ms: number) => { lobbyHoldUntil = ms > 0 ? Date.now() + ms : 0; clearTimeout(lobbyHoldTimer); };
+export const lobbyHeld = () => Date.now() < lobbyHoldUntil;
 export const show = (screen: Screen) => {
   if (screen !== 'inbox') lobbyAside = false;
+  if (screen !== 'queue' && lobbyHoldUntil) holdLobby(0); // (round 15: the game is up — or you went elsewhere)
   // 0.9.9.9.6.2: showing the screen you're already on (the lobby, after every room update — picking a level) stays
   // where you are: no jump to the top, no replayed entrance
   const again = currentScreen() === screen;
@@ -742,7 +752,11 @@ export function showLobby(code: string, mode: GameMode, players: PlayerView[], y
     ? (deck ? 'Share the code, or add a bot - then press Ready. The duel starts when both are ready.' : mode === 'chess' ? 'Share the code with your friends - then press Ready.' : mode === 'clash' ? 'Share the code with your friends, or add AI players - then press Ready.' : 'Share the code with a friend, or add a bot - then press Ready.')
     : meReady ? (solo ? 'Starting…' : 'Waiting for the others to be ready…')
     : solo ? 'Press Ready to start your solo run (or wait for a teammate).' : 'Press Ready - the battle starts when every player is ready.';
-  if (!isLobbyAside()) show('lobby');
+  if (isLobbyAside()) return;
+  // (round 15: a room that starts by itself — its lobby only if the game hasn't come by the end of the hold)
+  const held = lobbyHoldUntil - Date.now();
+  if (held > 0) { clearTimeout(lobbyHoldTimer); lobbyHoldTimer = window.setTimeout(() => { if (currentScreen() === 'queue') show('lobby'); }, held); }
+  else show('lobby');
 }
 
 /** 0.9.9.9.9.6 (round 5): the room's settings for chess (the clock) and Grammar Clash (grammar level, questions) */

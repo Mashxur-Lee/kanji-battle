@@ -39,7 +39,18 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: strin
 const t = (x: { en: string; ru: string }) => (lang() === 'ru' ? x.ru : x.en);
 const DIFFICULTY = ['', 'Easy', 'Medium', 'Hard', 'Very hard', 'Hardest'];
 const PREFS = 'kw:songPrefs';
-const VOLUME = 0.9;
+/**
+ * 0.9.9.9.9.8 (round 15, the owner: "add audio adjuster for song lyrics in settings"): the songs' own volume (Settings →
+ * Audio, saved in this browser) — it was always 90%
+ */
+const SONG_VOL = 'kw:songVol';
+let songVol = (() => { try { const v = localStorage.getItem(SONG_VOL); return v === null || !Number.isFinite(Number(v)) ? 0.9 : Math.max(0, Math.min(1, Number(v))); } catch { return 0.9; } })();
+export const getSongVolume = () => songVol;
+export function setSongVolume(v: number) {
+  songVol = Math.max(0, Math.min(1, v));
+  try { localStorage.setItem(SONG_VOL, String(songVol)); } catch { /* private mode */ }
+  if (player && !player.paused) player.volume = songVol; // (heard at once; a fade at a line's end takes it from here)
+}
 /** the song stops this long after a line's end when its words aren't typed yet, fading out over FADE */
 const END_GRACE = 0.18, FADE = 0.25;
 /** a line shows (and can be typed) this long before it is sung */
@@ -450,7 +461,7 @@ function startPreview(s: Song, btn: HTMLElement) {
     p.raf = requestAnimationFrame(tick);
     const el = Math.max(0, a.currentTime - from), k = a.paused && el === 0 ? 0 : Math.min(1, el / PREVIEW_S);
     // a soft start and end
-    a.volume = VOLUME * Math.min(1, el / 0.2, Math.max(0, PREVIEW_S - el) / 0.9);
+    a.volume = songVol * Math.min(1, el / 0.2, Math.max(0, PREVIEW_S - el) / 0.9);
     p.btn.querySelector<SVGCircleElement>('.scr-fill')?.setAttribute('stroke-dashoffset', (RING_LEN * (1 - k)).toFixed(2));
     if (el >= PREVIEW_S || a.ended) stopPreview();
   };
@@ -552,7 +563,7 @@ function start(s0: Song, m: Mode) {
   for (const id of ['songCover', 'songCoverBg']) $<HTMLImageElement>(id).src = `songs/${s.id}.webp`;
   $('songDone').hidden = true;
   player = new Audio(`songs/${s.id}.mp3`);
-  player.volume = VOLUME;
+  player.volume = songVol;
   player.onended = () => finish();
   player.onplay = player.onpause = () => drawToggle();
   viz.attach(player);
@@ -750,11 +761,11 @@ function loop() {
   const stopAt = l ? l.end + END_GRACE : 0;
   if (l && review < 0 && !watch && !lineDone(li) && !player.paused) {
     if (now >= stopAt) {
-      player.pause(); player.volume = VOLUME;
+      player.pause(); player.volume = songVol;
       waiting = true; waitFrom = performance.now();
       $('songWait').hidden = false;
-    } else player.volume = now > stopAt - FADE ? VOLUME * Math.max(0, (stopAt - now) / FADE) : VOLUME;
-  } else if (player.volume !== VOLUME) player.volume = VOLUME;
+    } else player.volume = now > stopAt - FADE ? songVol * Math.max(0, (stopAt - now) / FADE) : songVol;
+  } else if (player.volume !== songVol) player.volume = songVol;
   // (0.9.9.9.9.8 round 13, the owner: "song lyrics lagging": the bar, the clock and the note written only when they change —
   // each write had the page laid out again, every frame)
   const bar = `${Math.min(100, (now / dur) * 100).toFixed(1)}%`;
@@ -850,7 +861,7 @@ export function songLive(m: { from: string; name: string; state: unknown; score?
     $('songTitle').replaceChildren(h('b', '', s.title.jp, { lang: 'ja' }), h('span', '', `${s.title.romaji} · ${tr(mode === 'hard' ? 'Hard' : 'Easy')}`));
     for (const id of ['songCover', 'songCoverBg']) $<HTMLImageElement>(id).src = `songs/${s.id}.webp`;
     player = new Audio(`songs/${s.id}.mp3`);
-    player.volume = VOLUME;
+    player.volume = songVol;
     viz.attach(player);
     player.currentTime = st.t;
     liveShown = 0;

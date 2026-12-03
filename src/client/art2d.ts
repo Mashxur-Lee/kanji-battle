@@ -77,7 +77,7 @@ function staffPal(id: string): { shape: string; pal: StaffPal } {
  * light on the tip"): drawn again from the 3D models of round 5/6 — each its own blade, guard, grip and pommel, in its
  * own colours: the Iron Blade's fuller and turned-down cross, the Crystal Longsword's shards and spiked crystal guard,
  * the Amethyst Saber's widening blade and knuckle-bow, the Katana's hamon, tsuba and ring, the Celestial Blade's wavy
- * blade, crescent guard, great gem, halo and stars. The light is the guard's gem now (`.orb`: it flashes as you cast
+ * blade, crescent guard, great gem and stars. The light is the guard's gem now (`.orb`: it flashes as you cast
  * and fades while the gem is spent), not a ball at the tip.
  */
 interface Sword2D {
@@ -114,7 +114,7 @@ function swordBody(pic: Pic, id: string) {
   const left = P.map((p) => `${f(p.l)} ${f(p.y)}`), right = P.map((p) => `${f(p.r)} ${f(p.y)}`).reverse();
   // a soft light round the gem (the casting glow), behind everything
   pic.e(25, G, 13, 13, pic.radial([[0, '#ffffff', 0.85], [0.35, d.glow, 0.5], [1, d.gem, 0]]), 'class="orb-glow"');
-  if (d.kind === 'crescent') pic.e(25, G - 10, 15, 5, 'none', `stroke="${d.glow}" stroke-width="1.1" opacity=".55"`); // (the halo)
+  // (0.9.9.9.9.8 round 15: the Celestial's halo gone, as in 3D)
   // the blade: the dark half (spine side) and the lit half, then the bright edge
   pic.p(`M${left.join(' L')} L${right.join(' L')} Z`, pic.lit(d.blade, 'h', 0.42));
   pic.p(`M${P.map((p) => `${f(p.mid)} ${f(p.y)}`).join(' L')} L${right.join(' L')} Z`, lt(d.blade, 0.18), 'opacity=".55"');

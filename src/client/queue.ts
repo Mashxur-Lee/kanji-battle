@@ -281,6 +281,7 @@ export function onQueue(msg: Extract<ServerMessage, { type: 'queue' }>) {
   ui.$('qSearching').hidden = false;
   if (ui.currentScreen() !== 'queue') ui.show('queue');
   if (msg.state === 'matched') {
+    ui.holdLobby(6000); // (round 15: the room's lobby is passed by — the game starts by itself)
     searching = false;
     clearInterval(tick);
     ui.$('qTitle').textContent = `Player found - ${MODE_LABEL[msg.mode!]}!`;
@@ -306,4 +307,10 @@ export function onQueue(msg: Extract<ServerMessage, { type: 'queue' }>) {
 }
 
 /** A match was made and we're in a room now (or we left): reset the screen. */
-export function resetQueue() { stopSearching(); ui.$('qCancel').hidden = false; }
+export function resetQueue() {
+  // 0.9.9.9.9.8 (round 15): a match from the queue — "Player found - Starting…" stays until the game is up (the room's
+  // lobby is passed by); the screen is reset once you leave it
+  if (ui.lobbyHeld() && !ui.$('qSearching').hidden) { searching = false; clearInterval(tick); showAiOffer(false); return; }
+  stopSearching(); ui.$('qCancel').hidden = false;
+}
+ui.onScreen((s) => { if (s !== 'queue' && !searching && !foundId && ui.$('queuePick').hidden) resetQueue(); });

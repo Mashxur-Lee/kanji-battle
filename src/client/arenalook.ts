@@ -57,6 +57,12 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   composer.addPass(new OutputPass());
   composer.addPass(new ShaderPass(GRADE));
   composer.addPass(new ShaderPass(VIGNETTE));
+  // 0.9.9.9.9.8 (round 15, the owner: "the high graphics is still cooked, at least when you first start a battle"): sized in
+  // the canvas's own pixels, and only when they change — the battle's start set the zoom's pixel ratio, then the size: every
+  // buffer of the glow (13 of them) was made again at the size in between and again at the same size as before, on the
+  // battle's first frame
+  composer.setPixelRatio(1); composer.setSize(size.x, size.y);
+  let made = `${size.x}x${size.y}`;
   return {
     bloom,
     /** (0.9.9.9.9.8 round 13) what the scene is drawn into: shaders for it are compiled with it bound (their own kind) */
@@ -71,7 +77,8 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       return [...out];
     },
     render() { composer.render(); },
-    setSize(w: number, h: number) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); },
+    /** the canvas's drawing size, in its pixels (round 15) */
+    setSize(pw: number, ph: number) { const k = `${pw}x${ph}`; if (k === made) return; made = k; composer.setSize(pw, ph); },
     dispose() { composer.dispose(); target.dispose(); },
   };
 }

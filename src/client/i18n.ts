@@ -124,8 +124,8 @@ const RU: Record<string, string> = {
   'A plain steel blade with a violet gem. Its slash flies true.': 'Простой стальной клинок с фиолетовым камнем. Его взмах летит точно в цель.',
   'An ice-blue crystal blade with winged guards. It hums when it fills with light.': 'Ледяной кристальный клинок с крылатой гардой. Он гудит, наполняясь светом.',
   'A violet blade with a horned guard and a ribbon of light winding up it.': 'Фиолетовый клинок с рогатой гардой, вокруг которого вьётся лента света.',
-  'A pale moonlit blade under a ring of light. Its slash is silver and cyan.': 'Бледный лунный клинок под кольцом света. Его взмах — серебро и бирюза.',
-  'A wavy blade, a crescent-moon guard inlaid with enamel and gold, a halo and stars. The grandest blade of all.': 'Волнистый клинок, гарда-полумесяц с эмалью и золотом, нимб и звёзды. Самый величественный клинок из всех.',
+  'A pale moonlit blade with a glowing hamon. Its slash is silver and cyan.': 'Бледный лунный клинок со светящимся хамоном. Его взмах — серебро и бирюза.', // (round 15: no halo rings)
+  'A wavy blade, a crescent-moon guard inlaid with enamel and gold, and stars. The grandest blade of all.': 'Волнистый клинок, гарда-полумесяц с эмалью и золотом, и звёзды. Самый величественный клинок из всех.',
   'Carved from an ancient tree. It channels the natural energy of the earth and life.': 'Вырезан из древнего дерева. Проводит природную силу земли и жизни.',
   'Forged from volcanic rock and blessed by fire spirits.': 'Выкован из вулканического камня и благословлён духами огня.',
   'Crafted from crystal and oceanic runes. It flows with the tides.': 'Создан из кристалла и океанских рун. Движется вместе с приливами.',
@@ -497,6 +497,7 @@ const RU: Record<string, string> = {
   'Music volume': 'Громкость музыки',
   'Sound effects': 'Звуковые эффекты',
   'Effects volume': 'Громкость эффектов',
+  'Song lyrics volume': 'Громкость песен', // (0.9.9.9.9.8 round 15)
   'Daily reminders': 'Ежедневные напоминания',
   'Test reminder': 'Тестовое напоминание',
   'Close settings': 'Закрыть настройки',

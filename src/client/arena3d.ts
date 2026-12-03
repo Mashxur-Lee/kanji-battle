@@ -425,7 +425,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       c.left = -15; c.right = 15; c.top = 15; c.bottom = -15; c.near = 1; c.far = 150; c.updateProjectionMatrix();
       l.shadow.bias = -0.0005; l.shadow.normalBias = 0.04;
     }
-    if (post) { const sz = renderer.getSize(new THREE.Vector2()); post.setSize(sz.x, sz.y); }
+    if (post) { const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(sz.x, sz.y); } // (round 15: in the canvas's pixels)
   }
   // the weather of the place, round the arena (not in the Customize previews)
   let weather: Weather | null = null;
@@ -574,8 +574,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   let staff: Staff = buildStaff('verdant', sparkTex);
   let staffSkin = 'verdant';
   staffGroup.add(staff.group);
-  const gemLight = new THREE.PointLight(staff.color, 0.6, 4, 2); gemLight.position.y = GEM_Y;
-  staffGroup.add(gemLight);
+  // 0.9.9.9.9.8 (round 15, the owner: "the high graphics is still cooked, at least when you first start a battle"): the gem's
+  // light is in the scene itself, put where the gem is for each frame (see the frame) — in your hand it went when the hand
+  // was hidden (a cinematic, a KO, the opponent in focus): one light fewer, and every lit shader was built again for it
+  let gemAt = GEM_Y;
+  const gemLight = new THREE.PointLight(staff.color, 0.6, 4, 2);
+  scene.add(gemLight);
   function setStaffSkin(id: string) {
     if (id === staffSkin) return;
     staffSkin = id;
@@ -585,7 +589,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     if (isSword(id)) staff.group.rotation.y = swordTurn(id); // (0.9.9.9.9.5: your blade shows you its flat, not its edge; round 6: per sword)
     staffGroup.add(staff.group);
     gemLight.color.copy(staff.color);
-    gemLight.position.y = staff.gem.position.y; // (0.9.9.9.9.5: at a sword's tip)
+    gemAt = staff.gem.position.y; // (0.9.9.9.9.5: at a sword's tip)
   }
   // the forearm runs from the wrist down to the bottom-right corner (it doesn't turn with the staff — but it starts where
   // the wrist is now: see armToWrist)
@@ -1168,9 +1172,14 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     lastW = canvas.clientWidth; lastH = canvas.clientHeight;
     if (opts.preview && (!lastW || !lastH)) return;
     const w = lastW || innerWidth, h = lastH || innerHeight;
-    renderer.setPixelRatio(pixelRatio()); // (round 13: the zoom may have changed with the window)
-    renderer.setSize(w, h, false);
-    post?.setSize(w, h);
+    // (round 13: the zoom may have changed with the window) 0.9.9.9.9.8 (round 15, the owner: "the high graphics is still
+    // cooked, at least when you first start a battle"): the size and the pixel ratio at once, and only when the canvas's pixels
+    // change — the ratio set first made the canvas (and the glow's 13 buffers) again at a size in between, then again at the
+    // very size they had: the battle's start set the page's zoom (0.6 × 2400 = 1 × 1440)
+    const pr = pixelRatio(), had = renderer.getDrawingBufferSize(new THREE.Vector2());
+    if (Math.floor(w * pr) !== had.x || Math.floor(h * pr) !== had.y) renderer.setDrawingBufferSize(w, h, pr);
+    const px = renderer.getDrawingBufferSize(new THREE.Vector2());
+    post?.setSize(px.x, px.y);
     camera.aspect = w / h;
     camera.fov = camera.aspect < 1 ? 60 : camera.aspect < 1.3 ? 66 : 55; // upright phone: the sides are cropped, the arena a bit closer
     camera.updateProjectionMatrix();
@@ -1346,11 +1355,15 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   function compileEvery(root: THREE.Object3D = scene): { ready: boolean; job: Promise<void> } {
     // [where it is drawn, your hand in view]: on High the glow's buffer, with your hand and without, and the first-person
     // picture (always with it); on Lite the screen, with and without
-    const ways: Array<[THREE.WebGLRenderTarget | null, boolean]> = post ? [[post.target, true], [post.target, false], [null, true]] : [[null, true], [null, false]];
+    // (round 15: one way — your hand hidden is no longer another kind (its light stays: placeGemLight), and on High the battle
+    // is never drawn straight onto the screen (the warm-up's own draws were: drawFrame) — two thirds of the 180 shaders the
+    // warm-up built were for nothing; Customize's preview, with its corner picture, has no glow)
+    const ways: Array<THREE.WebGLRenderTarget | null> = post ? [post.target] : [null];
     const handWas = fp.visible, jobs: Promise<void>[] = [];
     let ready = true;
     try {
-      for (const [rt, hand] of ways) { fp.visible = hand; const r = compileAll(root, rt); if (!r.ready) { ready = false; jobs.push(r.job); } }
+      fp.visible = true;
+      for (const rt of ways) { const r = compileAll(root, rt); if (!r.ready) { ready = false; jobs.push(r.job); } }
     } finally { fp.visible = handWas; }
     return { ready, job: ready ? Promise.resolve() : Promise.all(jobs).then(() => undefined) };
   }
@@ -1409,6 +1422,14 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const done = () => { compiling = false; };
     void Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 6000))]).then(done, done);
   }
+  /** (round 15) the gem's light where the gem is, or dark while your hand is hidden — the light count never changes; returns its own brightness */
+  function placeGemLight() {
+    const was = gemLight.intensity;
+    if (fp.visible) { staffGroup.updateWorldMatrix(true, false); gemLight.position.set(0, gemAt, 0).applyMatrix4(staffGroup.matrixWorld); } else gemLight.intensity = 0;
+    return was;
+  }
+  /** (round 15) a frame drawn as every frame is: on High through the glow — straight onto the screen it needs shaders of another kind */
+  function drawFrame() { if (post) post.render(); else renderer.render(scene, camera); }
   function frame(nowMs: number) {
     raf = requestAnimationFrame(frame);
     if (!warm) { last = nowMs; return; } // (round 9: the shaders aren't ready yet — nothing drawn, nothing waited on)
@@ -1916,7 +1937,9 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // with the shaders kept and compiled for every way a frame is drawn, a hold is rare and short)
     const hold = compiling && (holdSince === 0 || now - holdSince < 1500);
     holdSince = hold ? holdSince || now : 0;
-    if (!hold) { if (post) post.render(); else renderer.render(scene, camera); } // (0.9.9.9.9.1: on High, through the glow)
+    const gemWas = placeGemLight(); // (round 15)
+    if (!hold) drawFrame(); // (0.9.9.9.9.1: on High, through the glow)
+    gemLight.intensity = gemWas;
     fp.visible = fpShown; trail.visible = trailShown;
     if (inset && focus > 0.5 && !hold) {
       // the same moment as you see it yourself: the camera back in your eyes, your hand and staff in front
@@ -2002,7 +2025,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       warmUp(() => {
         if (active || gen !== primeGen) return;
         try {
-          renderer.render(scene, camera);
+          drawFrame(); // (round 15: through the glow on High, as the battle is — not onto the screen)
           if (s.opp || s.boss) {
             const to: Who = s.opp ? 'opp' : 'boss';
             for (const fx of [undefined, 'bolt', 'frost', 'fire'] as const) { void api.cast('me', to, '火', { damage: 0, fx }).catch(() => {}); void api.cast(to, 'me', '水', { damage: 0, fx }).catch(() => {}); }
@@ -2018,7 +2041,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
           if (t < end) { requestAnimationFrame(loop); return; }
           warmingUp = false;
           setup(s); // (the warm-up's spells and hits gone)
-          try { renderer.render(scene, camera); } catch { /* fine */ }
+          try { drawFrame(); } catch { /* fine */ }
         };
         requestAnimationFrame(loop);
       });
