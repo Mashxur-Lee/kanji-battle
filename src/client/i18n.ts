@@ -852,11 +852,11 @@ const RU: Record<string, string> = {
   "Tap a song to pick it and hear its chorus. Tap it again to stop the music. Easier songs are at the top.": "Нажмите на песню, чтобы выбрать её и услышать припев. Нажмите ещё раз — музыка остановится. Лёгкие песни сверху.",
   "The song's words, N5 first. Tap one to add it to a deck. Words you are already learning are green.": "Слова песни, начиная с N5. Нажмите на слово, чтобы добавить его в колоду. Слова, которые вы уже учите, — зелёные.",
   "The grammar the song uses, with its level. Lesson opens it, and Back brings you here again.": "Грамматика песни с уровнем. «Урок» открывает урок, а «Назад» возвращает сюда.",
-  "Your best on Easy and Hard, and every time you sang this song. How scoring works explains the grades, SS to F.": "Ваш рекорд на «Легко» и «Сложно» и каждая попытка с этой песней. «Как считаются очки» объясняет оценки от SS до F.",
+  "Your best on Easy, Pick and Hard, and every time you sang this song. How scoring works explains the grades, SS to F.": "Ваш рекорд на «Легко», «Выбор» и «Сложно» и каждая попытка с этой песней. «Как считаются очки» объясняет оценки от SS до F.",
   "Grades": "Оценки",
   "A score out of 100: the words you typed right, less the time the song waited for you, hints, and typos past one in five words. SS is a perfect 100.": "Оценка из 100: верно напечатанные слова минус время ожидания песни, подсказки и опечатки сверх одной на пять слов. SS — идеальные 100.",
-  "Easy or Hard": "Легко или Сложно",
-  "Easy hides about half the words - the song's words to know first, so the words you type are the words you learn. Hard hides every word but the last one or two of each line - it opens once you score 80 on Easy.": "«Легко» прячет примерно половину слов — сначала слова песни из списка, чтобы вы учили те слова, которые печатаете. «Сложно» прячет все слова, кроме одного-двух последних в строке, и открывается, когда наберёте 80 на «Легко».",
+  "Easy, Pick or Hard": "Легко, Выбор или Сложно",
+  "Easy hides about half the words - the song's words to know first, so the words you type are the words you learn. Pick hides the same words, and you choose each one's reading in kana instead of typing it. Hard hides every word but the last one or two of each line - it opens once you score 80 on Easy.": "«Легко» прячет примерно половину слов — сначала слова песни из списка, чтобы вы учили те слова, которые печатаете. «Выбор» прячет те же слова, но вместо печати вы выбираете их чтение каной. «Сложно» прячет все слова, кроме одного-двух последних в строке, и открывается, когда наберёте 80 на «Легко».",
   "Start the song. Before the first time, you can put its new words in a deck and see its lessons.": "Начать песню. Перед первым разом можно добавить её новые слова в колоду и посмотреть уроки.",
   "The line": "Строка",
   "Dots are the words to type. Each letter turns green or red as you type it.": "Точки — слова, которые нужно напечатать. Каждая буква становится зелёной или красной.",
@@ -914,6 +914,19 @@ const RU: Record<string, string> = {
   "Back a line": "На строку назад",
   "Next line": "Следующая строка",
   "Show the next letter": "Показать следующую букву",
+  // 0.9.9.9.9.8 (round 18): Song lyrics' Pick
+  "Pick": "Выбор",
+  "Pick the reading: four choices in kana for each hidden word": "Выбор чтения: четыре варианта каной для каждого спрятанного слова",
+  "Pick the reading": "Выберите чтение",
+  "Choose how the word being sung is read - tap it, or press 1 to 4. The wrong ones are a sound away: listen closely.": "Выберите, как читается слово, которое сейчас поют, — нажмите на него или клавишу от 1 до 4. Неверные отличаются одним звуком: слушайте внимательно.",
+  "Take away two wrong readings": "Убрать два неверных чтения",
+  "Fewest wrong picks": "Меньше всего неверных выборов",
+  "{n} wrong": "неверно: {n}",
+  "Wrong picks": "Неверные выборы",
+  // 0.9.9.9.9.8 (round 18): the main menu's kanji of the day
+  "Kanji of the day": "Кандзи дня",
+  "Learn it": "Изучить",
+  "on Pick, a wrong reading - it shows the word, and counts as one you asked to see (so does the hint there, which takes two wrong readings away)": "в «Выборе» — неверное чтение: слово показывается и считается подсмотренным (как и подсказка там — она убирает два неверных чтения)",
   "The song waits for you - type the missing words": "Песня ждёт вас — напечатайте пропущенные слова",
   "Show the word (Esc)": "Показать слово (Esc)",
   "Japanese": "Японский",
@@ -1179,6 +1192,7 @@ const RU: Record<string, string> = {
   'Can’t type a kanji? Draw it and pick it from the matches.': 'Не получается набрать кандзи? Нарисуйте и выберите из вариантов.',
   'Your name and level. Tap it for your stats, your picture and today’s streak tasks.': 'Ваше имя и уровень. Нажмите — статистика, фото и задания серии на сегодня.',
   'Three small tasks a day keep your streak alight - the flame grows the longer it lasts.': 'Три небольших задания в день поддерживают серию — пламя растёт, чем дольше она длится.',
+  'Your streak flame. Tap it for today’s three small tasks - they keep it alight, and it grows the longer it lasts.': 'Пламя вашей серии. Нажмите на него — там три небольших задания на сегодня: они поддерживают огонь, и он растёт, чем дольше длится серия.', // (0.9.9.9.9.8 round 18)
   'Play and learn': 'Играйте и учитесь',
   'Battles online or with friends, Study spells (flashcards), Quizzes, the Daily challenge and Kana - every card is one of them.': 'Бои онлайн или с друзьями, изучение заклинаний (карточки), викторины, ежедневный вызов и кана — каждая карточка ведёт туда.',
   'Customize your hero, see your Progress and past matches, and Settings (language, sound, theme).': 'Настройте героя, смотрите прогресс и прошлые матчи, а также настройки (язык, звук, тема).',
@@ -1999,7 +2013,7 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^Score (\d+)\/10 or better to move up$/, 'Наберите $1/10 или больше, чтобы перейти выше'],
   // 0.9.9.9.6.2: the streak flame's weeks and days
   [/^week (\d+)$/, (_, n) => `неделя ${n}`],
-  [/^(\d+) days$/, (_, n) => `${n} ${plural(+n, 'день', 'дня', 'дней')}`],
+  [/^(\d+) days?$/, (_, n) => `${n} ${plural(+n, 'день', 'дня', 'дней')}`], // (0.9.9.9.9.8 round 18: and "1 day")
   [/^Last seen (\d+) min ago$/, 'Был(а) в сети $1 мин назад'],
   [/^Last seen (\d+) h ago$/, 'Был(а) в сети $1 ч назад'],
   [/^(\d+) words today$/, (_, n) => `${n} ${plural(+n, 'слово', 'слова', 'слов')} сегодня`],
@@ -2161,6 +2175,7 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^(\d+) cards today - impressive! Give your brain a rest: how about a game of Kanji chess or Grammar Clash\?$/, '$1 карточек за сегодня — впечатляет! Дай мозгу отдохнуть: как насчёт партии в Шахматы кандзи или Грамматическую битву?'],
   [/^(\d+) of (\d+) words$/, '$1 из $2 слов'],
   [/^(\d+) mistyped$/, 'ошибок: $1'], // (0.9.9.9.9.7 round 4)
+  [/^(\d+) wrong$/, 'неверно: $1'], // (0.9.9.9.9.8 round 18: Pick)
   [/^(\d+) of (\d+) words · (\d+) mistyped$/, '$1 из $2 слов · ошибок: $3'],
   [/^last day: (.+)$/, 'последний день: $1'],
   [/^(\d+) learned today · (\d+) learned in total$/, 'выучено сегодня: $1 · всего: $2'],

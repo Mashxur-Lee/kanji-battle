@@ -182,7 +182,7 @@ test('0.9.9.9.9.8 (round 3) Easy hides the song\'s words to know first, never �
     assert.equal(st[1], 'todo', 'ame, every time'); assert.equal(st[3], 'todo', 'kiete, every time');
     for (const i of [0, 2, 4, 6, 8]) assert.equal(st[i], 'shown', `${words[i]}: never`);
   }
-  assert.ok(src('src/client/songs.ts').includes('pickHidden(words, m, !!l.unsure, Math.random, forms)'));
+  assert.ok(src('src/client/songs.ts').includes('pickHidden(words, m, !!l.unsure, Math.random, forms, l.jp)')); // (round 18: and the line, for Pick)
 });
 
 test('0.9.9.9.9.8 (round 3) the Japanese on the cover, plain, appearing as it is sung; a Restart button that asks once you have sung', () => {
@@ -262,7 +262,7 @@ test('0.9.9.9.9.8 (round 5) logging out at once: the sign-in page straight away,
 test('0.9.9.9.9.8 (round 5) the song menu: your scores before the words on a phone; Easy and Hard plays apart', () => {
   const c = src('src/client/songs.ts'), css = src('public/style.css');
   assert.ok(css.includes('@media (max-width: 980px) { .ss { grid-template-areas: "head" "right" "left" "mid" "foot"; } }'));
-  assert.ok(c.includes('const plays = allPlays.filter((p) => p.mode === selMode);') && c.includes("h('h3', 'ssl-h', `${tr('History')} · ${modeName}`)"));
+  assert.ok(c.includes('const plays = allPlays.filter((p) => p.mode === selMode);') && c.includes("h('h3', 'ssl-h', `${tr('History')} · ${selName}`)")); // (round 18: selName, Pick too)
   assert.ok(src('src/client/i18n.ts').includes('"No plays on {mode} yet": "На «{mode}» вы ещё не пели"'));
 });
 
@@ -742,14 +742,14 @@ test('0.9.9.9.9.8 (round 9) a changed model reaches players (its address carries
 
 test('0.9.9.9.9.8 (round 9) the Game review on Stockfish 18 (its own worker, UCI only, GPL credited with its source); fairer accuracy; the phone layout', () => {
   const sf = src('src/client/stockfish.ts'), rv = src('src/client/chessreview.ts'), sec = src('src/server/security.ts'), idx = src('src/server/index.ts');
-  assert.ok(sf.includes("export const STOCKFISH_URL = '/stockfish/stockfish-18-lite-single.js';") && sf.includes("this.send(`go depth ${depth} movetime ${ms}`);"));
+  assert.ok(sf.includes("export const STOCKFISH_URL = '/stockfish/stockfish-19-lite-single.js';") /* (round 18: 19) */ && sf.includes("this.send(`go depth ${depth} movetime ${ms}`);"));
   assert.ok(rv.includes("engine = 'own'; ownSearch();"), 'the game\'s own search if Stockfish can\'t start');
   assert.ok(sec.includes("${wasm ? \"'wasm-unsafe-eval' \" : ''}") && idx.includes("securityHeaders(pageHashes, viaHttps(req), url.startsWith('/stockfish/'))"), 'WebAssembly only for the engine\'s files');
   assert.ok(idx.includes("'.wasm': 'application/wasm'"));
-  const head = readFileSync('public/stockfish/stockfish-18-lite-single.js', 'utf8').slice(0, 400);
-  assert.ok(/Stockfish\.js 18 \(c\) 2026, Chess\.com/.test(head) && /License: GPLv3/.test(head), 'its notice kept');
+  const head = readFileSync('public/stockfish/stockfish-19-lite-single.js', 'utf8').slice(0, 400);
+  assert.ok(/Stockfish\.js 19 \(c\) 2026, Chess\.com/.test(head) && /License: GPLv3/.test(head), 'its notice kept');
   assert.ok(src('public/stockfish/COPYING.txt').includes('GNU GENERAL PUBLIC LICENSE') && src('public/stockfish/README.txt').includes('https://github.com/nmrugg/stockfish.js'));
-  assert.ok(src('public/index.html').includes('Chess Game review: <a href="https://stockfishchess.org"') && src('CREDITS.md').includes('[Stockfish](https://stockfishchess.org) 18'));
+  assert.ok(src('public/index.html').includes('Chess Game review: <a href="https://stockfishchess.org"') && src('CREDITS.md').includes('[Stockfish](https://stockfishchess.org) 19'));
   const cr = src('src/shared/chessreview.ts');
   assert.ok(cr.includes('const harmonic = mine.length ? mine.length / mine.reduce((a, x) => a + 1 / Math.max(1, x.accuracy), 0) : 0;') && cr.includes('accuracy: moveAccuracy(loss),'));
   assert.ok(cr.includes("(wBest < 97 || (isMateScore(playedScore) && playedScore > 0))"), 'a sacrifice into mate is brilliant');
@@ -1084,16 +1084,16 @@ test('0.9.9.9.9.8 (round 12) the chess Game review: the openings by name (liches
   let out = false;
   for (const m of r.moves) { if (m.cls !== 'book') out = true; else assert.ok(!out, 'once out of the book, never back'); }
   const c = src('src/client/chessreview.ts'), css = src('public/style.css');
-  assert.ok(c.includes("fetch('/chess-openings.json?v=1')") && c.includes("el('p', 'crv-opening')"));
+  assert.ok(c.includes("fetch('/chess-openings.json?v=2')") /* (round 18: the book made again) */ && c.includes("el('p', 'crv-opening')"));
   assert.ok(src('CREDITS.md').includes('## Chess openings') && src('public/index.html').includes('lichess chess-openings'), 'credited');
   assert.ok(css.includes('.chess-replay .crp-boardcol, .chess-replay .crv-panel { display: contents; }') && css.includes('height: calc(100 * var(--dvh, 1dvh));'), 'on a phone: one column, the whole screen');
 });
 
 test('0.9.9.9.9.8 (round 12) the streak kept: the banner steps aside, the flame waits by Messages and opens the stats', () => {
   const d = src('src/client/dailytasks.ts'), html = src('public/index.html'), css = src('public/style.css');
-  assert.ok(d.includes('btn.hidden = all;') && d.includes("const top = $('streakTopBtn');") && d.includes('top.hidden = false;') && d.includes("top.classList.toggle('dying', !all);"), 'the day done: the banner goes, the flame is lit (round 16: there every day, grey until then)');
+  assert.ok(!d.includes("$('tasksBtn')") && d.includes("const top = $('streakTopBtn');") && d.includes('top.hidden = false;'), 'the flame by your name every day (round 18: the banner is gone, the flame is the way in)');
   assert.ok(d.includes("$('streakTopBtn').onclick = openTasks;"), 'it opens the streak window');
-  assert.ok(d.includes("stat('Best streak', String(Math.max(p.bestStreak ?? 0, streak)))") && d.includes("stat('Next flame',"), 'the best streak and the next flame');
+  assert.ok(d.includes("card('ts-best', streakFlame(best, best > 0), 'Best streak',") && d.includes("'Next flame', tr(nx.name)"), 'the best streak and the next flame (round 18: each with its flame)');
   assert.ok(html.indexOf('id="streakTopBtn"') > html.indexOf('id="whoami"') && html.indexOf('id="streakTopBtn"') < html.indexOf('id="profilePop"'), 'by your name (round 16: it was beside Messages)');
   assert.ok(!/id="streakTopBtn"[^>]*>[^<]*\p{Extended_Pictographic}/u.test(html), 'the game\'s own flame, not an emoji');
   assert.ok(css.includes('.audio-ctl .streak-top-btn.settings-btn {') && css.includes('body:is([data-screen="battle"], [data-screen="prep"], [data-screen="deck"], [data-screen="auth"]) .streak-top-btn { display: none; }'));
@@ -1224,7 +1224,7 @@ test('0.9.9.9.9.8 (round 14) Combo pose preview: from one pose to another it mov
 
 test('0.9.9.9.9.8 (round 14) the streak flame at the top: moving, with its kanji, bigger', () => {
   const d = src('src/client/dailytasks.ts'), css = src('public/style.css');
-  assert.ok(d.includes('const flame = streakFlame(p.streak ?? 0, all, !all);') && !d.includes('streakFlame(p.streak ?? 0, true, true)'), 'the moving picture once the day is kept (round 16: before that the still one, grey)');
+  assert.ok(d.includes('const flame = streakFlame(p.streak ?? 0, all);') && !d.includes('streakFlame(p.streak ?? 0, true, true)'), 'the moving picture once the day is kept (round 18: before that the window\'s grey flame, not a still dying one)');
   assert.ok(d.includes("if (top.dataset.n !== key || !top.querySelector('.st-flame')) {"), 'made again only for a new day count (its fire not started over)');
   const block = css.slice(css.indexOf('/* (round 14, the owner: "the daily streak image in the top right is just image'));
   assert.ok(block.includes('.streak-top-btn .sf.st-flame { width: 84px; margin: -10px -20px -30px; }') && block.includes('.streak-top-btn .sf.st-flame .sf-k { display: block; }'));
@@ -1365,11 +1365,11 @@ test('0.9.9.9.9.8 (round 16) the streak flame by your name, there every day: gre
   const who = html.slice(html.indexOf('<div id="whoami"'), html.indexOf('<div id="profilePop"'));
   assert.ok(who.includes('<button id="streakTopBtn" class="streak-top-btn" type="button"'), 'in the name bar, not with Messages');
   assert.ok(!html.slice(html.indexOf('<div class="audio-ctl"'), html.indexOf('id="inboxBtn"')).includes('streakTopBtn'));
-  assert.ok(d.includes("const key = `${p.streak ?? 0}${all ? '' : ' dying'}`;"), 'made again when it is lit');
+  assert.ok(d.includes("const key = `${p.streak ?? 0}${all ? ' lit' : ''}`;"), 'made again when it is lit');
   assert.ok(d.includes("${all ? '' : ` - ${tr('not kept today yet')}`}"), 'its name says so');
   assert.ok(css.includes('body:not([data-screen="menu"]) .whoami .streak-top-btn { display: none; }'), 'the main menu only');
-  assert.ok(css.includes('.streak-top-btn.dying .sf.st-flame .sf-img { filter: grayscale(.9) brightness(.7)') && css.includes('animation: stDying 4.6s ease-in-out infinite;'), 'grey, a slow dying flicker');
-  assert.ok(/@keyframes stDying \{[^}]*opacity: \.8;/.test(css));
+  // (round 18, the owner: "the gray dying streak near the profile is weird, so maybe just use the orange window's gray streak")
+  assert.ok(!css.includes('.streak-top-btn.dying') && !css.includes('stDying'), 'the dying flicker gone: the window\'s grey flame');
   assert.ok(src('src/client/i18n.ts').includes("'not kept today yet': 'сегодня ещё не сохранена',"));
 });
 
@@ -1494,4 +1494,169 @@ test('0.9.9.9.9.8 (round 17) What\'s new', () => {
   const w = src('src/client/whatsnew.ts');
   for (const k of ["The Castle arena's castle is rebuilt", "The Castle arena's battle comes alive", 'the first second at every line costs nothing', 'the ring shows your pass rate', "The main menu's cards no longer pile up", 'fewer lights in the Castle']) assert.ok(w.includes(k), k);
   for (const k of ['Замок на арене «Замок» перестроен', 'Битва на арене «Замок» ожила', 'первая секунда на каждой строке ничего не стоит', 'кольцо показывает долю пройденных', 'Карточки главного меню больше не громоздятся', 'меньше источников света']) assert.ok(w.includes(k), k);
+});
+
+// ── 0.9.9.9.9.8 (round 18) ──
+import { SONGS as SONGS18, lineWords as lineWords18, morae, pickable, pickHidden as pickHidden18, readingChoices, studyForms as studyForms18, wordKana } from '../src/shared/songs';
+import { katakanaToHiragana as kata18 } from '../src/shared/kana';
+import { sacrifice } from '../src/shared/chessreview';
+import { BOOK_PLIES, openingOf } from '../src/shared/chessopenings';
+import { findMove as find18 } from '../src/shared/chess';
+
+/** a seeded random, so a test plays the same every time */
+const seeded18 = (n: number) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+/** how many kana must change to turn one reading into the other */
+function kanaDistance(a: string, b: string): number {
+  const x = [...a], y = [...b];
+  let row = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= y.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[y.length];
+}
+
+test('0.9.9.9.9.8 (round 18) Song lyrics, Pick: four readings a sound apart, the right one sure from the line, the same words as Easy', () => {
+  // the right reading: the romaji, checked against the line's own furigana
+  assert.equal(wordKana('ame'), 'あめ');
+  assert.equal(wordKana('kiniro', '{金色|きんいろ}の{月|つき}が {照|て}らす{場所|ばしょ}で'), 'きんいろ', 'the romaji "kiniro" is きんいろ: an n before a vowel is tried as ん');
+  assert.equal(wordKana('kizuite', 'お{願|ねが}い {私|わたし}に{気|き}づいてほしいな'), 'きづいて', "the line's づ where the romaji says zu");
+  assert.equal(wordKana('ready', '{行|い}くぞ！ Ready, go!'), '', 'an English word is never a blank');
+  assert.equal(wordKana('go', '{行|い}くぞ！ Ready, go!'), '');
+  assert.ok(!pickable('bureeki', 'ブレーキなんて {今|いま}は いらない'), 'a long ー sound is left out');
+  assert.deepEqual(morae('きょうっと'), ['きょ', 'う', 'っ', 'と']);
+  // every blank of every song
+  const rnd = seeded18(18);
+  let blanks = 0;
+  for (const s of SONGS18) {
+    const forms = studyForms18(s.words);
+    for (const l of s.lines) {
+      const ws = lineWords18(l), st = pickHidden18(ws, 'pick', !!l.unsure, rnd, forms, l.jp);
+      ws.forEach((w, i) => {
+        if (st[i] !== 'todo') return;
+        blanks++;
+        const { choices, right } = readingChoices(w, rnd, l.jp), ans = choices[right];
+        assert.equal(choices.length, 4, w); assert.equal(new Set(choices).size, 4, `${w}: four different readings`);
+        assert.equal(kata18(ans), wordKana(w, l.jp), `${w}: the right one is there`);
+        for (const c of choices) {
+          assert.ok(!/^[っんーゃゅょぁぃぅぇぉ]/.test(c) && !/っ$/.test(c), `${w}: ${c} can be read`);
+          if (c !== ans) assert.ok(kanaDistance(kata18(c), kata18(ans)) <= 2, `${w}: ${c} is close to ${ans}`);
+        }
+      });
+    }
+  }
+  assert.ok(blanks > 300, `${blanks} blanks`);
+  // two spellings of one sound are never set against each other (おお / おう)
+  for (let k = 0; k < 40; k++) {
+    for (const [w, jp, same] of [['tooku', '{遠|とお}く', 'とうく'], ['mahou', '{魔法|まほう}', 'まほお'], ['sensei', '{先生|せんせい}', 'せんせえ']] as const) {
+      assert.ok(!readingChoices(w, seeded18(k + 1), jp).choices.includes(same), `${w}: not ${same}`);
+    }
+  }
+  // the same words as Easy, the same pace (a line where every word has a reading)
+  const l0 = SONGS18[0].lines[0], ws0 = lineWords18(l0), forms0 = studyForms18(SONGS18[0].words);
+  if (ws0.every((w) => pickable(w, l0.jp))) assert.deepEqual(pickHidden18(ws0, 'pick', false, seeded18(5), forms0, l0.jp), pickHidden18(ws0, 'easy', false, seeded18(5), forms0, l0.jp));
+  assert.deepEqual(pickHidden18(['Ready,', 'go!', 'ima'], 'pick', false, seeded18(2), [], '{行|い}くぞ！ Ready, go! {今|いま}'), ['shown', 'shown', 'shown'], 'English never; the last word never (it is sung as the line ends)');
+});
+
+test('0.9.9.9.9.8 (round 18) Song lyrics, Pick: its own best and history on the server, watched too; picked by tap or 1-4; a wrong one shows the right one', async () => {
+  const songs = new SongStore(new MemoryStore());
+  const best = await songs.score('u1', 'shiroi-tegami', 'pick', 77, { right: 20, total: 23, typos: 2, waited: 1 });
+  assert.equal(best['shiroi-tegami']?.pick, 77);
+  assert.equal(best['shiroi-tegami']?.easy, undefined, 'apart from Easy');
+  assert.equal((await songs.history('u1'))['shiroi-tegami'][0].mode, 'pick');
+  assert.equal((await songs.score('u1', 'shiroi-tegami', 'nope', 99))['shiroi-tegami']?.pick, 77, 'an unknown mode is no score');
+  const { cleanSongState } = await import('../src/server/SongHub');
+  assert.equal(cleanSongState({ song: 'shiroi-tegami', mode: 'pick' }, (id) => id === 'shiroi-tegami')?.mode, 'pick', 'friends watch it as Pick');
+  const c = src('src/client/songs.ts'), html = src('public/index.html'), css = src('public/style.css');
+  assert.ok(c.includes("mistakes: mode === 'pick' ? 0 : mistakes"), 'a wrong reading costs as a word shown, not as a typo as well');
+  assert.ok(c.includes("const unlocked = mode === 'easy' && score >= UNLOCK_SCORE"), 'only Easy opens Hard');
+  assert.ok(c.includes("if (mode === 'pick') { el.classList.add('sw-q');"), 'a blank of one size: its letters would give a long vowel away');
+  assert.ok(c.includes("const n = '1234'.indexOf(e.key);") && c.includes('b.onclick = () => pickReading(k);'));
+  assert.ok(c.includes("btns[k]?.classList.add('bad'); btns[c.right]?.classList.add('right');") && c.includes('const PICK_HOLD_MS = 700;'), 'the right one lit a moment after a wrong pick');
+  assert.ok(c.includes("if (mode === 'pick') { pickHint(i); return; }") && c.includes('pickGone = [li, i, ...wrong.slice(0, 2)];'), 'the hint takes two wrong readings away');
+  assert.ok(html.includes('<button id="ssPick" type="button"') && html.indexOf('id="ssPick"') > html.indexOf('id="ssEasy"') && html.indexOf('id="ssPick"') < html.indexOf('id="ssHard"'));
+  assert.ok(html.includes('<div id="songChoices" class="song-choices" role="group" aria-label="Pick the reading"></div>'));
+  assert.ok(css.includes('.sp2.pick > .song-input { display: none; }') && css.includes('.sp2.watching > .song-choices { display: none !important; }'), 'no keyboard on a phone; nothing to press while watching');
+  assert.ok(src('src/client/pagetours.ts').includes("{ sel: '#songChoices', title: 'Pick the reading',"));
+  const ru = src('src/client/i18n.ts');
+  for (const k of ['"Pick": "Выбор",', '"Wrong picks": "Неверные выборы",', '"Take away two wrong readings": "Убрать два неверных чтения",']) assert.ok(ru.includes(k), k);
+});
+
+test("0.9.9.9.9.8 (round 18) chess: a defended piece is no sacrifice (the owner's 22. Nd3); the opening by the position reached, shown in the game; Stockfish 19; the review from the start", () => {
+  // the owner's game: after 21...Qb5, 22. Nd3 was "!! Brilliant" - the queen can take the knight, the c2 pawn takes her back
+  const sac = (fen: string, uci: string) => { const p = fen12(fen), m = find18(p, uci); assert.ok(m, uci); return sacrifice(make12(p, m!), m!); };
+  assert.equal(sac('b4rk1/p1r2ppp/2p1p3/1qQp4/1N1P4/P7/1PP2PPP/R3R1K1 w - - 0 22', 'b4d3'), false, 'defended by a pawn: no sacrifice');
+  const g = chessReplay(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'f3g5', 'd7d5', 'e4d5', 'f6d5', 'g5f7']);
+  assert.equal(sacrifice(g.positions[11], g.moves[10]), true, 'the Fried Liver: Nxf7, the king takes it');
+  const t = chessReplay(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d4', 'e5d4', 'f3d4']);
+  assert.equal(sacrifice(t.positions[7], t.moves[6]), false, 'a pawn taken back: no sacrifice');
+  // the opening: the Four Knights with d4, not the Van Geet the first move named
+  const book = JSON.parse(src('public/chess-openings.json')) as OpeningBook;
+  const fourUci = ['b1c3', 'b8c6', 'g1f3', 'g8f6', 'e2e4', 'e7e5', 'd2d4'], four = chessReplay(fourUci);
+  assert.equal(openingOf(book, four.positions)?.name, 'Four Knights Game: Scotch Variation');
+  assert.match(openingOf(book, chessReplay(['b1c3']).positions)?.name ?? '', /Van Geet/);
+  const e4 = chessReplay(['e2e4']).positions[1];
+  assert.equal(openingKey(e4), openingKey({ ...e4, ep: -1 }), 'a pawn that could be taken en passant by nothing: the same position');
+  assert.ok(BOOK_PLIES >= 20);
+  const an = four.positions.map((p) => analysePosition(p, 2, 120));
+  const r = reviewGame(fourUci, an, book);
+  assert.equal(r.opening?.name, 'Four Knights Game: Scotch Variation');
+  assert.equal(r.moves[6].cls, 'book', 'd4 is in the book again');
+  // shown in the game, above the moves
+  const html = src('public/index.html'), ch = src('src/client/chess.ts');
+  assert.ok(html.includes('<p id="chessOpening" class="chess-opening" hidden></p>') && html.indexOf('id="chessOpening"') < html.indexOf('id="chessMoves"'));
+  assert.ok(ch.includes('openingSeen.op = openingOf(book, replay(uci).positions);') && ch.includes("box.replaceChildren(h('small', 'co-lbl', tr('Opening')), name, h('span', 'co-eco', op.eco));"));
+  // Stockfish 19, unmodified, the 18 files gone
+  assert.ok(src('src/client/stockfish.ts').includes("export const STOCKFISH_URL = '/stockfish/stockfish-19-lite-single.js';"));
+  assert.ok(existsSync('public/stockfish/stockfish-19-lite-single.wasm') && !existsSync('public/stockfish/stockfish-18-lite-single.js') && !existsSync('public/stockfish/stockfish-18-lite-single.wasm'));
+  assert.ok(src('public/stockfish/README.txt').includes('19.0.1') && src('src/client/chessreview.ts').includes("'Stockfish 19'"));
+  // the review, once done, from the first move (it was left at the end)
+  assert.ok(ch.includes('const ready = () => { if (at === 0 || at !== openedAt) return false; stop(); at = 0; show(); return true; };') && src('src/client/chessreview.ts').includes('if (hooks.ready?.()) return;'));
+});
+
+test("0.9.9.9.9.8 (round 18) the streak: no banner; the grey flame by your name opens the window with the best and the next flame; your name and Messages bigger; Back from Messages to the game", () => {
+  const html = src('public/index.html'), d = src('src/client/dailytasks.ts'), css = src('public/style.css');
+  assert.ok(!html.includes('id="tasksBtn"') && html.includes('id="tasksToday"'), 'the orange banner gone; today in the window');
+  assert.ok(d.includes("const stats = [card('ts-best', streakFlame(best, best > 0), 'Best streak',") && d.includes("card('ts-next', streakFlame(at, true), 'Next flame', tr(nx.name)"), 'the best flame and the next one, pictured');
+  assert.ok(d.includes("$('tasksToday').onclick = () => { const nx = last && todayNext(last); if (!nx) return; $<HTMLDialogElement>('tasksDialog').close();"), 'today, one tap away');
+  assert.ok(src('src/client/tutorial.ts').includes("{ sel: '#streakTopBtn:not([hidden])', title: 'Daily streak',"), 'the tour shows the flame');
+  assert.ok(css.includes('.ts-flame .tf-pic.sf { width: 86px; flex: none; margin-bottom: -2px; }'));
+  // (the owner: "increase the main menu profille-nickname size and messages size … not to overlap with dictionary and friends list bar. on pc")
+  assert.ok(css.includes('body[data-screen="menu"] .topbar .who-btn { gap: 10px; padding: 4px 18px 4px 4px; font-size: 1.12rem; }') && css.includes('body[data-screen="menu"] .audio-ctl .inbox-btn.settings-btn { width: 50px; height: 44px; }'));
+  assert.ok(css.includes('@media (min-width: 901px) { .dict-rail, .friend-rail { top: 72px; } }'), 'the side tabs below the bar');
+  // Back: the spare entries made while the page is touched (a browser skips untouched ones), two of them
+  const a = src('src/client/appshell.ts');
+  assert.ok(a.includes('const SPARES = 2;') && a.includes('userActivation?.isActive ?? true') && a.includes("for (const ev of ['pointerup', 'mousedown', 'keydown', 'touchend'])"));
+  assert.ok(a.includes('if (guards) { dropping = guards; guards = 0; history.go(-dropping); }'), 'at the menu the spares left are stepped over: the next Back leaves');
+});
+
+test("0.9.9.9.9.8 (round 18) the kanji of the day: one for everyone on a day, none twice in 1000 days; under the menu's cards on a computer where it fits", async () => {
+  const { kanjiOfDay, dayNumber, KANJI_DAY_POOL } = await import('../src/shared/kanjiday');
+  const keys = Array.from({ length: 2026 }, (_, i) => `k${i}`);
+  const seen = new Set<string>();
+  for (let d = 20000; d < 20000 + KANJI_DAY_POOL; d++) seen.add(kanjiOfDay(keys, d));
+  assert.equal(seen.size, KANJI_DAY_POOL, 'a thousand days, a thousand kanji');
+  assert.ok([...seen].every((k) => Number(k.slice(1)) < KANJI_DAY_POOL), 'from the top of the list');
+  assert.equal(kanjiOfDay(keys, 20500), kanjiOfDay(keys, 20500));
+  assert.equal(kanjiOfDay([], 5), '');
+  assert.equal(dayNumber(new Date(2026, 11, 4, 23, 59)), dayNumber(new Date(2026, 11, 4, 0, 1)), 'your own calendar day');
+  assert.equal(dayNumber(new Date(2026, 11, 5, 0, 1)) - dayNumber(new Date(2026, 11, 4, 23, 59)), 1);
+  assert.ok(src('public/index.html').includes('<div id="kanjiDay" class="kanji-day" hidden></div>'));
+  const css = src('public/style.css');
+  assert.ok(css.includes('@media (max-width: 900px) { .kanji-day { display: none; } }'), 'a computer only');
+  const k = src('src/client/kanjiday.ts');
+  assert.ok(k.includes('box.hidden = room < NEED;'), 'only where there is room under the cards');
+  assert.ok(k.includes("svg('path', { d, pathLength: 1, style: `animation-delay:${FIRST_MS + i * STEP_MS}ms;"), 'written stroke by stroke, in order');
+  assert.ok(k.includes('sealBtn.onclick = open;') && k.includes('const open = () => void showKanji(ch);'), 'a tap opens its card');
+  assert.ok(src('src/client/main.ts').includes('initKanjiDay();'));
+  const ru = src('src/client/i18n.ts');
+  for (const s of ['"Kanji of the day": "Кандзи дня"', '"Learn it": "Изучить"']) assert.ok(ru.includes(s), s);
+});
+
+test("0.9.9.9.9.8 (round 18) What's new", () => {
+  const w = src('src/client/whatsnew.ts');
+  assert.ok(w.includes('the kanji of the day under the cards, written in light stroke by stroke') && w.includes('кандзи дня под карточками'));
+  for (const k of ['Song lyrics has a new mode, Pick', 'the orange tasks banner on the main menu is gone', 'your name and Messages are bigger', 'a protected piece is no longer taken for a sacrifice', "shows the opening's name during the game", 'runs on Stockfish 19', 'Back from a chat, then Back from the list of chats, returns to the game']) assert.ok(w.includes(k), k);
+  for (const k of ['новый режим — «Выбор»', 'оранжевая плашка с заданиями', 'ваше имя и «Сообщения» крупнее', 'защищённая фигура больше не считается жертвой', 'название дебюта прямо в партии', 'Stockfish 19', 'возвращают в игру']) assert.ok(w.includes(k), k);
 });

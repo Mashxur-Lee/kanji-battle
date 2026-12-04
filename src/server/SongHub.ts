@@ -5,7 +5,7 @@
 // invites from popping up in the middle of a song.
 export interface SongLiveState {
   song: string;
-  mode: 'easy' | 'hard';
+  mode: 'easy' | 'hard' | 'pick';
   /** where the song is (s), and whether it is waiting for the player */
   t: number;
   waiting: boolean;
@@ -34,7 +34,7 @@ export function cleanSongState(raw: unknown, isSong: (id: string) => boolean): S
   if (!isSong(song)) return null;
   const list = (v: unknown, max: number) => (Array.isArray(v) ? v.slice(0, 40).map((x) => str(x, max)) : []);
   return {
-    song, mode: r.mode === 'hard' ? 'hard' : 'easy',
+    song, mode: r.mode === 'hard' || r.mode === 'pick' ? r.mode : 'easy', // (0.9.9.9.9.8 round 18: Pick too)
     t: Math.round(num(r.t, 0, 3600) * 100) / 100, waiting: r.waiting === true,
     li: Math.round(num(r.li, 0, 500)), states: list(r.states, 8), typed: list(r.typed, 40),
     score: Math.round(num(r.score, 0, 100)), typos: Math.round(num(r.typos, 0, 99_999)),

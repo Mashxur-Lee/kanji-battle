@@ -8729,17 +8729,10 @@ button.crv-cnt.on { box-shadow: 0 0 0 2px #fff; }
 .whoami .streak-top-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--fc, #ff9a3c) 80%, #fff); outline-offset: 1px; border-radius: 12px; }
 body:not([data-screen="menu"]) .whoami .streak-top-btn { display: none; }
 .whoami .streak-top-btn .sf.st-flame { width: 70px; margin: -18px -13px -8px; }
-.streak-top-btn.dying .sf.st-flame .sf-img { filter: grayscale(.9) brightness(.7) drop-shadow(0 1px 3px rgba(0, 0, 0, .45)); transform-origin: 50% 90%; animation: stDying 4.6s ease-in-out infinite; }
-.streak-top-btn.dying .sf.st-flame .sf-k { color: #d2d2de; opacity: .8; }
-.streak-top-btn.dying:hover .sf.st-flame .sf-img { filter: grayscale(.6) brightness(.85) drop-shadow(0 1px 3px rgba(0, 0, 0, .45)); }
-@keyframes stDying {
-  0%, 100% { transform: scale(.95, .9); opacity: .8; }
-  22% { transform: scale(.97, .98) rotate(-2deg); opacity: .92; }
-  45% { transform: scale(.91, .8) rotate(1.5deg); opacity: .58; }
-  60% { transform: scale(.95, .9) rotate(.5deg); opacity: .82; }
-  78% { transform: scale(.88, .74) rotate(-1deg); opacity: .45; }
-  88% { transform: scale(.93, .86); opacity: .7; }
-}
+/* (round 18, the owner: "the gray dying streak near the profile is weird, so maybe just use the orange window's gray streak"):
+   not kept today, the banner's own flame — still moving, greyed as it was there (the picture's glow rule above took its grey) */
+.streak-top-btn .sf.st-flame:not(.lit) .sf-img { filter: saturate(.35) brightness(.78) drop-shadow(0 1px 3px rgba(0, 0, 0, .45)); }
+.streak-top-btn:hover .sf.st-flame:not(.lit) .sf-img { filter: saturate(.6) brightness(.9) drop-shadow(0 1px 3px rgba(0, 0, 0, .45)); }
 
 /* ── 0.9.9.9.9.8 (round 17, the owner: "in quiz the percentage should show the pass rate not the score, also alongside that pass
    rate show how many times passed and how many times failed"): the quiz card's head — the pass rate's ring, the plays, then
@@ -8761,3 +8754,127 @@ body:not([data-screen="menu"]) .whoami .streak-top-btn { display: none; }
 :root[data-theme="light"] .qz-stats .qs-pass b { color: #12804a; }
 :root[data-theme="light"] .qz-stats .qs-fail b { color: #b8333b; }
 :root[data-theme="light"] .qz-stats .qs-early { color: #555078; }
+
+/* ── 0.9.9.9.9.8 (round 18, the owner: "remove the orange one with required tasks and just leave the gray one near the profile,
+   and when pressed, it should show and orange's menu, Where it shows your best streaks flame preview, and the next flame's
+   preview"): the banner is gone; the streak window wears its colours, shows both flames as pictures and has its Today button ── */
+.friend-dialog.tasks-dialog { border-color: rgba(255, 168, 80, .5); background: linear-gradient(165deg, #3d1c12, #2a1626 42%, #17132f); box-shadow: 0 18px 48px rgba(0, 0, 0, .55), 0 0 30px rgba(255, 140, 50, .16); }
+.tasks-dialog .tasks-stats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ts-stat.ts-flame { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 10px 12px; text-align: center;
+  border-color: color-mix(in srgb, var(--nc, #ff9a3c) 40%, rgba(255, 255, 255, .1)); background: linear-gradient(135deg, color-mix(in srgb, var(--nc, #ff9a3c) 15%, transparent), rgba(255, 255, 255, .03)); }
+.ts-flame .tf-pic.sf { width: 86px; flex: none; margin-bottom: -2px; }
+.ts-flame .tf-pic .sf-n { display: none; }
+.ts-flame .tf-text { display: grid; justify-items: center; gap: 1px; min-width: 0; max-width: 100%; line-height: 1.2; }
+.ts-flame .tf-lbl { color: #cdbfb4; font-size: .74rem; font-weight: 700; }
+.ts-stat.ts-flame .tf-name { font-size: 1rem; font-weight: 900; color: color-mix(in srgb, var(--nc, #ff9a3c) 65%, #fff); overflow-wrap: break-word; hyphens: manual; }
+.ts-stat.ts-best .tf-name { color: #fff; }
+.ts-flame .tf-sub { font-size: .8rem; font-weight: 700; color: color-mix(in srgb, var(--nc, #ff9a3c) 35%, #e8e2f2); }
+.ts-flame .tn-bar { position: relative; flex: none; width: min(150px, 88%); height: 6px; margin-top: 8px; border-radius: 999px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.ts-flame .tn-bar i { position: absolute; inset: 0; width: var(--np, 0%); border-radius: inherit; background: var(--nc, #ff9a3c); box-shadow: 0 0 8px var(--nc, #ff9a3c); }
+.tasks-dialog .tasks-today { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; width: 100%; margin: 0 0 12px; padding: 9px 16px 10px;
+  border: 0; border-radius: 14px; background: linear-gradient(135deg, #ffcf6a, #ff9f43); color: #2a1606; box-shadow: 0 4px 14px rgba(255, 170, 70, .35); text-align: left; font: inherit; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.tasks-dialog .tasks-today[hidden] { display: none; }
+.tasks-dialog .tasks-today:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(255, 170, 70, .5); }
+.tasks-dialog .tasks-today:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tasks-today .tg-lbl { grid-column: 1 / -1; font-size: .76rem; font-weight: 800; opacity: .78; }
+.tasks-today .tg-what { font-size: 1.1rem; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tasks-today .tg-n { font-size: .8rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: rgba(42, 22, 6, .16); font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .ts-stat.ts-flame { padding: 4px 6px 10px; }
+  .ts-flame .tf-pic.sf { width: 66px; }
+  .ts-stat.ts-flame .tf-name { font-size: .9rem; }
+}
+
+/* ── 0.9.9.9.9.8 (round 18, the owner: "increase the main menu profille-nickname size and messages size so that it is similar
+   with daily streak size, but be careful for profile and messages not to overlap with dictionary and friends list bar. on pc"):
+   on the main menu your level, picture and name and Messages stand as tall as the flame (44); on a computer the dictionary and
+   friends rails start 8 lower, so the taller buttons keep clear of them ── */
+body[data-screen="menu"] .topbar .who-btn { gap: 10px; padding: 4px 18px 4px 4px; font-size: 1.12rem; }
+body[data-screen="menu"] .who-btn > .who-lv { min-width: 34px; height: 34px; padding: 0 7px; border-radius: 10px; font-size: .98rem; }
+body[data-screen="menu"] .who-btn > #whoPic { width: 36px; height: 36px; font-size: 1rem; }
+body[data-screen="menu"] .audio-ctl .inbox-btn.settings-btn { width: 50px; height: 44px; }
+body[data-screen="menu"] .audio-ctl .inbox-btn.settings-btn > svg { width: 22px; height: 22px; }
+@media (min-width: 901px) { .dict-rail, .friend-rail { top: 72px; } }
+@media (max-width: 640px) {
+  body[data-screen="menu"] .topbar .who-btn { gap: 6px; padding: 3px 12px 3px 3px; font-size: 1.02rem; }
+  body[data-screen="menu"] .who-btn > .who-lv { min-width: 28px; height: 28px; padding: 0 5px; font-size: .85rem; }
+  body[data-screen="menu"] .who-btn > #whoPic { width: 30px; height: 30px; }
+  body[data-screen="menu"] .audio-ctl .inbox-btn.settings-btn { width: 44px; height: 38px; }
+  body[data-screen="menu"] .audio-ctl .inbox-btn.settings-btn > svg { width: 20px; height: 20px; }
+}
+
+/* ── 0.9.9.9.9.8 (round 18, the owner: "it should show the opening in game as well, above the moves list"): the opening's name
+   over the moves, in the review's colours ── */
+.chess-opening { margin: 0; display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 14px; background: var(--card); border: 2px solid var(--line); line-height: 1.25; }
+.chess-opening[hidden] { display: none; }
+.chess-opening .co-lbl { color: var(--muted); font-size: .76rem; font-weight: 700; }
+.chess-opening .co-name { flex: 1 1 auto; min-width: 0; font-size: .92rem; color: #c7a77a; }
+.chess-opening .co-eco { color: var(--muted); font-size: .74rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* 0.9.9.9.9.8 (round 18, the owner: "pick the reading … they should be similar tho"): Song lyrics' Pick — the four readings
+   of the word being sung sit where the box is in Easy and Hard (no keyboard comes up on a phone); the blank in the line is
+   one size whatever the word (its letters would give away a long vowel or a small っ) */
+.song-choices { display: none; }
+.sp2.pick > .song-input { display: none; }
+.sp2.pick > .song-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: min(660px, 100%); justify-self: center; transition: opacity .35s; }
+.sp2.pick.gap > .song-choices { opacity: .45; }
+.sc-choice { position: relative; display: grid; place-items: center; min-height: 66px; padding: 10px 10px 8px; border-radius: 14px; border: 1px solid rgba(185, 160, 255, .28);
+  background: rgba(255, 255, 255, .05); color: #f2efff; cursor: pointer; transition: border-color .15s, background-color .15s, transform .1s, opacity .25s; }
+.sc-choice b { font: 700 1.55rem/1.15 var(--jp, serif); letter-spacing: .02em; white-space: nowrap; }
+.sc-choice small { position: absolute; top: 5px; left: 9px; font: 700 .7rem ui-monospace, Consolas, monospace; color: #8f86c4; }
+.sc-choice:hover:not(:disabled) { border-color: var(--sp-ok); background-color: rgba(79, 209, 197, .08); }
+.sc-choice:active:not(:disabled) { transform: scale(.97); }
+.sc-choice:focus-visible { outline: 2px solid var(--sp-ok); outline-offset: 2px; }
+.sc-choice:disabled { cursor: default; }
+.sc-choice.gone { opacity: .18; }
+.sc-choice.bad { animation: moodShake .35s linear 1; border-color: var(--sp-bad); background-color: rgba(255, 107, 129, .14); }
+.sc-choice.bad b { color: #ffb0ba; }
+.sc-choice.right { border-color: var(--sp-ok); background-color: rgba(79, 209, 197, .16); box-shadow: 0 0 0 1px var(--sp-ok) inset; }
+.sc-choice.right b { color: #8ff7ea; }
+.sp2.pick > .song-choices.hold { opacity: 1; }
+.sc-choice:disabled:is(.right, .bad) { opacity: 1; }
+.sw.sw-q { min-width: 2.6em; text-align: center; }
+.sw.sw-q .sl { min-width: 0; padding: 0 .55em; }
+.sp2.watching > .song-choices { display: none !important; }
+/* the song's page: three bests (Easy, Pick, Hard) */
+.ssl-bests { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ssl-best .ssl-medal { width: 62px; height: 62px; }
+@media (max-width: 640px) {
+  .sp2.pick > .song-choices { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sc-choice { min-height: 56px; }
+  .sc-choice b { font-size: 1.35rem; }
+  .ss-mode button { min-width: 0; }
+}
+
+/* 0.9.9.9.9.8 (round 18, the owner: "on pc here the bottom part feels empty … come up with something cool there instead"): the
+   kanji of the day in the band under the main menu's cards (a computer, where there is room: kanjiday.ts). Not a card: a seal
+   on the night itself, its kanji written in light stroke by stroke, the words beside it */
+.kanji-day { --kd: 172px; display: flex; align-items: center; justify-content: center; gap: calc(var(--kd) * .18); margin: auto auto 0; padding: 0 12px 6px; max-width: calc(var(--kd) * 4.2); }
+.kanji-day[hidden] { display: none; }
+#menu .kanji-day + .error + .menu-foot, #menu .kanji-day + .menu-foot { margin-top: auto; }
+.kd-seal { position: relative; flex: none; width: var(--kd); height: var(--kd); padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: #b49bff;
+  background: radial-gradient(circle at 50% 50%, rgba(124, 92, 236, .24), rgba(60, 30, 130, .12) 52%, transparent 70%); }
+.kd-seal:focus-visible { outline: 2px solid #b49bff; outline-offset: 4px; }
+.kd-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 2px rgba(214, 198, 255, .9)) drop-shadow(0 0 10px rgba(150, 112, 255, .55)); }
+.kd-rings { fill: none; stroke: currentColor; stroke-width: .7; opacity: .55; transition: opacity .25s; }
+.kd-rings .kd-in { stroke-width: .45; }
+.kd-rings line { stroke-width: .6; }
+.kd-seal:hover .kd-rings { opacity: .95; }
+.kd-ghost path, .kd-ink path { fill: none; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
+.kd-ghost path { stroke: rgba(226, 216, 255, .1); }
+.kd-ink path { stroke: #f8f3ff; stroke-dasharray: 1; stroke-dashoffset: 1; animation-name: kdWrite; animation-timing-function: cubic-bezier(.5, .05, .3, 1); animation-fill-mode: forwards; }
+@keyframes kdWrite { to { stroke-dashoffset: 0; } }
+.kd-ink { animation: kdBreath 5.5s ease-in-out var(--kd-done, 3s) infinite; }
+@keyframes kdBreath { 50% { opacity: .78; } }
+.kd-glyph { font: 600 70px var(--jp, serif); fill: #f8f3ff; }
+.kd-text { display: grid; justify-items: start; gap: 2px; max-width: 23em; text-align: left; font-size: calc(var(--kd) / 172 * 16px); }
+.kd-lbl { font-size: .8em; font-weight: 800; color: #a49cd6; }
+.kd-mean { margin: 0 0 4px; font: 900 1.9em/1.15 var(--brand); letter-spacing: -.01em; color: #fff; text-shadow: 0 2px 14px rgba(20, 8, 60, .6); }
+.kd-reads { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.kd-r { display: inline-flex; align-items: baseline; gap: 6px; }
+.kd-r i { font-style: normal; font-size: .72em; font-weight: 800; color: #a49cd6; }
+.kd-r span { font: 600 1.08em var(--jp, serif); color: #ebe6ff; }
+.kd-story { margin: .5em 0 .8em; font-size: .9em; line-height: 1.45; color: #cfc9f3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kd-learn { font-size: .85em; border-color: rgba(180, 155, 255, .45); }
+.kd-learn:hover { border-color: #b49bff; }
+@media (max-width: 900px) { .kanji-day { display: none; } }

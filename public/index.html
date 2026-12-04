@@ -231,7 +231,7 @@
     <li>Chess openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">lichess chess-openings</a> (CC0) - the openings' names and the book of the Game review.</li>
     <li>Chess sounds: <a href="https://www.kenney.nl" target="_blank" rel="noopener">Kenney</a> - Impact Sounds (CC0).</li>
     <li>GIFs in messages: <a href="https://giphy.com" target="_blank" rel="noopener">GIPHY</a></li>
-    <li>Chess Game review: <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> 18 (GNU GPL v3), as <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a> 18.0.5 - unmodified, run on its own; <a href="/stockfish/README.txt" target="_blank" rel="noopener">its licence and source code</a>.</li>
+    <li>Chess Game review: <a href="https://stockfishchess.org" target="_blank" rel="noopener">Stockfish</a> 19 (GNU GPL v3), as <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">stockfish.js</a> 19.0.1 - unmodified, run on its own; <a href="/stockfish/README.txt" target="_blank" rel="noopener">its licence and source code</a>.</li>
     <li>Art: the painted backgrounds, league frames and streak flames were generated with AI tools for this game by its author; the 3D characters, the dragon, staffs and arenas were modelled for it, and the 2D characters, icons and sounds are drawn and synthesised in code.</li>
     <li>Russian word meanings: translated for this game from the English meanings.</li>
   </ul>
@@ -275,6 +275,7 @@
   <div id="tasksStreak" class="tasks-streak"></div>
   <div id="tasksStats" class="tasks-stats"></div>
   <ul id="tasksList" class="tasks-list"></ul>
+  <button id="tasksToday" class="tasks-today" type="button" hidden></button>
   <label class="tasks-never"><input id="tasksNever" type="checkbox"> Don’t show this when I log in</label>
   <div class="tasks-foot"><button id="tasksOk" class="big">OK</button></div>
 </dialog>
@@ -371,7 +372,6 @@
         <button id="menuSettingsBtn" class="mc-nav-btn mn-set" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M19.78 10.13 L22.51 10.59 L22.51 13.41 L19.78 13.87 L18.82 16.18 L20.43 18.43 L18.43 20.43 L16.18 18.82 L13.87 19.78 L13.41 22.51 L10.59 22.51 L10.13 19.78 L7.82 18.82 L5.57 20.43 L3.57 18.43 L5.18 16.18 L4.22 13.87 L1.49 13.41 L1.49 10.59 L4.22 10.13 L5.18 7.82 L3.57 5.57 L5.57 3.57 L7.82 5.18 L10.13 4.22 L10.59 1.49 L13.41 1.49 L13.87 4.22 L16.18 5.18 L18.43 3.57 L20.43 5.57 L18.82 7.82ZM15.60 12a3.6 3.6 0 1 0-7.2 0a3.6 3.6 0 1 0 7.2 0Z"/></svg></span><span class="mn-txt"><b>Settings</b><small>Graphics, sound, language</small></span></button>
       </nav>
     </div>
-    <button id="tasksBtn" class="tasks-btn" type="button" hidden></button>
     <div id="studyLock" class="study-lock" hidden>
       <span><b id="studyLockText"></b></span>
       <button id="studyLockBtn" class="big">Study struggling spells</button>
@@ -410,6 +410,8 @@
         <span class="mc-body"><b class="mc-name">Kana</b><span class="mc-info">Learn hiragana and katakana</span><span id="kanaMenuProg" class="mc-prog" hidden></span></span>
       </button>
     </div>
+    <!-- 0.9.9.9.9.8 (round 18): the kanji of the day, in the band under the cards on a computer (kanjiday.ts) -->
+    <div id="kanjiDay" class="kanji-day" hidden></div>
     <p id="error" class="error" role="alert"></p>
     <div class="menu-foot">
       <button id="howBtn" class="how-btn">How to play?</button>
@@ -652,6 +654,7 @@
         <div id="chessMe" class="chess-player me"><span class="cp-name"></span><span id="chessMeMat" class="cp-mat"></span><span id="chessTurn" class="cp-turn"></span><span id="chessMeClock" class="cp-clock" hidden></span></div>
       </div>
       <div class="chess-moves-box">
+        <p id="chessOpening" class="chess-opening" hidden></p>
         <ol id="chessMoves" class="chess-moves"></ol>
         <div class="chess-actions"><button id="chessUndo" class="pill" type="button">Take back</button><button id="chessDraw" class="pill" type="button" hidden>Offer a draw</button><button id="chessFlip" class="pill" type="button">Flip the board</button><button id="chessResign" class="pill chess-resign" type="button">Resign</button><button id="chessVoice" class="pill chess-voice" type="button" aria-pressed="true">Voice on</button></div>
         <div id="chessChatBox" class="chess-chat in-game lobby-chat" hidden><h4>Chat</h4><div id="chessChat" class="chat-log cc-list" aria-live="polite"></div>
@@ -773,7 +776,8 @@
       <section id="ssMid" class="ss-mid" aria-label="What to study first"></section>
       <div id="songCards" class="ss-right" role="listbox" aria-label="Songs"></div>
       <footer class="ss-foot">
-        <div class="seg ss-mode" role="group" aria-label="Difficulty"><button id="ssEasy" type="button">Easy</button><button id="ssHard" type="button">Hard</button></div>
+        <!-- 0.9.9.9.9.8 (round 18): Pick — the readings chosen, not typed -->
+        <div class="seg ss-mode" role="group" aria-label="Difficulty"><button id="ssEasy" type="button">Easy</button><button id="ssPick" type="button" title="Pick the reading: four choices in kana for each hidden word">Pick</button><button id="ssHard" type="button">Hard</button></div>
         <button id="ssEdit" class="pill" type="button" hidden>Edit timing</button>
         <button id="ssHide" class="pill" type="button" hidden>Turn off for everyone</button>
         <button id="ssSing" class="ss-sing" type="button"><span class="ss-seal" lang="ja" aria-hidden="true">歌</span><span id="ssSingText">Sing</span></button>
@@ -828,6 +832,8 @@
       <!-- 0.9.9.9.9.8 (round 5): the box stays — out of the words' fade between lines (a hidden box loses its focus, and a
            phone closed its keyboard every time, then opened it again with the next line) -->
       <input id="songInput" class="song-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Type the word in romaji" aria-label="Type the word in romaji">
+      <!-- 0.9.9.9.9.8 (round 18): Pick — the four readings of the word being sung, in the box's place -->
+      <div id="songChoices" class="song-choices" role="group" aria-label="Pick the reading"></div>
       <div class="sp-tools">
         <button id="songSkip" class="pill" type="button">Show the word (Esc)</button>
         <button id="songShowJp" class="pill sp-switch" type="button" aria-pressed="true">Japanese</button>

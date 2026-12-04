@@ -37,7 +37,8 @@ test('0.9.9.9.9.2 Exit doesn\'t leave the game: back at the menu, no history.bac
   const shell = src('src/client/appshell.ts');
   const sync = shell.slice(shell.indexOf('function syncGuard()'), shell.indexOf('function initBack()'));
   assert.ok(!sync.includes('history.back()'), 'syncGuard never steps back');
-  assert.match(shell, /if \(away\(\)\) goBack\(\); \/\/ \(at the menu: it was the spare entry — nothing to do\)/);
+  // (0.9.9.9.9.8 round 18: two spares; in a game Back goes back a step, at the menu the ones left are stepped over)
+  assert.ok(shell.includes('if (away()) { goBack(); setTimeout(syncGuard, 0); return; }'));
 });
 
 test('0.9.9.9.9.2 the results: Back at the top (replay, history, lobby, menu); Watch replay under the result', () => {

@@ -1,11 +1,12 @@
 // 0.9.9.9.9.8 (round 9, the owner: "you can use stockfish.js as engine, maybe wasm (web assembly) version? as it is the fastest"):
-// the Game review's engine — Stockfish 18 (stockfish.js 18.0.5, the lite single-threaded WebAssembly build, GPL v3), run as a
+// the Game review's engine — Stockfish 19 (stockfish.js 19.0.1, the lite single-threaded WebAssembly build, GPL v3; round 18, the
+// owner: "maybe its because its stockfish 18? and the latest is 19" — it was 18.0.5; the new one is a quarter the size to download), run as a
 // program of its own in a Web Worker (public/stockfish/, its files unmodified, its licence and source links beside them), and
 // spoken to only in UCI: "position fen …", "go depth … movetime …", and its "info … multipv … score … pv …" / "bestmove"
 // lines read back. The single-threaded build needs no cross-origin isolation headers (the multi-threaded one would).
 import type { PosScores } from '../shared/chessreview';
 
-export const STOCKFISH_URL = '/stockfish/stockfish-18-lite-single.js';
+export const STOCKFISH_URL = '/stockfish/stockfish-19-lite-single.js';
 const MATE = 100000;
 
 /** one Stockfish, one position at a time */

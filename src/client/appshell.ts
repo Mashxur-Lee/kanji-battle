@@ -160,20 +160,35 @@ function goBack(): boolean {
   return true; // in a game: stay (no leaving by accident)
 }
 const away = () => !!document.querySelector('dialog[open]') || !['menu', 'auth', undefined].includes(ui.currentScreen());
-let guarded = false;
+// 0.9.9.9.9.8 (round 18, the owner: "in a chess match, then open messages, open a chat, then press a back button, going to
+// chats, and if you press again to go back to ur game, the game just quits"): the spare entries are made only while you are
+// touching the page, and two of them. A browser skips, on Back, an entry a page made without being touched (Chrome's rule
+// against back-button traps), and the spare was made again right after each Back — untouched: the next Back went past the
+// game and out of it (the Android app asks kwBackNative instead, no history). Two: two Backs in a row (the chat, then the
+// list) both stay in; the next touch makes them two again.
+const SPARES = 2;
+let guards = 0, dropping = 0;
+const touched = () => (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive ?? true;
 // 0.9.9.9.9.2: back at the menu by the game's own buttons, the extra entry stays (it used to be taken away with a
 // history.back() of our own — two of those close together, leaving a room for a replay and then the replay, raced, and
 // the next one went back past the game: Exit in a replay left Kanji Wizards). The next back press just uses it up.
 function syncGuard() {
-  if (away() && !guarded) { history.pushState({ kwGuard: 1 }, ''); guarded = true; }
+  if (!away() || dropping) return;
+  if (!touched()) { if (!guards) { history.pushState({ kwGuard: 1 }, ''); guards = 1; } return; } // (untouched: one, as before)
+  while (guards < SPARES) { history.pushState({ kwGuard: 1 }, ''); guards++; }
 }
 function initBack() {
   addEventListener('popstate', () => {
-    if (!guarded) return; // not ours
-    guarded = false;
-    if (away()) goBack(); // (at the menu: it was the spare entry — nothing to do)
-    setTimeout(syncGuard, 0);
+    if (dropping) { dropping = 0; return; } // (our own step back over the spares, below)
+    if (!guards) return; // not ours
+    guards--;
+    if (away()) { goBack(); setTimeout(syncGuard, 0); return; }
+    // at the menu: a spare used up; the ones left would swallow the next Backs — one step back over them (the page's own
+    // entry stays: the next Back leaves, as it did with one spare)
+    if (guards) { dropping = guards; guards = 0; history.go(-dropping); }
   });
+  // a touch, a click or a key: the spares made again, while the page is being touched
+  for (const ev of ['pointerup', 'mousedown', 'keydown', 'touchend']) addEventListener(ev, () => setTimeout(syncGuard, 0), { capture: true, passive: true });
   // screens and dialogs opening
   const mo = new MutationObserver(() => syncGuard());
   for (const el of document.querySelectorAll('.screen, dialog')) mo.observe(el, { attributes: true, attributeFilter: ['hidden', 'open'] });
@@ -181,7 +196,7 @@ function initBack() {
   // 0.9.9.9.9.6 (round 6): the Android app asks this first — no history involved (the WebView skipped our extra entries
   // when they were added without a tap, and back in a chat left the app). false: at the menu, the app goes away
   (window as { kwBackNative?: () => boolean }).kwBackNative = () => goBack();
-  (window as { kwBack?: () => boolean }).kwBack = () => { if (guarded) { history.back(); return true; } return goBack(); };
+  (window as { kwBack?: () => boolean }).kwBack = () => { if (guards) { history.back(); return true; } return goBack(); };
 }
 
 // ── "Update the app" (0.9.9.6.1; 0.9.9.9.3: through the browser) ─────────────────────────────────────────────

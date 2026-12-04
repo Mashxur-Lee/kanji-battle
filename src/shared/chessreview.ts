@@ -12,7 +12,7 @@
 //   · accuracy per move (lichess's formula) and per player (the mean);
 //   · what Master Fumi says about it (a sentence to translate, and what fills its blanks).
 import { analyseMoves, colorOf, findMove, inCheck, isMateScore, kindOf, legalMoves, moveSan, moveUci, replay, type Color, type Kind, type Move, type Position } from './chess';
-import { bookEntry, parseOpening, type Opening, type OpeningBook } from './chessopenings';
+import { BOOK_PLIES, bookEntry, parseOpening, type Opening, type OpeningBook } from './chessopenings';
 
 export type MoveClass = 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder';
 /** one position's search: each legal move (uci) with its score for the side to move */
@@ -58,17 +58,28 @@ export function evalLabel(whiteCp: number): string {
 
 const best = (s: PosScores) => Object.entries(s.scores).sort((a, b) => b[1] - a[1]);
 
-/** a piece left where it can be taken for less than it's worth (or for nothing) — the mark of a sacrifice */
-function sacrifice(after: Position, m: Move): boolean {
+/**
+ * a piece left where it can be taken for less than it's worth (or for nothing) — the mark of a sacrifice.
+ * 0.9.9.9.9.8 (round 18, the owner: "is considering simple defense moves as offerings and brilliants (Knight is not offered, its
+ * protected)"): whether it was protected was asked with the mover's legal moves onto its square — onto your own piece, never
+ * legal — so every piece that could be taken was "offered", a protected knight a knight could take too. Now: one of the
+ * opponent's pieces put there for a moment, can the mover take it back? And what taking it would win — the piece, less what
+ * is taken back, against what the move itself took: an offer gives away two or more (a knight for a pawn, the exchange,
+ * a piece for nothing), not a trade or a pawn
+ */
+export function sacrifice(after: Position, m: Move): boolean {
   const kind = kindOf(m.promo ? (m.promo as never) : m.piece);
   const worth = PIECE_WORTH[kind];
   if (worth < 3) return false;
-  if (m.captured && PIECE_WORTH[kindOf(m.captured)] >= worth) return false; // a fair trade
   const takers = legalMoves(after).filter((x) => x.to === m.to && x.captured);
   if (!takers.length) return false;
   const cheapest = Math.min(...takers.map((x) => PIECE_WORTH[kindOf(x.piece)] || 99));
-  const defended = legalMoves({ ...after, turn: after.turn === 'w' ? 'b' : 'w' }).some((x) => x.to === m.to && x.from !== m.to);
-  return cheapest < worth || !defended;
+  const mover = after.turn === 'w' ? 'b' : 'w';
+  const probe: Position = { ...after, board: after.board.slice(), turn: mover, ep: -1 };
+  probe.board[m.to] = mover === 'w' ? 'n' : 'N'; // (a piece of theirs where ours stands)
+  const defended = legalMoves(probe).some((x) => x.to === m.to);
+  const given = worth - (defended ? cheapest : 0), took = m.captured ? PIECE_WORTH[kindOf(m.captured)] : 0;
+  return given - took >= 2;
 }
 
 /**
@@ -76,14 +87,14 @@ function sacrifice(after: Position, m: Move): boolean {
  * or stalemate there)
  */
 /**
- * `book` (round 12): the opening book (lichess's openings, CC0 — chessopenings.ts): a move is Book while the game is still in it
- * (as on chess.com: once out, never again) and the review names the opening. Without it, as before: a sound move in the first
+ * `book` (round 12): the opening book (lichess's openings, CC0 — chessopenings.ts): a move that lands in it is Book (round 18:
+ * coming back into it too — it was once out, never again) and the review names the opening. Without it, as before: a sound move in the first
  * eight is Book.
  */
 export function reviewGame(uci: string[], an: Array<PosScores | null>, book?: OpeningBook | null): GameReview {
   const g = replay(uci);
   const out: MoveReview[] = [];
-  let inBook = !!book, opening: Opening | null = null;
+  let opening: Opening | null = null;
   const whiteCpAt = (i: number): number => {
     const s = an[i];
     const p = g.positions[i];
@@ -148,10 +159,11 @@ export function reviewGame(uci: string[], an: Array<PosScores | null>, book?: Op
       else if (cls === 'best' && second !== undefined && ranked.length > 1 && wBest - winChance(second) >= 15 && wBest >= 30 && wBest < 97) cls = 'great';
     }
     if (book) {
-      const e = inBook ? bookEntry(book, g.positions[i + 1]) : undefined;
-      inBook = e !== undefined;
+      // (round 18: a move that comes back into the book — a transposition — is Book again, and names the opening; it was "once
+      // out, never again", so 1.Nc3 Nc6 2.Nf3 Nf6 3.e4 e5 4.d4 stayed the Van Geet Opening)
+      const e = i < BOOK_PLIES ? bookEntry(book, g.positions[i + 1]) : undefined;
       if (e) opening = parseOpening(e) ?? opening;
-      if (inBook) cls = 'book';
+      if (e !== undefined) cls = 'book';
     } else if (i < 8 && loss <= 10 && cls !== 'brilliant' && cls !== 'great') cls = 'book'; // (the opening: our search knows little theory — a sound move there is Book)
     // the bar after the move: the two looks at it averaged — this position's search of the move, and the next position's own
     // (a shallow search swings a little between odd and even depths; a mate is taken as it is)

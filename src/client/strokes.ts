@@ -118,6 +118,20 @@ export async function showStrokeOrder(box: HTMLElement, word: string, o: { stepM
   box.replaceChildren(row, foot);
 }
 
+/**
+ * 0.9.9.9.9.8 (round 18): a kanji's strokes as paths in a 100×100 box, in stroke order — fitted as the stroke-order
+ * diagram fits them (`fill` of the box, the proportions kept), for the main menu's kanji of the day
+ */
+export function fittedPaths(strokes: Strokes, fill = 76): string[] {
+  const all = strokes.flat();
+  if (!all.length) return [];
+  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const scale = fill / Math.max(x1 - x0, y1 - y0, 1);
+  const ox = 50 - ((x0 + x1) / 2) * scale, oy = 50 - ((y0 + y1) / 2) * scale;
+  return strokes.map((s) => pathOf(s.map(([x, y]) => [+(x * scale + ox).toFixed(1), +(y * scale + oy).toFixed(1)])));
+}
+
 /** The reference strokes of one character (null when there are none). */
 export async function strokesOf(ch: string): Promise<Strokes | null> {
   await load([ch]);

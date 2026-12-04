@@ -64,6 +64,7 @@ import * as offline from './offline';
 import { initKana, openKana, setKanaProgress } from './kanaui';
 import { initMotion } from './motion';
 import { initMenuCarousel } from './menucarousel';
+import { initKanjiDay } from './kanjiday';
 import { initQuizzes, quizzesProfile } from './quizzesui';
 import { initGrammarQuiz } from './grammarquiz';
 import { initApp, checkBuild } from './appshell';
@@ -1255,6 +1256,7 @@ initApp({
 });
 initMotion(); // 0.9.9.9.5: buttons give and spring back, new list items slide in
 initMenuCarousel(); // 0.9.9.9.5.1: the menu's cards as a carousel on computers
+initKanjiDay(); // 0.9.9.9.9.8 (round 18): the kanji of the day under the cards
 initQuizzes(); // 0.9.9.9.5.2: the Quizzes screen
 initGrammarQuiz(); // 0.9.9.9.9.8 (round 10)
 initInbox(); // 0.9.9.9.6: Messages
