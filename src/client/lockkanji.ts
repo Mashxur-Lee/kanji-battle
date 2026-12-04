@@ -192,9 +192,19 @@ export function openLockKanji() {
 }
 
 export function initLockKanji() {
-  const row = document.getElementById('lockKanjiRow'), btn = document.getElementById('lockKanjiBtn');
-  if (!row || !btn || !lockKanjiAvailable()) return;
+  const row = document.getElementById('lockKanjiRow'), btn = document.getElementById('lockKanjiBtn'), note = document.getElementById('lockKanjiNote');
+  if (!row || !btn) return;
   row.hidden = false;
+  // 0.9.9.9.9.9 (the owner: "mention that on settings that is it mobile only so that pc people wont confuse"): where it
+  // can't be used, the row says why and leads to the app — "Get the app" on a computer or in a browser, "Update the app" in
+  // an Android app from before it (both through the menu's app button, which knows how)
+  if (!lockKanjiAvailable()) {
+    const oldApp = !!bridge() || /KanjiWizardsAndroid/.test(navigator.userAgent);
+    if (note) { note.textContent = tr(oldApp ? 'Needs the newest app' : 'Android app only'); note.hidden = false; }
+    btn.textContent = tr(oldApp ? 'Update the app' : 'Get the app');
+    btn.onclick = () => document.getElementById('appBtn')?.click();
+    return;
+  }
   btn.onclick = () => openLockKanji();
   // (once signed in and on the menu: the days ahead topped up, a deck's ten chosen again)
   let done = false;

@@ -111,7 +111,8 @@
       <div class="toggle-row">Magic circle on the menu <button id="menuCircleBtn" class="pill set-switch" type="button" aria-pressed="false" aria-label="Magic circle on the menu">Off</button></div>
       <div class="toggle-row">Floating kanji on the menu <button id="menuGlyphsBtn" class="pill set-switch" type="button" aria-pressed="false" aria-label="Floating kanji on the menu">Off</button></div>
       <!-- 0.9.9.9.9.8 (round 19): the Android app's kanji wallpaper (lockkanji.ts) -->
-      <div id="lockKanjiRow" class="toggle-row" hidden>Kanji on your lock screen <button id="lockKanjiBtn" class="pill" type="button">Set up</button></div>
+      <!-- 0.9.9.9.9.9: shown everywhere, with a note where it can't be used (on a computer, in a browser, in an older app) -->
+      <div id="lockKanjiRow" class="toggle-row lk-row" hidden><span class="lk-label">Kanji on your lock screen<small id="lockKanjiNote" hidden></small></span><button id="lockKanjiBtn" class="pill" type="button">Set up</button></div>
     </section>
     <section class="set-sec" data-sec="audio" hidden>
       <div class="toggle-row">Music <button id="radioBtn" class="pill set-switch" aria-pressed="true" aria-label="Music"></button></div>
@@ -838,6 +839,9 @@
            phone closed its keyboard every time, then opened it again with the next line) -->
       <input id="songInput" class="song-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Type the word in romaji" aria-label="Type the word in romaji">
       <!-- 0.9.9.9.9.8 (round 18): Pick — the four readings of the word being sung, in the box's place -->
+      <!-- 0.9.9.9.9.9: Easy's picks so far — beside the song on a computer, the newest one line above the choices on a phone
+           (a wrong pick no longer holds the next choices back) -->
+      <div id="songPicks" class="sp-picks" aria-live="polite"><b class="spp-head">Your picks</b><ol id="songPickList" class="spp-list"></ol></div>
       <div id="songChoices" class="song-choices" role="group" aria-label="Pick the kanji"></div>
       <div class="sp-tools">
         <button id="songSkip" class="pill" type="button">Show the word (Esc)</button>

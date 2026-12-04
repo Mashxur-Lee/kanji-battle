@@ -192,9 +192,34 @@ function drawSelect(first: boolean) {
   selId = s.id;
   if (selMode === 'hard' && !hardOpen(s)) selMode = 'easy';
   // the cards, on the right
+  medalMode = selMode;
   $('songCards').replaceChildren(...songsInOrder().map((x) => songCard(x, x.id === s.id)));
   drawPicked(s);
   if (first) requestAnimationFrame(() => $('songCards').querySelector<HTMLElement>('.ssc.on')?.scrollIntoView({ block: 'center' }));
+}
+
+/**
+ * 0.9.9.9.9.9 (the owner: "the best grade beside the song name in song lyrics music list should show only for that
+ * difficulity, for example if you have A as best in Easy and B as best in hard, if you swtich to hard it should show B"):
+ * a card's medal is your best on the level picked below the page (it was the best of the hardest level played)
+ */
+function cardMedal(s: Song): HTMLElement | null {
+  const v = best[s.id]?.[selMode];
+  if (v === undefined) return null;
+  const m = h('span', 'ssc-medal', undefined, { title: `${tr('Best')} (${modeName(selMode)}): ${v}` });
+  m.innerHTML = gradeMedal(v, 'mini');
+  return m;
+}
+/** the level the list's medals show (they change with it) */
+let medalMode: Mode | '' = '';
+function drawMedals() {
+  if (medalMode === selMode) return;
+  medalMode = selMode;
+  for (const c of $('songCards').querySelectorAll<HTMLElement>('.ssc')) {
+    c.querySelector('.ssc-medal')?.remove();
+    const s = SONGS.find((x) => x.id === c.dataset.song), m = s && cardMedal(s);
+    if (m) c.append(m);
+  }
 }
 
 /** a song's card in the list: cover, title, stars, your best — no buttons */
@@ -211,14 +236,21 @@ function songCard(s: Song, on: boolean): HTMLElement {
   text.append(h('b', 'ssc-jp', s.title.jp, { lang: 'ja' }), h('span', 'ssc-sub', `${s.title.romaji} · ${t(s.title)}`), stars(s.difficulty, 'sc-stars ssc-stars'));
   if (hiddenSongs.has(s.id)) text.append(h('span', 'ssc-off', tr('Turned off for everyone'))); // (round 8: an admin sees it, marked)
   c.append(cover, text);
-  const my = best[s.id], top = my?.hard ?? my?.easy ?? my?.pick;
-  if (top !== undefined) { const m = h('span', 'ssc-medal', undefined, { title: `${tr('Best')}: ${top}` }); m.innerHTML = gradeMedal(top, 'mini'); c.append(m); }
-  c.onclick = () => {
-    if (selId === s.id) { if (preview?.id === s.id) stopPreview(); else startPreview(s, cover); return; }
-    pick(s.id, true);
+  const m = cardMedal(s);
+  if (m) c.append(m);
+  // 0.9.9.9.9.9 (the owner: "the song preview should play only when you press on the song's cover image, and not the song
+  // name"): the name picks the song (another song's preview stops); its cover plays the preview or stops it
+  cover.setAttribute('role', 'button');
+  cover.setAttribute('aria-label', tr('Listen to the chorus'));
+  cover.title = tr('Listen to the chorus');
+  cover.onclick = (e) => {
+    e.stopPropagation();
+    if (selId !== s.id) pick(s.id, false);
+    if (preview?.id === s.id) stopPreview(); else if (ready(s)) startPreview(s, cover);
   };
+  c.onclick = () => { if (selId !== s.id) pick(s.id, false); };
   c.onkeydown = (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const list = songsInOrder(); const i = list.findIndex((x) => x.id === selId); const nx = list[Math.max(0, Math.min(list.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; pick(nx.id, true); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const list = songsInOrder(); const i = list.findIndex((x) => x.id === selId); const nx = list[Math.max(0, Math.min(list.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; pick(nx.id, false); }
     else if (e.key === 'Enter') { e.preventDefault(); sing(); }
   };
   return c;
@@ -235,10 +267,12 @@ function pick(id: string, listen: boolean) {
   el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   drawPicked(s);
   const cover = el?.querySelector<HTMLElement>('.sc-cover-btn');
+  if (preview && preview.id !== id) stopPreview(); // (0.9.9.9.9.9: the song shown is the one you hear, or none)
   if (listen && cover && ready(s)) startPreview(s, cover);
 }
 /** the picked song's page: the cover behind, the title on top, your scores on the left, what to study in the middle */
 function drawPicked(s: Song) {
+  drawMedals(); // (0.9.9.9.9.9: the list's medals for the level picked)
   const bg = $<HTMLImageElement>('ssBg');
   if (!bg.src.endsWith(`songs/${s.id}.webp`)) { bg.classList.remove('in'); bg.src = `songs/${s.id}.webp`; bg.onload = () => bg.classList.add('in'); }
   $('songList').style.setProperty('--beat', `${(60 / s.bpm).toFixed(3)}s`);
@@ -595,7 +629,10 @@ function start(s0: Song, m: Mode) {
     const choices = words.map((_, i) => { const sp = spans[i]; return m === 'pick' && state[i] === 'todo' && sp ? kanjiChoices(sp.surface, kanjiTable ?? {}, Math.random) : null; });
     return { words, state, typed: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false), choices, spans };
   });
-  $('songPlay').classList.toggle('pick', m === 'pick'); pickGone = []; pickHold = 0; clearTimeout(pickHoldT); $('songChoices').classList.remove('hold');
+  $('songPlay').classList.toggle('pick', m === 'pick'); pickGone = [];
+  $('songChoices').classList.remove('flash-ok', 'flash-bad'); $('songPickList').replaceChildren(); $('songPicks').classList.remove('has'); // (0.9.9.9.9.9)
+  // (0.9.9.9.9.9: on Easy the song waits for a pick, not for typing)
+  $('songWait').textContent = tr(m === 'pick' ? 'The song waits for you - pick the missing words' : 'The song waits for you - type the missing words');
   const hintB = $('songHint'), hintT = tr(m === 'pick' ? 'Take away two wrong answers' : 'Show the next letter');
   hintB.title = hintT; hintB.setAttribute('aria-label', hintT);
   $('songList').hidden = true;
@@ -1084,19 +1121,25 @@ function advance() {
 // A wrong reading shows the word (it counts as shown); the hint takes two wrong readings away ──
 /** which readings the hint took away, for the word now: [line, word, …the ones gone] */
 let pickGone: number[] = [];
-/** a wrong reading: the four stay a moment, the right one lit (the song goes on meanwhile — only the next pick waits) */
-const PICK_HOLD_MS = 700;
-let pickHold = 0, pickHoldT = 0;
+// 0.9.9.9.9.9 (the owner: "the wrong choice makes you wait for around 1 seconds, so i think we need to put either the stats on
+// the either left or right side of the screen, or somewhere else, so that after you choose and option even if you are wrong
+// it switches to the next option instantly"): no more holding the four after a wrong pick — the next word's four come at
+// once, the bar only flashes, and what you picked goes into "Your picks" (beside the song on a computer, one line above the
+// choices on a phone): the word as written, its reading, and a wrong pick struck through
 function drawChoices() {
   const bar = $('songChoices');
-  if (mode !== 'pick' || !song) { if (bar.firstChild) bar.replaceChildren(); pickHold = 0; return; }
-  if (performance.now() < pickHold) return;
+  if (mode !== 'pick' || !song) { if (bar.firstChild) bar.replaceChildren(); return; }
   const i = review >= 0 || gap || !$('songDone').hidden ? -1 : target();
   const c = i >= 0 ? ls[li].choices[i] : null;
   const gone = pickGone[0] === li && pickGone[1] === i ? pickGone.slice(2) : [];
   const key = c ? `${li}:${i}:${gone.join(',')}` : '';
   if (bar.dataset.key === key && bar.childElementCount === 4) return;
   bar.dataset.key = key;
+  // (0.9.9.9.9.9, the owner: "the options are on eachorther"): the writing sized to its button — four in a row, two for a
+  // long word (合わせられない)
+  const len = Math.max(1, ...(c?.choices ?? []).map((x) => [...x].length));
+  bar.style.setProperty('--len', String(len));
+  bar.classList.toggle('sc-long', len >= 5);
   bar.replaceChildren(...[0, 1, 2, 3].map((k) => {
     const b = h('button', 'sc-choice', undefined, { type: 'button' }) as HTMLButtonElement;
     const txt = c?.choices[k] ?? '';
@@ -1110,20 +1153,28 @@ function drawChoices() {
 /** a reading chosen for the word being sung */
 function pickReading(k: number) {
   const i = target();
-  if (mode !== 'pick' || i < 0 || !song || gap || review >= 0 || watch || performance.now() < pickHold) return;
+  if (mode !== 'pick' || i < 0 || !song || gap || review >= 0 || watch) return;
   const s = ls[li], c = s.choices[i];
   if (!c || !c.choices[k]) return;
-  if (k === c.right) s.state[i] = s.hinted[i] ? 'hint' : 'ok';
-  else {
-    s.state[i] = 'hint'; s.wrong[i] = true; mistakes++; audio.sfx.zap();
-    const bar = $('songChoices'), btns = bar.querySelectorAll<HTMLButtonElement>('.sc-choice');
-    btns[k]?.classList.add('bad'); btns[c.right]?.classList.add('right');
-    for (const b of btns) b.disabled = true;
-    bar.classList.add('hold');
-    pickHold = performance.now() + PICK_HOLD_MS;
-    clearTimeout(pickHoldT); pickHoldT = window.setTimeout(() => { pickHold = 0; bar.dataset.key = ''; bar.classList.remove('hold'); drawChoices(); }, PICK_HOLD_MS);
-  }
+  const ok = k === c.right;
+  if (ok) s.state[i] = s.hinted[i] ? 'hint' : 'ok';
+  else { s.state[i] = 'hint'; s.wrong[i] = true; mistakes++; audio.sfx.zap(); }
+  logPick(c.choices[c.right], s.spans[i]?.reading ?? '', ok ? '' : c.choices[k], ok && s.hinted[i]);
+  const bar = $('songChoices');
+  bar.classList.remove('flash-ok', 'flash-bad');
+  void bar.offsetWidth; // (the flash again, a pick after a pick)
+  bar.classList.add(ok ? 'flash-ok' : 'flash-bad');
   if (lineDone(li)) advance(); else draw();
+}
+/** (0.9.9.9.9.9) "Your picks": the newest first, the last eight */
+function logPick(right: string, reading: string, wrongPick: string, helped: boolean) {
+  const box = $('songPicks'), list = $('songPickList');
+  const row = h('li', wrongPick ? 'spp-bad' : helped ? 'spp-help' : 'spp-ok');
+  row.append(h('b', '', right, { lang: 'ja' }), h('small', '', reading, { lang: 'ja' }));
+  if (wrongPick) row.append(h('s', '', wrongPick, { lang: 'ja', title: tr('Your pick') }));
+  list.prepend(row);
+  while (list.childElementCount > 8) list.lastElementChild!.remove();
+  box.classList.add('has');
 }
 /** the hint on Pick: two wrong readings taken away (the word then counts as helped) */
 function pickHint(i: number) {
