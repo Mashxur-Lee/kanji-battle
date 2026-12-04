@@ -677,15 +677,15 @@ function addToDeck(word: string, id?: string) {
         const hits = (await api.searchWords(word)).words, hit = hits.find((w) => w.kanji === word) ?? hits[0];
         if (!hit) throw new Error(tr('That word is not in the dictionary'));
         const r = await api.userDeckAddRows(deck.slice(4), [{ kanji: hit.kanji, reading: hit.reading, meaning: hit.meaning }]);
-        ui.toast(r.added ? `${word} → ${name}` : `${word}: ${tr('already in')} ${name}`);
+        ui.toast(r.added ? `${hit.kanji} → ${name}` : `${hit.kanji}: ${tr('already in')} ${name}`); // (0.9.9.9.9.8 round 19: the word that went in — a kanji's card puts in its word)
         sel.value = ''; sel.disabled = false;
         return;
       }
-      let vid = id;
-      if (!vid) { const hits = (await api.searchWords(word)).words; vid = (hits.find((w) => w.kanji === word) ?? hits[0])?.id; }
+      let vid = id, shown = word;
+      if (!vid) { const hits = (await api.searchWords(word)).words, hit = hits.find((w) => w.kanji === word) ?? hits[0]; vid = hit?.id; shown = hit?.kanji ?? word; }
       if (!vid) throw new Error(tr('That word is not in the dictionary'));
       const r = await api.deckAdd(deck, [vid]);
-      ui.toast(r.added.length ? `${word} → ${tr(DECK_LABEL[deck])}` : `${word}: ${tr('already in')} ${tr(DECK_LABEL[deck])}`);
+      ui.toast(r.added.length ? `${shown} → ${tr(DECK_LABEL[deck])}` : `${shown}: ${tr('already in')} ${tr(DECK_LABEL[deck])}`);
     } catch (e) { ui.toast((e as Error).message); }
     sel.value = ''; sel.disabled = false;
   };

@@ -123,13 +123,23 @@ export async function showStrokeOrder(box: HTMLElement, word: string, o: { stepM
  * diagram fits them (`fill` of the box, the proportions kept), for the main menu's kanji of the day
  */
 export function fittedPaths(strokes: Strokes, fill = 76): string[] {
+  return fittedPoints(strokes, fill).map(pathOf);
+}
+/** (0.9.9.9.9.8 round 19) the strokes' points fitted into a 100 box — what the phone's kanji wallpaper draws through, as pathOf does */
+export function fittedPoints(strokes: Strokes, fill = 76): number[][][] {
   const all = strokes.flat();
   if (!all.length) return [];
   const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const scale = fill / Math.max(x1 - x0, y1 - y0, 1);
   const ox = 50 - ((x0 + x1) / 2) * scale, oy = 50 - ((y0 + y1) / 2) * scale;
-  return strokes.map((s) => pathOf(s.map(([x, y]) => [+(x * scale + ox).toFixed(1), +(y * scale + oy).toFixed(1)])));
+  return strokes.map((s) => s.map(([x, y]) => [+(x * scale + ox).toFixed(1), +(y * scale + oy).toFixed(1)]));
+}
+/** (round 19) the strokes of many characters (asked for eight at a time — the server's most per request) */
+export async function strokesOfAll(chars: string[]): Promise<Map<string, Strokes | null>> {
+  const want = [...new Set(chars)];
+  for (let i = 0; i < want.length; i += 8) await load(want.slice(i, i + 8));
+  return new Map(want.map((c) => [c, cache.get(c) ?? null]));
 }
 
 /** The reference strokes of one character (null when there are none). */

@@ -1,0 +1,202 @@
+// 0.9.9.9.9.8 (round 19, the owner: "there was a video where the kanjis play on your lock screen, is it possible for you to do
+// it? like it will show the kanji of the day in your lock screen on mobile … let the user select either the kanji of the day,
+// or 10 kanjis that will rotate every 10 minutes from your decks … think through how user turn the kanji on the lock screen
+// on … if not then you need to instruct properly"): Settings → Kanji on your lock screen, in the Android app. The app has a
+// live wallpaper (mobile/…/KanjiWallpaper.java) that writes a kanji in light, stroke by stroke, each time the screen comes
+// on. This page sends it what to show — the kanji of the day for the next 30 days, or ten kanji from a deck (the ones being
+// learned first, each for ten minutes) — and opens the phone's own screen for setting it: Android lets only the person
+// apply a live wallpaper, so the steps are shown first. A lock screen that takes only pictures (some makers' own) can have a
+// still picture of it instead, which the app puts there itself.
+import { dayNumber, kanjiOfDay } from '../shared/kanjiday';
+import { kun, loadKanji } from './kanjihelp';
+import { fittedPoints, strokesOfAll } from './strokes';
+import { lang, tr } from './i18n';
+import { api, type DeckRow } from './api';
+import { DECK_LABEL, deckChoices } from './decks';
+import * as ui from './ui';
+
+interface Bridge { lockKanjiSave?: (json: string) => boolean; lockKanjiState?: () => string; lockKanjiOpen?: () => boolean; lockKanjiChooser?: () => boolean; lockKanjiStill?: (on: boolean) => void }
+const bridge = () => (window as { KWAndroid?: Bridge }).KWAndroid;
+/** an Android app with the wallpaper in it (older apps don't have it) */
+export const lockKanjiAvailable = () => typeof bridge()?.lockKanjiState === 'function';
+
+interface PhoneState { mode: '' | 'day' | 'deck'; until: number; today: number; home: boolean; lock: boolean; still: boolean; live: boolean }
+const phone = (): PhoneState | null => { try { return JSON.parse(bridge()?.lockKanjiState?.() ?? 'null') as PhoneState; } catch { return null; } };
+
+/** your choice, kept on this phone: the mode, the deck, the day the deck's ten were last chosen, the language they're in */
+interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string }
+const PREF = 'kw:lockKanji';
+const readPref = (): Pref => { try { return { mode: 'day', deck: 'all', at: 0, lang: '', ...(JSON.parse(localStorage.getItem(PREF) ?? '{}') as Partial<Pref>) }; } catch { return { mode: 'day', deck: 'all', at: 0, lang: '' }; } };
+const writePref = (p: Pref) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* private mode */ } };
+
+/** the days of kanji of the day sent at once (the wallpaper needs nothing else until they run out) */
+const DAYS = 30;
+/** a deck's kanji, each shown for ten minutes */
+const DECK_KANJI = 10;
+
+interface Item { ch: string; mean: string; on: string; kun: string; word?: string; wordRead?: string; pts: number[][][]; day?: number }
+const HAN = /\p{Script=Han}/u;
+
+/** each kanji with its first meaning, two readings of each kind and its strokes, fitted as the game's seal draws them */
+async function itemsFor(chars: string[]): Promise<Item[]> {
+  const [info, strokes] = await Promise.all([loadKanji(), strokesOfAll(chars)]);
+  const ru = lang() === 'ru';
+  return chars.map((ch) => {
+    const [en = '', rus = '', on = '', kn = ''] = info[ch] ?? [];
+    const s = strokes.get(ch);
+    return { ch, mean: (ru && rus ? rus : en).split(',')[0].trim(), on: on.split('、').slice(0, 2).join('、'), kun: kn ? kun(kn.split('、').slice(0, 2).join('、')) : '', pts: s ? fittedPoints(s, 68) : [] };
+  });
+}
+
+async function dayData() {
+  const keys = Object.keys(await loadKanji());
+  const today = dayNumber(new Date());
+  const days = Array.from({ length: DAYS }, (_, i) => today + i);
+  const items = await itemsFor(days.map((d) => kanjiOfDay(keys, d)));
+  return { mode: 'day', lang: lang(), label: '', items: items.map((it, i) => ({ ...it, day: days[i] })) };
+}
+
+/** a deck's ten: the kanji of the words being learned first, then of the ones due soonest — each with the word it came from */
+async function deckData(deck: string) {
+  const set = deck.startsWith('set:');
+  const r: { name?: string; words: DeckRow[] } = set ? await api.userDeckWords(deck.slice(4)) : await api.deckWords(deck as keyof typeof DECK_LABEL);
+  const label = set ? r.name ?? '' : tr(DECK_LABEL[deck as keyof typeof DECK_LABEL] ?? 'All spells');
+  const learning = (w: DeckRow) => (w.state === 'learning' || w.state === 'relearning' ? 0 : 1);
+  const rows = [...r.words].sort((a, b) => learning(a) - learning(b) || (a.due || Infinity) - (b.due || Infinity));
+  const info = await loadKanji();
+  const from = new Map<string, DeckRow>();
+  for (const w of rows) for (const c of w.kanji) if (HAN.test(c) && c !== '々' && info[c] && !from.has(c)) from.set(c, w);
+  const chars = [...from.keys()].slice(0, DECK_KANJI);
+  const items = await itemsFor(chars);
+  return { mode: 'deck', lang: lang(), label, items: items.map((it) => { const w = from.get(it.ch)!; return { ...it, word: w.kanji === it.ch ? '' : w.kanji, wordRead: w.kanji === it.ch ? '' : w.reading }; }) };
+}
+
+/** made and sent to the app; '' when it worked, else why not */
+async function send(p: Pref): Promise<string> {
+  try {
+    const data = p.mode === 'deck' ? await deckData(p.deck) : await dayData();
+    if (!data.items.length) return tr('That deck has no kanji yet - add some words to it first.');
+    if (!bridge()?.lockKanjiSave?.(JSON.stringify(data))) return tr('The app could not save it.');
+    writePref({ ...p, at: dayNumber(new Date()), lang: lang() });
+    return '';
+  } catch (e) { return (e as Error).message || tr('You\'re offline'); }
+}
+
+/** at each start of the app: the days ahead topped up, a deck's ten chosen again each day, in the game's language */
+async function refresh() {
+  const s = phone();
+  if (!s?.mode) return;
+  const p = readPref(), today = dayNumber(new Date());
+  const stale = p.lang !== lang() || (s.mode === 'day' ? s.until < today + 10 : p.at !== today);
+  if (stale) await send({ ...p, mode: s.mode });
+}
+
+const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string, attrs: Record<string, string> = {}) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+};
+
+/** where it is now, in words */
+function statusText(s: PhoneState | null): string {
+  if (!s) return '';
+  if (s.home && s.lock) return tr('On your lock screen and home screen.');
+  if (s.still) return tr('A still picture of it is on your lock screen. It changes by itself.');
+  if (s.home) return tr('On your home screen. Your lock screen still has its own picture - use a still picture there.');
+  if (!s.live) return tr('This phone has no live wallpapers - use a still picture on the lock screen.');
+  return tr('Not on your phone yet.');
+}
+
+export function openLockKanji() {
+  const p = readPref();
+  const d = h('dialog', 'friend-dialog lk-dialog') as HTMLDialogElement;
+  const box = h('div', 'lk');
+  const mode = h('div', 'seg lk-mode', undefined, { role: 'group', 'aria-label': tr('What to show') });
+  const dayB = h('button', '', tr('Kanji of the day'), { type: 'button' }), deckB = h('button', '', tr('From a deck'), { type: 'button' });
+  mode.append(dayB, deckB);
+  const deckRow = h('label', 'lk-deck', tr('Deck'));
+  const sel = h('select', '', undefined, { 'aria-label': tr('Deck') }) as HTMLSelectElement;
+  deckChoices(sel, ['all', 'struggling']);
+  deckRow.append(sel);
+  const what = h('p', 'hint lk-what');
+  const status = h('p', 'lk-status');
+  const steps = h('ol', 'lk-steps');
+  for (const s of ['Tap Set as wallpaper below. Your phone shows the kanji wallpaper.', 'Tap Set wallpaper (on some phones: Apply).', 'Choose Home screen and lock screen.']) steps.append(h('li', '', tr(s)));
+  const go = h('button', 'big', '', { type: 'button' }) as HTMLButtonElement;
+  const close = h('button', 'big alt', tr('Close'), { type: 'button' }) as HTMLButtonElement;
+  const acts = h('div', 'fb-actions');
+  acts.append(go, close);
+  const stillBox = h('div', 'lk-still');
+  const stillHint = h('p', 'hint', tr('Lock screen still shows its own picture? Some phones keep their own lock screen. A still picture of the kanji can go there instead - it replaces the lock screen picture.'));
+  const stillB = h('button', 'pill', '', { type: 'button' }) as HTMLButtonElement;
+  stillBox.append(stillHint, stillB);
+  const off = h('button', 'link lk-off', tr('Turn it off'), { type: 'button' }) as HTMLButtonElement;
+  box.append(h('h3', '', tr('Kanji on your lock screen')), h('p', 'hint', tr('A kanji written in light, stroke by stroke, each time your screen comes on.')), mode, deckRow, what, status, steps, acts, stillBox, off);
+  d.append(box);
+
+  const draw = () => {
+    const s = phone();
+    dayB.setAttribute('aria-selected', String(p.mode === 'day')); dayB.classList.toggle('on', p.mode === 'day');
+    deckB.setAttribute('aria-selected', String(p.mode === 'deck')); deckB.classList.toggle('on', p.mode === 'deck');
+    deckRow.hidden = p.mode !== 'deck';
+    what.textContent = tr(p.mode === 'deck' ? 'Ten kanji from the deck - the words you are learning first. Each one stays for 10 minutes, then the next.' : 'A new kanji every day - the same one as everyone\'s, and none twice in 1000 days.');
+    status.textContent = statusText(s);
+    const on = !!s && (s.home || s.still);
+    steps.hidden = on || !s?.live;
+    go.textContent = tr(on ? 'Save' : s?.live === false ? 'Use a still picture' : 'Set as wallpaper');
+    stillBox.hidden = !s || s.lock && !s.still || !s.live;
+    stillB.textContent = tr(s?.still ? 'Stop the still picture' : 'Use a still picture instead');
+    off.hidden = !on;
+  };
+  const busy = async (b: HTMLButtonElement, fn: () => Promise<void>) => {
+    const was = b.textContent;
+    b.disabled = true; b.textContent = tr('Getting it ready…');
+    try { await fn(); } finally { b.disabled = false; b.textContent = was; draw(); }
+  };
+  dayB.onclick = () => { p.mode = 'day'; draw(); };
+  deckB.onclick = () => { p.mode = 'deck'; draw(); };
+  sel.onchange = () => { p.deck = sel.value; };
+  setTimeout(() => { if ([...sel.options].some((o) => o.value === p.deck)) sel.value = p.deck; }, 600); // (your decks come in a moment later)
+  go.onclick = () => void busy(go, async () => {
+    if (p.mode === 'deck') p.deck = sel.value || p.deck;
+    const err = await send(p);
+    if (err) { ui.toast(err, 5000); return; }
+    const s = phone();
+    if (s?.home || s?.still) { ui.toast(tr('Saved - your wallpaper shows it now.')); return; }
+    if (s?.live === false) { bridge()?.lockKanjiStill?.(true); ui.toast(tr('The kanji is on your lock screen.')); return; }
+    if (!bridge()?.lockKanjiOpen?.()) ui.toast(tr('Your phone could not open its wallpaper screen.'), 5000);
+  });
+  stillB.onclick = () => void busy(stillB, async () => {
+    const s = phone();
+    if (s?.still) { bridge()?.lockKanjiStill?.(false); ui.toast(tr('The still picture is off.')); return; }
+    if (!s?.mode) { const err = await send(p); if (err) { ui.toast(err, 5000); return; } }
+    bridge()?.lockKanjiStill?.(true);
+    ui.toast(tr('The kanji is on your lock screen.'));
+  });
+  off.onclick = () => {
+    const s = phone();
+    if (s?.still) bridge()?.lockKanjiStill?.(false);
+    if (s?.home) { bridge()?.lockKanjiChooser?.(); ui.toast(tr('Choose another wallpaper - that turns this one off.'), 5000); }
+    setTimeout(draw, 400);
+  };
+  close.onclick = () => d.close();
+  // (back from the phone's wallpaper screen: where it is now)
+  const back = () => { if (document.visibilityState === 'visible') setTimeout(draw, 300); };
+  document.addEventListener('visibilitychange', back);
+  d.addEventListener('close', () => { document.removeEventListener('visibilitychange', back); d.remove(); });
+  document.body.append(d);
+  draw();
+  d.showModal();
+}
+
+export function initLockKanji() {
+  const row = document.getElementById('lockKanjiRow'), btn = document.getElementById('lockKanjiBtn');
+  if (!row || !btn || !lockKanjiAvailable()) return;
+  row.hidden = false;
+  btn.onclick = () => openLockKanji();
+  // (once signed in and on the menu: the days ahead topped up, a deck's ten chosen again)
+  let done = false;
+  ui.onScreen((s) => { if (s !== 'menu' || done) return; done = true; setTimeout(() => void refresh(), 5000); });
+}

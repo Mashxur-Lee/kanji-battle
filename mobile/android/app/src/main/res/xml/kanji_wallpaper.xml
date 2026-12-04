@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.9.9.9.9.8 (round 19): the live wallpaper in the phone's wallpaper list (KanjiWallpaper) -->
+<wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:thumbnail="@mipmap/ic_launcher"
+    android:description="@string/lock_kanji_desc" />

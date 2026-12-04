@@ -19,7 +19,7 @@ import { gameKbAvailable, gameKbPref, gameKbReset, setGameKb, setGameKbPref } fr
 import { celebrate, celebrateNew, comboMilestone } from './achievements';
 import { knownFriends, railScreen, refreshRail, setRailMe, setRailUser } from './friendrail';
 import { dictRailScreen, setDictRailUser } from './dictrail';
-import { initMenuVeil } from './menuveil';
+import { initMenuDecorSettings, initMenuVeil } from './menuveil';
 import { inLocalRoom, initLocalGames, localSend, OFFLINE_MODES } from './offline/localgames';
 initMenuVeil();
 import { initTips } from './tips';
@@ -65,6 +65,7 @@ import { initKana, openKana, setKanaProgress } from './kanaui';
 import { initMotion } from './motion';
 import { initMenuCarousel } from './menucarousel';
 import { initKanjiDay } from './kanjiday';
+import { initLockKanji } from './lockkanji';
 import { initQuizzes, quizzesProfile } from './quizzesui';
 import { initGrammarQuiz } from './grammarquiz';
 import { initApp, checkBuild } from './appshell';
@@ -1507,6 +1508,9 @@ ui.$<HTMLInputElement>('kanaMastered').onchange = async (e) => {
   sel.value = weatherPref();
   sel.onchange = () => { setWeatherPref(sel.value as Weather | 'auto'); applyBackground(); };
 }
+// 0.9.9.9.9.8 (round 19): the menu's magic circle and floating kanji, off unless turned on; the Android app's kanji wallpaper
+initMenuDecorSettings(tr);
+initLockKanji();
 // Language (English / Russian): reloads the page in the new language
 {
   const sel = ui.$<HTMLSelectElement>('langSel');

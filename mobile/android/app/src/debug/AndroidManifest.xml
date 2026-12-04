@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.9.9.9.9.8 (round 19): debug builds only (never the release): the app may load a local test server over plain http
+     (gradle assembleDebug -Pserver=http://localhost:3999, with adb reverse tcp:3999 tcp:3999 on the emulator) -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>

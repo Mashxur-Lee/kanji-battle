@@ -15,9 +15,10 @@
 //   · An editor for admins: each line's start and end set while the song plays (or nudged), a line made "nothing to
 //     type", saved on the server for everyone (shared/songs.ts stays the default).
 // The game's own music is silent on this page (main.ts).
-import { isStudyWord, lineWords, sameWord, SONGS, songTimeline, startsWord, studyForms, type Song, type StudyWord, type StudyGrammar, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE, SONG_GRADES, waitCost, readingChoices, type SongMode } from '../shared/songs';
+import { isStudyWord, lineWords, sameWord, SONGS, songTimeline, startsWord, studyForms, type Song, type StudyWord, type StudyGrammar, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE, SONG_GRADES, waitCost, kanjiChoices, wordSpans, type KanjiTable, type SongMode, type WordSpan } from '../shared/songs';
 import { jpLine, openGrammarLesson, patternEl } from './grammarui';
 import { parseLine } from '../shared/chesslines';
+import { loadKanji } from './kanjihelp';
 import { DECK_LABEL } from './decks';
 import { openDictionary } from './dictui';
 import { songTour } from './tutorial';
@@ -60,10 +61,12 @@ const LEAD = 0.5;
 
 type Mode = SongMode; // (0.9.9.9.9.8 round 18: and 'pick')
 /** a mode's name on the screen */
-const modeName = (m: Mode) => tr(m === 'hard' ? 'Hard' : m === 'pick' ? 'Pick' : 'Easy');
+// (round 19, the owner: "make the pick difficulity easy, easy where you write should be medium and hard stays as hard"): the
+// levels' names — Pick is Easy, typing half the words is Medium (the ids stay: the scores kept on the server are theirs)
+const modeName = (m: Mode) => tr(m === 'hard' ? 'Hard' : m === 'pick' ? 'Easy' : 'Medium');
 type WordState = 'shown' | 'todo' | 'ok' | 'hint';
 export { pickHidden, songScore, UNLOCK_SCORE };
-interface LineState { words: string[]; state: WordState[]; typed: string[]; hinted: boolean[]; /** (round 4) a wrong letter on it */ wrong: boolean[]; /** (round 18) Pick: each hidden word's four readings and the right one */ choices: Array<{ choices: string[]; right: number } | null> }
+interface LineState { words: string[]; state: WordState[]; typed: string[]; hinted: boolean[]; /** (round 4) a wrong letter on it */ wrong: boolean[]; /** (round 18) Pick: each hidden word's four choices and the right one (round 19: four writings) */ choices: Array<{ choices: string[]; right: number } | null>; /** (round 19) Pick: where each word is in the line as written */ spans: Array<WordSpan | null> }
 let song: Song | null = null;
 let lines: TimedLine[] = [];
 let ls: LineState[] = [];
@@ -176,7 +179,7 @@ let friendBest: Array<{ id: string; name: string; best: Record<string, { easy?: 
 // a tap on the picked one starts or stops its chorus; ↑ ↓ move, Enter sings. ──
 const SEL_KEY = 'kw:songSel';
 let selId = (() => { try { return localStorage.getItem(SEL_KEY) ?? ''; } catch { return ''; } })();
-let selMode: Mode = 'easy';
+let selMode: Mode = 'pick'; // (round 19: Easy, the first level, picked to begin with)
 let history: Record<string, SongPlay[]> = {};
 const songsInOrder = () => [...SONGS].filter((s) => admin || !hiddenSongs.has(s.id)).sort((a, b) => a.difficulty - b.difficulty);
 const selected = () => songsInOrder().find((s) => s.id === selId) ?? songsInOrder()[0];
@@ -250,12 +253,12 @@ function drawPicked(s: Song) {
   const left = $('ssLeft');
   const my = best[s.id] ?? {};
   const bests = h('div', 'ssl-bests');
-  for (const m of ['easy', 'pick', 'hard'] as const) { // (round 18: Pick between them)
+  for (const m of ['pick', 'easy', 'hard'] as const) { // (round 18: Pick between them; round 19: Pick is Easy, first)
     const box = h('div', `ssl-best ${m}${m === 'hard' && !hardOpen(s) ? ' locked' : ''}`);
     const v = my[m];
     const pic = h('span', 'ssl-medal');
     if (v !== undefined) pic.innerHTML = gradeMedal(v); else pic.append(m === 'hard' && !hardOpen(s) ? lockIcon() : h('span', 'ssl-none', '—'));
-    box.append(pic, h('small', '', modeName(m)), h('b', '', v !== undefined ? String(v) : m === 'hard' && !hardOpen(s) ? tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE)) : tr('Not played yet')));
+    box.append(pic, h('small', '', modeName(m)), h('b', '', v !== undefined ? String(v) : m === 'hard' && !hardOpen(s) ? tr('Score {n} on Medium to unlock Hard').replace('{n}', String(UNLOCK_SCORE)) : tr('Not played yet')));
     bests.append(box);
   }
   // (0.9.9.9.9.8 round 5, the owner: "the hard and easy results should be separate, because if someone plays a lot they can
@@ -332,7 +335,7 @@ function drawPicked(s: Song) {
   const easyB = $<HTMLButtonElement>('ssEasy'), hardB = $<HTMLButtonElement>('ssHard');
   for (const [b, m] of [[easyB, 'easy'], [$<HTMLButtonElement>('ssPick'), 'pick'], [hardB, 'hard']] as const) { b.classList.toggle('on', selMode === m); b.setAttribute('aria-pressed', String(selMode === m)); }
   hardB.classList.toggle('locked', !hardOpen(s));
-  hardB.title = hardOpen(s) ? tr('Every word but the last one or two of each line') : tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE));
+  hardB.title = hardOpen(s) ? tr('Every word but the last one or two of each line') : tr('Score {n} on Medium to unlock Hard').replace('{n}', String(UNLOCK_SCORE));
   const singB = $<HTMLButtonElement>('ssSing');
   singB.disabled = !ok;
   $('ssSingText').textContent = ok ? tr('Sing') : tr(s.lines.length ? 'Coming soon' : 'Lyrics coming soon');
@@ -397,7 +400,7 @@ function scoringGuide() {
   const ul = h('ul', 'ssg-list');
   for (const line of ['the time the song waited for you, past the first second at each line - 3 points a second, at most 40 (on Hard 1 point, at most 20)', 'words you asked to see (the hint, or Esc) - 4 points each, at most 30', 'typos past one in five words - 0.6 points each, at most 15',
     // (round 18)
-    'on Pick, a wrong reading - it shows the word, and counts as one you asked to see (so does the hint there, which takes two wrong readings away)']) ul.append(h('li', '', tr(line)));
+    'on Easy, a wrong pick - it shows the word, and counts as one you asked to see (so does the hint there, which takes two wrong answers away)']) ul.append(h('li', '', tr(line)));
   box.append(ul);
   const grades = h('div', 'ssg-grades');
   for (const [g, min] of SONG_GRADES) {
@@ -508,7 +511,14 @@ function lockIcon() { const i = h('span', 'sc-lock'); i.innerHTML = '<svg viewBo
 let prepping = false;
 async function beforePlay(s: Song, m: Mode) {
   if (prepping || !$('songPlay').hidden || document.querySelector('dialog.song-prep[open]')) return;
-  const quiet = (() => { try { return localStorage.getItem(`kw:songStudyAsked:${s.id}`) === '1'; } catch { return false; } })();
+  // (0.9.9.9.9.8 round 19) Easy's look-alike kanji: the kanji list fetched first, the Sing button busy meanwhile (a second
+  // press waits; leaving the songs meanwhile starts nothing)
+  if (m === 'pick' && !kanjiTable) {
+    prepping = true; $('ssSing').classList.add('busy');
+    try { kanjiTable = await loadKanji(); } finally { prepping = false; $('ssSing').classList.remove('busy'); }
+    if (ui.currentScreen() !== 'songs' || !$('songPlay').hidden) return;
+  }
+  const quiet =(() => { try { return localStorage.getItem(`kw:songStudyAsked:${s.id}`) === '1'; } catch { return false; } })();
   if (quiet) return start(s, m);
   prepping = true;
   $('ssSing').classList.add('busy');
@@ -569,7 +579,10 @@ async function beforePlay(s: Song, m: Mode) {
 // ── playing ──
 /** Easy: about half the real words, the song's words to know first (never particles, never the line's last word); Hard: every word */
 
+/** (round 19) the kanji list Pick's look-alikes come from (kanji.json, fetched once) */
+let kanjiTable: KanjiTable | null = null;
 function start(s0: Song, m: Mode) {
+  if (m === 'pick' && !kanjiTable) { void loadKanji().then((t) => { kanjiTable = t; if (ui.currentScreen() === 'songs') start(s0, m); }); return; } // (a start not through Sing)
   stop();
   const s = timed(s0);
   song = s; mode = m; lines = songTimeline(s); li = 0; review = -1; mistakes = 0; waitedMs = 0; waitedAt.clear(); waiting = false; gap = false;
@@ -577,12 +590,13 @@ function start(s0: Song, m: Mode) {
   const forms = studyForms(s.words);
   ls = lines.map((l) => {
     const words = lineWords(l), state = pickHidden(words, m, !!l.unsure, Math.random, forms, l.jp);
-    // (round 18) Pick: each hidden word's four readings, chosen once for the play
-    const choices = words.map((w, i) => (m === 'pick' && state[i] === 'todo' ? readingChoices(w, Math.random, l.jp) : null));
-    return { words, state, typed: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false), choices };
+    // (round 18) Pick: each hidden word's four choices, made once for the play (round 19: its writing and three look-alikes)
+    const spans = m === 'pick' ? wordSpans(words, l.jp) : [];
+    const choices = words.map((_, i) => { const sp = spans[i]; return m === 'pick' && state[i] === 'todo' && sp ? kanjiChoices(sp.surface, kanjiTable ?? {}, Math.random) : null; });
+    return { words, state, typed: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false), choices, spans };
   });
   $('songPlay').classList.toggle('pick', m === 'pick'); pickGone = []; pickHold = 0; clearTimeout(pickHoldT); $('songChoices').classList.remove('hold');
-  const hintB = $('songHint'), hintT = tr(m === 'pick' ? 'Take away two wrong readings' : 'Show the next letter');
+  const hintB = $('songHint'), hintT = tr(m === 'pick' ? 'Take away two wrong answers' : 'Show the next letter');
   hintB.title = hintT; hintB.setAttribute('aria-label', hintT);
   $('songList').hidden = true;
   $('songPlay').hidden = false;
@@ -884,7 +898,7 @@ export function songLive(m: { from: string; name: string; state: unknown; score?
     cancelAnimationFrame(raf); raf = 0;
     const s = timed(s0);
     song = s; mode = st.mode === 'hard' || st.mode === 'pick' ? st.mode : 'easy'; lines = songTimeline(s); li = 0; review = -1; mistakes = 0; waiting = false; gap = false;
-    ls = lines.map((l) => { const words = lineWords(l); return { words, state: words.map(() => 'shown' as WordState), typed: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false), choices: words.map(() => null) }; });
+    ls = lines.map((l) => { const words = lineWords(l); return { words, state: words.map(() => 'shown' as WordState), typed: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false), choices: words.map(() => null), spans: [] }; });
     $('songPlay').classList.toggle('pick', mode === 'pick');
     $('songDone').hidden = true;
     $('songTitle').replaceChildren(h('b', '', s.title.jp, { lang: 'ja' }), h('span', '', `${s.title.romaji} · ${modeName(mode)}`));
@@ -946,9 +960,10 @@ const clock = (s: number) => { const x = Math.max(0, Math.floor(s)); return `${S
 function wordEl(lsi: LineState, i: number, current: boolean): HTMLElement {
   const word = lsi.words[i], st = lsi.state[i];
   const el = h('span', `sw sw-${st}${current ? ' cur' : ''}`);
-  if (st !== 'todo') { el.textContent = word; return el; }
-  // (round 18) Pick: a blank of one size whatever the word — its letters would tell a long vowel or a small っ
-  if (mode === 'pick') { el.classList.add('sw-q'); el.append(h('i', `sl${current ? ' at' : ''}`, '?')); return el; }
+  // (round 19) Pick: a blank shows its reading in red, and once chosen (or shown) the word as the line writes it
+  const sp = mode === 'pick' ? lsi.spans[i] : null;
+  if (st !== 'todo') { if (sp && st !== 'shown') { el.classList.add('sw-kj'); el.lang = 'ja'; el.textContent = sp.surface; } else el.textContent = word; return el; }
+  if (mode === 'pick') { el.classList.add('sw-q'); el.lang = 'ja'; el.append(h('i', `sl${current ? ' at' : ''}`, sp?.reading ?? '?')); return el; }
   const typed = lsi.typed[i];
   const n = Math.max(word.length, typed.length);
   for (let k = 0; k < n; k++) {
@@ -970,7 +985,7 @@ function wordEl(lsi: LineState, i: number, current: boolean): HTMLElement {
  * last one started by the song's clock — not the one being typed (typing a line early moved it on to the next, still
  * unsung, so the cover went blank); it stays whole after it is sung until the next one starts
  */
-let jpChars: HTMLElement[] = [], jpFor = -1, jpShown = -1;
+let jpChars: HTMLElement[] = [], jpFor = -1, jpShown = -1, jpKey = '';
 /** the line the music is on: the last one whose start the song has reached (-1 before the first) */
 function sungLine(): number {
   if (!player) return -1;
@@ -984,9 +999,23 @@ function stageJp() {
   const el = $('songJpStage');
   const k = sungLine(), l = lines[k];
   if (!l || !showJp) { if (jpFor !== -1 || el.firstChild) { el.replaceChildren(); jpChars = []; jpFor = -1; } return; }
-  if (jpFor !== k || !jpChars.length) {
-    jpFor = k; jpShown = -1;
-    jpChars = Array.from(parseLine(l.jp).map((x) => x.text).join('')).map((c) => h('i', '', c));
+  // (round 19, the owner: "in the lyrics make the kanji that should be picked in hiragana, and make it a different color, lets
+  // say red, so that they see the reading"): on Easy (Pick) a word still to be chosen is written in its reading, in red — its
+  // kanji would give the answer away; once chosen it is written as the line writes it
+  const st = mode === 'pick' ? ls[k] : null;
+  const key = st ? st.state.map((x) => (x === 'todo' ? 1 : 0)).join('') : '';
+  if (jpFor !== k || !jpChars.length || jpKey !== key) {
+    jpFor = k; jpKey = key; jpShown = -1;
+    const text = parseLine(l.jp).map((x) => x.text).join('');
+    const red = st ? st.spans.filter((sp, i): sp is WordSpan => !!sp && st.state[i] === 'todo').sort((a, b) => a.from - b.from) : [];
+    jpChars = [];
+    let p = 0;
+    for (const sp of red) {
+      for (const c of text.slice(p, sp.from)) jpChars.push(h('i', '', c));
+      for (const c of sp.reading) jpChars.push(h('i', 'jp-pick', c));
+      p = sp.to;
+    }
+    for (const c of text.slice(p)) jpChars.push(h('i', '', c));
     el.replaceChildren(...jpChars);
   }
   revealJp();
@@ -1514,7 +1543,7 @@ export function initSongs() {
   // (round 8) the song select's bar
   $('ssEasy').onclick = () => { selMode = 'easy'; drawPicked(selected()); };
   $('ssPick').onclick = () => { selMode = 'pick'; drawPicked(selected()); }; // (round 18)
-  $('ssHard').onclick = () => { const x = selected(); if (!hardOpen(x)) { ui.toast(tr('Score {n} on Easy to unlock Hard').replace('{n}', String(UNLOCK_SCORE))); return; } selMode = 'hard'; drawPicked(x); };
+  $('ssHard').onclick = () => { const x = selected(); if (!hardOpen(x)) { ui.toast(tr('Score {n} on Medium to unlock Hard').replace('{n}', String(UNLOCK_SCORE))); return; } selMode = 'hard'; drawPicked(x); };
   $('ssSing').onclick = () => sing();
   $('ssEdit').onclick = () => openEditor(selected());
   $('songsBack').onclick = () => { if (!$('songPlay').hidden || !$('songTime').hidden) { openSongs(); return; } stop(); ui.show('games'); };
