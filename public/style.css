@@ -8878,3 +8878,37 @@ body[data-screen="menu"] .audio-ctl .inbox-btn.settings-btn > svg { width: 22px;
 .kd-learn { font-size: .85em; border-color: rgba(180, 155, 255, .45); }
 .kd-learn:hover { border-color: #b49bff; }
 @media (max-width: 900px) { .kanji-day { display: none; } }
+
+/* 0.9.9.9.9.8 (round 19, the owner: "try turning off the big circle behind the cards in main menu, and the floating kanjis, dont
+   remove them, just turn off, you can put it in settings"): off unless Settings → Graphics turns them on (menuveil.ts) */
+body:not(.mv-circle-on) .menu-veil .mv-circle { display: none !important; }
+body:not(.mv-glyphs-on) .menu-veil .mv-glyphs { display: none !important; }
+
+/* 0.9.9.9.9.8 (round 19, the owner: "in pick, the options should be kanji instead of hiragana … and in the lyrics make the kanji
+   that should be picked in hiragana, and make it a different color, lets say red, so that they see the reading"): on Easy
+   (Pick) a word still to choose shows its reading in red — on the cover's line and in its blank; once chosen, its kanji */
+.sp-jp i.jp-pick { color: #ff5c6c; text-shadow: 0 0 10px rgba(255, 92, 108, .45); }
+.sp2.pick .sw.sw-q { min-width: 0; }
+.sp2.pick .sw.sw-q .sl { font-family: var(--jp, serif); color: #ff5c6c; padding: 0 .2em; }
+.sp2.pick .sw.sw-q .sl.at { color: #ff7a88; background: rgba(255, 92, 108, .14); animation: none; }
+.sp2.pick .sw.sw-kj { font-family: var(--jp, serif); letter-spacing: .02em; }
+.sc-choice b { font-size: 1.75rem; }
+@media (max-width: 640px) { .sc-choice b { font-size: 1.5rem; } }
+
+/* 0.9.9.9.9.8 (round 19): Settings → Kanji on your lock screen (the Android app's wallpaper; lockkanji.ts) */
+.lk-dialog { width: min(470px, calc(100vw - 24px)); }
+.lk { display: grid; gap: 12px; }
+.lk h3 { margin: 0; }
+.lk p { margin: 0; }
+.lk-mode { justify-self: start; }
+.lk-deck { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.lk-deck[hidden] { display: none; }
+.lk-deck select { flex: 1; min-width: 0; }
+.lk-status { font-weight: 800; color: #8ff7ea; }
+.lk-status:empty { display: none; }
+.lk-steps { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; color: #d9d3f7; line-height: 1.4; }
+.lk-steps[hidden] { display: none; }
+.lk-still { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(185, 160, 255, .18); }
+.lk-still[hidden] { display: none; }
+.lk-still .pill { justify-self: start; }
+.lk-off { justify-self: center; }

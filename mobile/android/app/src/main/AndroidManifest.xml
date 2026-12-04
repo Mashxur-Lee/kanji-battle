@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- 0.9.9.9.9.8 (round 19): the kanji on the lock screen — a still picture there, on phones whose lock screen takes only
+         pictures (a normal permission: no question asked; the live wallpaper itself needs none) -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -48,6 +52,23 @@
             </intent-filter>
         </service>
         <receiver android:name=".InviteActions" android:exported="false" />
+        <!-- 0.9.9.9.9.8 (round 19): the kanji wallpaper (only the system may bind it), and its still picture's alarm -->
+        <service
+            android:name=".KanjiWallpaper"
+            android:label="@string/lock_kanji_name"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/kanji_wallpaper" />
+        </service>
+        <receiver android:name=".LockKanji$Refresh" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".Reminders" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

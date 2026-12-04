@@ -157,6 +157,10 @@ export async function showKanji(ch: string, at?: HTMLElement, back?: () => void)
   if (on) { const r = h('span', 'kp-r'); r.append(h('b', '', ru ? 'он' : 'on', { 'data-no-i18n': '' }), h('span', '', on, { lang: 'ja' })); rd.append(r); }
   if (kn) { const r = h('span', 'kp-r'); r.append(h('b', '', ru ? 'кун' : 'kun', { 'data-no-i18n': '' }), h('span', '', kun(kn), { lang: 'ja' })); rd.append(r); }
   meta.append(rd);
+  // 0.9.9.9.9.8 (round 19, the owner: "when you press learn the kanji of the day, there should be an option to add it to the
+  // deck"): + Add to… on every kanji's card — its word goes in (the kanji itself where it is a word, 雨; else the dictionary's
+  // first word with it, 慌てる), as a word's card does
+  if (wordHooks.addTo) meta.append(wordHooks.addTo(ch));
   head.append(meta);
   const kids: Node[] = back ? [close, Object.assign(h('button', 'pill kp-back', `← ${tr('Word')}`, { type: 'button' }), { onclick: back }), head] : [close, head];
   if (parts.length) {

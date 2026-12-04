@@ -50,6 +50,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
+        // 0.9.9.9.9.8 (round 19): a debug build's page can be inspected (chrome://inspect, the emulator's tests) — never a
+        // release build's (it isn't debuggable)
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         web.setBackgroundColor(0xFF0B0920);
         // 0.9.9.9.1: targets Android 16 (Play Protect blocks apps built for a much older Android as "unsafe").
         // From Android 15 the window is drawn edge to edge, under the status and navigation bars, and the
@@ -394,6 +397,33 @@ public class MainActivity extends Activity {
         /** one photo made smaller (its longest side at most maxSide) as a JPEG, to window.__kwPhotos.full(req, dataUrl) */
         @JavascriptInterface
         public void photoFull(String id, int maxSide, String req) { Photos.full(MainActivity.this, web, id, Math.max(256, Math.min(maxSide, 2560)), req); }
+
+        // ── 0.9.9.9.9.8 (round 19): the kanji on the lock screen (LockKanji, KanjiWallpaper) ──
+        /** what to show (the kanji of the day for the days ahead, or ten from a deck); false if it was refused */
+        @JavascriptInterface
+        public boolean lockKanjiSave(String json) {
+            try {
+                LockKanji.save(MainActivity.this, json);
+                if (LockKanji.stillOn(MainActivity.this)) LockKanji.setStill(MainActivity.this, true); // (the still picture, new too)
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
+        /** {"mode", "until", "today", "home", "lock", "still", "live"} */
+        @JavascriptInterface
+        public String lockKanjiState() { return LockKanji.state(MainActivity.this); }
+
+        /** the phone's screen for setting the live wallpaper, with it ready; false if the phone has none */
+        @JavascriptInterface
+        public boolean lockKanjiOpen() { return LockKanji.openPreview(MainActivity.this); }
+
+        /** the phone's wallpaper picker (another wallpaper turns this one off) */
+        @JavascriptInterface
+        public boolean lockKanjiChooser() { return LockKanji.openChooser(MainActivity.this); }
+
+        /** the still picture on the lock screen, changed by an alarm — or not */
+        @JavascriptInterface
+        public void lockKanjiStill(boolean on) { LockKanji.setStill(MainActivity.this, on); }
 
         /** false when Android blocks this app's notifications (the bell then says how to allow them) */
         @JavascriptInterface

@@ -7,6 +7,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } fro
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { kanjiTable } from './kanjitable.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const r = (...p) => path.join(root, ...p);
@@ -53,29 +54,9 @@ for (const f of readdirSync(r('data/examples')).filter((x) => x.endsWith('.tsv')
 }
 writeFileSync(r('public/examples.json'), JSON.stringify(examples));
 
-// kanji help (0.9.9.4.4): KANJIDIC meanings/readings + KanjiVG parts (data/kanji/base.json), friendly names for the parts
-// (radicals.tsv, components.tsv) and a hand-written Russian meaning + memory story per kanji (data/kanji/notes/*.tsv)
-{
-  const base = JSON.parse(readFileSync(r('data/kanji/base.json'), 'utf8'));
-  const tsv = (f) => readFileSync(f, 'utf8').split('\n').filter((l) => l.trim()).map((l) => l.split('\t'));
-  const names = {};
-  for (const [c, m] of Object.entries(base.partMeanings)) names[c] = [m.toLowerCase(), ''];
-  const notes = {};
-  for (const f of readdirSync(r('data/kanji/notes')).filter((x) => x.endsWith('.tsv')).sort()) {
-    for (const [c, ru, en, sr] of tsv(r('data/kanji/notes', f))) notes[c] = { ru, en, sr };
-  }
-  for (const [c, d] of Object.entries(base.kanji)) names[c] = [(d.m[0] ?? '').toLowerCase(), (notes[c]?.ru ?? '').split(/[,;]/)[0].trim()];
-  for (const f of ['components.tsv', 'radicals.tsv']) for (const [c, en, ru] of tsv(r('data/kanji', f))) names[c] = [en, ru];
-  const kanji = {};
-  for (const [c, d] of Object.entries(base.kanji)) {
-    const n = notes[c] ?? {};
-    const parts = d.p.map((e) => [e.startsWith('CDP') ? '' : e, ...(names[e] ?? ['', ''])]).filter((x) => x[1]);
-    // [8] which part each stroke belongs to (index into d.p, -1 none) — colours the parts in the picture
-    const idx = d.p.map((e) => parts.findIndex((x) => x[0] === e || (e.startsWith('CDP') && x[0] === '')));
-    kanji[c] = [d.m.filter((m) => !/radical/i.test(m)).join(', '), n.ru ?? '', d.on.join('、'), d.kun.join('、'), parts, n.en ?? '', n.sr ?? '', d.s ? d.s.map((i) => (i < 0 ? -1 : idx[i])) : null];
-  }
-  writeFileSync(r('public/kanji.json'), JSON.stringify(kanji));
-}
+// kanji help (0.9.9.4.4): KANJIDIC meanings/readings + KanjiVG parts, friendly names for the parts and a hand-written
+// Russian meaning + memory story per kanji (0.9.9.9.9.8 round 19: made in kanjitable.mjs, which a test uses too)
+writeFileSync(r('public/kanji.json'), JSON.stringify(kanjiTable(root)));
 
 // the service worker caches these for offline use; its version changes whenever any of them does.
 // 0.9.9.9.6.5: two caches — the game's code (new with every build, ~1 MB) and the word lists (their own version:

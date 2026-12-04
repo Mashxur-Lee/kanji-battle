@@ -2,6 +2,28 @@
 // into a frosted violet night — a slow aurora, a faint rune circle turning, and a few kanji drifting up like sparks —
 // so the cards read cleanly without a plain purple wall. Shown only on the menu (style.css: body[data-screen="menu"]).
 
+// 0.9.9.9.9.8 (round 19, the owner: "try turning off the big circle behind the cards in main menu, and the floating kanjis,
+// dont remove them, just turn off, you can put it in settings"): both off unless turned on in Settings → Graphics. Off,
+// they aren't drawn at all (display: none — nothing turns or drifts behind the cards).
+const DECOR = { circle: 'kw:menuCircle', glyphs: 'kw:menuGlyphs' } as const;
+type Decor = keyof typeof DECOR;
+export const menuDecorOn = (k: Decor) => { try { return localStorage.getItem(DECOR[k]) === '1'; } catch { return false; } };
+function applyDecor() {
+  document.body.classList.toggle('mv-circle-on', menuDecorOn('circle'));
+  document.body.classList.toggle('mv-glyphs-on', menuDecorOn('glyphs'));
+}
+/** Settings → Graphics: the two switches (their words in the page's language) */
+export function initMenuDecorSettings(tr: (s: string) => string) {
+  applyDecor();
+  for (const [k, id] of [['circle', 'menuCircleBtn'], ['glyphs', 'menuGlyphsBtn']] as const) {
+    const btn = document.getElementById(id);
+    if (!btn) continue;
+    const draw = () => { const on = menuDecorOn(k); btn.textContent = tr(on ? 'On' : 'Off'); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); };
+    draw();
+    btn.onclick = () => { try { localStorage.setItem(DECOR[k], menuDecorOn(k) ? '0' : '1'); } catch { /* private mode */ } draw(); applyDecor(); };
+  }
+}
+
 const GLYPHS = '火水木金土日月山川雨風雪花空星光夢力心魔術剣竜森海雷氷炎';
 const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
 

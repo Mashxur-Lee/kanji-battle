@@ -189,7 +189,8 @@ test('0.9.9.9.9.8 (round 3) the Japanese on the cover, plain, appearing as it is
   const html = src('public/index.html'), c = src('src/client/songs.ts'), css = src('public/style.css');
   assert.ok(html.includes('<p id="songJpStage" class="sp-jp" lang="ja"></p>') && html.includes('id="songRestart"'));
   assert.ok(!c.includes("jpLine(l.jp, 'sl-jp')"), 'no furigana line under the words any more');
-  assert.ok(c.includes("jpChars = Array.from(parseLine(l.jp).map((x) => x.text).join('')).map((c) => h('i', '', c));"), 'plain text, a character at a time');
+  // (round 19: on Easy a word still to be chosen is its reading, in red, in among them)
+  assert.ok(c.includes("const text = parseLine(l.jp).map((x) => x.text).join('');") && c.includes("for (const c of text.slice(p)) jpChars.push(h('i', '', c));"), 'plain text, a character at a time');
   assert.ok(c.includes('const n = Math.ceil(p * jpChars.length);') && c.includes('stageJp(); revealTr(); // (round 3'), 'as far as the song has got, every frame');
   assert.ok(css.includes('.sp-jp i { font-style: normal; opacity: 0;') && css.includes('.sp-jp i.on { opacity: 1; }'));
   assert.ok(c.includes("ui.confirmBox('Start the song again?', 'Your score so far starts again from 0.', 'Restart', 'Keep singing', false)") && c.includes("$('songRestart').onclick = () => void restart();"));
@@ -1497,65 +1498,29 @@ test('0.9.9.9.9.8 (round 17) What\'s new', () => {
 });
 
 // ── 0.9.9.9.9.8 (round 18) ──
-import { SONGS as SONGS18, lineWords as lineWords18, morae, pickable, pickHidden as pickHidden18, readingChoices, studyForms as studyForms18, wordKana } from '../src/shared/songs';
+// (round 19: Pick's readings in kana became the Easy level's kanji — morae and readingChoices went, pickable takes a word's span)
+import { SONGS as SONGS18, lineWords as lineWords18, pickable, pickHidden as pickHidden18, studyForms as studyForms18, wordKana, wordSpans, kanjiChoices, lookAlikes, type KanjiTable } from '../src/shared/songs';
 import { katakanaToHiragana as kata18 } from '../src/shared/kana';
+// (round 19: the build's own kanji table maker, a plain JavaScript script)
+import { kanjiTable } from '../scripts/kanjitable.mjs';
 import { sacrifice } from '../src/shared/chessreview';
 import { BOOK_PLIES, openingOf } from '../src/shared/chessopenings';
 import { findMove as find18 } from '../src/shared/chess';
 
 /** a seeded random, so a test plays the same every time */
 const seeded18 = (n: number) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
-/** how many kana must change to turn one reading into the other */
-function kanaDistance(a: string, b: string): number {
-  const x = [...a], y = [...b];
-  let row = Array.from({ length: y.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= x.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= y.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
-    row = next;
-  }
-  return row[y.length];
-}
 
-test('0.9.9.9.9.8 (round 18) Song lyrics, Pick: four readings a sound apart, the right one sure from the line, the same words as Easy', () => {
+test('0.9.9.9.9.8 (round 18) Song lyrics, Pick: the right reading sure from the line, the same words as Easy (round 19: the Easy level, chosen in kanji)', () => {
   // the right reading: the romaji, checked against the line's own furigana
   assert.equal(wordKana('ame'), 'あめ');
   assert.equal(wordKana('kiniro', '{金色|きんいろ}の{月|つき}が {照|て}らす{場所|ばしょ}で'), 'きんいろ', 'the romaji "kiniro" is きんいろ: an n before a vowel is tried as ん');
   assert.equal(wordKana('kizuite', 'お{願|ねが}い {私|わたし}に{気|き}づいてほしいな'), 'きづいて', "the line's づ where the romaji says zu");
   assert.equal(wordKana('ready', '{行|い}くぞ！ Ready, go!'), '', 'an English word is never a blank');
   assert.equal(wordKana('go', '{行|い}くぞ！ Ready, go!'), '');
-  assert.ok(!pickable('bureeki', 'ブレーキなんて {今|いま}は いらない'), 'a long ー sound is left out');
-  assert.deepEqual(morae('きょうっと'), ['きょ', 'う', 'っ', 'と']);
-  // every blank of every song
-  const rnd = seeded18(18);
-  let blanks = 0;
-  for (const s of SONGS18) {
-    const forms = studyForms18(s.words);
-    for (const l of s.lines) {
-      const ws = lineWords18(l), st = pickHidden18(ws, 'pick', !!l.unsure, rnd, forms, l.jp);
-      ws.forEach((w, i) => {
-        if (st[i] !== 'todo') return;
-        blanks++;
-        const { choices, right } = readingChoices(w, rnd, l.jp), ans = choices[right];
-        assert.equal(choices.length, 4, w); assert.equal(new Set(choices).size, 4, `${w}: four different readings`);
-        assert.equal(kata18(ans), wordKana(w, l.jp), `${w}: the right one is there`);
-        for (const c of choices) {
-          assert.ok(!/^[っんーゃゅょぁぃぅぇぉ]/.test(c) && !/っ$/.test(c), `${w}: ${c} can be read`);
-          if (c !== ans) assert.ok(kanaDistance(kata18(c), kata18(ans)) <= 2, `${w}: ${c} is close to ${ans}`);
-        }
-      });
-    }
-  }
-  assert.ok(blanks > 300, `${blanks} blanks`);
-  // two spellings of one sound are never set against each other (おお / おう)
-  for (let k = 0; k < 40; k++) {
-    for (const [w, jp, same] of [['tooku', '{遠|とお}く', 'とうく'], ['mahou', '{魔法|まほう}', 'まほお'], ['sensei', '{先生|せんせい}', 'せんせえ']] as const) {
-      assert.ok(!readingChoices(w, seeded18(k + 1), jp).choices.includes(same), `${w}: not ${same}`);
-    }
-  }
-  // the same words as Easy, the same pace (a line where every word has a reading)
+  assert.ok(!pickable(wordSpans(['bureeki'], 'ブレーキなんて {今|いま}は いらない')[0]), 'a long ー sound is left out (round 19: and a word in kana)');
+  // the same words as Medium (the old Easy), the same pace — on a line where every word is written with a kanji
   const l0 = SONGS18[0].lines[0], ws0 = lineWords18(l0), forms0 = studyForms18(SONGS18[0].words);
-  if (ws0.every((w) => pickable(w, l0.jp))) assert.deepEqual(pickHidden18(ws0, 'pick', false, seeded18(5), forms0, l0.jp), pickHidden18(ws0, 'easy', false, seeded18(5), forms0, l0.jp));
+  if (wordSpans(ws0, l0.jp).every(pickable)) assert.deepEqual(pickHidden18(ws0, 'pick', false, seeded18(5), forms0, l0.jp), pickHidden18(ws0, 'easy', false, seeded18(5), forms0, l0.jp));
   assert.deepEqual(pickHidden18(['Ready,', 'go!', 'ima'], 'pick', false, seeded18(2), [], '{行|い}くぞ！ Ready, go! {今|いま}'), ['shown', 'shown', 'shown'], 'English never; the last word never (it is sung as the line ends)');
 });
 
@@ -1575,12 +1540,13 @@ test('0.9.9.9.9.8 (round 18) Song lyrics, Pick: its own best and history on the 
   assert.ok(c.includes("const n = '1234'.indexOf(e.key);") && c.includes('b.onclick = () => pickReading(k);'));
   assert.ok(c.includes("btns[k]?.classList.add('bad'); btns[c.right]?.classList.add('right');") && c.includes('const PICK_HOLD_MS = 700;'), 'the right one lit a moment after a wrong pick');
   assert.ok(c.includes("if (mode === 'pick') { pickHint(i); return; }") && c.includes('pickGone = [li, i, ...wrong.slice(0, 2)];'), 'the hint takes two wrong readings away');
-  assert.ok(html.includes('<button id="ssPick" type="button"') && html.indexOf('id="ssPick"') > html.indexOf('id="ssEasy"') && html.indexOf('id="ssPick"') < html.indexOf('id="ssHard"'));
-  assert.ok(html.includes('<div id="songChoices" class="song-choices" role="group" aria-label="Pick the reading"></div>'));
+  // (round 19: Pick is the first of the three, Easy; then Medium, the old Easy; then Hard)
+  assert.ok(html.includes('<button id="ssPick" type="button"') && html.indexOf('id="ssPick"') < html.indexOf('id="ssEasy"') && html.indexOf('id="ssEasy"') < html.indexOf('id="ssHard"'));
+  assert.ok(html.includes('<div id="songChoices" class="song-choices" role="group" aria-label="Pick the kanji"></div>'));
   assert.ok(css.includes('.sp2.pick > .song-input { display: none; }') && css.includes('.sp2.watching > .song-choices { display: none !important; }'), 'no keyboard on a phone; nothing to press while watching');
-  assert.ok(src('src/client/pagetours.ts').includes("{ sel: '#songChoices', title: 'Pick the reading',"));
+  assert.ok(src('src/client/pagetours.ts').includes("{ sel: '#songChoices', title: 'Pick the kanji',"));
   const ru = src('src/client/i18n.ts');
-  for (const k of ['"Pick": "Выбор",', '"Wrong picks": "Неверные выборы",', '"Take away two wrong readings": "Убрать два неверных чтения",']) assert.ok(ru.includes(k), k);
+  for (const k of ['"Wrong picks": "Неверные выборы",', '"Take away two wrong answers": "Убрать два неверных ответа",']) assert.ok(ru.includes(k), k);
 });
 
 test("0.9.9.9.9.8 (round 18) chess: a defended piece is no sacrifice (the owner's 22. Nd3); the opening by the position reached, shown in the game; Stockfish 19; the review from the start", () => {
@@ -1657,6 +1623,121 @@ test("0.9.9.9.9.8 (round 18) the kanji of the day: one for everyone on a day, no
 test("0.9.9.9.9.8 (round 18) What's new", () => {
   const w = src('src/client/whatsnew.ts');
   assert.ok(w.includes('the kanji of the day under the cards, written in light stroke by stroke') && w.includes('кандзи дня под карточками'));
-  for (const k of ['Song lyrics has a new mode, Pick', 'the orange tasks banner on the main menu is gone', 'your name and Messages are bigger', 'a protected piece is no longer taken for a sacrifice', "shows the opening's name during the game", 'runs on Stockfish 19', 'Back from a chat, then Back from the list of chats, returns to the game']) assert.ok(w.includes(k), k);
-  for (const k of ['новый режим — «Выбор»', 'оранжевая плашка с заданиями', 'ваше имя и «Сообщения» крупнее', 'защищённая фигура больше не считается жертвой', 'название дебюта прямо в партии', 'Stockfish 19', 'возвращают в игру']) assert.ok(w.includes(k), k);
+  // (round 19: its Pick line now tells of the three levels)
+  for (const k of ['Song lyrics has three levels: Easy, Medium and Hard', 'the orange tasks banner on the main menu is gone', 'your name and Messages are bigger', 'a protected piece is no longer taken for a sacrifice', "shows the opening's name during the game", 'runs on Stockfish 19', 'Back from a chat, then Back from the list of chats, returns to the game']) assert.ok(w.includes(k), k);
+  for (const k of ['три уровня: «Легко», «Средне» и «Трудно»', 'оранжевая плашка с заданиями', 'ваше имя и «Сообщения» крупнее', 'защищённая фигура больше не считается жертвой', 'название дебюта прямо в партии', 'Stockfish 19', 'возвращают в игру']) assert.ok(w.includes(k), k);
+});
+
+// ── 0.9.9.9.9.8 (round 19) ──
+test('0.9.9.9.9.8 (round 19) Song lyrics, Easy: the word read in red, its writing chosen from four kanji (look-alikes, none read the same)', () => {
+  // (the table the game ships, made as the build makes it: CI runs the tests before the build)
+  const t = kanjiTable(process.cwd()) as KanjiTable;
+  // each romaji word found in the line as the line writes it
+  const sp = wordSpans(['kiniro', 'no', 'tsuki', 'ga', 'terasu', 'basho', 'de'], '{金色|きんいろ}の{月|つき}が {照|て}らす{場所|ばしょ}で');
+  assert.deepEqual(sp.map((s) => s && `${s.surface}:${s.reading}:${s.from}-${s.to}`), ['金色:きんいろ:0-2', 'の:の:2-3', '月:つき:3-4', 'が:が:4-5', '照らす:てらす:6-9', '場所:ばしょ:9-11', 'で:で:11-12']);
+  assert.deepEqual(sp.map((s) => pickable(s)), [true, false, true, false, true, true, false], 'only a word written with a kanji is a blank');
+  assert.deepEqual(wordSpans(['ki', 'mochi'], '{気持|きも}ち'), [null, null], 'never half of a word with a reading');
+  // the look-alikes: a part shared (聞 / 間), it inside (雨 / 雪), a stroke apart (日 / 目); never one read the same (聞 / 聴: きく)
+  assert.ok(lookAlikes('聞', t).includes('間') && lookAlikes('雨', t).includes('雪') && lookAlikes('日', t).includes('目') && lookAlikes('持', t)[0] === '待');
+  assert.ok(!lookAlikes('聞', t).includes('聴'), '聴く is read きく too: both would be right');
+  /** a kanji's readings as stems (as Pick reads kanji.json) */
+  const heard = (k: string) => new Set([t[k]?.[2], t[k]?.[3]].flatMap((f) => (typeof f === 'string' ? f.split('、') : [])).map((r) => kata18(r.split('.')[0].replace(/-/g, '').trim())).filter(Boolean));
+  // every blank of every song: four ways to write it, its own among them, the others one kanji changed for one read differently
+  const rnd = seeded18(19);
+  let blanks = 0;
+  for (const s of SONGS18) {
+    const forms = studyForms18(s.words);
+    for (const l of s.lines) {
+      const ws = lineWords18(l), st = pickHidden18(ws, 'pick', !!l.unsure, rnd, forms, l.jp), spans = wordSpans(ws, l.jp);
+      ws.forEach((w, i) => {
+        if (st[i] !== 'todo') return;
+        blanks++;
+        const span = spans[i];
+        assert.ok(pickable(span), `${w}: written with a kanji`);
+        const { choices, right } = kanjiChoices(span.surface, t, rnd);
+        assert.equal(choices.length, 4, `${w}: four`); assert.equal(new Set(choices).size, 4, `${w}: four different`);
+        assert.equal(choices[right], span.surface, `${w}: its own writing is there`);
+        for (const c of choices) {
+          if (c === span.surface) continue;
+          const a = [...span.surface], b = [...c], diff = a.map((x, j) => (x === b[j] ? -1 : j)).filter((j) => j >= 0);
+          assert.equal(a.length, b.length, `${c}: as long`); assert.equal(diff.length, 1, `${span.surface} / ${c}: one kanji changed`);
+          const was = a[diff[0]], now = b[diff[0]];
+          assert.ok(t[now], `${now} is a kanji of the list`);
+          assert.ok(![...heard(now)].some((r) => heard(was).has(r)), `${was} / ${now}: not read the same way`);
+        }
+      });
+    }
+  }
+  assert.ok(blanks > 300, `${blanks} blanks`);
+  // the levels: Easy (choose), Medium (type about half), Hard; Medium opens Hard
+  const c = src('src/client/songs.ts'), css = src('public/style.css'), html = src('public/index.html');
+  assert.ok(c.includes("const modeName = (m: Mode) => tr(m === 'hard' ? 'Hard' : m === 'pick' ? 'Easy' : 'Medium');"));
+  assert.ok(html.includes('<button id="ssPick" type="button" title="Choose how each hidden word is written: four kanji choices">Easy</button><button id="ssEasy" type="button" title="Type about half of the words">Medium</button>'));
+  assert.ok(c.includes("tr('Score {n} on Medium to unlock Hard')") && c.includes("let selMode: Mode = 'pick';"), 'Easy picked to begin with');
+  // the choices made from the line's own writing; the reading in red in the line and on the cover; an answer in kanji
+  assert.ok(c.includes('kanjiChoices(sp.surface, kanjiTable ?? {}, Math.random)'));
+  assert.ok(c.includes("for (const c of sp.reading) jpChars.push(h('i', 'jp-pick', c));") && c.includes("el.classList.add('sw-kj'); el.lang = 'ja'; el.textContent = sp.surface;"));
+  assert.ok(css.includes('.sp-jp i.jp-pick { color: #ff5c6c;') && css.includes('.sp2.pick .sw.sw-q .sl { font-family: var(--jp, serif); color: #ff5c6c;'));
+  // the kanji list fetched before the first Easy song starts, Sing busy meanwhile
+  assert.ok(c.includes("if (m === 'pick' && !kanjiTable) {\n    prepping = true; $('ssSing').classList.add('busy');\n    try { kanjiTable = await loadKanji(); }"));
+  const ru = src('src/client/i18n.ts');
+  for (const k of ['"Medium": "Средне",', '"Pick the kanji": "Выберите кандзи",', '"Score {n} on Medium to unlock Hard": "Наберите {n} на «Средне», чтобы открыть «Трудно»",']) assert.ok(ru.includes(k), k);
+});
+
+test('0.9.9.9.9.8 (round 19) the main menu: the magic circle and the floating kanji off unless turned on in Settings', () => {
+  const m = src('src/client/menuveil.ts'), css = src('public/style.css'), html = src('public/index.html');
+  assert.ok(m.includes("const DECOR = { circle: 'kw:menuCircle', glyphs: 'kw:menuGlyphs' } as const;") && m.includes("return localStorage.getItem(DECOR[k]) === '1';"), 'off unless turned on');
+  assert.ok(m.includes("document.body.classList.toggle('mv-circle-on', menuDecorOn('circle'));") && m.includes("document.body.classList.toggle('mv-glyphs-on', menuDecorOn('glyphs'));"));
+  assert.ok(css.includes('body:not(.mv-circle-on) .menu-veil .mv-circle { display: none !important; }') && css.includes('body:not(.mv-glyphs-on) .menu-veil .mv-glyphs { display: none !important; }'), 'hidden, not removed');
+  assert.ok(m.includes('<svg class="mv-circle"') && m.includes('<div class="mv-glyphs">'), 'still drawn');
+  assert.ok(html.includes('<button id="menuCircleBtn" class="pill set-switch" type="button" aria-pressed="false" aria-label="Magic circle on the menu">Off</button>') && html.includes('<button id="menuGlyphsBtn" class="pill set-switch" type="button" aria-pressed="false" aria-label="Floating kanji on the menu">Off</button>'));
+  assert.ok(src('src/client/main.ts').includes('initMenuDecorSettings(tr);'));
+  const ru = src('src/client/i18n.ts');
+  for (const k of ['"Magic circle on the menu": "Магический круг в меню",', '"Floating kanji on the menu": "Летающие кандзи в меню",']) assert.ok(ru.includes(k), k);
+});
+
+test("0.9.9.9.9.8 (round 19) a kanji's card (the kanji of the day's too) has + Add to…", () => {
+  const k = src('src/client/kanjihelp.ts');
+  const at = k.indexOf('export async function showKanji'), end = k.indexOf('\n}\n', at);
+  assert.ok(at >= 0 && k.slice(at, end).includes('if (wordHooks.addTo) meta.append(wordHooks.addTo(ch));'), 'in the card');
+  const d = src('src/client/decks.ts');
+  assert.ok(d.includes('wordHooks.addTo = (w, id) => addToDeck(w, id);'));
+  assert.ok(d.includes("shown = hit?.kanji ?? word;") && d.includes('`${shown} → ${tr(DECK_LABEL[deck])}`'), 'the toast names the word that went in');
+});
+
+test('0.9.9.9.9.8 (round 19) the kanji on the lock screen: a live wallpaper (the day or ten of a deck), a still picture where the lock screen keeps its own; nothing dangerous asked for', () => {
+  const man = src('mobile/android/app/src/main/AndroidManifest.xml'), J = 'mobile/android/app/src/main/java/com/kanjiwizards/app/';
+  assert.ok(man.includes('<uses-permission android:name="android.permission.SET_WALLPAPER" />'), 'a normal permission, granted at install');
+  assert.ok(man.includes('<uses-feature android:name="android.software.live_wallpaper" android:required="false" />'), 'phones without live wallpapers still install the app');
+  assert.ok(man.includes('android:name=".KanjiWallpaper"') && man.includes('android:permission="android.permission.BIND_WALLPAPER"') && man.includes('android:resource="@xml/kanji_wallpaper"'));
+  assert.ok(man.includes('<receiver android:name=".LockKanji$Refresh" android:exported="false">'));
+  assert.ok(!man.includes('REQUEST_INSTALL_PACKAGES') && !man.includes('usesCleartextTraffic="true"'), 'no installer; plain http only in debug builds');
+  assert.ok(src('mobile/android/app/src/debug/AndroidManifest.xml').includes('<application android:usesCleartextTraffic="true" />'));
+  for (const f of ['res/xml/kanji_wallpaper.xml', 'res/values/strings.xml', 'res/values-ru/strings.xml']) assert.ok(existsSync(`mobile/android/app/src/main/${f}`), f);
+  const w = src(`${J}KanjiWallpaper.java`), l = src(`${J}LockKanji.java`), a = src(`${J}MainActivity.java`);
+  assert.ok(w.includes('public class KanjiWallpaper extends WallpaperService') && w.includes('public void onVisibilityChanged(boolean v)'), 'written when the screen comes on, then still');
+  assert.ok(l.includes('static final long DECK_STEP_MS = 10 * 60_000L;') && l.includes('return d.items[(int) Math.floorMod(now / DECK_STEP_MS, (long) n)];'), 'a deck: the next kanji every 10 minutes');
+  assert.ok(l.includes('static long localDay(long now) { return Math.floorDiv(now + TimeZone.getDefault().getOffset(now), 86_400_000L); }'));
+  // the phone's day is the game's day (dayNumber, the kanji of the day's)
+  for (const iso of ['2026-12-04T00:01:00', '2026-12-04T23:59:00', '2027-03-28T02:30:00']) {
+    const d = new Date(iso);
+    assert.equal(Math.floor((d.getTime() - d.getTimezoneOffset() * 60_000) / 86_400_000), Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000), iso);
+  }
+  // the game cannot set a live wallpaper itself: it opens the phone's own screen with ours ready; a still picture it can
+  assert.ok(l.includes('new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component(ctx))'));
+  assert.ok(l.includes('WallpaperManager.getInstance(ctx).setBitmap(bmp, null, true, WallpaperManager.FLAG_LOCK);') && l.includes('WallpaperManager.getInstance(ctx).clear(WallpaperManager.FLAG_LOCK);'), 'the lock screen only, and taken away again');
+  for (const m of ['lockKanjiSave(String json)', 'lockKanjiState()', 'lockKanjiOpen()', 'lockKanjiChooser()', 'lockKanjiStill(boolean on)']) assert.ok(a.includes(m), m);
+  const k = src('src/client/lockkanji.ts');
+  assert.ok(k.includes('const DAYS = 30;') && k.includes('const DECK_KANJI = 10;'), 'a month of days ahead; ten of a deck');
+  for (const s of ['Tap Set as wallpaper below. Your phone shows the kanji wallpaper.', 'Tap Set wallpaper (on some phones: Apply).', 'Choose Home screen and lock screen.']) assert.ok(k.includes(`'${s}'`), s);
+  assert.ok(src('public/index.html').includes('<div id="lockKanjiRow" class="toggle-row" hidden>Kanji on your lock screen <button id="lockKanjiBtn" class="pill" type="button">Set up</button></div>'), 'shown only in the app');
+  assert.ok(src('src/client/main.ts').includes('initLockKanji();'));
+  const ru = src('src/client/i18n.ts');
+  for (const s of ['"Kanji on your lock screen": "Кандзи на экране блокировки",', '"Choose Home screen and lock screen.": ']) assert.ok(ru.includes(s), s);
+});
+
+test("0.9.9.9.9.8 (round 19) What's new", () => {
+  const w = src('src/client/whatsnew.ts');
+  for (const k of ['Android app: a kanji on your lock screen', 'Every kanji\'s card, the kanji of the day\'s too, has + Add to…', 'the big magic circle behind the cards and the floating kanji are off']) assert.ok(w.includes(k), k);
+  for (const k of ['Приложение для Android: кандзи на экране блокировки', 'есть «+ Добавить в…»', 'большой магический круг за карточками и летающие кандзи выключены']) assert.ok(w.includes(k), k);
 });

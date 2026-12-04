@@ -107,6 +107,11 @@
       <p id="arena3dInfo" class="hint"></p>
       <!-- 0.9.9.9.9.8 (round 12, the owner): no UI size choice (80% for everyone) and no light theme for now — it needs more work -->
       <label class="toggle-row">Menu weather <select id="weatherSel" aria-label="Menu weather"><option value="auto">Changes by itself</option><option value="clear">Clear sky</option><option value="leaves">Falling leaves</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option><option value="snow">Snow</option><option value="petals">Cherry petals</option><option value="seeds">Dandelion seeds</option><option value="spores">Glowing spores</option></select></label>
+      <!-- 0.9.9.9.9.8 (round 19, the owner): the big circle behind the menu's cards and the floating kanji, off unless turned on -->
+      <div class="toggle-row">Magic circle on the menu <button id="menuCircleBtn" class="pill set-switch" type="button" aria-pressed="false" aria-label="Magic circle on the menu">Off</button></div>
+      <div class="toggle-row">Floating kanji on the menu <button id="menuGlyphsBtn" class="pill set-switch" type="button" aria-pressed="false" aria-label="Floating kanji on the menu">Off</button></div>
+      <!-- 0.9.9.9.9.8 (round 19): the Android app's kanji wallpaper (lockkanji.ts) -->
+      <div id="lockKanjiRow" class="toggle-row" hidden>Kanji on your lock screen <button id="lockKanjiBtn" class="pill" type="button">Set up</button></div>
     </section>
     <section class="set-sec" data-sec="audio" hidden>
       <div class="toggle-row">Music <button id="radioBtn" class="pill set-switch" aria-pressed="true" aria-label="Music"></button></div>
@@ -777,7 +782,7 @@
       <div id="songCards" class="ss-right" role="listbox" aria-label="Songs"></div>
       <footer class="ss-foot">
         <!-- 0.9.9.9.9.8 (round 18): Pick — the readings chosen, not typed -->
-        <div class="seg ss-mode" role="group" aria-label="Difficulty"><button id="ssEasy" type="button">Easy</button><button id="ssPick" type="button" title="Pick the reading: four choices in kana for each hidden word">Pick</button><button id="ssHard" type="button">Hard</button></div>
+        <div class="seg ss-mode" role="group" aria-label="Difficulty"><!-- 0.9.9.9.9.8 (round 19): Pick is Easy, typing is Medium --><button id="ssPick" type="button" title="Choose how each hidden word is written: four kanji choices">Easy</button><button id="ssEasy" type="button" title="Type about half of the words">Medium</button><button id="ssHard" type="button">Hard</button></div>
         <button id="ssEdit" class="pill" type="button" hidden>Edit timing</button>
         <button id="ssHide" class="pill" type="button" hidden>Turn off for everyone</button>
         <button id="ssSing" class="ss-sing" type="button"><span class="ss-seal" lang="ja" aria-hidden="true">歌</span><span id="ssSingText">Sing</span></button>
@@ -833,7 +838,7 @@
            phone closed its keyboard every time, then opened it again with the next line) -->
       <input id="songInput" class="song-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Type the word in romaji" aria-label="Type the word in romaji">
       <!-- 0.9.9.9.9.8 (round 18): Pick — the four readings of the word being sung, in the box's place -->
-      <div id="songChoices" class="song-choices" role="group" aria-label="Pick the reading"></div>
+      <div id="songChoices" class="song-choices" role="group" aria-label="Pick the kanji"></div>
       <div class="sp-tools">
         <button id="songSkip" class="pill" type="button">Show the word (Esc)</button>
         <button id="songShowJp" class="pill sp-switch" type="button" aria-pressed="true">Japanese</button>

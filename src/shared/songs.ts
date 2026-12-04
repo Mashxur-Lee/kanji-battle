@@ -751,8 +751,10 @@ export function pickHidden(words: string[], m: SongMode, unsure: boolean, rnd: (
   // 2 words depending on the line length should be pre written"): the words sung as the line ends are written for you —
   // the last one, the last two in a line of five words or more
   if (m === 'hard') { const keep = words.length >= 5 ? 2 : 1; return words.map((_, i) => (i < words.length - keep ? 'todo' : 'shown')); }
-  const can = words.map((w, i) => i < words.length - 1 && !SMALL.has(w.toLowerCase().replace(/[^a-z]/g, '')) && w.length >= 2 && (m !== 'pick' || pickable(w, jp || undefined)));
-  // (0.9.9.9.9.8 round 18: Pick hides what Easy does — the same words, the same pace — but only words with a reading in kana)
+  // (0.9.9.9.9.8 round 18: Pick hides what Easy does — the same words, the same pace; round 19: only the ones the line
+  // writes with a kanji, whose writing is chosen)
+  const spans = m === 'pick' ? wordSpans(words, jp) : [];
+  const can = words.map((w, i) => i < words.length - 1 && !SMALL.has(w.toLowerCase().replace(/[^a-z]/g, '')) && w.length >= 2 && (m !== 'pick' || pickable(spans[i])));
   const idx = can.map((c, i) => (c ? i : -1)).filter((i) => i >= 0);
   for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
   const first = idx.filter((i) => isStudyWord(words[i], forms)), rest = idx.filter((i) => !first.includes(i));
@@ -761,121 +763,149 @@ export function pickHidden(words: string[], m: SongMode, unsure: boolean, rnd: (
   return words.map((_, i) => (take.has(i) ? 'todo' : 'shown'));
 }
 
-// ── 0.9.9.9.9.8 (round 18, the owner: "yes i like your idea with pick the reading, but they should be similar tho otherwise
-// it will be too simple, and dont change the speed, it is already fine"): Pick — each hidden word is chosen from four
-// readings in kana, the three wrong ones a sound away from it: a voiced sound (か / が), a long vowel or none (こ / こう),
-// a small っ or ん, a near vowel (お / う), きょ / こ. Two spellings of one sound (おお / おう, は / わ, じ / ぢ) are never
-// set against each other ──
+// ── 0.9.9.9.9.8 (round 18): Pick — the words a line hides are chosen from four, not typed ──
+// (round 19, the owner: "make the pick difficulity easy, easy where you write should be medium and hard stays as hard. in pick,
+// the options should be kanji instead of hiragana, because hiragana takes too long to read, and in the lyrics make the kanji
+// that should be picked in hiragana, and make it a different color, lets say red, so that they see the reading"): Pick is the
+// Easy level now. Its blanks are words the line writes with kanji: the word's reading shows in red, and its writing is chosen
+// from four — its own and three with one kanji changed for one that looks like it (sharing a part: 聞 / 間 / 開; or with it
+// inside: 雨 / 雪; or a stroke apart: 日 / 目), never one read the same way (聞こえる / 聴こえる would both be right)
 export type SongMode = 'easy' | 'hard' | 'pick';
 /** a line's Japanese read out in hiragana: {漢字|かんじ} gives its reading, katakana turns to hiragana */
 const lineReading = (jp: string) => katakanaToHiragana(jp.replace(/\{[^|}]*\|([^}]*)\}/g, '$1'));
 /** づ and ぢ read as ず and じ (the romaji's "zu" and "ji" are either) */
 const sameSound = (k: string) => k.replace(/づ/g, 'ず').replace(/ぢ/g, 'じ');
+/** a romaji word's spellings in hiragana to look for: an n before a vowel tried as ん too ("kiniro" is きんいろ) */
+function kanaTries(word: string): string[] {
+  const w = word.toLowerCase().replace(/[āâ]/g, 'aa').replace(/[īî]/g, 'ii').replace(/[ūû]/g, 'uu').replace(/[ēê]/g, 'ei').replace(/[ōô]/g, 'ou').replace(/[^a-z']/g, '');
+  if (!w) return [];
+  const tries = [w, w.replace(/n(?=[aiueoy])/g, "n'"), ...[...w.matchAll(/n(?=[aiueoy])/g)].map((m) => `${w.slice(0, m.index + 1)}'${w.slice(m.index + 1)}`)];
+  return tries.map((x) => romajiToHiragana(x)).filter((k) => !/[a-z']/.test(k) && !/^[っんーゃゅょぁぃぅぇぉ]/.test(k));
+}
 /**
  * a song word's reading in hiragana, from its romaji — checked against the line's own reading when the line is given (the
- * romaji "kiniro" is 金色, きんいろ: an n before a vowel is tried as ん too). '' for a word that can't be read so: an
- * English word ("Ready, go!"), a long ー sound written in the romaji's vowels
+ * romaji "kiniro" is 金色, きんいろ). '' for a word that can't be read so: an English word ("Ready, go!"), a long ー sound
+ * written in the romaji's vowels
  */
 export function wordKana(word: string, jp?: string): string {
-  const w = word.toLowerCase().replace(/[āâ]/g, 'aa').replace(/[īî]/g, 'ii').replace(/[ūû]/g, 'uu').replace(/[ēê]/g, 'ei').replace(/[ōô]/g, 'ou').replace(/[^a-z']/g, '');
-  if (!w) return '';
-  const tries = [w, w.replace(/n(?=[aiueoy])/g, "n'"), ...[...w.matchAll(/n(?=[aiueoy])/g)].map((m) => `${w.slice(0, m.index + 1)}'${w.slice(m.index + 1)}`)];
   const said = jp ? lineReading(jp) : '', heard = sameSound(said);
-  for (const x of tries) {
-    const k = romajiToHiragana(x);
-    if (/[a-z']/.test(k) || /^[っんーゃゅょぁぃぅぇぉ]/.test(k)) continue;
+  for (const k of kanaTries(word)) {
     if (!jp) return k;
     const at = heard.indexOf(sameSound(k));
     if (at >= 0) return said.slice(at, at + k.length); // (気づいて: the line's づ, where the romaji says "zu")
   }
   return '';
 }
-/** can the word be a Pick blank: its reading is sure (see wordKana) */
-export const pickable = (word: string, jp?: string) => !!wordKana(word, jp);
-const SMALL_KANA = 'ゃゅょぁぃぅぇぉ';
-/** the kana of each row, a i u e o ('_' where there is none) */
-const ROWS: Record<string, string> = {
-  '': 'あいうえお', k: 'かきくけこ', g: 'がぎぐげご', s: 'さしすせそ', z: 'ざじずぜぞ', t: 'たちつてと', d: 'だ__でど', n: 'なにぬねの',
-  h: 'はひふへほ', b: 'ばびぶべぼ', p: 'ぱぴぷぺぽ', m: 'まみむめも', y: 'や_ゆ_よ', r: 'らりるれろ', w: 'わ____',
-};
-const where = (c: string): [string, number] | null => { for (const [r, ks] of Object.entries(ROWS)) { const v = ks.indexOf(c); if (v >= 0) return [r, v]; } return null; };
-const at = (row: string, v: number) => { const c = ROWS[row]?.[v]; return c && c !== '_' ? c : ''; };
-/** the sounds a kana is voiced or unvoiced into (ち and つ left out: ぢ and づ sound like じ and ず) */
-const VOICE = ['かが', 'きぎ', 'くぐ', 'けげ', 'こご', 'さざ', 'しじ', 'すず', 'せぜ', 'そぞ', 'ただ', 'てで', 'とど', 'はばぱ', 'ひびぴ', 'ふぶぷ', 'へべぺ', 'ほぼぽ'];
-const SMALL_VOWEL: Record<string, number> = { ゃ: 0, ゅ: 2, ょ: 4 };
-/** a word in morae: a kana with its small ゃ / ゅ / ょ, っ, ん and ー on their own */
-export function morae(kana: string): string[] {
-  const out: string[] = [];
-  for (const c of kana) { const last = out[out.length - 1]; if (SMALL_KANA.includes(c) && last && !'っんー'.includes(last)) out[out.length - 1] += c; else out.push(c); }
-  return out;
-}
-/** the vowel a mora ends on (0-4), or -1 (っ, ん, ー) */
-const vowelOf = (m: string) => { const end = m[m.length - 1]; if (end in SMALL_VOWEL) return SMALL_VOWEL[end]; const w = where(end); return w ? w[1] : -1; };
-/** the kana that makes a mora long: a → あ, i → い, u → う, e → い, o → う */
-const LONG = 'あいういう';
-const NEAR: Record<number, number[]> = { 0: [4], 1: [3], 2: [4], 3: [1], 4: [2, 0] };
-/** every reading a sound away from the word's, each with the kind of change */
-function nearReadings(k: string): Array<[string, string]> {
-  const ms = morae(k), out: Array<[string, string]> = [];
-  const put = (kind: string, arr: string[]) => out.push([arr.join(''), kind]);
-  ms.forEach((m, i) => {
-    const c = m[0], rest = m.slice(1), next = ms[i + 1] ?? '', prev = ms[i - 1] ?? '';
-    // voiced / unvoiced
-    const g = VOICE.find((x) => x.includes(c));
-    if (g) for (const o of g) if (o !== c) put('voice', [...ms.slice(0, i), o + rest, ...ms.slice(i + 1)]);
-    const v = vowelOf(m);
-    if (v >= 0 && !'っんー'.includes(m)) {
-      // a long vowel, or not
-      const long = LONG[v], longs = v === 4 ? 'うお' : v === 3 ? 'いえ' : long;
-      if (next && longs.includes(next)) put('long', [...ms.slice(0, i + 1), ...ms.slice(i + 2)]);
-      else if (!(where(m)?.[0] === '' && i > 0 && vowelOf(prev) >= 0 && LONG[vowelOf(prev)] === m)) put('long', [...ms.slice(0, i + 1), long, ...ms.slice(i + 1)]);
-      // a near vowel (not on a vowel that only lengthens the one before it: おお and おう sound the same)
-      const plainVowel = where(m)?.[0] === '' && !rest;
-      if (!(plainVowel && i > 0)) {
-        if (rest in SMALL_VOWEL) { for (const s2 of 'ゃゅょ') if (s2 !== rest) put('vowel', [...ms.slice(0, i), c + s2, ...ms.slice(i + 1)]); }
-        else if (!rest) { const w = where(c); if (w) for (const nv of NEAR[w[1]]) { const x = at(w[0], nv); if (x) put('vowel', [...ms.slice(0, i), x, ...ms.slice(i + 1)]); } }
-      }
-      // きょ / こ, す / しゅ
-      const w = where(c);
-      if (rest in SMALL_VOWEL && w) { const x = at(w[0], SMALL_VOWEL[rest]); if (x) put('yoon', [...ms.slice(0, i), x, ...ms.slice(i + 1)]); }
-      else if (!rest && w && 'kgsztnhbpmr'.includes(w[0]) && w[0] && w[1] !== 1 && w[1] !== 3) {
-        const iKana = at(w[0], 1), small = 'ゃ_ゅ_ょ'[w[1]];
-        if (iKana && w[0] !== 'd') put('yoon', [...ms.slice(0, i), iKana + small, ...ms.slice(i + 1)]);
-      }
-    }
-    // a small っ: taken out, or put before か, さ, た and ぱ rows
-    if (m === 'っ') put('tsu', [...ms.slice(0, i), ...ms.slice(i + 1)]);
-    else if (i > 0 && !'っんー'.includes(prev) && /^[かきくけこさしすせそたちつてとぱぴぷぺぽ]/.test(m) && vowelOf(prev) >= 0) put('tsu', [...ms.slice(0, i), 'っ', ...ms.slice(i)]);
-    // ん: taken out, or put after a mora (before a consonant)
-    if (m === 'ん' && i > 0) put('n', [...ms.slice(0, i), ...ms.slice(i + 1)]);
-    else if (vowelOf(m) >= 0 && next && !/^[っんーあいうえおやゆよなにぬねの]/.test(next)) put('n', [...ms.slice(0, i + 1), 'ん', ...ms.slice(i + 1)]);
-  });
-  return out;
-}
-const okReading = (x: string) => !!x && !/^[っんーゃゅょぁぃぅぇぉ]/.test(x) && !/っ$/.test(x) && !/(っっ|んん|っん|んっ|ーー)/.test(x);
-const toKatakana = (s: string) => s.replace(/[ぁ-ゖ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+
+/** (round 19) a line's word as the line writes it: where it is in the line's text without its readings (the text the cover
+ * shows), how it is written there, and how it is read */
+export interface WordSpan { from: number; to: number; surface: string; reading: string }
+const FURI = /\{([^|}]+)\|([^}]+)\}/g;
 /**
- * four readings for a Pick blank, shuffled: the word's own and three a sound away (each a different kind of change where
- * the word allows it), and which one is right. In katakana when the line writes the word so
+ * each romaji word of a line found in the line's Japanese, in order: null where it isn't (an English word, a ー sound, a
+ * particle written は) or where it would cut a word with a reading in two
  */
-export function readingChoices(word: string, rnd: () => number = Math.random, jp = ''): { choices: string[]; right: number } {
-  const right = wordKana(word, jp || undefined);
-  if (!right) return { choices: [], right: -1 };
-  const seen = new Set([right]);
-  const near = nearReadings(right).filter(([x]) => okReading(x) && !seen.has(x) && (seen.add(x), true));
-  for (let i = near.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [near[i], near[j]] = [near[j], near[i]]; }
-  const out: string[] = [], kinds = new Set<string>();
-  near.sort((x, y) => Number(x[1] === 'n') - Number(y[1] === 'n')); // (an ん put in is the weakest: the others first)
-  for (const [x, kind] of near) if (out.length < 3 && !kinds.has(kind)) { out.push(x); kinds.add(kind); }
-  for (const [x] of near) if (out.length < 3 && !out.includes(x)) out.push(x);
-  // (a word with few near readings: one more change on top of one)
-  for (let n = 0; out.length < 3 && n < out.length + 1; n++) {
-    for (const [x] of nearReadings(out[n] ?? right)) if (out.length < 3 && okReading(x) && !seen.has(x)) { seen.add(x); out.push(x); }
+export function wordSpans(words: readonly string[], jp: string): Array<WordSpan | null> {
+  // the line in pieces: a {漢字|かんじ} whole, every other character on its own
+  const segs: Array<{ text: string; read: string; whole: boolean }> = [];
+  const plain = (s: string) => { for (const c of s) segs.push({ text: c, read: katakanaToHiragana(c), whole: false }); };
+  let last = 0;
+  for (const m of jp.matchAll(FURI)) {
+    plain(jp.slice(last, m.index));
+    segs.push({ text: m[1], read: katakanaToHiragana(m[2]), whole: true });
+    last = m.index + m[0].length;
   }
-  const all = [right, ...out];
+  plain(jp.slice(last));
+  // where each piece starts in the reading and in the text (and where the last one ends)
+  const rAt: number[] = [], tAt: number[] = [];
+  let r = 0, t = 0;
+  for (const s of segs) { rAt.push(r); tAt.push(t); r += s.read.length; t += s.text.length; }
+  rAt.push(r); tAt.push(t);
+  const said = segs.map((s) => s.read).join(''), heard = sameSound(said);
+  let from = 0;
+  return words.map((w) => {
+    for (const k of kanaTries(w)) {
+      const at = heard.indexOf(sameSound(k), from);
+      // (found only past spaces, marks and a few kana the romaji has no word for — not further on, in another word)
+      if (at < 0 || [...said.slice(from, at)].filter((c) => c >= 'ぁ' && c <= 'ゖ').length > 3) continue;
+      const end = at + k.length;
+      let a = -1, b = -1;
+      for (let i = 0; i < segs.length; i++) { if (rAt[i] <= at && at < rAt[i + 1]) a = i; if (rAt[i] < end && end <= rAt[i + 1]) b = i; }
+      from = end;
+      if (a < 0 || b < 0 || (segs[a].whole && rAt[a] !== at) || (segs[b].whole && rAt[b + 1] !== end)) return null; // (it cuts a word with a reading)
+      return { from: tAt[a], to: tAt[b + 1], surface: segs.slice(a, b + 1).map((s) => s.text).join(''), reading: said.slice(at, end) };
+    }
+    return null;
+  });
+}
+const HAN = /\p{Script=Han}/u;
+/** can the word be a Pick blank: found in the line, and written there with a kanji */
+export const pickable = (span: WordSpan | null | undefined): span is WordSpan => !!span && HAN.test(span.surface.replace(/々/g, ''));
+
+/** kanji.json's entries, as far as Pick needs them: [meanings, Russian, on, kun, parts ([kanji, en, ru] each), …] */
+export type KanjiTable = Readonly<Record<string, readonly unknown[]>>;
+/** a kanji's readings as stems, in hiragana (き.く → き, あま- → あま) */
+function stems(info: readonly unknown[] | undefined): Set<string> {
+  const out = new Set<string>();
+  for (const f of [info?.[2], info?.[3]]) if (typeof f === 'string') for (const r of f.split('、')) { const x = katakanaToHiragana(r.split('.')[0].replace(/-/g, '').trim()); if (x) out.add(x); }
+  return out;
+}
+const partsOf = (info: readonly unknown[] | undefined): string[] => (Array.isArray(info?.[4]) ? (info[4] as unknown[]).map((p) => (Array.isArray(p) ? String(p[0] ?? '') : '')).filter(Boolean) : []);
+const readSame = (a: Set<string>, b: Set<string>) => [...a].some((r) => b.has(r));
+/** simple kanji with no parts listed, told apart by a stroke or two */
+const LOOK = ['日目白田旧百自', '人入八', '大太犬天夫', '土士工王主玉', '千干午牛', '未末本木', '手毛矢失', '右石左', '刀力万方', '今令', '子字学', '川州', '水氷永', '小少',
+  '中申由甲', '内肉', '月円用', '心必', '雨両', '己已', '夕多名', '上下止', '母毎', '休体', '見貝', '耳取', '口品回'];
+let idx: { t: KanjiTable; byPart: Map<string, string[]>; pos: Map<string, number>; keys: string[] } | null = null;
+function indexed(t: KanjiTable) {
+  if (idx?.t === t) return idx;
+  const keys = Object.keys(t), byPart = new Map<string, string[]>();
+  for (const k of keys) for (const p of partsOf(t[k])) { const l = byPart.get(p); if (l) l.push(k); else byPart.set(p, [k]); }
+  return (idx = { t, byPart, pos: new Map(keys.map((k, i) => [k, i])), keys });
+}
+/** the kanji that look like this one, closest first: a stroke apart (日 / 目), with it inside (雨 / 雪), sharing a part (聞 /
+ * 間), about as common; none read the same way */
+export function lookAlikes(k: string, t: KanjiTable): string[] {
+  const { byPart, pos, keys } = indexed(t);
+  const mine = partsOf(t[k]), heard = stems(t[k]), score = new Map<string, number>();
+  const add = (x: string, s: number) => { if (x !== k && x !== '々' && t[x]) score.set(x, (score.get(x) ?? 0) + s); };
+  for (const p of mine) for (const x of byPart.get(p) ?? []) add(x, 2);
+  for (const x of byPart.get(k) ?? []) add(x, 2.5);
+  for (const g of LOOK) if (g.includes(k)) for (const x of g) add(x, 3);
+  const at = pos.get(k) ?? keys.length;
+  return [...score].filter(([x]) => !readSame(stems(t[x]), heard))
+    .map(([x, s]) => [x, s + (partsOf(t[x]).length === mine.length ? 0.5 : 0) - Math.abs((pos.get(x) ?? keys.length) - at) / 1500] as const)
+    .sort((a, b) => b[1] - a[1]).map(([x]) => x);
+}
+/**
+ * four ways to write a Pick blank, shuffled: the word's own, and three with one of its kanji (each in turn) changed for a
+ * look-alike — and which one is right
+ */
+export function kanjiChoices(surface: string, t: KanjiTable, rnd: () => number = Math.random): { choices: string[]; right: number } {
+  const chars = [...surface];
+  const at = chars.map((c, i) => (HAN.test(c) && c !== '々' ? i : -1)).filter((i) => i >= 0);
+  if (!at.length) return { choices: [], right: -1 };
+  const { keys, pos } = indexed(t);
+  const pools = at.map((i) => {
+    const k = chars[i], near = lookAlikes(k, t).slice(0, 5);
+    // (one with too few look-alikes in the list: kanji from near it in the list — about as common — read differently)
+    if (near.length < 3) {
+      const heard = stems(t[k]), p = pos.get(k) ?? Math.floor(rnd() * keys.length);
+      for (let d = 1; near.length < 5 && d < keys.length; d++) for (const x of [keys[p - d], keys[p + d]]) if (x && x !== k && near.length < 5 && !near.includes(x) && !readSame(stems(t[x]), heard)) near.push(x);
+    }
+    return near;
+  });
+  const out: string[] = [], seen = new Set([surface]);
+  for (let n = 0; out.length < 3 && n < 40; n++) {
+    const p = n % at.length, pool = pools[p];
+    if (!pool.length) continue;
+    const x = pool.splice(Math.floor(rnd() * Math.min(3, pool.length)), 1)[0];
+    const c = [...chars]; c[at[p]] = x;
+    const s = c.join('');
+    if (!seen.has(s)) { seen.add(s); out.push(s); }
+  }
+  const all = [surface, ...out];
   for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
-  const kata = jp.includes(toKatakana(right)) && !jp.includes(right);
-  return { choices: kata ? all.map(toKatakana) : all, right: all.indexOf(right) };
+  return { choices: all, right: all.indexOf(surface) };
 }
 
 /**
