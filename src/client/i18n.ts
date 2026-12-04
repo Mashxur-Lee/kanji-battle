@@ -961,6 +961,12 @@ const RU: Record<string, string> = {
   "Your phone could not open its wallpaper screen.": "Телефону не удалось открыть экран обоев.",
   "The still picture is off.": "Неподвижная картинка убрана.",
   "Choose another wallpaper - that turns this one off.": "Выберите другие обои — так эти выключатся.",
+  // 0.9.9.9.9.9: the lock-screen row where it can't be used; Song lyrics' picks, its wait on Easy, the cover's preview
+  "Android app only": "Только в приложении для Android",
+  "Needs the newest app": "Нужна новая версия приложения",
+  "The song waits for you - pick the missing words": "Песня ждёт вас — выберите пропущенные слова",
+  "Your picks": "Ваши выборы",
+  "Your pick": "Ваш выбор",
   "on Easy, a wrong pick - it shows the word, and counts as one you asked to see (so does the hint there, which takes two wrong answers away)": "на «Легко» — неверный выбор: слово показывается и считается подсмотренным (как и подсказка там — она убирает два неверных ответа)",
   "The song waits for you - type the missing words": "Песня ждёт вас — напечатайте пропущенные слова",
   "Show the word (Esc)": "Показать слово (Esc)",

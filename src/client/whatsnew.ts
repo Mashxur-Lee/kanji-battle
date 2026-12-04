@@ -7,6 +7,25 @@ interface Patch { v: string; date: string; en: string[]; ru: string[] }
 
 const PATCHES: Patch[] = [
   {
+    v: '0.9.9.9.9.9', date: '2026-12',
+    en: [
+      "Kanji on your lock screen: Settings now says where it works. On a computer or in a browser the row says Android app only, with Get the app; in an older Android app it says the newest app is needed, with Update the app. Install the new app (0.9.9.9.9.9), then open Settings, Kanji on your lock screen.",
+      "Song lyrics, Easy: a wrong pick no longer holds you up - the next choices come at once. What you picked goes into Your picks, beside the song on a computer and one line above the choices on a phone: the right kanji, its reading, and a wrong pick struck through.",
+      "Song lyrics, Easy: long words no longer run into each other - each choice fits its button, and long words show two to a row. When the song waits, it asks you to pick the missing words.",
+      "Song lyrics: the background moves again, as it does on the main menu, instead of standing still.",
+      "Song lyrics: a song's medal in the list is your best on the level picked beside Sing (Easy, Medium or Hard), not your best on the hardest level you played.",
+      "Song lyrics: the preview plays only when you tap a song's cover; tapping its name just picks the song.",
+    ],
+    ru: [
+      "Кандзи на экране блокировки: теперь в настройках видно, где это работает. На компьютере и в браузере в строке написано «Только в приложении для Android» и есть кнопка «Скачать приложение»; в старом приложении для Android — что нужна новая версия, и кнопка «Обновить приложение». Установите новое приложение (0.9.9.9.9.9), затем откройте в настройках «Кандзи на экране блокировки».",
+      "Слова песен, «Легко»: неверный выбор больше не задерживает — следующие варианты появляются сразу. Ваши ответы собираются в «Ваши выборы» — на компьютере сбоку от песни, на телефоне строкой над вариантами: верный кандзи, его чтение и зачёркнутый неверный выбор.",
+      "Слова песен, «Легко»: длинные слова больше не налезают друг на друга — каждый вариант помещается в свою кнопку, а длинные слова стоят по два в ряд. Когда песня ждёт, она просит выбрать пропущенные слова.",
+      "Слова песен: фон снова движется, как в главном меню, а не стоит на месте.",
+      "Слова песен: медаль песни в списке — ваш лучший результат на уровне, выбранном рядом с кнопкой «Петь» («Легко», «Средне» или «Трудно»), а не на самом сложном из сыгранных.",
+      "Слова песен: отрывок играет, только когда вы нажимаете на обложку песни; нажатие на название просто выбирает песню.",
+    ],
+  },
+  {
     v: '0.9.9.9.9.8', date: '2026-11',
     en: [
       "Song lyrics: your score now counts up live as you sing, from 0, with its grade beside it. Master Fumi shows you round the song menu and your first song, and How scoring works explains every grade from SS to F.",

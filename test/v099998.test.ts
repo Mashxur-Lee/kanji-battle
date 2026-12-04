@@ -9,10 +9,9 @@ import { VERSION } from '../src/shared/version';
 const src = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 test('0.9.9.9.9.8 version and patch notes', () => {
-  assert.equal(VERSION, '0.9.9.9.9.8');
+  assert.ok(['0.9.9.9.9.8', '0.9.9.9.9.9'].includes(VERSION)); // (0.9.9.9.9.9: the next one is checked in v099999.test.ts)
   const wn = src('src/client/whatsnew.ts');
   assert.ok(wn.indexOf("v: '0.9.9.9.9.8'") < wn.indexOf("v: '0.9.9.9.9.7'"), 'the newest first');
-  for (const f of ['package.json', 'README.md']) assert.ok(src(f).includes('0.9.9.9.9.8'), f);
 });
 
 test('0.9.9.9.9.8 Song lyrics: a line with nothing to type gives way to the next; Sing opens once, at once', () => {
@@ -1538,7 +1537,8 @@ test('0.9.9.9.9.8 (round 18) Song lyrics, Pick: its own best and history on the 
   assert.ok(c.includes("const unlocked = mode === 'easy' && score >= UNLOCK_SCORE"), 'only Easy opens Hard');
   assert.ok(c.includes("if (mode === 'pick') { el.classList.add('sw-q');"), 'a blank of one size: its letters would give a long vowel away');
   assert.ok(c.includes("const n = '1234'.indexOf(e.key);") && c.includes('b.onclick = () => pickReading(k);'));
-  assert.ok(c.includes("btns[k]?.classList.add('bad'); btns[c.right]?.classList.add('right');") && c.includes('const PICK_HOLD_MS = 700;'), 'the right one lit a moment after a wrong pick');
+  // (0.9.9.9.9.9: no more holding the four after a wrong pick — the next come at once, the picks listed beside: v099999.test.ts)
+  assert.ok(!c.includes('PICK_HOLD_MS') && c.includes("bar.classList.add(ok ? 'flash-ok' : 'flash-bad');"));
   assert.ok(c.includes("if (mode === 'pick') { pickHint(i); return; }") && c.includes('pickGone = [li, i, ...wrong.slice(0, 2)];'), 'the hint takes two wrong readings away');
   // (round 19: Pick is the first of the three, Easy; then Medium, the old Easy; then Hard)
   assert.ok(html.includes('<button id="ssPick" type="button"') && html.indexOf('id="ssPick"') < html.indexOf('id="ssEasy"') && html.indexOf('id="ssEasy"') < html.indexOf('id="ssHard"'));
@@ -1730,7 +1730,8 @@ test('0.9.9.9.9.8 (round 19) the kanji on the lock screen: a live wallpaper (the
   const k = src('src/client/lockkanji.ts');
   assert.ok(k.includes('const DAYS = 30;') && k.includes('const DECK_KANJI = 10;'), 'a month of days ahead; ten of a deck');
   for (const s of ['Tap Set as wallpaper below. Your phone shows the kanji wallpaper.', 'Tap Set wallpaper (on some phones: Apply).', 'Choose Home screen and lock screen.']) assert.ok(k.includes(`'${s}'`), s);
-  assert.ok(src('public/index.html').includes('<div id="lockKanjiRow" class="toggle-row" hidden>Kanji on your lock screen <button id="lockKanjiBtn" class="pill" type="button">Set up</button></div>'), 'shown only in the app');
+  // (0.9.9.9.9.9: shown everywhere, with a note where it can't be used — v099999.test.ts)
+  assert.ok(src('public/index.html').includes('<div id="lockKanjiRow" class="toggle-row lk-row" hidden><span class="lk-label">Kanji on your lock screen<small id="lockKanjiNote" hidden></small></span><button id="lockKanjiBtn" class="pill" type="button">Set up</button></div>'));
   assert.ok(src('src/client/main.ts').includes('initLockKanji();'));
   const ru = src('src/client/i18n.ts');
   for (const s of ['"Kanji on your lock screen": "Кандзи на экране блокировки",', '"Choose Home screen and lock screen.": ']) assert.ok(ru.includes(s), s);

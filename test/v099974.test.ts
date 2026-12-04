@@ -104,7 +104,8 @@ test('0.9.9.9.7.4 #13 guests can\'t block or report (they can\'t write to people
 // ── speed on phones ──────────────────────────────────────────────────────────────────────────────────────────────
 test('0.9.9.9.7.4 speed: the menu background rests off the menu; no 3D at login on phones; shaders unchecked; staff pictures only in Customize', () => {
   const css = src('public/style.css');
-  assert.match(css, /body:not\(\[data-screen="menu"\]\):not\(\[data-screen="auth"\]\) :is\(\.art-stage, \.art-stage \*, \.menu-veil, \.menu-veil \*\) \{ animation-play-state: paused !important; \}/);
+  // (0.9.9.9.9.9: and not on Song lyrics either, where the background moves again)
+  assert.match(css, /body:not\(\[data-screen="menu"\]\):not\(\[data-screen="auth"\]\):not\(\[data-screen="songs"\]\) :is\(\.art-stage, \.art-stage \*, \.menu-veil, \.menu-veil \*\) \{ animation-play-state: paused !important; \}/);
   assert.match(src('src/client/arena.ts'), /export function preloadArena\(\) \{ if \(wanted\(\) && !smallOrTouch\(\)\)/);
   assert.match(src('src/client/arena3d.ts'), /renderer\.debug\.checkShaderErrors = location\.search\.includes\('debug3d'\);/);
   assert.match(src('src/client/staffpreview.ts'), /renderer\.debug\.checkShaderErrors = location\.search\.includes\('debug3d'\);/);
