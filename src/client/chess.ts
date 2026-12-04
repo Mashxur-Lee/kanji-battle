@@ -19,7 +19,8 @@ import { playClip, speakAs } from './voice';
 import { dragonSvg, heroSvg } from './wizard';
 import { preloadPieces } from './chesspieces';
 import { celebrate } from './achievements';
-import { startReview, stopReview } from './chessreview';
+import { loadBook, startReview, stopReview } from './chessreview';
+import { BOOK_PLIES, openingOf, type Opening, type OpeningBook } from '../shared/chessopenings';
 import { emojiPanel, insertAtCaret } from './emojis';
 import { attachMentionSuggest, type Mentionable } from './mentionsuggest';
 import { knowPlayer, mentionsMe, withMentions } from './mentions';
@@ -572,6 +573,7 @@ function draw() {
   const list = $('chessMoves');
   moveList(list, sans, times);
   list.scrollTop = list.scrollHeight;
+  drawOpening();
   const m = material(pos);
   drawMaterial($('chessOppMat'), mine === 'w' ? 'b' : 'w', m);
   drawMaterial($('chessMeMat'), mine, m);
@@ -579,6 +581,26 @@ function draw() {
   $('chessOpp').classList.toggle('to-move', !over && pos.turn !== mine);
   $('chessMe').classList.toggle('to-move', !over && pos.turn === mine);
   drawClocks();
+}
+// 0.9.9.9.9.8 (round 18, the owner: "it should show the opening in game as well, above the moves list"): the opening the game
+// is in, named as the Game review names it (lichess's book: the last named position it passed through), over the moves
+let book: OpeningBook | null = null, bookAsked = false;
+const openingSeen: { key: string; op: Opening | null } = { key: '-', op: null };
+function drawOpening() {
+  const box = $('chessOpening');
+  if (!book) {
+    box.hidden = true;
+    if (!bookAsked) { bookAsked = true; void loadBook().then((b) => { book = b; if (b) drawOpening(); }); }
+    return;
+  }
+  const uci = moves.slice(0, BOOK_PLIES).map(moveUci), key = uci.join(' ');
+  if (key !== openingSeen.key) { openingSeen.key = key; openingSeen.op = openingOf(book, replay(uci).positions); }
+  const op = openingSeen.op;
+  box.hidden = !op;
+  if (!op) return;
+  const name = h('b', 'co-name', op.name); name.lang = 'en';
+  box.replaceChildren(h('small', 'co-lbl', tr('Opening')), name, h('span', 'co-eco', op.eco));
+  box.title = `${op.eco} · ${op.name}`;
 }
 function onSquare(i: number) {
   if (over || thinking || pos.turn !== mine || spectating) return;
@@ -813,8 +835,13 @@ export function openChessReplay(g: ChessGame, opts: { fromStart?: boolean } = {}
   $('chessReplayClose').onclick = () => { stop(); d.close(); };
   d.onclose = () => { stop(); stopReview(); };
   d.onkeydown = (e) => { if (e.key === 'ArrowLeft') { stop(); step(-1); } else if (e.key === 'ArrowRight') { stop(); step(1); } };
-  review = startReview(g.moves, g.color, { board: () => $('chessReplayBoard'), flipped: g.color === 'b', at: () => at, redraw: show, go: (i) => { stop(); at = Math.max(0, Math.min(r.moves.length, i)); show(); } }); // (round 13: go — a count by the accuracy jumps to its move)
+  // (round 18, the owner: "when analyze finished, it should show from the beginning of the game and not the end"): a game from
+  // Match history opens on its last position; once the review is ready it goes to the start — unless you have moved meanwhile
+  let openedAt = -1;
+  const ready = () => { if (at === 0 || at !== openedAt) return false; stop(); at = 0; show(); return true; };
+  review = startReview(g.moves, g.color, { board: () => $('chessReplayBoard'), flipped: g.color === 'b', at: () => at, redraw: show, go: (i) => { stop(); at = Math.max(0, Math.min(r.moves.length, i)); show(); }, ready }); // (round 13: go — a count by the accuracy jumps to its move)
   if (opts.fromStart) at = 0; // (round 8: a review starts at the first move)
+  openedAt = at;
   show();
   stop();
   d.showModal();

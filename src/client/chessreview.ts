@@ -38,14 +38,17 @@ export interface ReviewHooks {
   redraw: () => void;
   /** (round 13) show the position after move `at` (the counts by the accuracy jump to their moves) */
   go: (at: number) => void;
+  /** (round 18) every move judged, the results about to show: true if the replay moved its board (and so drew it all again) */
+  ready?: () => boolean;
 }
 /** (0.9.9.9.9.8 round 13) the analysing animation plays at least this long, so it is seen even when a short game is quick */
 const MIN_ANALYSE_MS = 1400;
 let running: { stop: () => void } | null = null;
 // 0.9.9.9.9.8 (round 12, the owner: "show openings like in chess com"): the opening book (lichess's openings, CC0 —
 // public/chess-openings.json, made by scripts/chess-openings.mts), fetched once, the first time a game is reviewed
+// (round 18: ?v=2 — the book made again, positions written as lichess does; the game itself shows the opening too)
 let bookLoad: Promise<OpeningBook | null> | null = null;
-const loadBook = () => (bookLoad ??= fetch('/chess-openings.json?v=1').then((r) => (r.ok ? (r.json() as Promise<OpeningBook>) : null)).catch(() => null));
+export const loadBook = () => (bookLoad ??= fetch('/chess-openings.json?v=2').then((r) => (r.ok ? (r.json() as Promise<OpeningBook>) : null)).catch(() => null));
 
 /** start a review of a game in the open replay window; returns what draws its parts onto the board and the list */
 export function startReview(uci: string[], me: Color, hooks: ReviewHooks) {
@@ -184,7 +187,7 @@ export function startReview(uci: string[], me: Color, hooks: ReviewHooks) {
     const ready = done >= total && !!review && left <= 0;
     if (done >= total && left > 0 && !minTimer) minTimer = window.setTimeout(() => { minTimer = 0; if (!stopped) paint(); }, left + 20);
     const head = el('h4', 'crv-h', tr('Game review'));
-    if (engine) head.append(el('small', 'crv-engine', engine === 'stockfish' ? 'Stockfish 18' : tr('the game\'s own engine')));
+    if (engine) head.append(el('small', 'crv-engine', engine === 'stockfish' ? 'Stockfish 19' : tr('the game\'s own engine')));
     const board = hooks.board();
     if (!ready) {
       panel!.replaceChildren(head, analysingCard(pct));
@@ -199,7 +202,11 @@ export function startReview(uci: string[], me: Color, hooks: ReviewHooks) {
       return;
     }
     dlg.classList.remove('crv-busy');
-    if (!revealed) { revealed = true; dlg.classList.add('crv-reveal'); setTimeout(() => dlg.classList.remove('crv-reveal'), 1600); }
+    if (!revealed) {
+      revealed = true; dlg.classList.add('crv-reveal'); setTimeout(() => dlg.classList.remove('crv-reveal'), 1600);
+      // (round 18, the owner: "when analyze finished, it should show from the beginning of the game and not the end")
+      if (hooks.ready?.()) return;
+    }
     const r = review!;
     // the coach and the summary
     const m = at > 0 ? r.moves[at - 1] : null;

@@ -4,9 +4,10 @@
 import type { Store } from './db/Store';
 import { SONGS } from '../shared/songs';
 
-export type SongBest = Record<string, { easy?: number; hard?: number }>;
+// (0.9.9.9.9.8 round 18: and Pick — the readings chosen, not typed)
+export type SongBest = Record<string, { easy?: number; hard?: number; pick?: number }>;
 /** 0.9.9.9.9.7 (round 8): one play of a song, for your history on its page ('songplays:<user>': the last 12 per song) */
-export interface SongPlay { at: number; mode: 'easy' | 'hard'; score: number; right: number; total: number; typos: number; waited: number }
+export interface SongPlay { at: number; mode: 'easy' | 'hard' | 'pick'; score: number; right: number; total: number; typos: number; waited: number }
 export type SongHistory = Record<string, SongPlay[]>;
 export const HISTORY_PER_SONG = 12;
 export interface SongTiming { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[]; at: number }
@@ -26,7 +27,7 @@ export class SongStore {
   /** a finished song: the best score kept (0–100); with `stats`, the play goes into your history (round 8) */
   async score(userId: string, id: unknown, mode: unknown, score: unknown, stats?: Record<string, unknown>): Promise<SongBest> {
     const song = SONGS.find((s) => s.id === id);
-    const m = mode === 'hard' ? 'hard' : mode === 'easy' ? 'easy' : null;
+    const m = mode === 'hard' || mode === 'easy' || mode === 'pick' ? mode : null;
     const sc = typeof score === 'number' && Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : null;
     const best = await this.best(userId);
     if (!song || !m || sc === null || (await this.hidden()).includes(song.id)) return best; // (round 8: not while it's turned off)

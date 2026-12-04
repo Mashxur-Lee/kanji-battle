@@ -615,7 +615,7 @@ test('0.9.9.9.9.7 round 7: the score as a medal (its own shape and colours per m
   const c = src('src/client/songs.ts'), css = src('public/style.css'), html = src('public/index.html');
   for (const g of ['S', 'A', 'B', 'C', 'D', 'F']) assert.ok(new RegExp(`\\b${g}: (\\[|'|\`)`).test(c), `${g}: a shape and colours`);
   assert.ok(c.includes("medal.innerHTML = gradeMedal(score, 'big', 0);") && c.includes("arc?.setAttribute('stroke-dashoffset'"), 'the ring fills as the score counts up');
-  assert.ok(html.includes('id="songDoneStats"') && c.includes("chip(tr('Typos'), String(mistakes))"), 'the numbers as chips');
+  assert.ok(html.includes('id="songDoneStats"') && c.includes("chip(tr(mode === 'pick' ? 'Wrong picks' : 'Typos'), String(mistakes))"), 'the numbers as chips (0.9.9.9.9.8 round 18: wrong picks on Pick)');
   assert.ok(c.includes("const m = h('span', 'ssc-medal'"), 'your best, a medal on the song\'s card'); // (round 8: the song select)
   assert.ok(c.includes('if (justPlayed) selId = justPlayed;'), 'back in the list, the song just played is picked and its new play lit');
   assert.ok(!/^\.g-f \{ background/m.test(css) && !css.includes('.g-a { background: #4fd1c5; }'), 'no stray mark colours painting squares');

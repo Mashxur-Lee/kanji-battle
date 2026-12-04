@@ -33,7 +33,7 @@ The same list is shown in the game under **About** (main menu).
 | [Postgres.js](https://github.com/porsager/postgres) | the game server's database | Unlicense |
 | [Electron](https://www.electronjs.org/) and [electron-builder](https://www.electron.build/) | the Windows app | MIT |
 | [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) (Android SDK) | invite and message notifications in the Android app | Apache 2.0 |
-| [Stockfish](https://stockfishchess.org) 18, as [stockfish.js](https://github.com/nmrugg/stockfish.js) 18.0.5 (the lite single-threaded WebAssembly build) | the chess Game review: `public/stockfish/`, unmodified, run as a separate program in a Web Worker and spoken to only in UCI | [GNU GPL v3](public/stockfish/COPYING.txt) — source: [stockfish.js v18.0.5](https://github.com/nmrugg/stockfish.js), [Stockfish sf_18](https://github.com/official-stockfish/Stockfish) |
+| [Stockfish](https://stockfishchess.org) 19, as [stockfish.js](https://github.com/nmrugg/stockfish.js) 19.0.1 (the lite single-threaded WebAssembly build, its network nn-61e7af4bb97d by Chris Bao) | the chess Game review: `public/stockfish/`, unmodified, run as a separate program in a Web Worker and spoken to only in UCI | [GNU GPL v3](public/stockfish/COPYING.txt) — source: [stockfish.js v19.0.1](https://github.com/nmrugg/stockfish.js), [Stockfish sf_19](https://github.com/official-stockfish/Stockfish) |
 | [esbuild](https://esbuild.github.io/), [TypeScript](https://www.typescriptlang.org/), [tsx](https://tsx.is/) | building and testing (not shipped) | MIT / Apache 2.0 / MIT |
 
 ## Services

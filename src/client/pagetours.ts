@@ -64,14 +64,16 @@ export const PAGE_TOURS: Record<string, Step[]> = {
     { sel: '#songCards .ssc.on, #songCards', title: 'The songs', text: 'Tap a song to pick it and hear its chorus. Tap it again to stop the music. Easier songs are at the top.' },
     { sel: '#ssMid .ssm-words', title: 'Words to know', text: 'The song\'s words, N5 first. Tap one to add it to a deck. Words you are already learning are green.' },
     { sel: '#ssMid .ssm-grammar', title: 'Grammar', text: 'The grammar the song uses, with its level. Lesson opens it, and Back brings you here again.' },
-    { sel: '#ssLeft', title: 'Your scores', text: 'Your best on Easy and Hard, and every time you sang this song. How scoring works explains the grades, SS to F.' },
+    { sel: '#ssLeft', title: 'Your scores', text: 'Your best on Easy, Pick and Hard, and every time you sang this song. How scoring works explains the grades, SS to F.' },
     { sel: '#ssLeft .ssl-how', title: 'Grades', text: 'A score out of 100: the words you typed right, less the time the song waited for you, hints, and typos past one in five words. SS is a perfect 100.' },
-    { sel: '.ss-mode', title: 'Easy or Hard', text: "Easy hides about half the words - the song's words to know first, so the words you type are the words you learn. Hard hides every word but the last one or two of each line - it opens once you score 80 on Easy." },
+    { sel: '.ss-mode', title: 'Easy, Pick or Hard', text: "Easy hides about half the words - the song's words to know first, so the words you type are the words you learn. Pick hides the same words, and you choose each one's reading in kana instead of typing it. Hard hides every word but the last one or two of each line - it opens once you score 80 on Easy." },
     { sel: '#ssSing', title: 'Sing', text: 'Start the song. Before the first time, you can put its new words in a deck and see its lessons.' },
   ],
   songplay: [
     { sel: '#songLine', title: 'The line', text: 'Dots are the words to type. Each letter turns green or red as you type it.' },
     { sel: '#songInput', title: 'Type here', text: 'Type the hidden words in romaji as they are sung. Space or Enter moves to the next word.' },
+    // (0.9.9.9.9.8 round 18) Pick: the readings instead of the box
+    { sel: '#songChoices', title: 'Pick the reading', text: 'Choose how the word being sung is read - tap it, or press 1 to 4. The wrong ones are a sound away: listen closely.' },
     { sel: '#songLive', title: 'Your score', text: 'It starts at 0 and climbs with every word you get right. Waiting, hints and many typos take points off.' },
     { sel: '#songPlay .sp-ctrls', title: 'Controls', text: 'Back a line, pause, hear the line again, next line, and a hint (a hint costs points).' },
   ],

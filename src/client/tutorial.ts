@@ -170,7 +170,8 @@ function show(i: number) {
 import type { Step } from './pagetours';
 const MENU_TOUR: Step[] = [
   { sel: '#whoBtn', title: 'You', text: 'Your name and level. Tap it for your stats, your picture and today’s streak tasks.' },
-  { sel: '#tasksBtn:not([hidden])', title: 'Daily streak', text: 'Three small tasks a day keep your streak alight - the flame grows the longer it lasts.' },
+  // (0.9.9.9.9.8 round 18: the flame by your name — the banner went)
+  { sel: '#streakTopBtn:not([hidden])', title: 'Daily streak', text: 'Your streak flame. Tap it for today’s three small tasks - they keep it alight, and it grows the longer it lasts.' },
   { sel: '.mc-cards', title: 'Play and learn', text: 'Battles online or with friends, Study spells (flashcards), Quizzes, the Daily challenge and Kana - every card is one of them.' },
   { sel: '.mc-nav', title: 'Your wizard', text: 'Customize your hero, see your Progress and past matches, and Settings (language, sound, theme).' },
   { sel: '#railFab:not([hidden]), #friendRail:not([hidden])', title: 'Friends', text: 'Who is online, invites to your room, and their profiles.' },
