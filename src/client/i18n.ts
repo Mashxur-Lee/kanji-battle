@@ -923,6 +923,9 @@ const RU: Record<string, string> = {
   "Fewest wrong picks": "Меньше всего неверных выборов",
   "{n} wrong": "неверно: {n}",
   "Wrong picks": "Неверные выборы",
+  // 0.9.9.9.9.8 (round 18): the main menu's kanji of the day
+  "Kanji of the day": "Кандзи дня",
+  "Learn it": "Изучить",
   "on Pick, a wrong reading - it shows the word, and counts as one you asked to see (so does the hint there, which takes two wrong readings away)": "в «Выборе» — неверное чтение: слово показывается и считается подсмотренным (как и подсказка там — она убирает два неверных чтения)",
   "The song waits for you - type the missing words": "Песня ждёт вас — напечатайте пропущенные слова",
   "Show the word (Esc)": "Показать слово (Esc)",

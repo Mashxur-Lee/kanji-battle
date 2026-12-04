@@ -112,7 +112,7 @@ export async function showWord(base: string, reading: string, after: string, at?
 }
 
 /** "なが.い" → "なが(い)", "-あ.け" → "〜あ(け)" */
-const kun = (s: string) => s.split('、').map((r) => r.replace(/^-/, '〜').replace(/-$/, '〜').replace(/\.(.+)$/, '($1)')).join('、');
+export const kun = (s: string) => s.split('、').map((r) => r.replace(/^-/, '〜').replace(/-$/, '〜').replace(/\.(.+)$/, '($1)')).join('、');
 
 function pop(): HTMLElement {
   let p = document.getElementById('kanjiPop');

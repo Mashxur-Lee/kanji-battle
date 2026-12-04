@@ -8845,3 +8845,36 @@ body[data-screen="menu"] .audio-ctl .inbox-btn.settings-btn > svg { width: 22px;
   .sc-choice b { font-size: 1.35rem; }
   .ss-mode button { min-width: 0; }
 }
+
+/* 0.9.9.9.9.8 (round 18, the owner: "on pc here the bottom part feels empty … come up with something cool there instead"): the
+   kanji of the day in the band under the main menu's cards (a computer, where there is room: kanjiday.ts). Not a card: a seal
+   on the night itself, its kanji written in light stroke by stroke, the words beside it */
+.kanji-day { --kd: 172px; display: flex; align-items: center; justify-content: center; gap: calc(var(--kd) * .18); margin: auto auto 0; padding: 0 12px 6px; max-width: calc(var(--kd) * 4.2); }
+.kanji-day[hidden] { display: none; }
+#menu .kanji-day + .error + .menu-foot, #menu .kanji-day + .menu-foot { margin-top: auto; }
+.kd-seal { position: relative; flex: none; width: var(--kd); height: var(--kd); padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: #b49bff;
+  background: radial-gradient(circle at 50% 50%, rgba(124, 92, 236, .24), rgba(60, 30, 130, .12) 52%, transparent 70%); }
+.kd-seal:focus-visible { outline: 2px solid #b49bff; outline-offset: 4px; }
+.kd-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 2px rgba(214, 198, 255, .9)) drop-shadow(0 0 10px rgba(150, 112, 255, .55)); }
+.kd-rings { fill: none; stroke: currentColor; stroke-width: .7; opacity: .55; transition: opacity .25s; }
+.kd-rings .kd-in { stroke-width: .45; }
+.kd-rings line { stroke-width: .6; }
+.kd-seal:hover .kd-rings { opacity: .95; }
+.kd-ghost path, .kd-ink path { fill: none; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
+.kd-ghost path { stroke: rgba(226, 216, 255, .1); }
+.kd-ink path { stroke: #f8f3ff; stroke-dasharray: 1; stroke-dashoffset: 1; animation-name: kdWrite; animation-timing-function: cubic-bezier(.5, .05, .3, 1); animation-fill-mode: forwards; }
+@keyframes kdWrite { to { stroke-dashoffset: 0; } }
+.kd-ink { animation: kdBreath 5.5s ease-in-out var(--kd-done, 3s) infinite; }
+@keyframes kdBreath { 50% { opacity: .78; } }
+.kd-glyph { font: 600 70px var(--jp, serif); fill: #f8f3ff; }
+.kd-text { display: grid; justify-items: start; gap: 2px; max-width: 23em; text-align: left; font-size: calc(var(--kd) / 172 * 16px); }
+.kd-lbl { font-size: .8em; font-weight: 800; color: #a49cd6; }
+.kd-mean { margin: 0 0 4px; font: 900 1.9em/1.15 var(--brand); letter-spacing: -.01em; color: #fff; text-shadow: 0 2px 14px rgba(20, 8, 60, .6); }
+.kd-reads { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.kd-r { display: inline-flex; align-items: baseline; gap: 6px; }
+.kd-r i { font-style: normal; font-size: .72em; font-weight: 800; color: #a49cd6; }
+.kd-r span { font: 600 1.08em var(--jp, serif); color: #ebe6ff; }
+.kd-story { margin: .5em 0 .8em; font-size: .9em; line-height: 1.45; color: #cfc9f3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kd-learn { font-size: .85em; border-color: rgba(180, 155, 255, .45); }
+.kd-learn:hover { border-color: #b49bff; }
+@media (max-width: 900px) { .kanji-day { display: none; } }

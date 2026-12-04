@@ -1631,8 +1631,32 @@ test("0.9.9.9.9.8 (round 18) the streak: no banner; the grey flame by your name 
   assert.ok(a.includes('if (guards) { dropping = guards; guards = 0; history.go(-dropping); }'), 'at the menu the spares left are stepped over: the next Back leaves');
 });
 
+test("0.9.9.9.9.8 (round 18) the kanji of the day: one for everyone on a day, none twice in 1000 days; under the menu's cards on a computer where it fits", async () => {
+  const { kanjiOfDay, dayNumber, KANJI_DAY_POOL } = await import('../src/shared/kanjiday');
+  const keys = Array.from({ length: 2026 }, (_, i) => `k${i}`);
+  const seen = new Set<string>();
+  for (let d = 20000; d < 20000 + KANJI_DAY_POOL; d++) seen.add(kanjiOfDay(keys, d));
+  assert.equal(seen.size, KANJI_DAY_POOL, 'a thousand days, a thousand kanji');
+  assert.ok([...seen].every((k) => Number(k.slice(1)) < KANJI_DAY_POOL), 'from the top of the list');
+  assert.equal(kanjiOfDay(keys, 20500), kanjiOfDay(keys, 20500));
+  assert.equal(kanjiOfDay([], 5), '');
+  assert.equal(dayNumber(new Date(2026, 11, 4, 23, 59)), dayNumber(new Date(2026, 11, 4, 0, 1)), 'your own calendar day');
+  assert.equal(dayNumber(new Date(2026, 11, 5, 0, 1)) - dayNumber(new Date(2026, 11, 4, 23, 59)), 1);
+  assert.ok(src('public/index.html').includes('<div id="kanjiDay" class="kanji-day" hidden></div>'));
+  const css = src('public/style.css');
+  assert.ok(css.includes('@media (max-width: 900px) { .kanji-day { display: none; } }'), 'a computer only');
+  const k = src('src/client/kanjiday.ts');
+  assert.ok(k.includes('box.hidden = room < NEED;'), 'only where there is room under the cards');
+  assert.ok(k.includes("svg('path', { d, pathLength: 1, style: `animation-delay:${FIRST_MS + i * STEP_MS}ms;"), 'written stroke by stroke, in order');
+  assert.ok(k.includes('sealBtn.onclick = open;') && k.includes('const open = () => void showKanji(ch);'), 'a tap opens its card');
+  assert.ok(src('src/client/main.ts').includes('initKanjiDay();'));
+  const ru = src('src/client/i18n.ts');
+  for (const s of ['"Kanji of the day": "Кандзи дня"', '"Learn it": "Изучить"']) assert.ok(ru.includes(s), s);
+});
+
 test("0.9.9.9.9.8 (round 18) What's new", () => {
   const w = src('src/client/whatsnew.ts');
+  assert.ok(w.includes('the kanji of the day under the cards, written in light stroke by stroke') && w.includes('кандзи дня под карточками'));
   for (const k of ['Song lyrics has a new mode, Pick', 'the orange tasks banner on the main menu is gone', 'your name and Messages are bigger', 'a protected piece is no longer taken for a sacrifice', "shows the opening's name during the game", 'runs on Stockfish 19', 'Back from a chat, then Back from the list of chats, returns to the game']) assert.ok(w.includes(k), k);
   for (const k of ['новый режим — «Выбор»', 'оранжевая плашка с заданиями', 'ваше имя и «Сообщения» крупнее', 'защищённая фигура больше не считается жертвой', 'название дебюта прямо в партии', 'Stockfish 19', 'возвращают в игру']) assert.ok(w.includes(k), k);
 });

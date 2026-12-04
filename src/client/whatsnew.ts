@@ -90,6 +90,7 @@ const PATCHES: Patch[] = [
       "Kanji chess shows the opening's name during the game, above the moves.",
       "Chess Game review runs on Stockfish 19 (it was 18), a quarter of the download. When the analysis finishes, the review starts at the first move instead of the last.",
       "Messages opened from a game: Back from a chat, then Back from the list of chats, returns to the game. The extra Back steps are now made while you tap, so the browser no longer skips them and leaves the game.",
+      "The main menu on a computer: the kanji of the day under the cards, written in light stroke by stroke in the right order, with its meaning, readings and memory story. Tap it for its whole card. It's the same kanji for everyone on a day, and it doesn't repeat for a thousand days.",
     ],
     ru: [
       "Тексты песен: счёт растёт прямо во время пения, начиная с 0, с оценкой рядом. Мастер Фуми показывает меню песен и первую песню, а «Как считаются очки» объясняет каждую оценку от SS до F.",
@@ -173,6 +174,7 @@ const PATCHES: Patch[] = [
       "Шахматы кандзи показывают название дебюта прямо в партии, над списком ходов.",
       "Разбор шахматной партии работает на Stockfish 19 (был 18), а скачивать его вчетверо меньше. Когда анализ закончен, разбор начинается с первого хода, а не с последнего.",
       "Сообщения, открытые из игры: «Назад» из чата, а потом «Назад» из списка чатов возвращают в игру. Лишние шаги «Назад» теперь создаются, пока вы нажимаете на страницу, поэтому браузер их больше не пропускает и не выходит из игры.",
+      "Главное меню на компьютере: кандзи дня под карточками. Он пишется светом черта за чертой в правильном порядке, рядом его значение, чтения и история для запоминания. Нажмите на него, чтобы открыть всю карточку. В один день кандзи у всех один и тот же и не повторяется тысячу дней.",
     ],
   },
   {
