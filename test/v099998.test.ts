@@ -1501,6 +1501,8 @@ test('0.9.9.9.9.8 (round 17) What\'s new', () => {
 // (round 19: Pick's readings in kana became the Easy level's kanji — morae and readingChoices went, pickable takes a word's span)
 import { SONGS as SONGS18, lineWords as lineWords18, pickable, pickHidden as pickHidden18, studyForms as studyForms18, wordKana, wordSpans, kanjiChoices, lookAlikes, type KanjiTable } from '../src/shared/songs';
 import { katakanaToHiragana as kata18 } from '../src/shared/kana';
+// (round 19: the build's own kanji table maker, a plain JavaScript script)
+import { kanjiTable } from '../scripts/kanjitable.mjs';
 import { sacrifice } from '../src/shared/chessreview';
 import { BOOK_PLIES, openingOf } from '../src/shared/chessopenings';
 import { findMove as find18 } from '../src/shared/chess';
@@ -1628,7 +1630,8 @@ test("0.9.9.9.9.8 (round 18) What's new", () => {
 
 // ── 0.9.9.9.9.8 (round 19) ──
 test('0.9.9.9.9.8 (round 19) Song lyrics, Easy: the word read in red, its writing chosen from four kanji (look-alikes, none read the same)', () => {
-  const t = JSON.parse(src('public/kanji.json')) as KanjiTable;
+  // (the table the game ships, made as the build makes it: CI runs the tests before the build)
+  const t = kanjiTable(process.cwd()) as KanjiTable;
   // each romaji word found in the line as the line writes it
   const sp = wordSpans(['kiniro', 'no', 'tsuki', 'ga', 'terasu', 'basho', 'de'], '{金色|きんいろ}の{月|つき}が {照|て}らす{場所|ばしょ}で');
   assert.deepEqual(sp.map((s) => s && `${s.surface}:${s.reading}:${s.from}-${s.to}`), ['金色:きんいろ:0-2', 'の:の:2-3', '月:つき:3-4', 'が:が:4-5', '照らす:てらす:6-9', '場所:ばしょ:9-11', 'で:で:11-12']);
