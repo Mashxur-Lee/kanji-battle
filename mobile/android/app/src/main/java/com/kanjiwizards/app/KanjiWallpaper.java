@@ -82,7 +82,7 @@ public class KanjiWallpaper extends WallpaperService {
             Canvas c = null;
             try {
                 c = holder.lockCanvas();
-                if (c != null) LockKanji.draw(c, w, hgt, data, item, written, words);
+                if (c != null) LockKanji.draw(c, w, hgt, data, item, written, words, LockKanji.backdrop(getApplicationContext()), LockKanji.logo(getApplicationContext()));
             } catch (Exception ignored) {
                 // (the surface went away mid-frame)
             } finally {

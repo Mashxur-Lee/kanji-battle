@@ -6,9 +6,19 @@
 // round mouth), thinking (a raised brow, eyes up, a flat mouth), a bow (eyes closed, calm).
 // The moods are set on the guide's box (data-mood, tutorguide.ts); the CSS shows the right eyes / mouth / brows.
 
-/** the portrait, as an svg (one per guide) */
+/**
+ * the portrait, as an svg (one per guide).
+ * 0.9.9.9.9.9 (round 2, the owner: "in chess the analyzing master fumi's face is bugged again"): each copy has gradients
+ * named for it alone. Every copy used to say fuSkin, fuHair…, and url(#fuSkin) takes the page's first element of that name:
+ * when that copy was on a hidden page (Grammar, the tutorial), the Game review's Fumi had no skin, hair, beard, robe or hat,
+ * only the parts drawn in a flat colour.
+ */
+let bustN = 0;
 export function fumiBust(): string {
-  return `<svg class="fumi" viewBox="0 0 200 240" aria-hidden="true">
+  const n = ++bustN;
+  return BUST.replace(/\b(fu(?:Robe|Hat|Skin|Hair|Gold))\b/g, `$1-${n}`);
+}
+const BUST = `<svg class="fumi" viewBox="0 0 200 240" aria-hidden="true">
   <defs>
     <linearGradient id="fuRobe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a5fd0"/><stop offset="1" stop-color="#1d2f78"/></linearGradient>
     <linearGradient id="fuHat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a6fe0"/><stop offset=".6" stop-color="#2a45a8"/><stop offset="1" stop-color="#1a2c70"/></linearGradient>
@@ -61,4 +71,3 @@ export function fumiBust(): string {
     <path class="fu-star" d="M96 36l3.6 7.4 8.2 1.2-6 5.8 1.4 8.2-7.2-3.9-7.3 3.9 1.4-8.2-6-5.8 8.2-1.2z" fill="url(#fuGold)" stroke="#9a6a18" stroke-width=".8"/>
   </g>
 </svg>`;
-}

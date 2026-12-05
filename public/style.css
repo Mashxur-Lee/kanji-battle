@@ -8962,3 +8962,26 @@ body:not(.mv-glyphs-on) .menu-veil .mv-glyphs { display: none !important; }
 .lk-row .lk-label small { font-size: .78rem; font-weight: 600; color: var(--muted); }
 .lk-row .lk-label small[hidden] { display: none; }
 .lk-row > .pill { margin-left: auto; flex: none; }
+
+/* 0.9.9.9.9.9 (round 2): a grammar lesson's questions mixed across its topics; after each answer, the topic it was — and
+   after a wrong one, the topic the wrong choice belongs to, with what each means and how it is used */
+.gr-why-slot:empty { display: none; }
+.gr-why { display: grid; gap: 8px; animation: grWhyIn .25s ease-out; }
+@keyframes grWhyIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.gr-why-row { padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); border-left-width: 4px; background: rgba(255, 255, 255, .04); }
+.gr-why-row.gr-why-no { border-left-color: #ff6f8a; }
+.gr-why-row.gr-why-yes { border-left-color: #6ee7a8; }
+.gr-why-top { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.gr-why-lbl { font-size: .8rem; font-weight: 800; color: var(--muted); }
+.gr-why-word { font: 800 1.15rem/1.3 var(--jp, serif); }
+.gr-why-no .gr-why-word { color: #ffc0cb; text-decoration: line-through; text-decoration-thickness: 2px; }
+.gr-why-yes .gr-why-word { color: #b6f5d2; }
+.gr-why-pat { font: 700 1rem/1.5 var(--jp, serif); color: #9be37f; }
+.gr-why-pat rt { font-size: .5em; }
+.gr-why-mean { font-weight: 700; }
+.gr-why-rule { margin: 3px 0 0; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+
+/* 0.9.9.9.9.9 (round 2): the kanji as a widget too — under the still picture, the same look */
+.lk-widget { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(185, 160, 255, .18); }
+.lk-widget[hidden] { display: none; }
+.lk-widget .pill { justify-self: start; }
