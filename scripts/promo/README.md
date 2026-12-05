@@ -1,5 +1,53 @@
 # Promo pictures and trailer
 
+## The trailer and cards of 0.9.9.9.9.9 (December 2026): filmed in real time
+
+`docs/promo/trailer.mp4` (90 s), the README loop `trailer.webp`, the banner and the cards. They are filmed from the
+game running on this computer and cut to the game's own song 恋の魔法と放課後 (`public/songs/koi-no-mahou.mp3`).
+No Python is needed: Node 22, the system Chrome, a graphics card, ffmpeg (libx264, libwebp), and the Remotion project
+for the edit (kept outside the repo, in the resources folder: `_claude-work/promo-video`).
+
+1. **Accounts**: as below (`seed.ts`, on its own `USERS_FILE`, never the real data). The seed also gives the hero
+   (Hikari) Song lyrics scores, grammar lessons passed and nearly every achievement. The battle actors get every look
+   (Kaze carries the Celestial Blade). Start the server with `node --import tsx src/server/index.ts`, not `npx tsx`:
+   npx leaves a child running when stopped.
+2. **Film**: `BASE=http://localhost:3130 OUT=<frames> node scripts/promo/trailer/film.cjs <takes>`. With no takes it
+   films them all, one at a time.
+   - `rt.cjs` runs headless Chrome on the graphics card (`--use-angle=d3d11`). Chrome's screencast hands over every
+     frame it draws (60–80 a second on a GTX 1650), and each take is resampled to exactly 30 fps by the frames' own
+     timestamps. It plays in real time, so the server's modes can be filmed too: Writing, Deck Duel, Grammar Clash,
+     the online queue with an AI player, chess, and Song lyrics with its music.
+   - The takes (`TAKES` in `film.cjs`):
+     - battles: hook, boss, combo, victory, orbit, intro, writing, rapid, deck, clash, queue
+     - learning, as the hero: menu, study, grammar, drill, progress, customize, song, chess
+   - The player's answers are real. Readings come from `data/vocab.json`, and handwriting is replayed from
+     `data/kanji-patterns.json`. Grammar answers are looked up in the lessons and the drill, chess moves come from the
+     game's own engine, and each Song lyrics kanji is matched against the lyrics.
+   - The `song` take writes `song-audio.json`: the music's time against the take's, so the edit can line the
+     footage up with the soundtrack. The music ran a steady 1.81 s behind the take.
+   - Before each take the account leaves any room it is still in (a solo game pauses when its window closes, and the
+     server puts the account back into it).
+   - `NO_HUD` hides the battle's HUD for the wide shots. `window.__kwArena` (filming mode only) gives the camera moves
+     (`focusOpp`, `orbit`) and the dragon's `inhale` / `breath`.
+3. **The lock screen** (Android): the emulator (`scripts/emulator.sh`) started with `-gpu host -cores 4 -memory 4096`
+   draws smoothly. Lock-screen notifications are off (`settings put secure lock_screen_show_notifications 0`) and the
+   clock is on one line (`lockscreen_use_double_line_clock 0`) so it doesn't cover the kanji. Android's own
+   `screenrecord` stops when the screen is off, so the emulator records instead:
+   `adb emu screenrecord start --time-limit 14 'D:\path\without\spaces\lock.webm'`. Turn the screen off, start the
+   recording, then wake the phone (`input keyevent 224`).
+4. **Stills** for the cards: `node scripts/promo/trailer/stills.cjs phone|pc [names]` plays a take again at phone size
+   (390×844 at 3×, Chrome's mobile emulation) or a computer's, and photographs its moment. Pages with nothing to play
+   (kana, daily, messages, dictionary) are just opened.
+5. **Edit** in Remotion (`src/Trailer.tsx`):
+   - Times are the song's seconds, and each cut moves onto the nearest onset measured from the song (`onsets.json`).
+   - The takes are first encoded to H.264 with a short GOP (`-crf 14 -g 15`) for exact seeking.
+   - Captions use the game's fonts (Dela Gothic One as "KW Display", M PLUS Rounded 1c) and colours.
+   - Render with `npx remotion render Trailer out/trailer.mp4`.
+   - `Loop` is the README's `trailer.webp`: `ffmpeg -i loop.mp4 -vf "fps=15,scale=960:-2:flags=lanczos" -c:v libwebp_anim -quality 62 -loop 0 trailer.webp`.
+     Keep it under about 8 MB so GitHub shows it.
+   - `Card` and `Banner` are the README pictures: `npx remotion still Card out/duel.png --props=…`, then convert to
+     webp.
+
 ## The trailer (after 0.9.9.9.6.8): `trailer/`
 
 `docs/promo/trailer.mp4` (91 s), `trailer-short.mp4` (41 s) and the README loop `trailer.webp` are filmed from the game

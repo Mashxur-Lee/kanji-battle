@@ -7,6 +7,7 @@ import { xpForLevel, FLAMES, STAFFS } from '../../../src/shared/progress';
 import { ACHIEVEMENTS } from '../../../src/shared/achievements';
 import { kanaCells } from '../../../src/shared/kanachart';
 import { rmSync } from 'node:fs';
+import { lessonsOf } from '../../../src/shared/grammarlessons';
 
 // its own file (never the developer's own accounts): start the server with USERS_FILE pointing at the same path
 const FILE = process.env.USERS_FILE ?? '/tmp/kw-promo-users.json';
@@ -67,10 +68,14 @@ const kanaAll = (hiraShare: number, kataShare: number) => {
   // the hero: half a year in, the N2 league
   const hero = await user('Hikari', { level: 21, wins: 164, losses: 71, streak: 23, best: 41,
     unlocks: ['dleague:N2', 'char:witch', 'pose:twohand', ...ALL_LOOKS.filter((x) => !/starlight|frost|blossom/.test(x)),
-      ...ACHIEVEMENTS.filter((a) => /first-win|veteran|champion|combo-5|combo-10|combo-20|flawless|untouchable|last-stand|machine-breaker|quickdraw|calligrapher|dragon-slayer|card-sage|all-schools|scholar|word-hoard|archmage|well-versed|deep-roots|diligent|marathon|graduate|hiragana-hero|quiz-whiz|ace|bookworm|every-word|perfect-day|daily-devotee/.test(a.id)).map((a) => `ach:${a.id}`)],
+      // (0.9.9.9.9.9 round 3: every badge but the ones a half-year player couldn't have - none pops up while filming)
+      ...ACHIEVEMENTS.filter((a) => !/year-of-fire|eternal|living-legend|kanji-emperor|grand-sage|unbreakable|dragonbane|platinum-album/.test(a.id)).map((a) => `ach:${a.id}`)],
     patch: { background: 'worldtree', flame: 'sakura', staff: 'storm', border: 'lg-n3', badges: ['all-schools', 'deep-roots', 'dragon-slayer'], dailyNew: 20, studyLevels: ['N3', 'N2'], kana: kanaAll(1, 0.8) } });
   console.log('hero cards', await cards(hero, { N5: [0.93, 0.07, 0], N4: [0.72, 0.24, 0.02], N3: [0.34, 0.33, 0.04], N2: [0.07, 0.17, 0.04], N1: [0.004, 0.02, 0.006], ONO: [0.1, 0.25, 0.05] }));
   activity(hero, 26, 23);
+  // 0.9.9.9.9.9 (round 3): medals in Song lyrics, and the grammar lessons passed (N5, the first half of N4)
+  store.values.set(`songbest:${hero.id}`, JSON.stringify({ 'koi-no-mahou': { pick: 97, easy: 92, hard: 81 }, 'shiroi-tegami': { pick: 100, easy: 95 }, 'kiniro-no-tsuki': { pick: 88 }, 'genkai-wo-waraitobase': { pick: 93, easy: 84 } }));
+  store.values.set(`grammar:${hero.id}`, JSON.stringify([...lessonsOf('N5'), ...lessonsOf('N4').slice(0, 8)].flatMap((l) => l.points.map((p) => p.id))));
   // friends (leaderboards, messages) — lighter histories
   const friends: any[] = [];
   const F: Array<[string, number, string, string, string, string, string]> = [['Sakura', 26, 'N2', 'wizard', 'moon', 'starlight', 'lg-n3'], ['Kenji', 17, 'N2', 'knight', 'ember', 'purple', 'lg-n4'], ['Mika', 19, 'N2', 'witch', 'abyss', 'rain', 'lg-n3'], ['Ren', 12, 'N3', 'knight', 'tide', 'blue', 'lg-n5'], ['Yuto', 23, 'N2', 'witch', 'void', 'thunder', 'lg-n3'], ['Aoi', 9, 'N4', 'goblin', 'verdant', 'blue', 'lg-kana']];
@@ -94,9 +99,11 @@ const kanaAll = (hiraShare: number, kataShare: number) => {
     ['Haru', { character: 'knight', staff: 'maple', flame: 'harvest', background: 'swamp', pose: 'none' }],
     ['Nagi', { character: 'witch', staff: 'frost', flame: 'rain', background: 'castle', pose: 'none' }],
     ['Tomo', { character: 'wizard', staff: 'jade', flame: 'purple', background: 'worldtree', pose: 'none' }],
+    // (0.9.9.9.9.9 round 3: the top sword, in the Castle with its war behind)
+    ['Kaze', { character: 'wizard', staff: 'dragonfang', flame: 'thunder', background: 'castle', pose: 'float' }],
   ];
   for (const [n, l] of ACT) {
-    const a = await user(n, { level: 30, wins: ri(80, 300), losses: ri(40, 120), streak: 12, best: 30, unlocks: ['dleague:N1', 'dpassed:N1', `char:${l.character}`, ...(l.pose !== 'none' ? [`pose:${l.pose}`] : []), ...ALL_LOOKS], patch: { staff: l.staff, flame: l.flame, background: l.background, border: 'lg-n2' } });
+    const a = await user(n, { level: 30, wins: ri(80, 300), losses: ri(40, 120), streak: 12, best: 30, unlocks: [...ACHIEVEMENTS.map((x) => `ach:${x.id}`), 'dleague:N1', 'dpassed:N1', `char:${l.character}`, ...(l.pose !== 'none' ? [`pose:${l.pose}`] : []), ...ALL_LOOKS], patch: { staff: l.staff, flame: l.flame, background: l.background, border: 'lg-n2' } });
     await cards(a, { N5: [0.5, 0.4, 0] });
     activity(a, 3, 2, 0.5);
   }
