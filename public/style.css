@@ -9005,3 +9005,11 @@ body:not(.mv-glyphs-on) .menu-veil .mv-glyphs { display: none !important; }
 .gr-gaphint { margin: -2px 0 0; font-size: .85rem; text-align: center; }
 .gr-build .gr-why-slot { margin-top: 2px; }
 @media (max-width: 560px) { .gr-gap { width: 14px; min-height: 40px; } }
+
+/* 0.9.9.9.9.9 (round 3, the owner: "in weapon preview in customization, the weapon size is different sometimes"): the weapon's
+   canvas fills the stage exactly. In the stage's grid its height came from its own picture size - made while hidden (300 x 420),
+   so on a phone it stood 784 px tall in a 250 px stage: the weapon framed for all of it, and most of it cut off. */
+.cust-stage > .staff-canvas { position: absolute; inset: 0; }
+/* (and when the staff's colours show at the foot of the stage, the weapon is framed above them, not behind them) */
+.cust-stage:has(> .cust-swatches:not([hidden]):not(:empty)) > #staffCanvas { height: calc(100% - 70px); }
+@media (max-width: 640px) { .cust-stage:has(> .cust-swatches:not([hidden]):not(:empty)) > #staffCanvas { height: calc(100% - 62px); } }

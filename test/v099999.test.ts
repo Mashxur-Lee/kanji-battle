@@ -289,6 +289,11 @@ test('0.9.9.9.9.9 round 3: Customize frames every weapon the same; no stand-in m
   assert.ok(sp.includes('measure(staff); // (before it goes on the tilted holder: its own upright size)'));
   assert.ok(sp.includes('fitH = box.max.y - box.min.y; fitMid = (box.max.y + box.min.y) / 2;'));
   assert.ok(sp.includes('const d = Math.max(fitH / 2 / 0.72 / tanH,') && sp.includes('camera.lookAt(0, fitMid, 0);'));
+  // and the canvas is the stage's size (in the stage's grid it took its own picture's height: 784 px in a 250 px stage on a
+  // phone), ending above the staff's colours when they show
+  const css = src('public/style.css');
+  assert.ok(css.includes('.cust-stage > .staff-canvas { position: absolute; inset: 0; }'));
+  assert.ok(css.includes('.cust-stage:has(> .cust-swatches:not([hidden]):not(:empty)) > #staffCanvas { height: calc(100% - 70px); }'));
   assert.ok(!sp.includes('camera.position.set(0, 0.35, d); camera.lookAt(0, 0.3, 0);'), 'no longer the one fixed framing');
   // a fighter whose model is still on its way isn't shown (the shapes built in code stood in); shown when it's swapped in,
   // or as it is if the model can't load
