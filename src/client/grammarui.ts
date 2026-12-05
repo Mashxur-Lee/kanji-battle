@@ -2,7 +2,7 @@
 // means, how it is formed and used, examples with furigana — each kanji tappable, each sentence spoken), then asks its
 // questions; all but one right and the lesson is passed (kept on your account). Levels N5 → N1.
 import { filledQuestion, patternFurigana, GRAMMAR_LEVELS, passMark, plainJp, shuffled, type GrammarLevel, type GrammarPoint } from '../shared/grammar';
-import { GRAMMAR_LESSONS, formulasOf, lessonOfPoint, lessonPassed, lessonsOf, tilesOf, type GrammarLesson } from '../shared/grammarlessons';
+import { GRAMMAR_LESSONS, formulasOf, lessonOfPoint, lessonPassed, lessonsOf, mixedOrder, pointOfChoice, tilesOf, type GrammarLesson } from '../shared/grammarlessons';
 import { toRomaji } from '../shared/kana';
 import { FUMI_LINES, fumiClip, fumiLessonLine, grammarClip, parseLine } from '../shared/chesslines';
 import { api } from './api';
@@ -310,10 +310,30 @@ function openLesson(l: GrammarLesson, at = 0) {
     : `${patternName(g.pattern)} - ${t(g.meaning)}. ${tr('Read it through, then build the sentence.')}`, guide);
 }
 
-/** every point's questions, point by point; a point passed with all but one right, the lesson with all of them */
+// 0.9.9.9.9.9 (round 2, the owner: "in the final quiz about all topics, shuffle the order … if they make a mistake you need
+// to explain why it is not the other one"): mixedOrder and pointOfChoice are in grammarlessons.ts
+/** (round 2) after an answer: the topic it was — and, after a wrong one, the topic the wrong choice belongs to */
+function whyEl(g: GrammarPoint, right: string, chosen: string | null, other: GrammarPoint | null): HTMLElement {
+  const box = h('div', `gr-why${chosen === null ? ' ok' : ''}`);
+  const row = (cls: string, label: string, word: string, p: GrammarPoint | null) => {
+    const r = h('div', `gr-why-row ${cls}`);
+    const top = h('p', 'gr-why-top');
+    top.append(h('span', 'gr-why-lbl', tr(label)), h('b', 'gr-why-word', word, { lang: 'ja' }));
+    if (p) top.append(patternEl('span', 'gr-why-pat', p.pattern), h('span', 'gr-why-mean', t(p.meaning)));
+    r.append(top);
+    // (its first two rules: what sets two topics apart is often the second — この needs a noun after it)
+    for (const x of p?.rules.slice(0, 2) ?? []) r.append(h('p', 'gr-why-rule', t(x)));
+    return r;
+  };
+  if (chosen !== null) box.append(row('gr-why-no', 'You chose', chosen, other));
+  box.append(row('gr-why-yes', chosen === null ? 'The topic' : 'Here it is', right, g));
+  return box;
+}
+
+/** every point's questions, mixed (round 2); a point passed with all but one right, the lesson with all of them */
 function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement) {
   const box = $('grammarLesson');
-  const qs = l.points.flatMap((g) => [...g.questions].sort(() => Math.random() - 0.5).map((q) => ({ g, q })));
+  const qs = mixedOrder(l.points.flatMap((g) => g.questions.map((q) => ({ g, q }))));
   const right = new Map<string, number>(l.points.map((g) => [g.id, 0]));
   let i = 0;
   const area = h('div', 'gr-quiz');
@@ -326,7 +346,8 @@ function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement) {
     const { g, q } = qs[i];
     const { options, answer } = shuffled(q);
     const step = h('p', 'gr-step', `${i + 1} / ${qs.length}`);
-    const topic = patternEl('div', 'gr-qtopic', g.pattern);
+    // (round 2: the topic isn't named before you answer — with the topics mixed it would give the answer away; it is named
+    // in the explanation under the choices once you have answered)
     const sentence = jpLine(q.jp, 'gr-q');
     const trn = h('p', 'gr-tr', t(q));
     const opts = h('div', 'gr-opts');
@@ -342,15 +363,22 @@ function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement) {
         opts.children[answer].classList.add('right');
         const filled = jpLine(q.jp.replace('＿＿', `【${q.options[0]}】`), 'gr-q');
         sentence.replaceWith(filled);
+        // (round 2: which topic the wrong choice belongs to, and why this one is right)
+        const other = ok ? null : pointOfChoice(o, g, l);
         if (ok) { right.set(g.id, (right.get(g.id) ?? 0) + 1); audio.sfx.correct(1); guideMood(guide, 'cheer'); typeText(said, tr('Right!'), guide); }
-        else { audio.sfx.wrong(); guideMood(guide, 'think'); typeText(said, `${tr('Not quite - it is')} ${q.options[0]}.`, guide); }
+        else {
+          audio.sfx.wrong(); guideMood(guide, 'think');
+          typeText(said, `${tr('Not quite - it is')} ${q.options[0]}.${other ? ` ${o} ${tr('is another topic:')} ${patternName(other.pattern)}.` : ''}`, guide);
+        }
+        why.replaceWith(whyEl(g, q.options[0], ok ? null : o, other));
         if (ok) void readOut(filledQuestion(q)).then(() => { if (box.contains(opts)) void fumiSays('right'); });
         else void fumiSays('wrong');
         go.hidden = false; go.focus();
       };
       opts.append(b);
     });
-    area.replaceChildren(step, topic, sentence, trn, opts, go);
+    const why = h('div', 'gr-why-slot');
+    area.replaceChildren(step, sentence, trn, opts, why, go);
   };
   const end = async () => {
     const okOf = (g: GrammarPoint) => (right.get(g.id) ?? 0) >= passMark(g);

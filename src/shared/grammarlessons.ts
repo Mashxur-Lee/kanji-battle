@@ -3,7 +3,7 @@
 // belong together — 219 points, 75 lessons. A lesson teaches each of its points in turn (the formula, how it is used,
 // examples, then building a sentence from its pieces), then asks each point's questions. Points are still what is passed
 // (kept on the account as before): a lesson is passed once all of its points are.
-import { grammarById, type GrammarLevel, type GrammarPoint, type Tr } from './grammar';
+import { grammarById, plainJp, type GrammarLevel, type GrammarPoint, type Tr } from './grammar';
 import { TILE_CUTS } from './grammar-tiles';
 
 export interface GrammarLesson { id: string; level: GrammarLevel; title: Tr; points: GrammarPoint[] }
@@ -107,6 +107,37 @@ export const lessonById = (id: string) => GRAMMAR_LESSONS.find((l) => l.id === i
 /** the lesson a grammar point is taught in */
 export const lessonOfPoint = (pointId: string) => GRAMMAR_LESSONS.find((l) => l.points.some((p) => p.id === pointId)) ?? null;
 export const lessonPassed = (l: GrammarLesson, passed: ReadonlySet<string>) => l.points.every((p) => passed.has(p.id));
+
+/**
+ * 0.9.9.9.9.9 (round 2, the owner: "in the final quiz about all topics, shuffle the order, right now it is 3 questions from
+ * the 1st topic, 3 from the 2nd and so on … they might confuse the similar topics a lot, so if they make a mistake you need
+ * to explain why it is not the other one"): a lesson's questions mixed — never one topic twice running when it can be helped
+ */
+export function mixedOrder<T extends { g: GrammarPoint }>(items: T[], rnd = Math.random): T[] {
+  const repeats = (a: T[]) => a.reduce((n, x, k) => n + (k > 0 && a[k - 1].g === x.g ? 1 : 0), 0);
+  let best: T[] = items, bestN = Infinity;
+  for (let tries = 0; tries < 60 && bestN > 0; tries++) {
+    const a = [...items];
+    for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; }
+    const n = repeats(a);
+    if (n < bestN) { best = a; bestN = n; }
+  }
+  return best;
+}
+/**
+ * (round 2) the lesson's other topic a wrong choice belongs to, to say why it isn't that one: one of its pattern's words
+ * (この in この・その・あの・どの), else the answer to one of its questions. Null when the choice is part of the right topic
+ * too (は in AはBじゃありません for AはBです), or only a wrong form. (Not the rest of the level: there the same kana is
+ * often another thing — が the subject, not 〜が "but".)
+ */
+const patternWords = (p: GrammarPoint) => formulasOf(p.pattern).flatMap((f) => f.filter((x) => !x.slot).flatMap((x) => x.text.split('・').map((w) => w.trim())));
+const answersOf = (p: GrammarPoint) => p.questions.map((q) => plainJp(q.options[0]).trim());
+export function pointOfChoice(choice: string, g: GrammarPoint, l: GrammarLesson): GrammarPoint | null {
+  const c = plainJp(choice).trim();
+  if (patternWords(g).includes(c) || answersOf(g).includes(c)) return null;
+  const others = l.points.filter((p) => p !== g);
+  return others.find((p) => patternWords(p).includes(c)) ?? others.find((p) => answersOf(p).includes(c)) ?? null;
+}
 
 /** a sentence's pieces in its own markup ({漢字|かな} kept whole) — `key`: "<point id>:e<n>" / ":q<n>" */
 export function tilesOf(markup: string, key: string): string[] | null {

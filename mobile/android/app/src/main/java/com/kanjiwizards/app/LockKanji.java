@@ -146,82 +146,287 @@ final class LockKanji {
 
     private static boolean ru(Data d) { return "ru".equals(d.lang) || (d.mode.isEmpty() && "ru".equals(Locale.getDefault().getLanguage())); }
 
-    /** a line of text, made smaller until it fits the width */
-    private static void line(Canvas c, String s, float x, float y, float size, float maxW, int color, Typeface tf, int alpha) {
+    /** a line of text, made smaller until it fits the width (`align`: where x is — the line's middle, or its left end) */
+    private static void line(Canvas c, String s, float x, float y, float size, float maxW, int color, Typeface tf, int alpha) { line(c, s, x, y, size, maxW, color, tf, alpha, Paint.Align.CENTER); }
+    private static void line(Canvas c, String s, float x, float y, float size, float maxW, int color, Typeface tf, int alpha, Paint.Align align) {
         if (s == null || s.isEmpty()) return;
+        text.setTextAlign(align);
         text.setTypeface(tf); text.setTextSize(size); text.setColor(color); text.setAlpha(alpha);
         float w = text.measureText(s);
         if (w > maxW) text.setTextSize(size * maxW / w);
         c.drawText(s, x, y, text);
+        text.setTextAlign(Paint.Align.CENTER);
     }
 
     /**
-     * the whole picture: the night behind, the seal, the kanji's strokes (`written` of them, the last one in part) and its
-     * words beneath (faded in by `words`, 0-1)
+     * 0.9.9.9.9.9 (round 2, the owner: "the onyomi, kunyomi and the reading in hiragana are very small, make them a bit
+     * bigger"): a reading with its small name before it — "on  タク" — the two together centred on x (or starting at it)
      */
-    static void draw(Canvas c, int w, int h, Data d, Item it, float written, float words) {
-        // the night, a little lighter behind the seal
-        bg.setShader(new LinearGradient(0, 0, 0, h, new int[] { 0xFF140D33, 0xFF0B0920, 0xFF06040F }, new float[] { 0f, .55f, 1f }, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h, bg);
-        // (under the lock screen's clock and its first notifications, above its shortcuts and the home screen's icons)
-        float S = Math.min(w * .62f, h * .32f), cx = w / 2f, cy = h * .5f, r = S / 2f;
-        glow.setShader(new RadialGradient(cx, cy, r * 1.9f, new int[] { 0x663A2475, 0x221F1550, 0x00000000 }, new float[] { 0f, .55f, 1f }, Shader.TileMode.CLAMP));
+    private static void pair(Canvas c, String name, String value, float x, float y, float size, float maxW, int alpha, boolean centred) {
+        if (value == null || value.isEmpty()) return;
+        float ns = size * .6f, gap = size * .45f;
+        text.setTypeface(Typeface.DEFAULT);
+        text.setTextSize(ns); float nw = text.measureText(name);
+        text.setTextSize(size); float vw = text.measureText(value);
+        float k = Math.min(1f, maxW / (nw + gap + vw)), x0 = centred ? x - (nw + gap + vw) * k / 2f : x;
+        text.setTextAlign(Paint.Align.LEFT);
+        text.setTextSize(ns * k); text.setColor(0xFFA99FD6); text.setAlpha(alpha); c.drawText(name, x0, y, text);
+        text.setTextSize(size * k); text.setColor(0xFFEDE7FF); text.setAlpha(alpha); c.drawText(value, x0 + (nw + gap) * k, y, text);
+        text.setTextAlign(Paint.Align.CENTER);
+    }
+
+    // ── 0.9.9.9.9.9 (round 2, the owner: "can you make a very well design? the background is plain purple, I like the drawing
+    // and the circle, it's just the background could be better … can we make the 3 time zones like in game?"): a painting
+    // behind it for the time of day, as the game's backgrounds — day from 6:00, sunset from 17:00, night from 20:00 on the
+    // phone's clock (res/drawable-nodpi/lock_bg_day, _sunset, _night: made by the owner with an AI image tool, CREDITS.md),
+    // darkened where the clock and the words go; without them, a starry night ──
+    static final int DAY_FROM = 6, SUNSET_FROM = 17, NIGHT_FROM = 20;
+    static String timeOfDay(long now) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(now);
+        int hr = c.get(Calendar.HOUR_OF_DAY);
+        return hr >= DAY_FROM && hr < SUNSET_FROM ? "day" : hr >= SUNSET_FROM && hr < NIGHT_FROM ? "sunset" : "night";
+    }
+    private static Bitmap backdrop;
+    private static String backdropOf = "";
+    /** the painting for now (one kept at a time; another time of day's when this one's is missing; null if none) */
+    static synchronized Bitmap backdrop(Context ctx) {
+        String t = timeOfDay(System.currentTimeMillis());
+        if (t.equals(backdropOf)) return backdrop;
+        backdropOf = t;
+        backdrop = null; // (not recycled: a frame being drawn may still hold it)
+        for (String name : new String[] { "lock_bg_" + t, "lock_bg_night", "lock_bg_sunset", "lock_bg_day" }) {
+            try {
+                int id = ctx.getResources().getIdentifier(name, "drawable", ctx.getPackageName());
+                if (id != 0) { backdrop = android.graphics.BitmapFactory.decodeResource(ctx.getResources(), id); if (backdrop != null) break; }
+            } catch (Throwable ignored) { backdrop = null; } // (out of memory on a tiny phone: the drawn night)
+        }
+        return backdrop;
+    }
+    private static Bitmap logo;
+    /** the game's icon (its 漢 seal) as a small round picture, once */
+    static synchronized Bitmap logo(Context ctx) {
+        if (logo != null) return logo;
+        try {
+            android.graphics.drawable.Drawable dr = ctx.getDrawable(R.mipmap.ic_launcher_round);
+            if (dr == null) return null;
+            Bitmap b = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888);
+            dr.setBounds(0, 0, 192, 192);
+            dr.draw(new Canvas(b));
+            logo = b;
+        } catch (Throwable ignored) { logo = null; }
+        return logo;
+    }
+    /** how much the painting is darkened under the words: a bright day needs more */
+    private static float dim() { return "day".equals(backdropOf) ? 1.25f : "sunset".equals(backdropOf) ? 1.1f : 1f; }
+    private static int a(int argb, float k) { return (Math.min(255, Math.round((argb >>> 24) * k)) << 24) | (argb & 0xFFFFFF); }
+    private static final Paint pic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), shade = new Paint(), star = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /**
+     * the night behind: the painting filling the screen (cut to fit), or a sky with stars. The paintings have the torii on the
+     * left and the pagoda on the right, a little nearer the edge: a narrow phone keeps both when the cut is a little to the right
+     * (`focusX`: 0 = its left edge kept, .5 = its middle, 1 = its right edge).
+     */
+    private static void night(Canvas c, float x, float y, int w, int h, Bitmap art, float focusX, float focusY) {
+        if (art != null) {
+            float k = Math.max(w / (float) art.getWidth(), h / (float) art.getHeight());
+            float dw = art.getWidth() * k, dh = art.getHeight() * k;
+            // (its middle at focusY of the space, as far as the picture reaches)
+            float top = Math.max(h - dh, Math.min(0f, h * focusY - dh * .5f)), left = -(dw - w) * focusX;
+            c.drawBitmap(art, null, new android.graphics.RectF(x + left, y + top, x + left + dw, y + top + dh), pic);
+            // a little darker at the very top (the clock) and the bottom (the shortcuts, the home screen's icons), more on a
+            // bright day; the valley between is left as painted (the words get their own shade, in draw())
+            float k2 = dim();
+            shade.setShader(new LinearGradient(0, y, 0, y + h, new int[] { a(0x70050310, k2), a(0x00050310, k2), a(0x00050310, k2), a(0x80050310, k2) }, new float[] { 0f, .2f, .84f, 1f }, Shader.TileMode.CLAMP));
+            c.drawRect(x, y, x + w, y + h, shade);
+            return;
+        }
+        bg.setShader(new LinearGradient(0, y, 0, y + h, new int[] { 0xFF1A1040, 0xFF100B2C, 0xFF0A0720, 0xFF05030E }, new float[] { 0f, .4f, .7f, 1f }, Shader.TileMode.CLAMP));
+        c.drawRect(x, y, x + w, y + h, bg);
+        // a faint band of light across the sky, and stars — the same ones each time
+        glow.setShader(new RadialGradient(x + w * .78f, y + h * .2f, Math.max(w, h) * .55f, new int[] { 0x2E6A4FD8, 0x103A2E8A, 0x00000000 }, new float[] { 0f, .5f, 1f }, Shader.TileMode.CLAMP));
+        c.drawRect(x, y, x + w, y + h, glow);
+        java.util.Random rnd = new java.util.Random(19);
+        float unit = Math.min(w, h) / 400f;
+        for (int i = 0; i < 140; i++) {
+            float sx = x + rnd.nextFloat() * w, sy = y + rnd.nextFloat() * h * .85f, sr = (.5f + rnd.nextFloat() * rnd.nextFloat() * 1.6f) * unit;
+            star.setColor(rnd.nextInt(5) == 0 ? 0xFFD9CCFF : 0xFFFFFFFF);
+            star.setAlpha(40 + rnd.nextInt(150));
+            c.drawCircle(sx, sy, sr, star);
+        }
+    }
+
+    /** the seal, two thin rings with ticks between them, and the kanji in it: `written` strokes (the last in part) */
+    private static void seal(Canvas c, float cx, float cy, float S, Item it, float written) {
+        float r = S / 2f, u = S / 120f;
+        glow.setShader(new RadialGradient(cx, cy, r * 1.9f, new int[] { 0x993A2475, 0x441F1550, 0x00000000 }, new float[] { 0f, .55f, 1f }, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, r * 1.9f, glow);
-        // the seal: two thin rings, ticks between them
-        float u = S / 120f;
-        ring.setColor(0xFFB49BFF); ring.setAlpha(110); ring.setStrokeWidth(Math.max(1.5f, u * .9f));
+        // (inside the seal a little darker, so the light of the strokes stands out on a painting)
+        glow.setShader(new RadialGradient(cx, cy, 57 * u, new int[] { 0xA0080516, 0x70080516, 0x00080516 }, new float[] { 0f, .8f, 1f }, Shader.TileMode.CLAMP));
+        c.drawCircle(cx, cy, 57 * u, glow);
+        ring.setColor(0xFFB49BFF); ring.setAlpha(130); ring.setStrokeWidth(Math.max(1.5f, u * .9f));
         c.drawCircle(cx, cy, 57 * u, ring);
-        ring.setAlpha(70); ring.setStrokeWidth(Math.max(1f, u * .6f));
+        ring.setAlpha(80); ring.setStrokeWidth(Math.max(1f, u * .6f));
         c.drawCircle(cx, cy, 51.5f * u, ring);
         for (int i = 0; i < 36; i++) {
             double a = i / 36.0 * Math.PI * 2;
             float r0 = (i % 3 == 0 ? 52.5f : 53.5f) * u, r1 = 55.5f * u;
             c.drawLine(cx + (float) Math.cos(a) * r0, cy + (float) Math.sin(a) * r0, cx + (float) Math.cos(a) * r1, cy + (float) Math.sin(a) * r1, ring);
         }
+        if (it == null) { line(c, "漢", cx, cy + 22 * u, 62 * u, S, 0xFFF4EFFF, Typeface.DEFAULT, 255); return; }
+        // the kanji: its faint shape, and its strokes written in light, in order
+        // (the strokes come fitted to a 100 box, 68 wide — the game's seal: 68 of its 120 — one unit each)
+        int n = it.pts.length;
+        if (n == 0) { line(c, it.ch, cx, cy + 22 * u, 62 * u, S, 0xFFF4EFFF, Typeface.DEFAULT, 255); return; }
+        float sw = 4.2f * u;
+        ghost.setColor(0xFFFFFFFF); ghost.setAlpha(26); ghost.setStrokeWidth(sw);
+        halo.setColor(0xFFA98BFF); halo.setAlpha(150); halo.setStrokeWidth(sw * 2.4f); halo.setMaskFilter(new BlurMaskFilter(sw * 1.6f, BlurMaskFilter.Blur.NORMAL));
+        ink.setColor(0xFFF6F1FF); ink.setStrokeWidth(sw);
+        for (float[][] s : it.pts) c.drawPath(strokePath(s, cx, cy, u), ghost);
+        for (int i = 0; i < n && i < written; i++) {
+            Path p = strokePath(it.pts[i], cx, cy, u);
+            float part = Math.min(1f, written - i);
+            if (part < 1f) {
+                PathMeasure pm = new PathMeasure(p, false);
+                Path seg = new Path();
+                pm.getSegment(0, pm.getLength() * part, seg, true);
+                p = seg;
+            }
+            c.drawPath(p, halo);
+            c.drawPath(p, ink);
+        }
+    }
+
+    private static String labelOf(Data d, boolean rus) { return "deck".equals(d.mode) ? (d.label.isEmpty() ? (rus ? "Из вашей колоды" : "From your deck") : d.label) : (rus ? "Кандзи дня" : "Kanji of the day"); }
+
+    /**
+     * the whole picture: the night behind, the seal, the kanji's strokes (`written` of them, the last one in part) and its
+     * words beneath (faded in by `words`, 0-1). `art`: the painting (backdrop()), or null for the drawn night.
+     */
+    static synchronized void draw(Canvas c, int w, int h, Data d, Item it, float written, float words, Bitmap art, Bitmap logo) {
+        // (under the lock screen's clock and its first notifications, above its shortcuts and the home screen's icons)
+        // 0.9.9.9.9.9 (round 2, the owner: "can you put the kanji a bit lower, because the clock and the messages would hide the
+        // kanji"): lower and a little smaller - the seal's top at about 43% of the screen (it was 32%), under the clock and a
+        // notification or two; the words keep their size (u is the size they had, not the seal's)
+        float u = Math.min(w * .62f, h * .32f) / 120f, S = Math.min(w * .55f, h * .27f), cx = w / 2f, cy = h * .55f, r = S / 2f;
+        night(c, 0, 0, w, h, art, .7f, .5f);
         boolean rus = ru(d);
+        int a = it == null ? 255 : Math.round(255 * Math.max(0f, Math.min(1f, words)));
+        // where its lines go (the baselines), worked out first: the shade behind them follows them
+        float top = cy + r + 15 * u, mean = top + 15 * u, on = mean + 13.5f * u, kun = on, word = on, last = mean;
+        if (it != null) {
+            if (!it.on.isEmpty()) { last = on; kun = on + 11.5f * u; word = kun; }
+            if (!it.kun.isEmpty()) { last = kun; word = kun + 11.5f * u; }
+            if (!it.word.isEmpty()) { word += 1.5f * u; last = word; }
+        } else last = cy + r + 42 * u;
+        // (the logo above the seal: under the words it would meet the lock screen's lock and the home screen's dock)
+        float brandY = cy - r - 10 * u;
+        // (its words have a soft shadow, to read on the painting, and a soft dark oval behind them, faded in with them)
+        text.setShadowLayer(Math.max(2f, u * 1.2f), 0, u * .3f, 0xCC000000);
+        if (art != null && a > 0) {
+            float b0 = top - 7 * u, b1 = last + 6 * u, ty = (b0 + b1) / 2f, rx = w * .46f, ry = (b1 - b0) / 2f + 10 * u;
+            glow.setShader(new RadialGradient(cx, ty, rx, new int[] { a(0x9A050310, dim()), a(0x5C050310, dim()), 0x00050310 }, new float[] { 0f, .6f, 1f }, Shader.TileMode.CLAMP));
+            glow.setAlpha(a);
+            c.save();
+            c.scale(1f, ry / rx, cx, ty);
+            c.drawCircle(cx, ty, rx, glow);
+            c.restore();
+            glow.setAlpha(255);
+        }
+        seal(c, cx, cy, S, it, written);
         if (it == null) {
             // (nothing chosen yet — picked straight from the phone's wallpapers)
-            line(c, "漢", cx, cy + 22 * u, 62 * u, S, 0xFFF4EFFF, Typeface.DEFAULT, 255);
-            line(c, rus ? "Выберите кандзи в Kanji Wizards" : "Choose your kanji in Kanji Wizards", cx, cy + r + 60 * u, 6.2f * u, w * .86f, 0xFFCFC9F3, Typeface.DEFAULT, 255);
-            line(c, rus ? "Настройки → Кандзи на экране блокировки" : "Settings → Kanji on your lock screen", cx, cy + r + 70 * u, 4.8f * u, w * .86f, 0xFFA99FD6, Typeface.DEFAULT, 255);
+            line(c, rus ? "Выберите кандзи в Kanji Wizards" : "Choose your kanji in Kanji Wizards", cx, cy + r + 30 * u, 7.2f * u, w * .86f, 0xFFE2DCFF, Typeface.DEFAULT, 255);
+            line(c, rus ? "Настройки → Кандзи на экране блокировки" : "Settings → Kanji on your lock screen", cx, cy + r + 42 * u, 5.6f * u, w * .86f, 0xFFB7ADE6, Typeface.DEFAULT, 255);
+            brand(c, logo, cx, brandY, u, w, 255);
             return;
         }
-        // the kanji: its faint shape, and its strokes written in light, in order
-        float sc = u; // (the strokes come fitted to a 100 box, 68 wide — the game's seal: 68 of its 120 — one unit each)
-        int n = it.pts.length;
-        if (n == 0) {
-            line(c, it.ch, cx, cy + 22 * u, 62 * u, S, 0xFFF4EFFF, Typeface.DEFAULT, 255);
+        // its words, under the seal — each reading on its own line, bigger (round 2)
+        if (a == 0) return;
+        float maxW = w * .86f;
+        line(c, labelOf(d, rus), cx, top, 5.4f * u, maxW, 0xFFB7ADE6, Typeface.DEFAULT, a);
+        line(c, it.mean, cx, mean, 12.5f * u, maxW, 0xFFF7F3FF, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), a);
+        if (!it.on.isEmpty()) pair(c, rus ? "он" : "on", it.on, cx, on, 8.2f * u, maxW, a, true);
+        if (!it.kun.isEmpty()) pair(c, rus ? "кун" : "kun", it.kun, cx, kun, 8.2f * u, maxW, a, true);
+        if (!it.word.isEmpty()) line(c, it.word + (it.wordRead.isEmpty() ? "" : "  " + it.wordRead), cx, word, 8.6f * u, maxW, 0xFFF0E9FF, Typeface.DEFAULT, a);
+        brand(c, logo, cx, brandY, u, w, a);
+    }
+
+    /**
+     * 0.9.9.9.9.9 (round 2, the owner: "you can also put the Kanji Wizards logo somewhere small"): the game's seal and its name,
+     * small, just above the kanji's seal — low down it went behind the home screen's dock and the lock screen's lock
+     */
+    private static void brand(Canvas c, Bitmap logo, float cx, float y, float u, int w, int alpha) {
+        if (logo == null || alpha == 0) return;
+        float ls = 9f * u;
+        Typeface bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
+        text.setTypeface(bold); text.setTextSize(5.2f * u);
+        float tw = text.measureText("Kanji Wizards"), gap = 2.2f * u, x0 = cx - (ls + gap + tw) / 2f;
+        pic.setAlpha(Math.round(alpha * .84f));
+        c.drawBitmap(logo, null, new android.graphics.RectF(x0, y - ls / 2f, x0 + ls, y + ls / 2f), pic);
+        pic.setAlpha(255);
+        line(c, "Kanji Wizards", x0 + ls + gap, y + 1.8f * u, 5.2f * u, w, 0xFFD9CFFF, bold, Math.round(alpha * .78f), Paint.Align.LEFT);
+    }
+
+    /**
+     * 0.9.9.9.9.9 (round 2, the owner: "can't we do the lock screen widget as well?"): the widget's picture — a rounded card,
+     * the seal and the kanji written whole, its meaning and readings beside it (a wide widget) or under it (a tall one)
+     */
+    static synchronized void drawCard(Canvas c, int w, int h, Data d, Item it, Bitmap art) {
+        float rad = Math.min(w, h) * .1f;
+        c.save();
+        Path clip = new Path();
+        clip.addRoundRect(new android.graphics.RectF(0, 0, w, h), rad, rad, Path.Direction.CW);
+        c.clipPath(clip);
+        night(c, 0, 0, w, h, art, .7f, .5f);
+        shade.setShader(null); shade.setColor(0x55050310); c.drawRect(0, 0, w, h, shade);
+        boolean rus = ru(d), wide = w >= h * 1.35f;
+        int full = it == null ? 0 : it.pts.length;
+        text.setShadowLayer(Math.max(1.5f, Math.min(w, h) / 160f), 0, 1, 0xCC000000);
+        if (wide) {
+            float S = h * .86f, cx = h * .5f, cy = h * .5f, x = h * .98f, maxW = w - x - h * .1f, u = S / 120f;
+            seal(c, cx, cy, S, it, full);
+            if (it == null) {
+                line(c, rus ? "Выберите кандзи" : "Choose your kanji", x, cy - 2 * u, 9 * u, maxW, 0xFFF7F3FF, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), 255, Paint.Align.LEFT);
+                line(c, rus ? "в Kanji Wizards" : "in Kanji Wizards", x, cy + 11 * u, 7 * u, maxW, 0xFFB7ADE6, Typeface.DEFAULT, 255, Paint.Align.LEFT);
+            } else {
+                float y = h * .27f;
+                line(c, labelOf(d, rus), x, y, 6.5f * u, maxW, 0xFFB7ADE6, Typeface.DEFAULT, 255, Paint.Align.LEFT);
+                y += 17 * u;
+                line(c, it.mean, x, y, 15 * u, maxW, 0xFFF7F3FF, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), 255, Paint.Align.LEFT);
+                y += 16 * u;
+                pair(c, rus ? "он" : "on", it.on, x, y, 10 * u, maxW, 255, false);
+                if (!it.on.isEmpty()) y += 14 * u;
+                pair(c, rus ? "кун" : "kun", it.kun, x, y, 10 * u, maxW, 255, false);
+                if (!it.kun.isEmpty()) y += 14 * u;
+                if (!it.word.isEmpty() && y < h * .95f) line(c, it.word + (it.wordRead.isEmpty() ? "" : "  " + it.wordRead), x, y, 10 * u, maxW, 0xFFF0E9FF, Typeface.DEFAULT, 255, Paint.Align.LEFT);
+            }
         } else {
-            float sw = 4.2f * u;
-            ghost.setColor(0xFFFFFFFF); ghost.setAlpha(22); ghost.setStrokeWidth(sw);
-            halo.setColor(0xFFA98BFF); halo.setAlpha(150); halo.setStrokeWidth(sw * 2.4f); halo.setMaskFilter(new BlurMaskFilter(sw * 1.6f, BlurMaskFilter.Blur.NORMAL));
-            ink.setColor(0xFFF6F1FF); ink.setStrokeWidth(sw);
-            for (float[][] s : it.pts) c.drawPath(strokePath(s, cx, cy, sc), ghost);
-            for (int i = 0; i < n && i < written; i++) {
-                Path p = strokePath(it.pts[i], cx, cy, sc);
-                float part = Math.min(1f, written - i);
-                if (part < 1f) {
-                    PathMeasure pm = new PathMeasure(p, false);
-                    Path seg = new Path();
-                    pm.getSegment(0, pm.getLength() * part, seg, true);
-                    p = seg;
+            // (a tall one: the seal at the top, then its meaning and each reading on a line of its own, sized by the width)
+            boolean words = h >= w * .95f;
+            float unit = w / 100f;
+            // (the seal and its lines together, in the middle of the card: the lines it has — a kanji with no kun reading has fewer)
+            int lines = it == null ? 1 : 1 + (it.on.isEmpty() ? 0 : 1) + (it.kun.isEmpty() ? 0 : 1) + (it.word.isEmpty() ? 0 : 1);
+            float S = Math.min(w * .7f, h * (words ? .5f : .86f)), block = S + 10.5f * unit + (lines - 1) * 9.5f * unit + 2.5f * unit;
+            float cx = w / 2f, cy = words ? Math.max(h * .05f, (h - block) / 2f) + S / 2f : h / 2f, maxW = w * .88f;
+            seal(c, cx, cy, S, it, full);
+            if (words) {
+                float y = cy + S / 2f + 10.5f * unit, end = h * .95f;
+                if (it == null) line(c, rus ? "Выберите кандзи в Kanji Wizards" : "Choose your kanji in Kanji Wizards", cx, y, 7 * unit, maxW, 0xFFE2DCFF, Typeface.DEFAULT, 255);
+                else {
+                    line(c, it.mean, cx, y, 10.5f * unit, maxW, 0xFFF7F3FF, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), 255);
+                    y += 10.5f * unit;
+                    if (!it.on.isEmpty() && y < end) { pair(c, rus ? "он" : "on", it.on, cx, y, 8 * unit, maxW, 255, true); y += 9.5f * unit; }
+                    if (!it.kun.isEmpty() && y < end) { pair(c, rus ? "кун" : "kun", it.kun, cx, y, 8 * unit, maxW, 255, true); y += 9.5f * unit; }
+                    if (!it.word.isEmpty() && y < end) line(c, it.word + (it.wordRead.isEmpty() ? "" : "  " + it.wordRead), cx, y, 8 * unit, maxW, 0xFFF0E9FF, Typeface.DEFAULT, 255);
                 }
-                c.drawPath(p, halo);
-                c.drawPath(p, ink);
             }
         }
-        // its words, under the seal
-        int a = Math.round(255 * Math.max(0f, Math.min(1f, words)));
-        if (a == 0) return;
-        float y = cy + r + 14 * u, maxW = w * .84f;
-        String lbl = "deck".equals(d.mode) ? (d.label.isEmpty() ? (rus ? "Из вашей колоды" : "From your deck") : d.label) : (rus ? "Кандзи дня" : "Kanji of the day");
-        line(c, lbl, cx, y, 4.6f * u, maxW, 0xFFA99FD6, Typeface.DEFAULT, a);
-        y += 12 * u;
-        line(c, it.mean, cx, y, 10.5f * u, maxW, 0xFFF4EFFF, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), a);
-        y += 9 * u;
-        String reads = (it.on.isEmpty() ? "" : (rus ? "он  " : "on  ") + it.on) + (it.on.isEmpty() || it.kun.isEmpty() ? "" : "      ") + (it.kun.isEmpty() ? "" : (rus ? "кун  " : "kun  ") + it.kun);
-        line(c, reads, cx, y, 5.4f * u, maxW, 0xFFCFC9F3, Typeface.DEFAULT, a);
-        if (!it.word.isEmpty()) { y += 9 * u; line(c, it.word + (it.wordRead.isEmpty() ? "" : "  " + it.wordRead), cx, y, 6f * u, maxW, 0xFFE8DEFF, Typeface.DEFAULT, a); }
+        c.restore();
+        text.clearShadowLayer();
+        // a thin edge of light
+        ring.setColor(0xFFB49BFF); ring.setAlpha(70); ring.setStrokeWidth(Math.max(1f, Math.min(w, h) / 200f));
+        c.drawRoundRect(new android.graphics.RectF(.5f, .5f, w - .5f, h - .5f), rad, rad, ring);
     }
 
     // ── on the phone: is it the wallpaper, and where ──
@@ -246,7 +451,10 @@ final class LockKanji {
                 else if (Build.VERSION.SDK_INT >= 34) { WallpaperInfo li = wm.getWallpaperInfo(WallpaperManager.FLAG_LOCK); lock = li != null && ctx.getPackageName().equals(li.getPackageName()); }
             } catch (Exception ignored) { /* a phone that won't say */ }
             o.put("home", home).put("lock", lock).put("still", stillOn(ctx))
-                .put("live", ctx.getPackageManager().hasSystemFeature("android.software.live_wallpaper"));
+                .put("live", ctx.getPackageManager().hasSystemFeature("android.software.live_wallpaper"))
+                // (0.9.9.9.9.9 round 2: the widgets on the phone, and whether the game can ask to add one)
+                .put("widgets", KanjiWidget.count(ctx))
+                .put("pin", Build.VERSION.SDK_INT >= 26 && android.appwidget.AppWidgetManager.getInstance(ctx).isRequestPinAppWidgetSupported());
         } catch (Exception ignored) { /* (the JSON can't fail) */ }
         return o.toString();
     }
@@ -294,39 +502,63 @@ final class LockKanji {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Data d = load(ctx);
         Item it = current(d, System.currentTimeMillis());
-        draw(new Canvas(bmp), w, h, d, it, it == null ? 0 : it.pts.length, 1f);
+        draw(new Canvas(bmp), w, h, d, it, it == null ? 0 : it.pts.length, 1f, backdrop(ctx), logo(ctx));
         WallpaperManager.getInstance(ctx).setBitmap(bmp, null, true, WallpaperManager.FLAG_LOCK);
         bmp.recycle();
     }
 
-    /** the still picture's alarm: every ten minutes for a deck, just after midnight for the kanji of the day; none when off */
+    /**
+     * the still picture's (and, 0.9.9.9.9.9 round 2, the widgets') alarm: every ten minutes for a deck, just after midnight
+     * for the kanji of the day; none when there is neither
+     */
     static void schedule(Context ctx) {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         PendingIntent pi = PendingIntent.getBroadcast(ctx, 400, new Intent(ctx, Refresh.class).setAction("kw.lockkanji.REFRESH"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         am.cancel(pi);
-        if (!stillOn(ctx)) return;
+        if (!stillOn(ctx) && KanjiWidget.count(ctx) == 0) return;
         long now = System.currentTimeMillis();
         if ("deck".equals(load(ctx).mode)) am.setInexactRepeating(AlarmManager.RTC, (deckStep(now) + 1) * DECK_STEP_MS + 5_000, DECK_STEP_MS, pi);
-        else {
-            Calendar c = Calendar.getInstance();
-            c.add(Calendar.DAY_OF_YEAR, 1);
-            c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 1); c.set(Calendar.SECOND, 0);
-            am.setInexactRepeating(AlarmManager.RTC, c.getTimeInMillis(), AlarmManager.INTERVAL_DAY, pi);
-        }
+        // (round 2: the next new day, or the next time of day — its painting; set again each time it rings)
+        else am.set(AlarmManager.RTC, nextChange(now), pi);
     }
 
-    /** the alarm (and the phone starting, or the app updated): the still picture changed, the alarm set again */
+    /** the next 0:01 (a new kanji of the day), 6:00, 17:00 or 20:00 (another painting) on the phone's clock */
+    static long nextChange(long now) {
+        long best = Long.MAX_VALUE;
+        for (int[] hm : new int[][] { { 0, 1 }, { DAY_FROM, 0 }, { SUNSET_FROM, 0 }, { NIGHT_FROM, 0 } }) {
+            Calendar c = Calendar.getInstance();
+            c.setTimeInMillis(now);
+            c.set(Calendar.HOUR_OF_DAY, hm[0]); c.set(Calendar.MINUTE, hm[1]); c.set(Calendar.SECOND, 5); c.set(Calendar.MILLISECOND, 0);
+            if (c.getTimeInMillis() <= now) c.add(Calendar.DAY_OF_YEAR, 1);
+            best = Math.min(best, c.getTimeInMillis());
+        }
+        return best;
+    }
+
+    /** the alarm (and the phone starting, or the app updated): the still picture and the widgets changed, the alarm set again */
     public static class Refresh extends BroadcastReceiver {
         @Override
         public void onReceive(Context ctx, Intent intent) {
             Context app = ctx.getApplicationContext();
-            if (!stillOn(app)) return;
-            String a = intent.getAction();
-            if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) schedule(app);
+            boolean still = stillOn(app), widgets = KanjiWidget.count(app) > 0;
+            if (!still && !widgets) return;
+            // (round 2: always set again — for the kanji of the day it rings once, at the next change)
+            schedule(app);
             PendingResult done = goAsync();
-            new Thread(() -> { try { applyStill(app); } catch (Exception ignored) { /* the phone said no */ } finally { done.finish(); } }).start();
+            new Thread(() -> {
+                try {
+                    if (widgets) KanjiWidget.updateAll(app);
+                    if (still) applyStill(app);
+                } catch (Exception ignored) { /* the phone said no */ } finally { done.finish(); }
+            }).start();
         }
+    }
+
+    /** 0.9.9.9.9.9 (round 2): new kanji from the game — the widgets drawn again, the alarm set for the mode it is in */
+    static void changed(Context ctx) {
+        schedule(ctx);
+        new Thread(() -> KanjiWidget.updateAll(ctx)).start();
     }
 
     private LockKanji() {}

@@ -405,9 +405,14 @@ public class MainActivity extends Activity {
             try {
                 LockKanji.save(MainActivity.this, json);
                 if (LockKanji.stillOn(MainActivity.this)) LockKanji.setStill(MainActivity.this, true); // (the still picture, new too)
+                LockKanji.changed(getApplicationContext()); // (0.9.9.9.9.9 round 2: and the widgets)
                 return true;
             } catch (Exception e) { return false; }
         }
+
+        /** 0.9.9.9.9.9 (round 2): the phone's own "add this widget?" — false where it can't ask (then: long-press the home screen) */
+        @JavascriptInterface
+        public boolean lockKanjiWidget() { return KanjiWidget.requestPin(MainActivity.this); }
 
         /** {"mode", "until", "today", "home", "lock", "still", "live"} */
         @JavascriptInterface

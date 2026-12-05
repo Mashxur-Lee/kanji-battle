@@ -15,12 +15,12 @@ import { api, type DeckRow } from './api';
 import { DECK_LABEL, deckChoices } from './decks';
 import * as ui from './ui';
 
-interface Bridge { lockKanjiSave?: (json: string) => boolean; lockKanjiState?: () => string; lockKanjiOpen?: () => boolean; lockKanjiChooser?: () => boolean; lockKanjiStill?: (on: boolean) => void }
+interface Bridge { lockKanjiSave?: (json: string) => boolean; lockKanjiState?: () => string; lockKanjiOpen?: () => boolean; lockKanjiChooser?: () => boolean; lockKanjiStill?: (on: boolean) => void; lockKanjiWidget?: () => boolean }
 const bridge = () => (window as { KWAndroid?: Bridge }).KWAndroid;
 /** an Android app with the wallpaper in it (older apps don't have it) */
 export const lockKanjiAvailable = () => typeof bridge()?.lockKanjiState === 'function';
 
-interface PhoneState { mode: '' | 'day' | 'deck'; until: number; today: number; home: boolean; lock: boolean; still: boolean; live: boolean }
+interface PhoneState { mode: '' | 'day' | 'deck'; until: number; today: number; home: boolean; lock: boolean; still: boolean; live: boolean; /** (0.9.9.9.9.9 round 2) */ widgets?: number; pin?: boolean }
 const phone = (): PhoneState | null => { try { return JSON.parse(bridge()?.lockKanjiState?.() ?? 'null') as PhoneState; } catch { return null; } };
 
 /** your choice, kept on this phone: the mode, the deck, the day the deck's ten were last chosen, the language they're in */
@@ -83,12 +83,13 @@ async function send(p: Pref): Promise<string> {
 }
 
 /** at each start of the app: the days ahead topped up, a deck's ten chosen again each day, in the game's language */
+// (0.9.9.9.9.9 round 2: a widget added from the phone's own widget list, before anything was chosen, gets the kanji of the day)
 async function refresh() {
   const s = phone();
-  if (!s?.mode) return;
-  const p = readPref(), today = dayNumber(new Date());
-  const stale = p.lang !== lang() || (s.mode === 'day' ? s.until < today + 10 : p.at !== today);
-  if (stale) await send({ ...p, mode: s.mode });
+  if (!s?.mode && !s?.widgets) return;
+  const p = readPref(), today = dayNumber(new Date()), mode = s.mode || p.mode;
+  const stale = !s.mode || p.lang !== lang() || (mode === 'day' ? s.until < today + 10 : p.at !== today);
+  if (stale) await send({ ...p, mode });
 }
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string, attrs: Record<string, string> = {}) => {
@@ -133,7 +134,14 @@ export function openLockKanji() {
   const stillB = h('button', 'pill', '', { type: 'button' }) as HTMLButtonElement;
   stillBox.append(stillHint, stillB);
   const off = h('button', 'link lk-off', tr('Turn it off'), { type: 'button' }) as HTMLButtonElement;
-  box.append(h('h3', '', tr('Kanji on your lock screen')), h('p', 'hint', tr('A kanji written in light, stroke by stroke, each time your screen comes on.')), mode, deckRow, what, status, steps, acts, stillBox, off);
+  // 0.9.9.9.9.9 (round 2, the owner: "can't we do the lock screen widget as well?"): the same kanji as a widget — on the home
+  // screen, and on the lock screen on phones that allow widgets there (only an app from this version has it)
+  const widgetBox = h('div', 'lk-widget');
+  const widgetHint = h('p', 'hint', tr('Or as a widget: the kanji with its meaning and readings on your home screen - and on your lock screen, on phones that allow widgets there.'));
+  const widgetB = h('button', 'pill', tr('Add the widget'), { type: 'button' }) as HTMLButtonElement;
+  widgetBox.append(widgetHint, widgetB);
+  widgetBox.hidden = typeof bridge()?.lockKanjiWidget !== 'function';
+  box.append(h('h3', '', tr('Kanji on your lock screen')), h('p', 'hint', tr('A kanji written in light, stroke by stroke, each time your screen comes on.')), mode, deckRow, what, status, steps, acts, stillBox, widgetBox, off);
   d.append(box);
 
   const draw = () => {
@@ -148,6 +156,8 @@ export function openLockKanji() {
     go.textContent = tr(on ? 'Save' : s?.live === false ? 'Use a still picture' : 'Set as wallpaper');
     stillBox.hidden = !s || s.lock && !s.still || !s.live;
     stillB.textContent = tr(s?.still ? 'Stop the still picture' : 'Use a still picture instead');
+    widgetB.textContent = tr(s?.widgets ? 'Add another widget' : 'Add the widget');
+    widgetHint.textContent = tr(s?.widgets ? 'The widget is on your phone. It shows the kanji you choose here.' : 'Or as a widget: the kanji with its meaning and readings on your home screen - and on your lock screen, on phones that allow widgets there.');
     off.hidden = !on;
   };
   const busy = async (b: HTMLButtonElement, fn: () => Promise<void>) => {
@@ -174,6 +184,12 @@ export function openLockKanji() {
     if (!s?.mode) { const err = await send(p); if (err) { ui.toast(err, 5000); return; } }
     bridge()?.lockKanjiStill?.(true);
     ui.toast(tr('The kanji is on your lock screen.'));
+  });
+  widgetB.onclick = () => void busy(widgetB, async () => {
+    if (p.mode === 'deck') p.deck = sel.value || p.deck;
+    const err = await send(p); // (the widget shows what is chosen here)
+    if (err) { ui.toast(err, 5000); return; }
+    if (!bridge()?.lockKanjiWidget?.()) ui.toast(tr("Your phone can't add it from here: touch and hold your home screen, tap Widgets, then Kanji Wizards."), 7000);
   });
   off.onclick = () => {
     const s = phone();

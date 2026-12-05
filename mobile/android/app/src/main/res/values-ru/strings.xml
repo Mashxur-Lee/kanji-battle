@@ -2,4 +2,6 @@
 <resources>
     <string name="lock_kanji_name">Kanji Wizards: кандзи</string>
     <string name="lock_kanji_desc">Кандзи пишется светом черта за чертой каждый раз, когда включается экран: кандзи дня или десять из вашей колоды. Выберите в Kanji Wizards, в настройках.</string>
+    <string name="lock_kanji_widget">Kanji Wizards: кандзи</string>
+    <string name="lock_kanji_widget_desc">Кандзи дня или по очереди десять из вашей колоды — со значением и чтениями</string>
 </resources>

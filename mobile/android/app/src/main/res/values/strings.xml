@@ -3,4 +3,7 @@
     <!-- 0.9.9.9.9.8 (round 19): the live wallpaper, as the phone's wallpaper list shows it -->
     <string name="lock_kanji_name">Kanji Wizards: kanji</string>
     <string name="lock_kanji_desc">A kanji written in light, stroke by stroke, each time the screen comes on: the kanji of the day, or ten from your deck. Choose which in Kanji Wizards, Settings.</string>
+    <!-- 0.9.9.9.9.9 (round 2): the kanji widget, as the phone's widget list shows it -->
+    <string name="lock_kanji_widget">Kanji Wizards: kanji</string>
+    <string name="lock_kanji_widget_desc">The kanji of the day, or ten from your deck in turn, with its meaning and readings</string>
 </resources>
