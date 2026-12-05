@@ -81,6 +81,19 @@ export function pickDictWord<W extends LookupDictWord>(hits: readonly W[], query
  * lines and the grammar sentences (scripts/check-words.ts lists any new one)
  */
 export const EXTRA_WORDS: Record<string, { kanji: string; reading: string; en: string; ru: string }> = {
+  // 0.9.9.9.9.9 (round 3): words of the grammar drills the dictionary lookup doesn't find
+  '推|お': { kanji: '推し', reading: 'おし', en: 'oshi: your favourite (idol, character, member)', ru: 'оси: любимчик (кумир, персонаж, участник группы)' },
+  '外向的|がいこうてき': { kanji: '外向的', reading: 'がいこうてき', en: 'outgoing; extroverted', ru: 'общительный; экстравертный' },
+  '罰|ばっ': { kanji: '罰する', reading: 'ばっする', en: 'to punish', ru: 'наказывать' },
+  '月|げつ': { kanji: '月', reading: 'げつ', en: 'month (…か月: "… months")', ru: 'месяц (…か月: «… месяцев»)' },
+  '腹|なか': { kanji: 'お腹', reading: 'おなか', en: 'stomach; belly', ru: 'живот' },
+  '飛|と': { kanji: '飛びつく', reading: 'とびつく', en: 'to leap at; to jump at', ru: 'наброситься; кинуться' },
+  '一号店|いちごうてん': { kanji: '一号店', reading: 'いちごうてん', en: 'first shop (of a chain)', ru: 'первый магазин (сети)' },
+  '町中|まちじゅう': { kanji: '町中', reading: 'まちじゅう', en: 'the whole town', ru: 'весь город' },
+  '金閣寺|きんかくじ': { kanji: '金閣寺', reading: 'きんかくじ', en: 'Kinkaku-ji, the Golden Pavilion (a temple in Kyoto)', ru: 'Кинкаку-дзи, Золотой павильон (храм в Киото)' },
+  '秋葉原|あきはばら': { kanji: '秋葉原', reading: 'あきはばら', en: 'Akihabara (a Tokyo district of electronics, anime and games)', ru: 'Акихабара (район Токио: электроника, аниме, игры)' },
+  '千尋|ちひろ': { kanji: '千尋', reading: 'ちひろ', en: 'Chihiro (a given name)', ru: 'Тихиро (имя)' },
+  '神隠|かみかく': { kanji: '神隠し', reading: 'かみかくし', en: 'spiriting away (being taken by the gods)', ru: 'похищение духами (унесённый богами)' },
   '小鬼|こおに': { kanji: '小鬼', reading: 'こおに', en: 'imp; goblin; little demon', ru: 'бесёнок; гоблин' },
   '正々堂々|せいせいどうどう': { kanji: '正々堂々', reading: 'せいせいどうどう', en: 'fair and square; open and above board', ru: 'честно и открыто' },
   '悪手|あくしゅ': { kanji: '悪手', reading: 'あくしゅ', en: 'bad move (in chess, shogi, go)', ru: 'плохой ход (в шахматах, сёги, го)' },

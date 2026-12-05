@@ -486,6 +486,16 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     castFrom(group);
     const f: Fighter = { key, group, model, sprite, spriteMat, height, ko: false, flame: null, aura, hurtUntil: 0, lungeUntil: 0, frostUntil: 0, burnUntil: 0, hitAt: -1e9, hitPow: 1, hitDir: new THREE.Vector3(0, 0, -1), hitLeg: 0, frosted: false, eyesFlashUntil: 0, look: { yaw: 0, pitch: 0, at: -1e9, curYaw: 0, curPitch: 0, seed: Math.random() * 100 }, pose: isPose(art.pose) ? art.pose : 'none', poseK: 0, typing: !!art.bot, staffId: art.staff, dragon, art, glb };
     fighters.set(key, f);
+    // 0.9.9.9.9.9 (round 3, the owner: "when it loads 3d models for a split second i can see the old models"): a fighter
+    // whose model hasn't come yet — the shapes built in code, or the dragon's picture, standing in — isn't shown until it has
+    // (onModelLoaded swaps it in and shows it); the stand-in only if the model can't load, or takes over 10 s
+    const pending = key === 'boss' ? !dragon && !!sprite : !!model && !glb;
+    if (pending) {
+      group.visible = false;
+      const reveal = () => { if (fighters.get(key) === f) group.visible = true; };
+      void loadModel(key === 'boss' ? 'dragon' : kindFor(art.character ?? 'wizard') as GlbKind).then((ok) => { if (!ok) reveal(); });
+      setTimeout(reveal, 10000);
+    }
     return f;
   }
   function clearFighters() {
@@ -532,6 +542,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         f.group.remove(f.sprite); f.spriteMat?.map?.dispose(); f.spriteMat?.dispose();
         f.sprite = null; f.spriteMat = null; f.dragon = d; f.glb = true;
         f.group.add(d.root);
+        f.group.visible = true; // (round 3: kept hidden while it was the stand-in)
         placeFighters();
       } else if (f.model && k !== 'dragon' && kindFor(f.art.character ?? 'wizard') === k) {
         const old = f.model;
@@ -544,6 +555,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         f.group.add(m.root);
         castFrom(m.root);
         f.model = m; f.glb = true; f.frosted = false;
+        f.group.visible = true; // (round 3: kept hidden while it was the stand-in)
         if (m.eyes && old.eyes) m.eyes.visible = old.eyes.visible;
       }
     }
@@ -976,6 +988,14 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     if (!env) { bgKeyClassic = ''; return; }
     env.group.rotation.x = -Math.PI / 2; env.group.position.y = -env.floor;
     scene.add(env.group);
+    // 0.9.9.9.9.9 (round 3, the owner: "for a split second i can see the old models"): an arena built before the scanned rocks
+    // and logs have come is built again when they do (the old twenty-sided rocks showed for a moment) — not shown till then;
+    // as it is if they can't come or take over 5 s (or a battle has started meanwhile, which isn't rebuilt)
+    if (envPlain && (opts.preview || !active)) {
+      const shown = env;
+      shown.group.visible = false;
+      void Promise.race([loadEnvShapes(), new Promise((r) => setTimeout(r, 5000))]).then(() => { if (env === shown) shown.group.visible = true; });
+    }
     shadowsFor(env.group); // (0.9.9.9.9.1)
     env.group.traverse((o) => { if (o.name === 'centre-pattern') o.visible = false; });
     // 0.9.9.9.9.5: the kanji circle in the arena's colour; on High the floor is wet stone mirroring the sky

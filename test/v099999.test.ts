@@ -171,40 +171,55 @@ test('0.9.9.9.9.9 round 2 Android: the lock screen painted for the time of day (
   for (const s of ['нарисованная волшебная долина', 'Кандзи виджетом:', 'итоговые вопросы урока теперь перемешаны', 'лицо мастера Фуми']) assert.ok(wn.includes(s), s);
 });
 
-// ── 0.9.9.9.9.9 round 3: the lesson "Looks like, I hear, it seems, maybe" asked with the same four choices every time, a why
-// after each answer; the quiz picked up where you left it; Finish once ──
-import { drillOf, drillLines, lessonById, quizSize } from '../src/shared/grammarlessons';
-import { grammarById as grammarById3, passMark as passMark3 } from '../src/shared/grammar';
+// ── 0.9.9.9.9.9 round 3: every grammar lesson's final questions asked with the same choices every time (the lesson's own
+// forms), a why after each answer; Build the sentence with a sentence not shown yet, why it goes that way, a piece put
+// between two placed ones; the quiz picked up where you left it; Finish once ──
+import { buildOf, drillOf, drillLines, fitTiles, lessonById, quizSize } from '../src/shared/grammarlessons';
+import { BUILD } from '../src/shared/grammarbuild';
+import { GRAMMAR as GRAMMAR3, filledQuestion as filledQuestion3, grammarById as grammarById3, passMark as passMark3, plainJp as plainJp3 } from '../src/shared/grammar';
 import { existsSync } from 'node:fs';
 import { grammarClip } from '../src/shared/chesslines';
 
-test('0.9.9.9.9.9 round 3 grammar: そうです, ようです, みたいです, かもしれません - the same choices, the sentence says which', () => {
-  const l = lessonById('n4-l06')!;
-  assert.equal(l.title.en, 'Looks like, I hear, it seems, maybe');
-  const d = drillOf(l)!;
-  assert.deepEqual(d.choices, ['そうです', 'ようです', 'みたいです', 'かもしれません']);
-  assert.equal(quizSize(l), d.questions.length);
-  // as many per topic as the topic's own questions: passed the same way (the server counts all but one right)
-  for (const g of l.points) {
-    const n = d.questions.filter((q) => q.point === g.id).length;
-    assert.equal(n, g.questions.length, g.id);
-    assert.ok(passMark3(g) <= n);
+test('0.9.9.9.9.9 round 3 grammar: every lesson a drill - the same choices, the sentence says which, a why after each', () => {
+  let n = 0;
+  for (const l of GRAMMAR_LESSONS) {
+    const d = drillOf(l);
+    assert.ok(d, `${l.id} has a drill`);
+    assert.equal(quizSize(l), d.questions.length);
+    assert.equal(d.points.length, d.choices.length, l.id);
+    assert.equal(new Set(d.choices).size, d.choices.length, `${l.id}: no choice twice`);
+    assert.ok(d.choices.length >= 2 && d.choices.length <= 6, l.id);
+    // as many per topic as the topic's own questions: passed the same way (the server counts all but one right)
+    for (const g of l.points) {
+      const k = d.questions.filter((q) => q.point === g.id).length;
+      assert.equal(k, g.questions.length, `${l.id} ${g.id}`);
+      assert.ok(passMark3(g) <= k);
+    }
+    for (const q of d.questions) {
+      n++;
+      assert.ok(grammarById3(q.point) && l.points.some((p) => p.id === q.point), q.jp);
+      assert.equal((q.jp.match(/＿＿/g) ?? []).length, 1, q.jp);
+      assert.ok(q.answer >= 0 && q.answer < d.choices.length, q.jp);
+      // the choice's topic, when it is one (そうです is two)
+      const p = d.points[q.answer];
+      assert.ok(p === null || p === q.point, q.jp);
+      assert.ok(q.en && q.why.en && /[а-яё]/i.test(q.ru) && /[а-яё]/i.test(q.why.ru), q.jp);
+      assert.ok(!/\{[^|}]*\}/.test(q.jp), `${q.jp}: furigana is {kanji|reading}`);
+    }
+    // a choice with a topic is the answer somewhere (one without is a trap: 好きを)
+    d.choices.forEach((c, k) => { if (d.points[k]) assert.ok(d.questions.some((q) => q.answer === k), `${l.id} ${c}`); });
   }
-  for (const q of d.questions) {
-    assert.ok(grammarById3(q.point) && l.points.some((p) => p.id === q.point), q.jp);
-    assert.equal((q.jp.match(/＿＿/g) ?? []).length, 1, q.jp);
-    assert.ok(q.answer >= 0 && q.answer < 4 && q.en && q.ru && q.why.en && q.why.ru, q.jp);
-    // the clue is in the Japanese: a stem or い dropped (looks like), だ (I hear), の / な / まるで, もしかしたら / もしかすると
+  assert.ok(n > 600, `${n} questions`);
+  // そうです, ようです, みたいです, かもしれません: the clue is in the Japanese
+  const l6 = lessonById('n4-l06')!, d6 = drillOf(l6)!;
+  assert.deepEqual(d6.choices, ['そうです', 'ようです', 'みたいです', 'かもしれません']);
+  for (const q of d6.questions) {
     const before = q.jp.slice(0, q.jp.indexOf('＿＿'));
     if (q.point === 'n4-sou-hear') assert.ok(before.endsWith('だ'), q.jp);
     if (q.point === 'n4-kamoshirenai') assert.ok(/もしか(したら|すると)/.test(q.jp), q.jp);
     if (q.answer === 1) assert.ok(/[のな]$/.test(before), q.jp);
     if (q.answer === 2) assert.ok(before.includes('まるで') && !/[のなだ]$/.test(before), q.jp);
-    // the choice's topic, when it is one (そうです is two)
-    if (q.answer > 0) assert.equal(d.points[q.answer], q.point);
   }
-  // every answer in each place: not always the first
-  for (let k = 0; k < 4; k++) assert.ok(d.questions.some((q) => q.answer === k), `choice ${k}`);
   // recorded, and in the word check
   for (const jp of drillLines()) assert.ok(existsSync(`public/${grammarClip(jp)}`), jp);
   assert.ok(src('scripts/voices.mts').includes('...drillLines()') && src('scripts/check-words.ts').includes('...drillLines()'));
@@ -212,7 +227,41 @@ test('0.9.9.9.9.9 round 3 grammar: そうです, ようです, みたいです, 
   assert.ok(ui.includes('const drill = drillOf(l);') && ui.includes('trn.hidden = !!drill;'), 'the translation after the answer');
   assert.ok(ui.includes('why.replaceWith(whyEl(g, options[answer], ok ? null : o, other, it.why));') && ui.includes("if (note) box.append(h('p', 'gr-why-note', t(note)));"), 'a why after every answer');
   const ru = src('src/client/i18n.ts');
-  for (const s of ['"The same four choices every time - the sentence shows which one fits.": "Каждый раз одни и те же четыре варианта — какой подходит, видно по предложению.",', '"Back to the questions": "Снова к вопросам",']) assert.ok(ru.includes(s), s);
+  for (const s of ['"The same choices every time - the sentence shows which one fits.": "Каждый раз одни и те же варианты — какой подходит, видно по предложению.",', '"Back to the questions": "Снова к вопросам",']) assert.ok(ru.includes(s), s);
+});
+
+test('0.9.9.9.9.9 round 3 grammar: Build the sentence - a sentence not shown yet, why it goes that way, a piece between two', () => {
+  const norm = (s: string) => plainJp3(s).replace(/[。、！？!?\s「」]/g, '');
+  assert.equal(Object.keys(BUILD).length, GRAMMAR3.length, 'every topic');
+  for (const l of GRAMMAR_LESSONS) {
+    const d = drillOf(l)!;
+    const drillS = new Set(d.questions.map((q) => norm(q.jp.replace('＿＿', d.choices[q.answer]))));
+    for (const g of l.points) {
+      const b = buildOf(g);
+      assert.ok(b, g.id);
+      // not an example (they are right above it), not one of the lesson's final questions
+      assert.ok(!g.examples.some((e) => norm(e.jp) === norm(b.jp)), `${g.id}: not an example`);
+      assert.ok(!drillS.has(norm(b.jp)), `${g.id}: not a drill sentence`);
+      assert.equal(b.jp, filledQuestion3(g.questions[BUILD[g.id][0]]));
+      assert.ok(b.tiles.length >= 3 && b.tiles.length <= 8, `${g.id}: ${b.tiles.length} pieces`);
+      assert.equal(b.tiles.join(''), b.jp, `${g.id}: the pieces make the sentence`);
+      assert.ok(!/[A-Za-z]/.test(plainJp3(b.jp)), g.id);
+      assert.ok(b.why.en.length > 10 && /[а-яё]/i.test(b.why.ru), `${g.id}: why`);
+      assert.ok(existsSync(`public/${grammarClip(b.jp)}`), `${g.id}: recorded`);
+    }
+  }
+  // a fixed phrase stays one piece; a long sentence comes down to 8, a short piece going back on its word
+  assert.deepEqual(fitTiles(['ベルが', '鳴る', 'や否', 'や、', '生徒たち']), ['ベルが', '鳴る', 'や否や、', '生徒たち']);
+  assert.deepEqual(fitTiles(['休み', 'とは', 'いえ、', '家で']), ['休み', 'とはいえ、', '家で']);
+  assert.deepEqual(fitTiles(['部屋', 'に', '誰', 'か', 'います', 'か。', 'いいえ、', '誰', 'も', 'いません。']), ['部屋に', '誰か', 'います', 'か。', 'いいえ、', '誰', 'も', 'いません。']);
+  const ui = src('src/client/grammarui.ts');
+  assert.ok(ui.includes('const b = buildOf(g);') && !ui.includes('for (const [i, e] of g.examples.entries()) { const tl = tilesOf('), 'no longer the first example');
+  assert.ok(ui.includes('placed.splice(caret, 0, i); caret++;') && ui.includes("b.onclick = () => { caret = k; paint(); };"), 'a piece goes where the lit slot is');
+  assert.ok(ui.includes('typeText(said, `${line} ${task.why}`, guide);'), 'Master Fumi says why');
+  const css = src('public/style.css');
+  assert.ok(css.includes('.gr-gap.on::after {') && !/@media[^{]*prefers-reduced-motion/.test(css));
+  const ru = src('src/client/i18n.ts');
+  for (const s of ['"Missed one? Tap between two pieces, then the piece.":', '"Put the next piece here":', '"Why it goes this way": "Почему именно так",']) assert.ok(ru.includes(s), s);
 });
 
 test('0.9.9.9.9.9 round 3 grammar: the final questions picked up where you left them; Finish only once, the result at once', () => {
@@ -231,5 +280,28 @@ test('0.9.9.9.9.9 round 3 grammar: the final questions picked up where you left 
   const tg = src('src/client/tutorguide.ts');
   assert.ok(tg.includes('clearInterval(typing.get(p));') && tg.includes('typing.set(p, timer);'));
   const wn = src('src/client/whatsnew.ts');
-  for (const s of ['its final questions now always offer the same four choices', 'you come back to the same question with your score kept', 'одни и те же четыре варианта', 'вы продолжите с того же вопроса']) assert.ok(wn.includes(s), s);
+  for (const s of ['the same ones every time', 'you come back to the same question with your score kept', 'Missed a piece? Tap between two pieces', 'каждый раз одни и те же', 'вы продолжите с того же вопроса', 'Пропустили часть? Нажмите между']) assert.ok(wn.includes(s), s);
+});
+
+test('0.9.9.9.9.9 round 3: Customize frames every weapon the same; no stand-in models showing while the real ones load; unused flames gone', () => {
+  // each weapon measured as it's made and framed by its own height and middle (a sword came out a third smaller, up high)
+  const sp = src('src/client/staffpreview.ts');
+  assert.ok(sp.includes('measure(staff); // (before it goes on the tilted holder: its own upright size)'));
+  assert.ok(sp.includes('fitH = box.max.y - box.min.y; fitMid = (box.max.y + box.min.y) / 2;'));
+  assert.ok(sp.includes('const d = Math.max(fitH / 2 / 0.72 / tanH,') && sp.includes('camera.lookAt(0, fitMid, 0);'));
+  assert.ok(!sp.includes('camera.position.set(0, 0.35, d); camera.lookAt(0, 0.3, 0);'), 'no longer the one fixed framing');
+  // a fighter whose model is still on its way isn't shown (the shapes built in code stood in); shown when it's swapped in,
+  // or as it is if the model can't load
+  const a3 = src('src/client/arena3d.ts');
+  assert.ok(a3.includes("const pending = key === 'boss' ? !dragon && !!sprite : !!model && !glb;") && a3.includes('group.visible = false;'));
+  assert.ok(a3.includes('.then((ok) => { if (!ok) reveal(); });') && a3.includes('setTimeout(reveal, 10000);'));
+  assert.equal(a3.split('f.group.visible = true; // (round 3: kept hidden while it was the stand-in)').length - 1, 2, 'the dragon and the characters');
+  // and an arena built before the scanned rocks came: hidden till it's built again with them
+  assert.ok(a3.includes('if (envPlain && (opts.preview || !active)) {') && a3.includes('shown.group.visible = false;'));
+  // the five grey flames never shown (only the classic one is): gone, and not made again
+  for (const s of ['arcane', 'blaze', 'hitodama', 'sparks', 'trident']) {
+    for (const f of [`public/flames/lost-${s}.webp`, `public/flames/m/lost-${s}.webp`, `public/flames/s/lost-${s}.png`]) assert.ok(!existsSync(f), f);
+  }
+  assert.ok(existsSync('public/flames/lost-classic.webp') && existsSync('public/flames/m/lost-classic.webp') && existsSync('public/flames/s/lost-classic.png'));
+  assert.ok(src('scripts/streak-flames.mjs').includes('/^(lost-classic)\\.png$/'));
 });

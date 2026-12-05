@@ -40,11 +40,30 @@ export function createStaffPreview(canvas: HTMLCanvasElement): StaffPreview | nu
   scene.add(holder);
 
   let staff: Staff | null = null, shownId = '';
+  // 0.9.9.9.9.9 (round 3, the owner: "in weapon preview in customization, the weapon size is different sometimes, sometimes
+  // its big sometimes small"): the camera was set for a staff (2.2 tall, its middle at 0.3) — a sword (1.6-1.9, its middle
+  // at 0.7) came out a third smaller and high up, the storm and void staffs bigger. Each weapon is measured as it's made
+  // (its meshes; not the glow or the drifting bits) and framed by its own height and middle.
+  let fitH = 2.2, fitMid = 0.3, fitReach = 0.3;
+  function measure(s: Staff) {
+    const box = new THREE.Box3(), b = new THREE.Box3();
+    s.group.updateMatrixWorld(true);
+    s.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || (o as THREE.InstancedMesh).isInstancedMesh) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      box.union(b.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld));
+    });
+    if (box.isEmpty()) return;
+    fitH = box.max.y - box.min.y; fitMid = (box.max.y + box.min.y) / 2;
+    fitReach = Math.max(Math.abs(box.min.x), Math.abs(box.max.x), Math.abs(box.min.z), Math.abs(box.max.z));
+  }
   function use(id: string) {
     if (staff && shownId === id) return staff;
     if (staff) { holder.remove(staff.group); staff.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.()); }
     staff = buildStaff(id, glowTex);
     shownId = id;
+    measure(staff); // (before it goes on the tilted holder: its own upright size)
     holder.add(staff.group);
     gemLight.color.copy(staff.color); gemLight.position.set(0.3, GEM_Y + 0.2, 0.6);
     return staff;
@@ -58,9 +77,11 @@ export function createStaffPreview(canvas: HTMLCanvasElement): StaffPreview | nu
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * (k > 0.2 && k < 5 ? k : 1));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // the whole staff fits, whatever the box's shape
-    const d = 1.55 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.min(1, camera.aspect * 1.6);
-    camera.position.set(0, 0.35, d); camera.lookAt(0, 0.3, 0);
+    // the whole weapon fits, whatever the box's shape — (round 3) every weapon the same share of the height (72%), its
+    // middle in the middle; a narrow box steps back until its reach (it turns) fits the width too
+    const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const d = Math.max(fitH / 2 / 0.72 / tanH, Math.max(fitReach, 0.3) / 0.6 / (tanH * camera.aspect));
+    camera.position.set(0, fitMid + 0.05, d); camera.lookAt(0, fitMid, 0);
     camera.updateProjectionMatrix();
   }
 

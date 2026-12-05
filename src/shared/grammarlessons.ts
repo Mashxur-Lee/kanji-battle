@@ -5,6 +5,13 @@
 // (kept on the account as before): a lesson is passed once all of its points are.
 import { grammarById, plainJp, type GrammarLevel, type GrammarPoint, type Tr } from './grammar';
 import { TILE_CUTS } from './grammar-tiles';
+import { BUILD } from './grammarbuild';
+import type { LessonDrill } from './grammardrill';
+import { DRILLS_N5 } from './grammardrills-n5';
+import { DRILLS_N4 } from './grammardrills-n4';
+import { DRILLS_N3 } from './grammardrills-n3';
+import { DRILLS_N2 } from './grammardrills-n2';
+import { DRILLS_N1 } from './grammardrills-n1';
 
 export interface GrammarLesson { id: string; level: GrammarLevel; title: Tr; points: GrammarPoint[] }
 
@@ -140,64 +147,12 @@ export function pointOfChoice(choice: string, g: GrammarPoint, l: GrammarLesson)
 }
 
 /**
- * 0.9.9.9.9.9 (round 3, the owner, in the lesson "Looks like, I hear, it seems, maybe": "let's make all 4 options そうです,
- * ようです, みたいです and かもしれない, and they will not change, the questions will change and the user will choose based on
- * what's needed - don't forget about explaining after each answer"): a lesson whose topics fill the same gap can have a
- * drill for its final questions - the same choices, in the same order, every time, and sentences where the Japanese itself
- * shows which one fits (the translation comes after the answer: "it looks like" / "I hear" would give it away). Each
- * question says why. As many per topic as the topic's own questions, so a topic is passed the same way (all but one right).
+ * 0.9.9.9.9.9 (round 3, the owner: "all topics should be that way"): every lesson's final questions are a drill - the
+ * lesson's own forms as the choices, the same every time, the sentence showing which one fits, a why after each answer
+ * (grammardrill.ts; the drills themselves in grammardrills-n5.ts … grammardrills-n1.ts)
  */
-export interface DrillQuestion extends Tr {
-  /** the sentence, ＿＿ for the gap */
-  jp: string;
-  /** the right choice (its place in `choices`) and the topic it is */
-  answer: number; point: string;
-  /** why this one - and not the others */
-  why: Tr;
-}
-export interface LessonDrill {
-  choices: string[];
-  /** the topic each choice stands for (null: more than one - そうです is "looks like" after a stem, "I hear" after だ) */
-  points: Array<string | null>;
-  questions: DrillQuestion[];
-}
-const DRILLS: Record<string, LessonDrill> = {
-  // N4, lesson 6: Looks like, I hear, it seems, maybe
-  'n4-l06': {
-    choices: ['そうです', 'ようです', 'みたいです', 'かもしれません'],
-    points: [null, 'n4-you-da', 'n4-you-da', 'n4-kamoshirenai'],
-    questions: [
-      // looks like: a stem, or an い-adjective without its い - only そう goes there
-      { jp: '{空|そら}が{暗|くら}いですね。{雨|あめ}が{降|ふ}り＿＿。', answer: 0, point: 'n4-sou-look', en: 'The sky is dark. It looks like it\'s going to rain.', ru: 'Небо тёмное. Похоже, пойдёт дождь.',
-        why: { en: '降り is the stem (from 降ります): only そうです, "looks like", goes after a stem. The other three need the plain form 降る.', ru: '降り — основа глагола (от 降ります): после основы ставится только そうです, «похоже». Остальным трём нужна простая форма 降る.' } },
-      { jp: 'このケーキはおいし＿＿。', answer: 0, point: 'n4-sou-look', en: 'This cake looks delicious.', ru: 'Этот торт выглядит вкусным.',
-        why: { en: 'おいし has lost its い: an い-adjective drops い before そうです (looks …). ようです, みたいです and かもしれません take the whole word, おいしい.', ru: 'У おいし нет い: い-прилагательное теряет い перед そうです (выглядит…). ようです, みたいです и かもしれません берут слово целиком — おいしい.' } },
-      { jp: 'この{辞書|じしょ}はよさ＿＿。', answer: 0, point: 'n4-sou-look', en: 'This dictionary looks good.', ru: 'Этот словарь выглядит хорошим.',
-        why: { en: 'よさ is いい before そう: いい → よさそう, "looks good". The other three would need いい.', ru: 'よさ — это いい перед そう: いい → よさそう, «выглядит хорошим». Остальным трём нужно いい.' } },
-      // I hear: だ before the gap - only そう (hearsay) follows だ
-      { jp: '{天気予報|てんきよほう}によると、{明日|あした}は{雨|あめ}だ＿＿。', answer: 0, point: 'n4-sou-hear', en: 'The weather forecast says it will rain tomorrow.', ru: 'По прогнозу погоды, завтра будет дождь.',
-        why: { en: 'によると names where you heard it, and だ comes before the gap: only そうです, "I hear", follows だ (雨だそうです). ようです would need の (雨のよう), みたいです and かもしれません the noun alone (雨みたい, 雨かもしれない).', ru: 'によると называет источник, а перед пропуском стоит だ: после だ идёт только そうです, «говорят» (雨だそうです). ようです нужно の (雨のよう), みたいです и かもしれません — одно существительное (雨みたい, 雨かもしれない).' } },
-      { jp: '{友|とも}だちの{話|はなし}では、あの{町|まち}はとても{静|しず}かだ＿＿。', answer: 0, point: 'n4-sou-hear', en: 'My friend says that town is very quiet.', ru: 'Друг говорит, что тот город очень тихий.',
-        why: { en: '静かだ + そうです: what someone told you, "I hear". "Looks quiet" would be 静かそう, with no だ; ようです needs な (静かなよう).', ru: '静かだ + そうです: то, что вам рассказали, «говорят». «Выглядит тихим» — 静かそう, без だ; ようです нужно な (静かなよう).' } },
-      { jp: '{田中|たなか}さんのお{兄|にい}さんは{医者|いしゃ}だ＿＿。', answer: 0, point: 'n4-sou-hear', en: 'I hear Tanaka\'s older brother is a doctor.', ru: 'Говорят, старший брат Танаки — врач.',
-        why: { en: 'A noun + だ before the gap: そうです, "I hear". You can\'t see that someone is a doctor - you were told.', ru: 'Существительное + だ перед пропуском: そうです, «говорят». Что он врач, не видно — вам это сказали.' } },
-      // it seems / like: まるで, and の or な before ようです, the noun alone before みたいです
-      { jp: 'この{景色|けしき}は、まるで{絵|え}の＿＿。', answer: 1, point: 'n4-you-da', en: 'This view is just like a painting.', ru: 'Этот вид — прямо как картина.',
-        why: { en: 'まるで, "just like", goes with ようです or みたいです. After の it is ようです (絵のよう); みたいです takes the noun alone (絵みたい).', ru: 'まるで, «прямо как», сочетается с ようです или みたいです. После の — ようです (絵のよう); みたいです берёт существительное без の (絵みたい).' } },
-      { jp: '{彼|かれ}の{日本語|にほんご}は、まるで{日本人|にほんじん}＿＿。', answer: 2, point: 'n4-you-da', en: 'His Japanese is just like a Japanese person\'s.', ru: 'Его японский — прямо как у японца.',
-        why: { en: 'まるで + a noun with nothing in between: みたいです (日本人みたい). ようです would need の (日本人のよう).', ru: 'まるで + существительное, между ними ничего: みたいです (日本人みたい). ようです нужно の (日本人のよう).' } },
-      { jp: '{山田|やまだ}さんは{今日|きょう}、{暇|ひま}な＿＿。', answer: 1, point: 'n4-you-da', en: 'Yamada seems to be free today.', ru: 'Ямада сегодня, кажется, свободен.',
-        why: { en: 'A な-adjective keeps な before ようです (暇なようです): a guess from what you see. みたいです and かもしれません take 暇 alone; "looks free" would be 暇そう.', ru: 'Перед ようです な-прилагательное сохраняет な (暇なようです): догадка по тому, что видно. みたいです и かもしれません берут просто 暇; «выглядит свободным» — 暇そう.' } },
-      // maybe: もしかしたら / もしかすると go with かもしれません
-      { jp: 'もしかしたら、{明日|あした}は{雪|ゆき}＿＿。', answer: 3, point: 'n4-kamoshirenai', en: 'Maybe it will snow tomorrow.', ru: 'Может быть, завтра пойдёт снег.',
-        why: { en: 'もしかしたら, "maybe", goes with かもしれません: you are about 50% sure. After a bare noun only かもしれません or みたいです fit, and みたいです is a guess from what you see, not a "maybe".', ru: 'もしかしたら, «может быть», сочетается с かもしれません: уверенность примерно 50%. После голого существительного подходят только かもしれません или みたいです, а みたいです — догадка по увиденному, не «может быть».' } },
-      { jp: 'もしかすると、{兄|あに}はもう{家|いえ}に{帰|かえ}った＿＿。', answer: 3, point: 'n4-kamoshirenai', en: 'My brother might have gone home already.', ru: 'Может быть, брат уже ушёл домой.',
-        why: { en: 'もしかすると, "perhaps", asks for かもしれません. ようです and みたいです say you have seen signs of it; そうです after 帰った would mean someone told you.', ru: 'もしかすると, «возможно», требует かもしれません. ようです и みたいです — вы видели признаки; そうです после 帰った значило бы, что вам сказали.' } },
-      { jp: '{来週|らいしゅう}の{試合|しあい}は、もしかしたら{中止|ちゅうし}＿＿。', answer: 3, point: 'n4-kamoshirenai', en: 'Next week\'s match might be cancelled.', ru: 'Матч на следующей неделе, может быть, отменят.',
-        why: { en: 'もしかしたら again: かもしれません. 中止 is a noun, so ようです would need の and そうです would need だ.', ru: 'Снова もしかしたら: かもしれません. 中止 — существительное, поэтому ようです нужно の, а そうです — だ.' } },
-    ],
-  },
-};
+export type { DrillQuestion, LessonDrill } from './grammardrill';
+const DRILLS: Record<string, LessonDrill> = { ...DRILLS_N5, ...DRILLS_N4, ...DRILLS_N3, ...DRILLS_N2, ...DRILLS_N1 };
 export const drillOf = (l: GrammarLesson): LessonDrill | null => DRILLS[l.id] ?? null;
 /** every drill's sentences, the gap filled (for the voices and the word check) */
 export const drillLines = (): string[] => Object.values(DRILLS).flatMap((d) => d.questions.map((q) => q.jp.replace('＿＿', d.choices[q.answer])));
@@ -213,6 +168,52 @@ export function tilesOf(markup: string, key: string): string[] | null {
   let a = 0;
   for (const p of [...cuts, markup.length]) { out.push(markup.slice(a, p)); a = p; }
   return out;
+}
+
+// 0.9.9.9.9.9 (round 3, the owner: "the build the sentence task just asks you to build the example sentence which is already
+// written above in examples, it should be a new sentence which is not shown yet, and it should also explain why it was that
+// way"): the sentence is the one grammarbuild.ts names for the point (one of its own question sentences), with why it goes
+// that way. A fixed phrase is never cut into pieces (や否|や, とは|いえ came out of the word splitter), and a long sentence
+// is brought down to 8 pieces by putting its shortest piece back on the one before it (a particle on its word).
+const GLUE = ['や否や', 'とはいえ', 'いえども', '違いない', 'ほかならない', '禁じ得ない', '早いか', '余儀なく', '皮切り', 'ならでは'];
+const MAX_TILES = 8;
+export function fitTiles(tiles: string[]): string[] {
+  const t = [...tiles];
+  const join = (i: number) => t.splice(i, 2, t[i] + t[i + 1]);
+  for (const phrase of GLUE) {
+    for (let again = true; again;) {
+      again = false;
+      const plain = t.map((x) => plainJp(x));
+      const at = plain.join('').indexOf(phrase);
+      if (at < 0) break;
+      // the pieces that lie wholly inside the phrase are one piece
+      let pos = 0;
+      for (let i = 0; i < t.length - 1; i++) {
+        // (a piece's own 、 or 。 after the phrase doesn't count: や否|や、)
+        const s = pos, e = pos + plain[i].length, e2 = e + plain[i + 1].replace(/[。、！？!?」]+$/, '').length;
+        if (s >= at && e2 <= at + phrase.length) { join(i); again = true; break; }
+        pos = e;
+      }
+    }
+  }
+  // (a kana-only piece — a particle — goes first: 部屋|に → 部屋に, not 部屋に|誰 → 部屋に誰)
+  const weight = (x: string) => plainJp(x).length + (/[一-鿿゠-ヿ]/.test(plainJp(x)) ? 10 : 0);
+  while (t.length > MAX_TILES) {
+    let k = 1;
+    for (let i = 2; i < t.length; i++) if (weight(t[i]) < weight(t[k])) k = i;
+    join(k - 1);
+  }
+  return t;
+}
+/** a point's "Build the sentence": the sentence (markup), its pieces, its translation and why it goes that way */
+export function buildOf(g: GrammarPoint): { jp: string; tiles: string[]; tr: Tr; why: Tr } | null {
+  const b = BUILD[g.id];
+  const q = b && g.questions[b[0]];
+  if (!q) return null;
+  const jp = q.jp.replace(/＿＿/, q.options[0]);
+  const tiles = tilesOf(jp, `${g.id}:q${b[0]}`);
+  if (!tiles || tiles.length < 3) return null;
+  return { jp, tiles: fitTiles(tiles), tr: { en: q.en, ru: q.ru }, why: { en: b[1], ru: b[2] } };
 }
 
 /**

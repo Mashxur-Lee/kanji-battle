@@ -20,7 +20,8 @@ const OUT = 'public/flames';
 const jobs = [];
 for (const f of readdirSync(path.join(src, 'apng'))) { const m = /^(week-\d\d)_/.exec(f); if (m) jobs.push([path.join(src, 'apng', f), m[1]]); }
 const lost = path.join(src, 'extras', 'streak-lost', 'apng');
-for (const f of readdirSync(lost)) { const m = /^(lost-\w+)\.png$/.exec(f); if (m) jobs.push([path.join(lost, f), m[1]]); }
+// (0.9.9.9.9.9 round 3: only the grey classic one is shown — the other five shapes were made and never used)
+for (const f of readdirSync(lost)) { const m = /^(lost-classic)\.png$/.exec(f); if (m) jobs.push([path.join(lost, f), m[1]]); }
 
 const probe = (file) => execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate,width,height', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim().split(',');
 /** halfway between two RGBA frames, by premultiplied alpha (a transparent pixel's colour doesn't darken the edge) */

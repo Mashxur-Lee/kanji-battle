@@ -70,7 +70,7 @@ test('0.9.9.9.6.2 streak flames: a new one every 7 days, six shapes then the nex
   // every week's picture (and the grey one) is there
   const files = new Set(readdirSync(join(root, 'public/flames')));
   for (let w = 1; w <= FLAME_WEEKS; w++) assert.ok(files.has(`week-${String(w).padStart(2, '0')}.webp`), `week ${w}`);
-  for (const s of ['classic', 'sparks', 'hitodama', 'arcane', 'blaze', 'trident']) assert.ok(files.has(`lost-${s}.webp`), s);
+  assert.ok(files.has('lost-classic.webp')); // (0.9.9.9.9.9 round 3: the five other grey shapes were never shown - removed)
 });
 
 test('0.9.9.9.6.2 animations play whatever the system\'s "reduce motion" says (Windows animation effects off)', () => {

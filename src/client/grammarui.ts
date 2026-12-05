@@ -2,7 +2,7 @@
 // means, how it is formed and used, examples with furigana — each kanji tappable, each sentence spoken), then asks its
 // questions; all but one right and the lesson is passed (kept on your account). Levels N5 → N1.
 import { filledQuestion, grammarById, patternFurigana, GRAMMAR_LEVELS, passMark, plainJp, shuffled, type GrammarLevel, type GrammarPoint, type Tr } from '../shared/grammar';
-import { GRAMMAR_LESSONS, drillOf, formulasOf, lessonOfPoint, lessonPassed, lessonsOf, mixedOrder, pointOfChoice, quizSize, tilesOf, type GrammarLesson } from '../shared/grammarlessons';
+import { GRAMMAR_LESSONS, drillOf, formulasOf, lessonOfPoint, lessonPassed, lessonsOf, mixedOrder, pointOfChoice, quizSize, buildOf, type GrammarLesson } from '../shared/grammarlessons';
 import { toRomaji } from '../shared/kana';
 import { FUMI_LINES, fumiClip, fumiLessonLine, grammarClip, parseLine } from '../shared/chesslines';
 import { api } from './api';
@@ -202,20 +202,26 @@ function tileEl(markup: string): HTMLButtonElement {
   return b;
 }
 
-/** the sentence to build for a point: an example of 3-8 pieces, or a question's sentence; its translation is the prompt */
-function buildTask(g: GrammarPoint): { jp: string; tiles: string[]; prompt: string } | null {
-  const fits = (x: string[] | null): x is string[] => !!x && x.length >= 3 && x.length <= 8;
+/**
+ * the sentence to build for a point, its translation the prompt — 0.9.9.9.9.9 (round 3, the owner: "it should be a new
+ * sentence which is not shown yet, and it should also explain why it was that way"): no longer the first example (it was
+ * right there above it) but the sentence grammarbuild.ts names, with why it goes that way
+ */
+function buildTask(g: GrammarPoint): BuildTask | null {
+  const b = buildOf(g);
   // (round 12: not a sentence with an English hint in it — 見ない。（not watching） — the hint fell into the pieces)
-  const latin = (jp: string) => /[A-Za-z]/.test(plainJp(jp));
-  for (const [i, e] of g.examples.entries()) { const tl = tilesOf(e.jp, `${g.id}:e${i}`); if (fits(tl) && !latin(e.jp)) return { jp: e.jp, tiles: tl, prompt: t(e) }; }
-  for (const [i, q] of g.questions.entries()) { const jp = filledQuestion(q); const tl = tilesOf(jp, `${g.id}:q${i}`); if (fits(tl) && !latin(jp)) return { jp, tiles: tl, prompt: t(q) }; }
-  return null;
+  if (!b || /[A-Za-z]/.test(plainJp(b.jp))) return null;
+  return { jp: b.jp, tiles: b.tiles, prompt: t(b.tr), why: t(b.why) };
 }
+interface BuildTask { jp: string; tiles: string[]; prompt: string; why: string }
 /**
  * "Build the sentence": the pieces shuffled below, tapped into place above (a tap on a placed piece puts it back); Check
  * says right or wrong — wrong, the pieces stay to try again, and the answer can be shown. `done` when it's right or shown.
+ * 0.9.9.9.9.9 (round 3, the owner: "we should be able to put the word blocks in between the already put ones … in case
+ * we missed"): a thin slot before, between and after the placed pieces — tap one and the next piece goes there (the lit
+ * one; it starts at the end, and moves on with each piece put in).
  */
-function buildEl(task: { jp: string; tiles: string[]; prompt: string }, guide: HTMLElement, said: HTMLElement, done: () => void): HTMLElement {
+function buildEl(task: BuildTask, guide: HTMLElement, said: HTMLElement, done: () => void): HTMLElement {
   const box = h('section', 'gr-build');
   box.append(h('h4', 'gr-sub', tr('Build the sentence')), h('p', 'gr-prompt', task.prompt));
   const slots = h('div', 'gr-answer', undefined, { 'aria-label': tr('Your sentence') });
@@ -224,22 +230,49 @@ function buildEl(task: { jp: string; tiles: string[]; prompt: string }, guide: H
   for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
   if (order.every((x, i) => x === i) && order.length > 1) order = [...order.slice(1), order[0]]; // (never already in order)
   const placed: number[] = [];
+  let caret = 0; // (where the next piece goes)
   const check = h('button', 'big gr-check', tr('Check'), { type: 'button' }) as HTMLButtonElement;
   const show = h('button', 'pill', tr('Show the answer'), { type: 'button' }) as HTMLButtonElement;
   show.hidden = true;
+  const hint = h('p', 'gr-hint gr-gaphint', tr('Missed one? Tap between two pieces, then the piece.'));
+  const why = h('div', 'gr-why-slot');
   let finished = false, tries = 0;
+  const gap = (k: number) => {
+    const b = h('button', `gr-gap${k === caret ? ' on' : ''}`, undefined, { type: 'button', 'aria-label': tr('Put the next piece here') });
+    b.onclick = () => { caret = k; paint(); };
+    return b;
+  };
   const paint = () => {
-    slots.replaceChildren(...placed.map((i) => { const b = tileEl(task.tiles[i]); b.onclick = () => { if (finished) return; placed.splice(placed.indexOf(i), 1); slots.classList.remove('wrong'); paint(); }; return b; }));
+    caret = Math.min(caret, placed.length);
+    const row: HTMLElement[] = [];
+    placed.forEach((i, k) => {
+      if (!finished) row.push(gap(k));
+      const b = tileEl(task.tiles[i]);
+      b.onclick = () => { if (finished) return; placed.splice(k, 1); if (caret > k) caret--; slots.classList.remove('wrong'); paint(); };
+      row.push(b);
+    });
+    if (placed.length && !finished) row.push(gap(placed.length));
+    slots.replaceChildren(...row);
     if (!placed.length) slots.append(h('span', 'gr-hint', tr('Tap the pieces in order')));
-    pool.replaceChildren(...order.map((i) => { const b = tileEl(task.tiles[i]); b.disabled = finished || placed.includes(i); b.classList.toggle('used', placed.includes(i)); b.onclick = () => { placed.push(i); slots.classList.remove('wrong'); paint(); }; return b; }));
+    hint.hidden = finished || placed.length < 2;
+    pool.replaceChildren(...order.map((i) => { const b = tileEl(task.tiles[i]); b.disabled = finished || placed.includes(i); b.classList.toggle('used', placed.includes(i)); b.onclick = () => { placed.splice(caret, 0, i); caret++; slots.classList.remove('wrong'); paint(); }; return b; }));
     check.disabled = finished || placed.length !== task.tiles.length;
   };
-  const finish = (right: boolean) => {
+  const finish = (right: boolean, line: string) => {
     finished = true;
     placed.splice(0, placed.length, ...task.tiles.map((_, i) => i));
     slots.classList.remove('wrong'); slots.classList.add(right ? 'right' : 'shown'); check.hidden = true; show.hidden = true;
     paint();
     pool.hidden = true; // (the sentence is whole: the used pieces go)
+    // (round 3: why it goes that way — said, and kept under the sentence)
+    const w = h('div', 'gr-why ok');
+    const r = h('div', 'gr-why-row gr-why-yes');
+    const top = h('p', 'gr-why-top');
+    top.append(h('span', 'gr-why-lbl', tr('Why it goes this way')));
+    r.append(top, h('p', 'gr-why-rule', task.why));
+    w.append(r);
+    why.replaceChildren(w);
+    typeText(said, `${line} ${task.why}`, guide);
     void readOut(task.jp);
     done();
   };
@@ -247,15 +280,15 @@ function buildEl(task: { jp: string; tiles: string[]; prompt: string }, guide: H
     // (the same piece twice — は, は — either one can go in either place: the words are compared)
     const ok = placed.map((i) => plainJp(task.tiles[i])).join('|') === task.tiles.map((x) => plainJp(x)).join('|');
     tries++;
-    if (ok) { audio.sfx.correct(1); guideMood(guide, 'cheer'); typeText(said, tr('Right!'), guide); finish(true); return; }
+    if (ok) { audio.sfx.correct(1); guideMood(guide, 'cheer'); finish(true, tr('Right!')); return; }
     audio.sfx.wrong(); guideMood(guide, 'think'); slots.classList.add('wrong');
     typeText(said, tr('Not quite - look at the formula and try again.'), guide);
     show.hidden = tries < 1;
   };
-  show.onclick = () => { typeText(said, tr('Here it is - read it once more.'), guide); finish(false); };
+  show.onclick = () => finish(false, tr('Here it is - read it once more.'));
   const btns = h('div', 'gr-buildbtns');
   btns.append(show, check);
-  box.append(slots, pool, btns);
+  box.append(slots, hint, pool, btns, why);
   paint();
   return box;
 }
@@ -371,7 +404,7 @@ function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement, fresh = f
   box.replaceChildren(top, stepsEl(l, l.points.length, (i) => openLesson(l, i)), area);
   // (a drill: the same choices every time — the sentence says which one)
   if (back) typeText(said, `${tr('Back to the questions')}: ${i + 1} / ${qs.length}.`, guide);
-  else typeText(said, tr(drill ? 'The same four choices every time - the sentence shows which one fits.' : 'Choose what goes in the gap.'), guide);
+  else typeText(said, tr(drill ? 'The same choices every time - the sentence shows which one fits.' : 'Choose what goes in the gap.'), guide);
   fumiSays('quiz');
   const next = () => {
     if (i >= qs.length) return void end();
