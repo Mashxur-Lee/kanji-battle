@@ -21,7 +21,7 @@
   "dependencies": {
     "postgres": "^3.4.9",
     "three": "0.169.0",
-    "ws": "^8.22.0"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

@@ -1745,6 +1745,12 @@ const RU: Record<string, string> = {
   "Finish": "Готово",
   "Right!": "Верно!",
   "Not quite - it is": "Не совсем — правильно",
+  "The same choices every time - the sentence shows which one fits.": "Каждый раз одни и те же варианты — какой подходит, видно по предложению.",
+  "Back to the questions": "Снова к вопросам",
+  // 0.9.9.9.9.9 (round 3): Build the sentence — a piece can go between two placed ones, and why it goes that way
+  "Missed one? Tap between two pieces, then the piece.": "Пропустили часть? Нажмите между двумя частями, а затем на нужную часть.",
+  "Put the next piece here": "Следующую часть — сюда",
+  "Why it goes this way": "Почему именно так",
   // 0.9.9.9.9.9 (round 2): the lesson quiz explains a wrong choice — the topic it belongs to, and the right one's
   "You chose": "Вы выбрали",
   "Here it is": "Здесь нужно",

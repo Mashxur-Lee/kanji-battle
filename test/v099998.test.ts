@@ -788,7 +788,7 @@ test('0.9.9.9.9.8 (round 9) the first seconds: the loading screen until smooth; 
 
 test('0.9.9.9.9.8 (round 9) the streak flames: twice the frames, phones\' too, a new address; the best streak moves; a tapped achievement\'s card by its badge, over an open window', () => {
   const frames = (f: string) => { const b = readFileSync(f); let i = 12, n = 0; while (i < b.length) { const sz = b.readUInt32LE(i + 4); if (b.toString('ascii', i, i + 4) === 'ANMF') n++; i += 8 + sz + (sz & 1); } return n; };
-  const names = [...Array.from({ length: 30 }, (_, k) => `week-${String(k + 1).padStart(2, '0')}`), ...['classic', 'sparks', 'hitodama', 'arcane', 'blaze', 'trident'].map((s) => `lost-${s}`)];
+  const names = [...Array.from({ length: 30 }, (_, k) => `week-${String(k + 1).padStart(2, '0')}`), 'lost-classic']; // (0.9.9.9.9.9 round 3: only the grey classic one is shown - the other five shapes, never used, are gone)
   for (const n of names) for (const dir of ['public/flames', 'public/flames/m']) assert.equal(frames(`${dir}/${n}.webp`), 48, `${dir}/${n}`);
   const dt = src('src/client/dailytasks.ts');
   assert.ok(/const FLAMES_V = '\?f=\d+';/.test(dt) && dt.includes(": (PHONE ? src.replace('/flames/', '/flames/m/') : src) + FLAMES_V);"), 'the new flames under a new address (the stills unchanged)');
@@ -813,7 +813,7 @@ const webpFrames = (f: string) => {
 };
 
 test('0.9.9.9.9.8 (round 10) the streak flames see-through in every frame (they came out on black), under a new address', () => {
-  const names = [...Array.from({ length: 30 }, (_, k) => `week-${String(k + 1).padStart(2, '0')}`), ...['classic', 'sparks', 'hitodama', 'arcane', 'blaze', 'trident'].map((s) => `lost-${s}`)];
+  const names = [...Array.from({ length: 30 }, (_, k) => `week-${String(k + 1).padStart(2, '0')}`), 'lost-classic']; // (0.9.9.9.9.9 round 3: only the grey classic one is shown - the other five shapes, never used, are gone)
   for (const n of names) for (const dir of ['public/flames', 'public/flames/m']) {
     const fr = webpFrames(`${dir}/${n}.webp`);
     assert.equal(fr.length, 48, `${dir}/${n}`);

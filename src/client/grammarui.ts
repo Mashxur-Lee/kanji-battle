@@ -1,8 +1,8 @@
 // 0.9.9.9.9.6 (round 4): Grammar — the JLPT grammar, lesson by lesson. Master Fumi explains each point (what it
 // means, how it is formed and used, examples with furigana — each kanji tappable, each sentence spoken), then asks its
 // questions; all but one right and the lesson is passed (kept on your account). Levels N5 → N1.
-import { filledQuestion, patternFurigana, GRAMMAR_LEVELS, passMark, plainJp, shuffled, type GrammarLevel, type GrammarPoint } from '../shared/grammar';
-import { GRAMMAR_LESSONS, formulasOf, lessonOfPoint, lessonPassed, lessonsOf, mixedOrder, pointOfChoice, tilesOf, type GrammarLesson } from '../shared/grammarlessons';
+import { filledQuestion, grammarById, patternFurigana, GRAMMAR_LEVELS, passMark, plainJp, shuffled, type GrammarLevel, type GrammarPoint, type Tr } from '../shared/grammar';
+import { GRAMMAR_LESSONS, drillOf, formulasOf, lessonOfPoint, lessonPassed, lessonsOf, mixedOrder, pointOfChoice, quizSize, buildOf, type GrammarLesson } from '../shared/grammarlessons';
 import { toRomaji } from '../shared/kana';
 import { FUMI_LINES, fumiClip, fumiLessonLine, grammarClip, parseLine } from '../shared/chesslines';
 import { api } from './api';
@@ -202,20 +202,26 @@ function tileEl(markup: string): HTMLButtonElement {
   return b;
 }
 
-/** the sentence to build for a point: an example of 3-8 pieces, or a question's sentence; its translation is the prompt */
-function buildTask(g: GrammarPoint): { jp: string; tiles: string[]; prompt: string } | null {
-  const fits = (x: string[] | null): x is string[] => !!x && x.length >= 3 && x.length <= 8;
+/**
+ * the sentence to build for a point, its translation the prompt — 0.9.9.9.9.9 (round 3, the owner: "it should be a new
+ * sentence which is not shown yet, and it should also explain why it was that way"): no longer the first example (it was
+ * right there above it) but the sentence grammarbuild.ts names, with why it goes that way
+ */
+function buildTask(g: GrammarPoint): BuildTask | null {
+  const b = buildOf(g);
   // (round 12: not a sentence with an English hint in it — 見ない。（not watching） — the hint fell into the pieces)
-  const latin = (jp: string) => /[A-Za-z]/.test(plainJp(jp));
-  for (const [i, e] of g.examples.entries()) { const tl = tilesOf(e.jp, `${g.id}:e${i}`); if (fits(tl) && !latin(e.jp)) return { jp: e.jp, tiles: tl, prompt: t(e) }; }
-  for (const [i, q] of g.questions.entries()) { const jp = filledQuestion(q); const tl = tilesOf(jp, `${g.id}:q${i}`); if (fits(tl) && !latin(jp)) return { jp, tiles: tl, prompt: t(q) }; }
-  return null;
+  if (!b || /[A-Za-z]/.test(plainJp(b.jp))) return null;
+  return { jp: b.jp, tiles: b.tiles, prompt: t(b.tr), why: t(b.why) };
 }
+interface BuildTask { jp: string; tiles: string[]; prompt: string; why: string }
 /**
  * "Build the sentence": the pieces shuffled below, tapped into place above (a tap on a placed piece puts it back); Check
  * says right or wrong — wrong, the pieces stay to try again, and the answer can be shown. `done` when it's right or shown.
+ * 0.9.9.9.9.9 (round 3, the owner: "we should be able to put the word blocks in between the already put ones … in case
+ * we missed"): a thin slot before, between and after the placed pieces — tap one and the next piece goes there (the lit
+ * one; it starts at the end, and moves on with each piece put in).
  */
-function buildEl(task: { jp: string; tiles: string[]; prompt: string }, guide: HTMLElement, said: HTMLElement, done: () => void): HTMLElement {
+function buildEl(task: BuildTask, guide: HTMLElement, said: HTMLElement, done: () => void): HTMLElement {
   const box = h('section', 'gr-build');
   box.append(h('h4', 'gr-sub', tr('Build the sentence')), h('p', 'gr-prompt', task.prompt));
   const slots = h('div', 'gr-answer', undefined, { 'aria-label': tr('Your sentence') });
@@ -224,22 +230,49 @@ function buildEl(task: { jp: string; tiles: string[]; prompt: string }, guide: H
   for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
   if (order.every((x, i) => x === i) && order.length > 1) order = [...order.slice(1), order[0]]; // (never already in order)
   const placed: number[] = [];
+  let caret = 0; // (where the next piece goes)
   const check = h('button', 'big gr-check', tr('Check'), { type: 'button' }) as HTMLButtonElement;
   const show = h('button', 'pill', tr('Show the answer'), { type: 'button' }) as HTMLButtonElement;
   show.hidden = true;
+  const hint = h('p', 'gr-hint gr-gaphint', tr('Missed one? Tap between two pieces, then the piece.'));
+  const why = h('div', 'gr-why-slot');
   let finished = false, tries = 0;
+  const gap = (k: number) => {
+    const b = h('button', `gr-gap${k === caret ? ' on' : ''}`, undefined, { type: 'button', 'aria-label': tr('Put the next piece here') });
+    b.onclick = () => { caret = k; paint(); };
+    return b;
+  };
   const paint = () => {
-    slots.replaceChildren(...placed.map((i) => { const b = tileEl(task.tiles[i]); b.onclick = () => { if (finished) return; placed.splice(placed.indexOf(i), 1); slots.classList.remove('wrong'); paint(); }; return b; }));
+    caret = Math.min(caret, placed.length);
+    const row: HTMLElement[] = [];
+    placed.forEach((i, k) => {
+      if (!finished) row.push(gap(k));
+      const b = tileEl(task.tiles[i]);
+      b.onclick = () => { if (finished) return; placed.splice(k, 1); if (caret > k) caret--; slots.classList.remove('wrong'); paint(); };
+      row.push(b);
+    });
+    if (placed.length && !finished) row.push(gap(placed.length));
+    slots.replaceChildren(...row);
     if (!placed.length) slots.append(h('span', 'gr-hint', tr('Tap the pieces in order')));
-    pool.replaceChildren(...order.map((i) => { const b = tileEl(task.tiles[i]); b.disabled = finished || placed.includes(i); b.classList.toggle('used', placed.includes(i)); b.onclick = () => { placed.push(i); slots.classList.remove('wrong'); paint(); }; return b; }));
+    hint.hidden = finished || placed.length < 2;
+    pool.replaceChildren(...order.map((i) => { const b = tileEl(task.tiles[i]); b.disabled = finished || placed.includes(i); b.classList.toggle('used', placed.includes(i)); b.onclick = () => { placed.splice(caret, 0, i); caret++; slots.classList.remove('wrong'); paint(); }; return b; }));
     check.disabled = finished || placed.length !== task.tiles.length;
   };
-  const finish = (right: boolean) => {
+  const finish = (right: boolean, line: string) => {
     finished = true;
     placed.splice(0, placed.length, ...task.tiles.map((_, i) => i));
     slots.classList.remove('wrong'); slots.classList.add(right ? 'right' : 'shown'); check.hidden = true; show.hidden = true;
     paint();
     pool.hidden = true; // (the sentence is whole: the used pieces go)
+    // (round 3: why it goes that way — said, and kept under the sentence)
+    const w = h('div', 'gr-why ok');
+    const r = h('div', 'gr-why-row gr-why-yes');
+    const top = h('p', 'gr-why-top');
+    top.append(h('span', 'gr-why-lbl', tr('Why it goes this way')));
+    r.append(top, h('p', 'gr-why-rule', task.why));
+    w.append(r);
+    why.replaceChildren(w);
+    typeText(said, `${line} ${task.why}`, guide);
     void readOut(task.jp);
     done();
   };
@@ -247,15 +280,15 @@ function buildEl(task: { jp: string; tiles: string[]; prompt: string }, guide: H
     // (the same piece twice — は, は — either one can go in either place: the words are compared)
     const ok = placed.map((i) => plainJp(task.tiles[i])).join('|') === task.tiles.map((x) => plainJp(x)).join('|');
     tries++;
-    if (ok) { audio.sfx.correct(1); guideMood(guide, 'cheer'); typeText(said, tr('Right!'), guide); finish(true); return; }
+    if (ok) { audio.sfx.correct(1); guideMood(guide, 'cheer'); finish(true, tr('Right!')); return; }
     audio.sfx.wrong(); guideMood(guide, 'think'); slots.classList.add('wrong');
     typeText(said, tr('Not quite - look at the formula and try again.'), guide);
     show.hidden = tries < 1;
   };
-  show.onclick = () => { typeText(said, tr('Here it is - read it once more.'), guide); finish(false); };
+  show.onclick = () => finish(false, tr('Here it is - read it once more.'));
   const btns = h('div', 'gr-buildbtns');
   btns.append(show, check);
-  box.append(slots, pool, btns);
+  box.append(slots, hint, pool, btns, why);
   paint();
   return box;
 }
@@ -284,7 +317,9 @@ function openLesson(l: GrammarLesson, at = 0) {
   const back = h('button', 'pill', '← Lessons', { type: 'button' });
   back.onclick = () => showList();
   const last = at === l.points.length - 1;
-  const nextB = h('button', 'big gr-ask', last ? `${tr('Questions')} (${l.points.reduce((n, p) => n + p.questions.length, 0)})` : `${tr('Next')}: ${patternName(l.points[at + 1].pattern)}`, { type: 'button' }) as HTMLButtonElement;
+  // (round 3: a quiz left halfway says where you were)
+  const left = unfinished?.id === l.id && unfinished.i < unfinished.qs.length ? unfinished : null;
+  const nextB = h('button', 'big gr-ask', last ? (left ? `${tr('Back to the questions')} (${left.i + 1} / ${left.qs.length})` : `${tr('Questions')} (${quizSize(l)})`) : `${tr('Next')}: ${patternName(l.points[at + 1].pattern)}`, { type: 'button' }) as HTMLButtonElement;
   nextB.onclick = () => (last ? quiz(l, guide, said) : openLesson(l, at + 1));
   const task = buildTask(g);
   // (the next step once the sentence is built — or straight away for a point read before)
@@ -312,8 +347,12 @@ function openLesson(l: GrammarLesson, at = 0) {
 
 // 0.9.9.9.9.9 (round 2, the owner: "in the final quiz about all topics, shuffle the order … if they make a mistake you need
 // to explain why it is not the other one"): mixedOrder and pointOfChoice are in grammarlessons.ts
-/** (round 2) after an answer: the topic it was — and, after a wrong one, the topic the wrong choice belongs to */
-function whyEl(g: GrammarPoint, right: string, chosen: string | null, other: GrammarPoint | null): HTMLElement {
+/**
+ * (round 2) after an answer: the topic it was — and, after a wrong one, the topic the wrong choice belongs to.
+ * (round 3) `note`: a drill question's own why, first (after a right answer too: "don't forget about explaining after each
+ * answer")
+ */
+function whyEl(g: GrammarPoint, right: string, chosen: string | null, other: GrammarPoint | null, note: Tr | null = null): HTMLElement {
   const box = h('div', `gr-why${chosen === null ? ' ok' : ''}`);
   const row = (cls: string, label: string, word: string, p: GrammarPoint | null) => {
     const r = h('div', `gr-why-row ${cls}`);
@@ -325,53 +364,84 @@ function whyEl(g: GrammarPoint, right: string, chosen: string | null, other: Gra
     for (const x of p?.rules.slice(0, 2) ?? []) r.append(h('p', 'gr-why-rule', t(x)));
     return r;
   };
+  if (note) box.append(h('p', 'gr-why-note', t(note)));
   if (chosen !== null) box.append(row('gr-why-no', 'You chose', chosen, other));
   box.append(row('gr-why-yes', chosen === null ? 'The topic' : 'Here it is', right, g));
   return box;
 }
 
-/** every point's questions, mixed (round 2); a point passed with all but one right, the lesson with all of them */
-function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement) {
+/** one final question: its sentence, its choices and the right one, and (a drill's) why */
+interface QuizItem { g: GrammarPoint; jp: string; options: string[]; answer: number; tr: Tr; why: Tr | null; filled: string; pointOf: (k: number) => GrammarPoint | null }
+
+/**
+ * 0.9.9.9.9.9 (round 3, the owner: "if you are halfway through the quiz and want to revisit the grammar you just studied, and
+ * then come back to the questions, it restarts from the 1st question"): the quiz you left — its questions in their order,
+ * the next one and the score — picked up again when you come back to it; a finished quiz (or Try again) starts afresh
+ */
+let unfinished: { id: string; qs: QuizItem[]; i: number; right: Map<string, number> } | null = null;
+
+/** every point's questions, mixed (round 2) — or the lesson's drill (round 3); a point passed with all but one right */
+function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement, fresh = false) {
   const box = $('grammarLesson');
-  const qs = mixedOrder(l.points.flatMap((g) => g.questions.map((q) => ({ g, q }))));
-  const right = new Map<string, number>(l.points.map((g) => [g.id, 0]));
-  let i = 0;
-  const area = h('div', 'gr-quiz');
+  const drill = drillOf(l);
+  const items: QuizItem[] = drill
+    ? drill.questions.map((q): QuizItem => ({
+      g: grammarById(q.point)!, jp: q.jp, options: drill.choices, answer: q.answer, tr: q, why: q.why,
+      filled: q.jp.replace('＿＿', drill.choices[q.answer]),
+      pointOf: (k) => { const id = drill.points[k]; return id && id !== q.point ? grammarById(id) : null; },
+    }))
+    : l.points.flatMap((g) => g.questions.map((q): QuizItem => {
+      const { options, answer } = shuffled(q);
+      return { g, jp: q.jp, options, answer, tr: q, why: null, filled: filledQuestion(q), pointOf: (k) => pointOfChoice(options[k], g, l) };
+    }));
+  const back = !fresh && unfinished?.id === l.id ? unfinished : null;
+  const st = back ?? { id: l.id, qs: mixedOrder(items), i: 0, right: new Map<string, number>(l.points.map((g) => [g.id, 0])) };
+  unfinished = st;
+  const { qs, right } = st;
+  let i = st.i;
+  const area = h('div', `gr-quiz${drill ? ' drill' : ''}`);
   const top = box.querySelector('.gr-top')!;
   box.replaceChildren(top, stepsEl(l, l.points.length, (i) => openLesson(l, i)), area);
-  typeText(said, tr('Choose what goes in the gap.'), guide);
+  // (a drill: the same choices every time — the sentence says which one)
+  if (back) typeText(said, `${tr('Back to the questions')}: ${i + 1} / ${qs.length}.`, guide);
+  else typeText(said, tr(drill ? 'The same choices every time - the sentence shows which one fits.' : 'Choose what goes in the gap.'), guide);
   fumiSays('quiz');
   const next = () => {
-    if (i >= qs.length) return end();
-    const { g, q } = qs[i];
-    const { options, answer } = shuffled(q);
+    if (i >= qs.length) return void end();
+    const it = qs[i], { g, options, answer } = it;
     const step = h('p', 'gr-step', `${i + 1} / ${qs.length}`);
     // (round 2: the topic isn't named before you answer — with the topics mixed it would give the answer away; it is named
     // in the explanation under the choices once you have answered)
-    const sentence = jpLine(q.jp, 'gr-q');
-    const trn = h('p', 'gr-tr', t(q));
+    const sentence = jpLine(it.jp, 'gr-q');
+    // (round 3: a drill's translation after the answer — "it looks like" / "I hear" would give it away)
+    const trn = h('p', 'gr-tr', drill ? '' : t(it.tr));
+    trn.hidden = !!drill;
     const opts = h('div', 'gr-opts');
     const go = h('button', 'big gr-next', tr(i === qs.length - 1 ? 'Finish' : 'Next'), { type: 'button' }) as HTMLButtonElement;
     go.hidden = true;
-    go.onclick = () => { i++; next(); };
+    // 0.9.9.9.9.9 (round 3, the owner: "after you solve the final question it takes a bit for Master Fumi to announce
+    // finishing the quiz, so if you press Finish multiple times it plays the finish sound multiple times"): once only
+    go.onclick = () => { if (go.disabled) return; go.disabled = true; i++; next(); };
     options.forEach((o, k) => {
       const b = h('button', 'gr-opt', o, { type: 'button', lang: 'ja' }) as HTMLButtonElement;
       b.onclick = () => {
         for (const x of opts.querySelectorAll<HTMLButtonElement>('button')) x.disabled = true;
         const ok = k === answer;
+        st.i = i + 1; // (answered: coming back, the next one)
         b.classList.add(ok ? 'right' : 'wrong');
         opts.children[answer].classList.add('right');
-        const filled = jpLine(q.jp.replace('＿＿', `【${q.options[0]}】`), 'gr-q');
+        const filled = jpLine(it.jp.replace('＿＿', `【${options[answer]}】`), 'gr-q');
         sentence.replaceWith(filled);
+        if (drill) { trn.textContent = t(it.tr); trn.hidden = false; }
         // (round 2: which topic the wrong choice belongs to, and why this one is right)
-        const other = ok ? null : pointOfChoice(o, g, l);
+        const other = ok ? null : it.pointOf(k);
         if (ok) { right.set(g.id, (right.get(g.id) ?? 0) + 1); audio.sfx.correct(1); guideMood(guide, 'cheer'); typeText(said, tr('Right!'), guide); }
         else {
           audio.sfx.wrong(); guideMood(guide, 'think');
-          typeText(said, `${tr('Not quite - it is')} ${q.options[0]}.${other ? ` ${o} ${tr('is another topic:')} ${patternName(other.pattern)}.` : ''}`, guide);
+          typeText(said, `${tr('Not quite - it is')} ${options[answer]}.${other ? ` ${o} ${tr('is another topic:')} ${patternName(other.pattern)}.` : ''}`, guide);
         }
-        why.replaceWith(whyEl(g, q.options[0], ok ? null : o, other));
-        if (ok) void readOut(filledQuestion(q)).then(() => { if (box.contains(opts)) void fumiSays('right'); });
+        why.replaceWith(whyEl(g, options[answer], ok ? null : o, other, it.why));
+        if (ok) void readOut(it.filled).then(() => { if (box.contains(opts)) void fumiSays('right'); });
         else void fumiSays('wrong');
         go.hidden = false; go.focus();
       };
@@ -380,7 +450,12 @@ function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement) {
     const why = h('div', 'gr-why-slot');
     area.replaceChildren(step, sentence, trn, opts, why, go);
   };
+  let ended = false;
   const end = async () => {
+    // (round 3: the result at once — it used to wait for each topic to be saved, the Finish button still there to press again)
+    if (ended) return;
+    ended = true;
+    if (unfinished === st) unfinished = null;
     const okOf = (g: GrammarPoint) => (right.get(g.id) ?? 0) >= passMark(g);
     for (const g of l.points) if (okOf(g)) passed.add(g.id);
     keep();
@@ -390,18 +465,18 @@ function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement) {
     fumiSays(all ? 'passed' : 'failed');
     const weak = l.points.filter((g) => !passed.has(g.id));
     typeText(said, all ? `${tr('Lesson passed!')} ${total} / ${qs.length}.` : `${total} / ${qs.length}. ${tr('Read these topics once more and try again:')} ${weak.map((g) => patternName(g.pattern)).join(', ')}`, guide);
-    // each point kept on the account (all but one right) — and the day's grammar task, the achievements
-    for (const g of l.points) {
-      try { const r = await api.passGrammar(g.id, right.get(g.id) ?? 0); for (const id of r.passed) passed.add(id); for (const a of r.achievements ?? []) celebrate(a); } catch { /* offline: kept on this device */ }
-    }
-    keep();
-    const rows = h('div', 'gr-topicres');
-    for (const g of l.points) {
-      const ok = okOf(g) || passed.has(g.id);
-      const row = h('div', `gr-trow ${ok ? 'pass' : 'fail'}`);
-      row.append(h('span', 'gr-tmark', ok ? '✓' : '✗', { 'aria-hidden': 'true' }), patternEl('span', 'gr-tpat', g.pattern), h('span', 'gr-tscore', `${right.get(g.id) ?? 0} / ${g.questions.length}`));
-      rows.append(row);
-    }
+    const perPoint = (g: GrammarPoint) => qs.filter((x) => x.g === g).length;
+    const rowsEl = () => {
+      const rows = h('div', 'gr-topicres');
+      for (const g of l.points) {
+        const ok = okOf(g) || passed.has(g.id);
+        const row = h('div', `gr-trow ${ok ? 'pass' : 'fail'}`);
+        row.append(h('span', 'gr-tmark', ok ? '✓' : '✗', { 'aria-hidden': 'true' }), patternEl('span', 'gr-tpat', g.pattern), h('span', 'gr-tscore', `${right.get(g.id) ?? 0} / ${perPoint(g)}`));
+        rows.append(row);
+      }
+      return rows;
+    };
+    let rows = rowsEl();
     const list = lessonsOf(l.level);
     const after = list[list.indexOf(l) + 1];
     const again = h('button', 'pill', all ? '← Lessons' : 'Read it again', { type: 'button' });
@@ -411,8 +486,15 @@ function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement) {
     const foot = h('div', 'gr-foot');
     foot.append(again);
     if (all && after) { const nx = h('button', 'big', `${tr('Next lesson')}: ${t(after.title)}`, { type: 'button' }); nx.onclick = () => openLesson(after); foot.append(nx); }
-    else if (!all) { const retry = h('button', 'big', 'Try again', { type: 'button' }); retry.onclick = () => quiz(l, guide, said); foot.append(retry); }
+    else if (!all) { const retry = h('button', 'big', 'Try again', { type: 'button' }); retry.onclick = () => quiz(l, guide, said, true); foot.append(retry); }
     area.replaceChildren(res, rows, foot);
+    // each point kept on the account (all but one right) — and the day's grammar task, the achievements; then the marks
+    // again (a topic passed before on another device shows as passed)
+    for (const g of l.points) {
+      try { const r = await api.passGrammar(g.id, right.get(g.id) ?? 0); for (const id of r.passed) passed.add(id); for (const a of r.achievements ?? []) celebrate(a); } catch { /* offline: kept on this device */ }
+    }
+    keep();
+    if (area.contains(rows)) { const fresh = rowsEl(); rows.replaceWith(fresh); rows = fresh; }
   };
   next();
 }

@@ -275,7 +275,7 @@ test('0.9.9.9.9.7 round 3: Song lyrics replays a line, no chime for a right word
   assert.ok(!songs.includes('audio.sfx.correct') && songs.includes('audio.sfx.zap()') && songs.includes('function replayLine()'));
   assert.ok(src('public/index.html').includes('id="songReplay"') && src('src/client/audio.ts').includes('  zap() {'));
   // (round 4, the owner: the sentence first, then Master Fumi's verdict)
-  assert.ok(src('src/client/grammarui.ts').includes("if (ok) void readOut(filledQuestion(q)).then(() => { if (box.contains(opts)) void fumiSays('right'); });")) // (0.9.9.9.9.8 round 10); // (round 5: a wrong guess, no sentence)
+  assert.ok(src('src/client/grammarui.ts').includes("if (ok) void readOut(it.filled).then(() => { if (box.contains(opts)) void fumiSays('right'); });")) // (0.9.9.9.9.9 round 3: the sentence filled once per question, filledQuestion(q) or a drill's) // (0.9.9.9.9.8 round 10); // (round 5: a wrong guess, no sentence)
   assert.ok(src('src/client/voice.ts').includes('export function playClip(url: string, fallback: () => void): Promise<void> {'), 'a clip says when it is over');
   const g = src('src/client/tutorguide.ts');
   assert.ok(g.includes("addEventListener('pointermove', onMove, { passive: true })") && g.includes("if (box.closest('[hidden]')) continue;"), 'hidden guides cost nothing');

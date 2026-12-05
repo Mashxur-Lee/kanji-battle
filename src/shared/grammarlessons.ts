@@ -5,6 +5,13 @@
 // (kept on the account as before): a lesson is passed once all of its points are.
 import { grammarById, plainJp, type GrammarLevel, type GrammarPoint, type Tr } from './grammar';
 import { TILE_CUTS } from './grammar-tiles';
+import { BUILD } from './grammarbuild';
+import type { LessonDrill } from './grammardrill';
+import { DRILLS_N5 } from './grammardrills-n5';
+import { DRILLS_N4 } from './grammardrills-n4';
+import { DRILLS_N3 } from './grammardrills-n3';
+import { DRILLS_N2 } from './grammardrills-n2';
+import { DRILLS_N1 } from './grammardrills-n1';
 
 export interface GrammarLesson { id: string; level: GrammarLevel; title: Tr; points: GrammarPoint[] }
 
@@ -139,6 +146,19 @@ export function pointOfChoice(choice: string, g: GrammarPoint, l: GrammarLesson)
   return others.find((p) => patternWords(p).includes(c)) ?? others.find((p) => answersOf(p).includes(c)) ?? null;
 }
 
+/**
+ * 0.9.9.9.9.9 (round 3, the owner: "all topics should be that way"): every lesson's final questions are a drill - the
+ * lesson's own forms as the choices, the same every time, the sentence showing which one fits, a why after each answer
+ * (grammardrill.ts; the drills themselves in grammardrills-n5.ts … grammardrills-n1.ts)
+ */
+export type { DrillQuestion, LessonDrill } from './grammardrill';
+const DRILLS: Record<string, LessonDrill> = { ...DRILLS_N5, ...DRILLS_N4, ...DRILLS_N3, ...DRILLS_N2, ...DRILLS_N1 };
+export const drillOf = (l: GrammarLesson): LessonDrill | null => DRILLS[l.id] ?? null;
+/** every drill's sentences, the gap filled (for the voices and the word check) */
+export const drillLines = (): string[] => Object.values(DRILLS).flatMap((d) => d.questions.map((q) => q.jp.replace('＿＿', d.choices[q.answer])));
+/** how many final questions a lesson has */
+export const quizSize = (l: GrammarLesson) => drillOf(l)?.questions.length ?? l.points.reduce((n, p) => n + p.questions.length, 0);
+
 /** a sentence's pieces in its own markup ({漢字|かな} kept whole) — `key`: "<point id>:e<n>" / ":q<n>" */
 export function tilesOf(markup: string, key: string): string[] | null {
   const c = TILE_CUTS[key];
@@ -148,6 +168,52 @@ export function tilesOf(markup: string, key: string): string[] | null {
   let a = 0;
   for (const p of [...cuts, markup.length]) { out.push(markup.slice(a, p)); a = p; }
   return out;
+}
+
+// 0.9.9.9.9.9 (round 3, the owner: "the build the sentence task just asks you to build the example sentence which is already
+// written above in examples, it should be a new sentence which is not shown yet, and it should also explain why it was that
+// way"): the sentence is the one grammarbuild.ts names for the point (one of its own question sentences), with why it goes
+// that way. A fixed phrase is never cut into pieces (や否|や, とは|いえ came out of the word splitter), and a long sentence
+// is brought down to 8 pieces by putting its shortest piece back on the one before it (a particle on its word).
+const GLUE = ['や否や', 'とはいえ', 'いえども', '違いない', 'ほかならない', '禁じ得ない', '早いか', '余儀なく', '皮切り', 'ならでは'];
+const MAX_TILES = 8;
+export function fitTiles(tiles: string[]): string[] {
+  const t = [...tiles];
+  const join = (i: number) => t.splice(i, 2, t[i] + t[i + 1]);
+  for (const phrase of GLUE) {
+    for (let again = true; again;) {
+      again = false;
+      const plain = t.map((x) => plainJp(x));
+      const at = plain.join('').indexOf(phrase);
+      if (at < 0) break;
+      // the pieces that lie wholly inside the phrase are one piece
+      let pos = 0;
+      for (let i = 0; i < t.length - 1; i++) {
+        // (a piece's own 、 or 。 after the phrase doesn't count: や否|や、)
+        const s = pos, e = pos + plain[i].length, e2 = e + plain[i + 1].replace(/[。、！？!?」]+$/, '').length;
+        if (s >= at && e2 <= at + phrase.length) { join(i); again = true; break; }
+        pos = e;
+      }
+    }
+  }
+  // (a kana-only piece — a particle — goes first: 部屋|に → 部屋に, not 部屋に|誰 → 部屋に誰)
+  const weight = (x: string) => plainJp(x).length + (/[一-鿿゠-ヿ]/.test(plainJp(x)) ? 10 : 0);
+  while (t.length > MAX_TILES) {
+    let k = 1;
+    for (let i = 2; i < t.length; i++) if (weight(t[i]) < weight(t[k])) k = i;
+    join(k - 1);
+  }
+  return t;
+}
+/** a point's "Build the sentence": the sentence (markup), its pieces, its translation and why it goes that way */
+export function buildOf(g: GrammarPoint): { jp: string; tiles: string[]; tr: Tr; why: Tr } | null {
+  const b = BUILD[g.id];
+  const q = b && g.questions[b[0]];
+  if (!q) return null;
+  const jp = q.jp.replace(/＿＿/, q.options[0]);
+  const tiles = tilesOf(jp, `${g.id}:q${b[0]}`);
+  if (!tiles || tiles.length < 3) return null;
+  return { jp, tiles: fitTiles(tiles), tr: { en: q.en, ru: q.ru }, why: { en: b[1], ru: b[2] } };
 }
 
 /**

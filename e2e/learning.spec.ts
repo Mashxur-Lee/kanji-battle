@@ -2,7 +2,7 @@
 // a reload in the middle of a lesson, an answer pressed twice.
 import { expect, test, type Page } from '@playwright/test';
 import { plainJp } from '../src/shared/grammar';
-import { lessonsOf } from '../src/shared/grammarlessons';
+import { drillOf, lessonsOf, quizSize } from '../src/shared/grammarlessons';
 import { api, openPage, signedIn, watchErrors } from './helpers';
 
 // (0.9.9.9.9.8 round 12: a lesson has two to four topics since round 10, three questions on each, and its steps go straight
@@ -11,6 +11,13 @@ const firstLesson = () => lessonsOf('N5')[0];
 /** the question on screen, found in the lesson's data — its right answer is the data's first choice */
 async function rightAnswer(page: Page) {
   const shown = await page.locator('#grammarLesson .gr-q').first().evaluate((el) => { const c = el.cloneNode(true) as HTMLElement; c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent ?? ''; });
+  // (0.9.9.9.9.9 round 3: a lesson's final questions are its drill - the same choices every time, the sentence says which)
+  const drill = drillOf(firstLesson());
+  if (drill) {
+    const d = drill.questions.find((x) => plainJp(x.jp) === shown);
+    expect(d, `question "${shown}" is in the lesson's drill`).toBeTruthy();
+    return drill.choices[d!.answer];
+  }
   const q = firstLesson().points.flatMap((g) => g.questions).find((x) => plainJp(x.jp) === shown);
   expect(q, `question "${shown}" is in the lesson`).toBeTruthy();
   return q!.options[0];
@@ -24,10 +31,14 @@ test('a grammar lesson: read, answered right, passed — and still passed after 
   await page.locator('.gr-item').first().click();
   await expect(page.locator('#grammarLesson .gr-pattern')).toHaveText(first.pattern);
   await page.locator('#grammarLesson .gr-stepq .gr-stepbtn').click();
-  const count = lesson.points.reduce((n, g) => n + g.questions.length, 0);
+  const count = quizSize(lesson);
   for (let i = 0; i < count; i++) {
     const right = await rightAnswer(page);
-    await page.locator('#grammarLesson .gr-opt', { hasText: right }).first().click();
+    // (round 3: the choice that reads exactly so - a drill's short choices can sit inside longer ones: は in では)
+    const opts = page.locator('#grammarLesson .gr-opt');
+    const texts = await opts.allTextContents();
+    expect(texts.map((x) => x.trim()), `"${right}" among the choices`).toContain(right);
+    await opts.nth(texts.findIndex((x) => x.trim() === right)).click();
     await expect(page.locator('#grammarLesson .gr-opt.right')).toHaveCount(1);
     await page.locator('#grammarLesson .gr-next').click();
   }

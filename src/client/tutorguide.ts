@@ -84,7 +84,12 @@ export function guideMood(box: HTMLElement | null, mood: GuideMood) {
 }
 
 /** the words, typed out (a tap shows them all); the guide talks while it types */
+// 0.9.9.9.9.9 (round 3): a new line stops the one still being typed in the same bubble — both used to type at once, and the
+// longer one, finishing last, was left there (an answer given quickly showed the lesson's opening words again; a tutorial
+// step clicked through quickly, the step before)
+const typing = new WeakMap<HTMLElement, number>();
 export function typeText(p: HTMLElement, text: string, guide?: HTMLElement | null, done?: () => void) {
+  clearInterval(typing.get(p));
   p.setAttribute('aria-label', text);
   const chars = [...text];
   let i = 0, timer = 0;
@@ -98,5 +103,6 @@ export function typeText(p: HTMLElement, text: string, guide?: HTMLElement | nul
     p.textContent = chars.slice(0, i).join('');
     if (i >= chars.length) finish();
   }, 22);
+  typing.set(p, timer);
   p.onclick = finish;
 }
