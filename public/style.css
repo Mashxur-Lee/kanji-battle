@@ -8985,3 +8985,8 @@ body:not(.mv-glyphs-on) .menu-veil .mv-glyphs { display: none !important; }
 .lk-widget { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(185, 160, 255, .18); }
 .lk-widget[hidden] { display: none; }
 .lk-widget .pill { justify-self: start; }
+
+/* 0.9.9.9.9.9 (round 3): a drill question's own why, first in the explanation — the clue in the sentence, and why not the
+   others (after a right answer too) */
+.gr-why-note { margin: 0; padding: 10px 14px; border-radius: 14px; background: rgba(255, 214, 102, .08); border: 1px solid rgba(255, 214, 102, .28); color: var(--text); font-size: .98rem; line-height: 1.5; }
+.gr-quiz.drill .gr-tr:not([hidden]) { animation: grWhyIn .25s ease-out; }

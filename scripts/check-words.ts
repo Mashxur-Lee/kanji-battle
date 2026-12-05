@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { LINES, parseLine } from '../src/shared/chesslines';
 import { GRAMMAR, filledQuestion } from '../src/shared/grammar';
+import { drillLines } from '../src/shared/grammarlessons';
 import { Dictionary } from '../src/shared/dict';
 import { dictionaryQueries, EXTRA_WORDS, findInVocab, numberWord, pickDictWord, PREFIXED, splitCompound } from '../src/shared/wordlookup';
 
@@ -28,7 +29,7 @@ export function lookup(base: string, reading: string, after: string): string | n
 
 const lines = [
   ...Object.values(LINES).flatMap((m) => Object.values(m).flatMap((l) => (l ?? []).map((x) => x.jp))),
-  ...GRAMMAR.flatMap((g) => [...g.examples.map((e) => e.jp), ...g.questions.map((q) => filledQuestion(q))]),
+  ...GRAMMAR.flatMap((g) => [...g.examples.map((e) => e.jp), ...g.questions.map((q) => filledQuestion(q))]), ...drillLines(), // (0.9.9.9.9.9 round 3: and the lessons' drills)
 ];
 const missing = new Map<string, string>();
 let n = 0;

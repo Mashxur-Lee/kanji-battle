@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BOT_VOICE, EXAMPLE_VOICE, FUMI_LINES, FUMI_VOICE, fumiLessonLine, LINES, lineHash, spokenOf, type BotVoice, type Moment } from '../src/shared/chesslines';
 import { GRAMMAR, filledQuestion } from '../src/shared/grammar';
+import { drillLines } from '../src/shared/grammarlessons';
 import type { BotId } from '../src/shared/chess';
 
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -77,5 +78,6 @@ const ONLY = arg('--only'); // (round 3: one folder at a time — e.g. --only fu
 for (const bot of Object.keys(LINES) as BotId[]) if (!ONLY || ONLY === bot) await folder(bot, BOT_VOICE[bot], (Object.entries(LINES[bot]) as Array<[Moment, Array<{ jp: string }> | undefined]>).flatMap(([moment, l]) => (l ?? []).map((x): [string, Mood] => [x.jp, moment])));
 // (round 2) and each lesson named aloud as it opens — first time, and again
 if (!ONLY || ONLY === 'fumi') await folder('fumi', FUMI_VOICE, [...(Object.entries(FUMI_LINES) as Array<[string, string]>).map(([k, jp]): [string, Mood] => [jp, (k in MOOD ? k : 'say') as Mood]), ...GRAMMAR.flatMap((g) => [fumiLessonLine(g.pattern, false), fumiLessonLine(g.pattern, true)])]);
-if (!ONLY || ONLY === 'grammar') await folder('grammar', EXAMPLE_VOICE, GRAMMAR.flatMap((g) => [...g.examples.map((e) => e.jp), ...g.questions.map((q) => filledQuestion(q))]), '32k');
+// (0.9.9.9.9.9 round 3: and the lessons' drills)
+if (!ONLY || ONLY === 'grammar') await folder('grammar', EXAMPLE_VOICE, [...GRAMMAR.flatMap((g) => [...g.examples.map((e) => e.jp), ...g.questions.map((q) => filledQuestion(q))]), ...drillLines()], '32k');
 console.log(`${made} made, ${removed} removed`);

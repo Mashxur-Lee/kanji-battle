@@ -93,7 +93,7 @@ test('0.9.9.9.9.9 round 2 grammar: the final questions mixed, never two of one t
     }
   }
   const ui = src('src/client/grammarui.ts');
-  assert.ok(ui.includes('const qs = mixedOrder(l.points.flatMap((g) => g.questions.map((q) => ({ g, q }))));'));
+  assert.ok(ui.includes('qs: mixedOrder(items)') && ui.includes(': l.points.flatMap((g) => g.questions.map((q): QuizItem => {'), '(round 3: built as items, a drill or each topic\'s own)');
   assert.ok(!ui.includes('gr-qtopic'), 'the topic is not named before the answer (that gave it away)');
 });
 
@@ -110,9 +110,9 @@ test('0.9.9.9.9.9 round 2 grammar: a wrong answer that is another topic of the l
   // the right answer is never "another topic"
   for (const l of GRAMMAR_LESSONS) for (const g of l.points) for (const q of g.questions) assert.equal(pointOfChoice(q.options[0], g, l), null);
   const ui = src('src/client/grammarui.ts');
-  assert.ok(ui.includes('const other = ok ? null : pointOfChoice(o, g, l);'));
+  assert.ok(ui.includes('pointOf: (k) => pointOfChoice(options[k], g, l)') && ui.includes('const other = ok ? null : it.pointOf(k);'));
   assert.ok(ui.includes("${other ? ` ${o} ${tr('is another topic:')} ${patternName(other.pattern)}.` : ''}"), 'Fumi says it');
-  assert.ok(ui.includes('why.replaceWith(whyEl(g, q.options[0], ok ? null : o, other));'), 'and both rules show under the question');
+  assert.ok(ui.includes('why.replaceWith(whyEl(g, options[answer], ok ? null : o, other, it.why));'), 'and both rules show under the question');
   assert.ok(ui.includes("if (chosen !== null) box.append(row('gr-why-no', 'You chose', chosen, other));"));
   const css = src('public/style.css');
   assert.ok(css.includes('.gr-why-row.gr-why-no') && css.includes('.gr-why-row.gr-why-yes'), "(not .no/.yes: the page's .no paints text red)");
@@ -169,4 +169,67 @@ test('0.9.9.9.9.9 round 2 Android: the lock screen painted for the time of day (
   const wn = src('src/client/whatsnew.ts');
   for (const s of ['a painted fantasy valley behind the kanji', 'Kanji as a widget:', "a lesson's final questions are mixed", "Master Fumi's face"]) assert.ok(wn.includes(s), s);
   for (const s of ['нарисованная волшебная долина', 'Кандзи виджетом:', 'итоговые вопросы урока теперь перемешаны', 'лицо мастера Фуми']) assert.ok(wn.includes(s), s);
+});
+
+// ── 0.9.9.9.9.9 round 3: the lesson "Looks like, I hear, it seems, maybe" asked with the same four choices every time, a why
+// after each answer; the quiz picked up where you left it; Finish once ──
+import { drillOf, drillLines, lessonById, quizSize } from '../src/shared/grammarlessons';
+import { grammarById as grammarById3, passMark as passMark3 } from '../src/shared/grammar';
+import { existsSync } from 'node:fs';
+import { grammarClip } from '../src/shared/chesslines';
+
+test('0.9.9.9.9.9 round 3 grammar: そうです, ようです, みたいです, かもしれません - the same choices, the sentence says which', () => {
+  const l = lessonById('n4-l06')!;
+  assert.equal(l.title.en, 'Looks like, I hear, it seems, maybe');
+  const d = drillOf(l)!;
+  assert.deepEqual(d.choices, ['そうです', 'ようです', 'みたいです', 'かもしれません']);
+  assert.equal(quizSize(l), d.questions.length);
+  // as many per topic as the topic's own questions: passed the same way (the server counts all but one right)
+  for (const g of l.points) {
+    const n = d.questions.filter((q) => q.point === g.id).length;
+    assert.equal(n, g.questions.length, g.id);
+    assert.ok(passMark3(g) <= n);
+  }
+  for (const q of d.questions) {
+    assert.ok(grammarById3(q.point) && l.points.some((p) => p.id === q.point), q.jp);
+    assert.equal((q.jp.match(/＿＿/g) ?? []).length, 1, q.jp);
+    assert.ok(q.answer >= 0 && q.answer < 4 && q.en && q.ru && q.why.en && q.why.ru, q.jp);
+    // the clue is in the Japanese: a stem or い dropped (looks like), だ (I hear), の / な / まるで, もしかしたら / もしかすると
+    const before = q.jp.slice(0, q.jp.indexOf('＿＿'));
+    if (q.point === 'n4-sou-hear') assert.ok(before.endsWith('だ'), q.jp);
+    if (q.point === 'n4-kamoshirenai') assert.ok(/もしか(したら|すると)/.test(q.jp), q.jp);
+    if (q.answer === 1) assert.ok(/[のな]$/.test(before), q.jp);
+    if (q.answer === 2) assert.ok(before.includes('まるで') && !/[のなだ]$/.test(before), q.jp);
+    // the choice's topic, when it is one (そうです is two)
+    if (q.answer > 0) assert.equal(d.points[q.answer], q.point);
+  }
+  // every answer in each place: not always the first
+  for (let k = 0; k < 4; k++) assert.ok(d.questions.some((q) => q.answer === k), `choice ${k}`);
+  // recorded, and in the word check
+  for (const jp of drillLines()) assert.ok(existsSync(`public/${grammarClip(jp)}`), jp);
+  assert.ok(src('scripts/voices.mts').includes('...drillLines()') && src('scripts/check-words.ts').includes('...drillLines()'));
+  const ui = src('src/client/grammarui.ts');
+  assert.ok(ui.includes('const drill = drillOf(l);') && ui.includes('trn.hidden = !!drill;'), 'the translation after the answer');
+  assert.ok(ui.includes('why.replaceWith(whyEl(g, options[answer], ok ? null : o, other, it.why));') && ui.includes("if (note) box.append(h('p', 'gr-why-note', t(note)));"), 'a why after every answer');
+  const ru = src('src/client/i18n.ts');
+  for (const s of ['"The same four choices every time - the sentence shows which one fits.": "Каждый раз одни и те же четыре варианта — какой подходит, видно по предложению.",', '"Back to the questions": "Снова к вопросам",']) assert.ok(ru.includes(s), s);
+});
+
+test('0.9.9.9.9.9 round 3 grammar: the final questions picked up where you left them; Finish only once, the result at once', () => {
+  const ui = src('src/client/grammarui.ts');
+  assert.ok(ui.includes('let unfinished: { id: string; qs: QuizItem[]; i: number; right: Map<string, number> } | null = null;'));
+  assert.ok(ui.includes('const back = !fresh && unfinished?.id === l.id ? unfinished : null;'), 'the same lesson: picked up');
+  assert.ok(ui.includes('st.i = i + 1; // (answered: coming back, the next one)'), 'an answered question is not asked again');
+  assert.ok(ui.includes('retry.onclick = () => quiz(l, guide, said, true);'), 'Try again: from the start');
+  assert.ok(ui.includes("`${tr('Back to the questions')} (${left.i + 1} / ${left.qs.length})`"), 'the button says where you were');
+  // Finish: once; the result before the topics are saved
+  assert.ok(ui.includes('go.onclick = () => { if (go.disabled) return; go.disabled = true; i++; next(); };'));
+  const end = ui.slice(ui.indexOf('const end = async () => {'), ui.indexOf('  next();\n}', ui.indexOf('const end = async () => {')));
+  assert.ok(end.includes('if (ended) return;'));
+  assert.ok(end.indexOf('area.replaceChildren(res, rows, foot);') < end.indexOf('await api.passGrammar('), 'shown before the saving');
+  // Master Fumi's bubble: a new line stops the one being typed (the longer one, finishing last, was left showing)
+  const tg = src('src/client/tutorguide.ts');
+  assert.ok(tg.includes('clearInterval(typing.get(p));') && tg.includes('typing.set(p, timer);'));
+  const wn = src('src/client/whatsnew.ts');
+  for (const s of ['its final questions now always offer the same four choices', 'you come back to the same question with your score kept', 'одни и те же четыре варианта', 'вы продолжите с того же вопроса']) assert.ok(wn.includes(s), s);
 });

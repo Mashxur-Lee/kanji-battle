@@ -139,6 +139,71 @@ export function pointOfChoice(choice: string, g: GrammarPoint, l: GrammarLesson)
   return others.find((p) => patternWords(p).includes(c)) ?? others.find((p) => answersOf(p).includes(c)) ?? null;
 }
 
+/**
+ * 0.9.9.9.9.9 (round 3, the owner, in the lesson "Looks like, I hear, it seems, maybe": "let's make all 4 options そうです,
+ * ようです, みたいです and かもしれない, and they will not change, the questions will change and the user will choose based on
+ * what's needed - don't forget about explaining after each answer"): a lesson whose topics fill the same gap can have a
+ * drill for its final questions - the same choices, in the same order, every time, and sentences where the Japanese itself
+ * shows which one fits (the translation comes after the answer: "it looks like" / "I hear" would give it away). Each
+ * question says why. As many per topic as the topic's own questions, so a topic is passed the same way (all but one right).
+ */
+export interface DrillQuestion extends Tr {
+  /** the sentence, ＿＿ for the gap */
+  jp: string;
+  /** the right choice (its place in `choices`) and the topic it is */
+  answer: number; point: string;
+  /** why this one - and not the others */
+  why: Tr;
+}
+export interface LessonDrill {
+  choices: string[];
+  /** the topic each choice stands for (null: more than one - そうです is "looks like" after a stem, "I hear" after だ) */
+  points: Array<string | null>;
+  questions: DrillQuestion[];
+}
+const DRILLS: Record<string, LessonDrill> = {
+  // N4, lesson 6: Looks like, I hear, it seems, maybe
+  'n4-l06': {
+    choices: ['そうです', 'ようです', 'みたいです', 'かもしれません'],
+    points: [null, 'n4-you-da', 'n4-you-da', 'n4-kamoshirenai'],
+    questions: [
+      // looks like: a stem, or an い-adjective without its い - only そう goes there
+      { jp: '{空|そら}が{暗|くら}いですね。{雨|あめ}が{降|ふ}り＿＿。', answer: 0, point: 'n4-sou-look', en: 'The sky is dark. It looks like it\'s going to rain.', ru: 'Небо тёмное. Похоже, пойдёт дождь.',
+        why: { en: '降り is the stem (from 降ります): only そうです, "looks like", goes after a stem. The other three need the plain form 降る.', ru: '降り — основа глагола (от 降ります): после основы ставится только そうです, «похоже». Остальным трём нужна простая форма 降る.' } },
+      { jp: 'このケーキはおいし＿＿。', answer: 0, point: 'n4-sou-look', en: 'This cake looks delicious.', ru: 'Этот торт выглядит вкусным.',
+        why: { en: 'おいし has lost its い: an い-adjective drops い before そうです (looks …). ようです, みたいです and かもしれません take the whole word, おいしい.', ru: 'У おいし нет い: い-прилагательное теряет い перед そうです (выглядит…). ようです, みたいです и かもしれません берут слово целиком — おいしい.' } },
+      { jp: 'この{辞書|じしょ}はよさ＿＿。', answer: 0, point: 'n4-sou-look', en: 'This dictionary looks good.', ru: 'Этот словарь выглядит хорошим.',
+        why: { en: 'よさ is いい before そう: いい → よさそう, "looks good". The other three would need いい.', ru: 'よさ — это いい перед そう: いい → よさそう, «выглядит хорошим». Остальным трём нужно いい.' } },
+      // I hear: だ before the gap - only そう (hearsay) follows だ
+      { jp: '{天気予報|てんきよほう}によると、{明日|あした}は{雨|あめ}だ＿＿。', answer: 0, point: 'n4-sou-hear', en: 'The weather forecast says it will rain tomorrow.', ru: 'По прогнозу погоды, завтра будет дождь.',
+        why: { en: 'によると names where you heard it, and だ comes before the gap: only そうです, "I hear", follows だ (雨だそうです). ようです would need の (雨のよう), みたいです and かもしれません the noun alone (雨みたい, 雨かもしれない).', ru: 'によると называет источник, а перед пропуском стоит だ: после だ идёт только そうです, «говорят» (雨だそうです). ようです нужно の (雨のよう), みたいです и かもしれません — одно существительное (雨みたい, 雨かもしれない).' } },
+      { jp: '{友|とも}だちの{話|はなし}では、あの{町|まち}はとても{静|しず}かだ＿＿。', answer: 0, point: 'n4-sou-hear', en: 'My friend says that town is very quiet.', ru: 'Друг говорит, что тот город очень тихий.',
+        why: { en: '静かだ + そうです: what someone told you, "I hear". "Looks quiet" would be 静かそう, with no だ; ようです needs な (静かなよう).', ru: '静かだ + そうです: то, что вам рассказали, «говорят». «Выглядит тихим» — 静かそう, без だ; ようです нужно な (静かなよう).' } },
+      { jp: '{田中|たなか}さんのお{兄|にい}さんは{医者|いしゃ}だ＿＿。', answer: 0, point: 'n4-sou-hear', en: 'I hear Tanaka\'s older brother is a doctor.', ru: 'Говорят, старший брат Танаки — врач.',
+        why: { en: 'A noun + だ before the gap: そうです, "I hear". You can\'t see that someone is a doctor - you were told.', ru: 'Существительное + だ перед пропуском: そうです, «говорят». Что он врач, не видно — вам это сказали.' } },
+      // it seems / like: まるで, and の or な before ようです, the noun alone before みたいです
+      { jp: 'この{景色|けしき}は、まるで{絵|え}の＿＿。', answer: 1, point: 'n4-you-da', en: 'This view is just like a painting.', ru: 'Этот вид — прямо как картина.',
+        why: { en: 'まるで, "just like", goes with ようです or みたいです. After の it is ようです (絵のよう); みたいです takes the noun alone (絵みたい).', ru: 'まるで, «прямо как», сочетается с ようです или みたいです. После の — ようです (絵のよう); みたいです берёт существительное без の (絵みたい).' } },
+      { jp: '{彼|かれ}の{日本語|にほんご}は、まるで{日本人|にほんじん}＿＿。', answer: 2, point: 'n4-you-da', en: 'His Japanese is just like a Japanese person\'s.', ru: 'Его японский — прямо как у японца.',
+        why: { en: 'まるで + a noun with nothing in between: みたいです (日本人みたい). ようです would need の (日本人のよう).', ru: 'まるで + существительное, между ними ничего: みたいです (日本人みたい). ようです нужно の (日本人のよう).' } },
+      { jp: '{山田|やまだ}さんは{今日|きょう}、{暇|ひま}な＿＿。', answer: 1, point: 'n4-you-da', en: 'Yamada seems to be free today.', ru: 'Ямада сегодня, кажется, свободен.',
+        why: { en: 'A な-adjective keeps な before ようです (暇なようです): a guess from what you see. みたいです and かもしれません take 暇 alone; "looks free" would be 暇そう.', ru: 'Перед ようです な-прилагательное сохраняет な (暇なようです): догадка по тому, что видно. みたいです и かもしれません берут просто 暇; «выглядит свободным» — 暇そう.' } },
+      // maybe: もしかしたら / もしかすると go with かもしれません
+      { jp: 'もしかしたら、{明日|あした}は{雪|ゆき}＿＿。', answer: 3, point: 'n4-kamoshirenai', en: 'Maybe it will snow tomorrow.', ru: 'Может быть, завтра пойдёт снег.',
+        why: { en: 'もしかしたら, "maybe", goes with かもしれません: you are about 50% sure. After a bare noun only かもしれません or みたいです fit, and みたいです is a guess from what you see, not a "maybe".', ru: 'もしかしたら, «может быть», сочетается с かもしれません: уверенность примерно 50%. После голого существительного подходят только かもしれません или みたいです, а みたいです — догадка по увиденному, не «может быть».' } },
+      { jp: 'もしかすると、{兄|あに}はもう{家|いえ}に{帰|かえ}った＿＿。', answer: 3, point: 'n4-kamoshirenai', en: 'My brother might have gone home already.', ru: 'Может быть, брат уже ушёл домой.',
+        why: { en: 'もしかすると, "perhaps", asks for かもしれません. ようです and みたいです say you have seen signs of it; そうです after 帰った would mean someone told you.', ru: 'もしかすると, «возможно», требует かもしれません. ようです и みたいです — вы видели признаки; そうです после 帰った значило бы, что вам сказали.' } },
+      { jp: '{来週|らいしゅう}の{試合|しあい}は、もしかしたら{中止|ちゅうし}＿＿。', answer: 3, point: 'n4-kamoshirenai', en: 'Next week\'s match might be cancelled.', ru: 'Матч на следующей неделе, может быть, отменят.',
+        why: { en: 'もしかしたら again: かもしれません. 中止 is a noun, so ようです would need の and そうです would need だ.', ru: 'Снова もしかしたら: かもしれません. 中止 — существительное, поэтому ようです нужно の, а そうです — だ.' } },
+    ],
+  },
+};
+export const drillOf = (l: GrammarLesson): LessonDrill | null => DRILLS[l.id] ?? null;
+/** every drill's sentences, the gap filled (for the voices and the word check) */
+export const drillLines = (): string[] => Object.values(DRILLS).flatMap((d) => d.questions.map((q) => q.jp.replace('＿＿', d.choices[q.answer])));
+/** how many final questions a lesson has */
+export const quizSize = (l: GrammarLesson) => drillOf(l)?.questions.length ?? l.points.reduce((n, p) => n + p.questions.length, 0);
+
 /** a sentence's pieces in its own markup ({漢字|かな} kept whole) — `key`: "<point id>:e<n>" / ":q<n>" */
 export function tilesOf(markup: string, key: string): string[] | null {
   const c = TILE_CUTS[key];

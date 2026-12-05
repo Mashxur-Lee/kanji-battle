@@ -19,6 +19,8 @@ const PATCHES: Patch[] = [
       "Kanji as a widget: the same kanji (the kanji of the day, or your deck's ten in turn) with its meaning and readings, on your home screen - and on your lock screen, on phones that allow widgets there. Add it from Settings, Kanji on your lock screen, Add the widget. Needs the new app.",
       "Grammar: a lesson's final questions are mixed across its topics instead of three from each in turn, and the topic isn't named until you answer. Pick a word from another topic of the lesson and it tells you which topic that word belongs to and what it means, next to the right one and why it fits.",
       "Kanji chess: Master Fumi's face in the Game review is whole again - his skin, beard, hat and robe went missing when another page had drawn him first.",
+      "Grammar, the lesson Looks like, I hear, it seems, maybe: its final questions now always offer the same four choices - そうです, ようです, みたいです, かもしれません - and the sentence itself shows which one fits (a stem, だ, の or な, まるで, もしかしたら). After every answer, right or wrong, Master Fumi says why this one and not the others, and the translation shows.",
+      "Grammar: leave the final questions halfway to read a topic again, and you come back to the same question with your score kept (the button says where you were). Finish can only be pressed once - the result shows at once, no more win sound twice. Answer quickly and Master Fumi's bubble shows what he says now, not the line before (the tutorial too).",
     ],
     ru: [
       "Кандзи на экране блокировки: теперь в настройках видно, где это работает. На компьютере и в браузере в строке написано «Только в приложении для Android» и есть кнопка «Скачать приложение»; в старом приложении для Android — что нужна новая версия, и кнопка «Обновить приложение». Установите новое приложение (0.9.9.9.9.9), затем откройте в настройках «Кандзи на экране блокировки».",
@@ -31,6 +33,8 @@ const PATCHES: Patch[] = [
       "Кандзи виджетом: тот же кандзи (кандзи дня или по очереди десять из вашей колоды) со значением и чтениями на главном экране — и на экране блокировки, если телефон разрешает там виджеты. Добавьте его в Настройки → Кандзи на экране блокировки → «Добавить виджет». Нужна новая версия приложения.",
       "Грамматика: итоговые вопросы урока теперь перемешаны между темами, а не идут по три из каждой подряд, и тема не называется, пока вы не ответите. Если вы выберете слово из другой темы урока, вы увидите, к какой теме оно относится и что значит, а рядом — правильный ответ и почему подходит он.",
       "Шахматы кандзи: лицо мастера Фуми в разборе партии снова целое — кожа, борода, шляпа и мантия пропадали, если другая страница уже нарисовала его раньше.",
+      "Грамматика, урок «Похоже, говорят, кажется, может быть»: в итоговых вопросах теперь всегда одни и те же четыре варианта — そうです, ようです, みたいです, かもしれません, — а какой подходит, видно по самому предложению (основа, だ, の или な, まるで, もしかしたら). После каждого ответа, верного или нет, мастер Фуми объясняет, почему этот вариант, а не другие, и показывает перевод.",
+      "Грамматика: если посреди итоговых вопросов вернуться перечитать тему, вы продолжите с того же вопроса, а счёт сохранится (кнопка показывает, где вы остановились). «Завершить» нажимается только один раз — результат появляется сразу, звук победы больше не повторяется. Если ответить быстро, в облачке мастера Фуми теперь то, что он говорит сейчас, а не прошлая фраза (и в обучении тоже).",
     ],
   },
   {
