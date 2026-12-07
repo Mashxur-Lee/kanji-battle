@@ -54,9 +54,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'hiragana-hero', name: 'Hiragana Hero', how: 'Master all 104 hiragana in Kana - voiced and combinations too.', icon: 'kana', color: '#ff6fa8', tier: 2 },
   { id: 'katakana-knight', name: 'Katakana Knight', how: 'Master all 104 katakana in Kana.', icon: 'kata', color: '#6fc8ff', tier: 2 },
   // ── quizzes, passages, the Daily challenge ──
-  { id: 'quiz-whiz', name: 'Quiz Whiz', how: 'Pass 10 JLPT quizzes (7/10 or better).', icon: 'check', color: '#8be37a', tier: 1 },
-  { id: 'quiz-master', name: 'Quiz Master', how: 'Pass 100 JLPT quizzes.', icon: 'check', color: '#ffd479', tier: 3 },
-  { id: 'ace', name: 'Ace', how: 'Get 10 / 10 in a JLPT quiz.', icon: 'ace', color: '#ff7a7a', tier: 1 },
+  { id: 'quiz-whiz', name: 'Quiz Whiz', how: 'Pass 10 Moji goi quizzes (7/10 or better).', icon: 'check', color: '#8be37a', tier: 1 },
+  { id: 'quiz-master', name: 'Quiz Master', how: 'Pass 100 Moji goi quizzes.', icon: 'check', color: '#ffd479', tier: 3 },
+  { id: 'ace', name: 'Ace', how: 'Get 10 / 10 in a Moji goi quiz.', icon: 'ace', color: '#ff7a7a', tier: 1 },
   { id: 'bookworm', name: 'Bookworm', how: 'Finish 10 reading passages (4/8 or better).', icon: 'scroll', color: '#e8d5a8', tier: 1 },
   { id: 'storyteller', name: 'Storyteller', how: 'Finish 50 reading passages.', icon: 'scroll', color: '#ff9a5a', tier: 2 },
   { id: 'every-word', name: 'Every Word in Place', how: 'Fill in all 8 blanks of a reading passage right.', icon: 'quill', color: '#a98bff', tier: 1 },
@@ -108,7 +108,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
 ];
 export const ACH_PREFIX = 'ach:';
 /** (round 8) every grammar lesson there is (Grammar Sage), and how many others make a Kanji Emperor */
-export const GRAMMAR_LESSONS = 219, EMPEROR_AT = 50;
+export const GRAMMAR_LESSONS = 251, EMPEROR_AT = 50; // (0.9.9.9.9.9 round 4: 251 with the new topics)
 export const achById = (id: string) => ACHIEVEMENTS.find((a) => a.id === id);
 
 /** What the server knows about a player when it checks achievements. */

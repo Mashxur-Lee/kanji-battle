@@ -137,7 +137,7 @@ test('0.9.9.9.6.9 Today: the streak tasks in order, then one battle; each press 
   assert.ok(dt.includes("const TODAY_ORDER = ['practice', 'grammar', 'daily'] as const;")); // (0.9.9.9.9.7 round 2: a grammar lesson)
   const main = src('src/client/main.ts');
   assert.match(main, /taskActions\.battle = \(\) => \{/);
-  assert.match(main, /taskActions\.practice = \(\) => void startQuiz\(\);/);
+  assert.ok(main.includes("taskActions.practice = () => ui.$('quizzesBtn').click();"), 'the quiz step opens the Quizzes screen (0.9.9.9.9.9 round 4: to pick one)');
   assert.match(main, /case 'game_over': \{\n      if \(!watching\(\)\) noteBattle\(\);/); // (0.9.9.9.9: watching a battle isn't playing one)
 });
 

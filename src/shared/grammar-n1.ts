@@ -71,7 +71,7 @@ export const N1: GrammarPoint[] = [
   p('ni-hoka-naranai', '〜にほかならない', ['nothing other than, none other than', 'не что иное, как'], [
     ['Noun / plain form + にほかならない: it is exactly this and nothing else (strong assertion).', 'Сущ. / простая форма + にほかならない — это именно так, и ничто иное (сильное утверждение).'],
   ], [
-    ['{成功|せいこう}したのは、{努力|どりょく}の{結果|けっか}にほかならない。', 'The success is nothing other than the result of hard work.', 'Успех — не что иное, как результат усилий.'],
+    ['{親|おや}が{厳|きび}しいのは、{子|こ}どもを{愛|あい}しているからにほかならない。', 'Parents are strict for no other reason than that they love their children.', 'Родители строги не иначе как потому, что любят детей.'],
   ], [
     ['{彼|かれ}が{怒|おこ}るのは、あなたを{心配|しんぱい}しているから＿＿。', ['にほかならない', 'にすぎない', 'までもない', 'にかたくない'], 'He gets angry for no other reason than that he worries about you.', 'Он сердится лишь потому, что переживает за тебя.'],
     ['これは{偶然|ぐうぜん}ではなく、{必然|ひつぜん}に＿＿。', ['ほかならない', 'すぎない', 'たえない', 'いたらない'], 'This is no coincidence - it was inevitable.', 'Это не случайность, а закономерность.'],
@@ -80,7 +80,7 @@ export const N1: GrammarPoint[] = [
   p('ni-suginai', '〜にすぎない', ['merely, nothing more than', 'всего лишь, не более чем'], [
     ['Noun / plain form + にすぎない: it is only that, not more (playing it down).', 'Сущ. / простая форма + にすぎない — лишь это, не больше (преуменьшение).'],
   ], [
-    ['それは{噂|うわさ}にすぎない。', 'That is nothing more than a rumour.', 'Это всего лишь слухи.'],
+    ['{私|わたし}はただの{会社員|かいしゃいん}にすぎない。', 'I am nothing more than an ordinary office worker.', 'Я всего лишь обычный служащий.'],
   ], [
     ['{私|わたし}は{言|い}われたことをした＿＿。', ['にすぎない', 'にほかならない', 'に違いない', 'にかぎる'], 'I merely did what I was told.', 'Я лишь сделал то, что мне сказали.'],
     ['{合格者|ごうかくしゃ}は{全体|ぜんたい}の{一割|いちわり}＿＿。', ['にすぎない', 'にたえない', 'にあたらない', 'にこたえない'], 'Those who passed are a mere tenth of the total.', 'Сдавших — всего десятая часть.'],
@@ -108,7 +108,7 @@ export const N1: GrammarPoint[] = [
     ['Noun + をもって: the means (formal), or the moment something ends or starts: 本日をもって.', 'Сущ. + をもって — средство (офиц.) или момент окончания / начала: 本日をもって.'],
   ], [
     ['{本日|ほんじつ}をもって{閉店|へいてん}いたします。', 'As of today, we are closing.', 'С сегодняшнего дня мы закрываемся.'],
-    ['{書面|しょめん}をもってお{知|し}らせします。', 'We will inform you in writing.', 'Мы сообщим письменно.'],
+    ['{彼|かれ}は{誠意|せいい}をもって{謝罪|しゃざい}した。', 'He apologised with sincerity.', 'Он искренне извинился.'],
   ], [
     ['{以上|いじょう}＿＿、{説明|せつめい}を{終|お}わります。', ['をもって', 'をよそに', 'をめぐって', 'を問わず'], 'With that, I conclude my explanation.', 'На этом я заканчиваю объяснение.'],
     ['{三月|さんがつ}{末|まつ}を＿＿{退職|たいしょく}します。', ['もって', 'よそに', 'めぐって', 'もとに'], 'I will retire as of the end of March.', 'Я ухожу на пенсию с конца марта.'],
@@ -135,7 +135,7 @@ export const N1: GrammarPoint[] = [
   p('ni-katakunai', '〜に難くない', ['it is not hard to (imagine)', 'нетрудно (представить)'], [
     ['Noun / dictionary form + に難くない: easy to imagine, guess or understand. Written style (想像に難くない).', 'Сущ. / словарная форма + に難くない — нетрудно представить, догадаться, понять. Книжный стиль.'],
   ], [
-    ['{彼|かれ}の{苦労|くろう}は{想像|そうぞう}に{難|かた}くない。', 'It is not hard to imagine his hardships.', 'Нетрудно представить, через что он прошёл.'],
+    ['{彼|かれ}が{反対|はんたい}することは{予想|よそう}に{難|かた}くない。', 'It is easy to predict that he will object.', 'Нетрудно предвидеть, что он будет против.'],
   ], [
     ['{親|おや}の{悲|かな}しみは{察|さっ}する＿＿。', ['に難くない', 'に足りない', 'に堪えない', 'に及ばない'], 'It is not hard to sense the parents\' grief.', 'Горе родителей легко понять.'],
     ['{彼女|かのじょ}が{驚|おどろ}いたことは{想像|そうぞう}に＿＿。', ['難くない', 'すぎない', 'ほかならない', 'いたらない'], 'It is easy to imagine she was surprised.', 'Нетрудно представить её удивление.'],
@@ -144,7 +144,7 @@ export const N1: GrammarPoint[] = [
   p('kara-suru-to', '〜からすると・〜からして', ['judging from; to begin with', 'судя по; уже хотя бы'], [
     ['Noun + からすると / からすれば: judging by that. Noun + からして: starting with even that (it is already …).', 'Сущ. + からすると / からすれば — судя по. Сущ. + からして — уже хотя бы (одно это …).'],
   ], [
-    ['{話|はな}し{方|かた}からすると、{関西|かんさい}の{人|ひと}だろう。', 'Judging from the way he speaks, he must be from Kansai.', 'Судя по говору, он из Кансая.'],
+    ['この{足跡|あしあと}からすると、{犯人|はんにん}は{大柄|おおがら}な{男|おとこ}だ。', 'Judging from these footprints, the culprit is a big man.', 'Судя по этим следам, преступник — крупный мужчина.'],
     ['この{店|みせ}は{店員|てんいん}の{態度|たいど}からして{悪|わる}い。', 'This shop is bad - starting with the staff\'s attitude.', 'В этом магазине плохо всё, начиная с отношения персонала.'],
   ], [
     ['{空|そら}の{様子|ようす}＿＿、{雨|あめ}が{降|ふ}りそうだ。', ['からすると', 'からには', 'からこそ', 'からといって'], 'Judging by the sky, it looks like rain.', 'Судя по небу, будет дождь.'],

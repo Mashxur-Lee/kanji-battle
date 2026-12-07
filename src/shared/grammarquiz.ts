@@ -6,6 +6,7 @@
 // The particle and ★ questions are made from the sentences' pieces (grammar-tiles.ts), so there are hundreds of them.
 import { GRAMMAR, GRAMMAR_LEVELS, filledQuestion, plainJp, type GrammarLevel, type Tr } from './grammar';
 import { tilesOf } from './grammarlessons';
+import { BUILD } from './grammarbuild';
 
 export type GqKind = 'mixed' | 'forms' | 'particles' | 'star';
 export const GQ_KINDS: GqKind[] = ['mixed', 'particles', 'star', 'forms'];
@@ -38,21 +39,27 @@ function shuffle<T>(a: T[], rnd: () => number): T[] {
 }
 const upTo = (level: GrammarLevel) => GRAMMAR_LEVELS.slice(0, GRAMMAR_LEVELS.indexOf(level) + 1);
 
-/** every sentence of these levels, cut into its pieces */
+/**
+ * the sentences of these levels the quiz may cut up, in their pieces. 0.9.9.9.9.9 (round 4, the owner: "It feels like the
+ * questions for grammar are the sentences from example, it shouldnt be like that"): only sentences no lesson shows - the
+ * topics' own question sentences, not the examples (they were most of the particle and ★ questions) and not the one each
+ * topic's "Build the sentence" uses
+ */
 const LATIN = /[A-Za-z]/;
 function sentences(levels: readonly GrammarLevel[]) {
   const out: { tiles: string[]; full: string; tr: Tr; pointId: string }[] = [];
   for (const g of GRAMMAR) {
     if (!levels.includes(g.level)) continue;
+    const built = BUILD[g.id]?.[0];
     // (round 12: a sentence with an English hint in it — 見ない。（not watching） — isn't cut up: the hint fell into the pieces)
-    g.examples.forEach((e, i) => { const t = tilesOf(e.jp, `${g.id}:e${i}`); if (t && !LATIN.test(plainJp(e.jp))) out.push({ tiles: t, full: e.jp, tr: { en: e.en, ru: e.ru }, pointId: g.id }); });
-    g.questions.forEach((q, i) => { const jp = filledQuestion(q); const t = tilesOf(jp, `${g.id}:q${i}`); if (t && !LATIN.test(plainJp(jp))) out.push({ tiles: t, full: jp, tr: { en: q.en, ru: q.ru }, pointId: g.id }); });
+    g.questions.forEach((q, i) => { if (i === built) return; const jp = filledQuestion(q); const t = tilesOf(jp, `${g.id}:q${i}`); if (t && !LATIN.test(plainJp(jp))) out.push({ tiles: t, full: jp, tr: { en: q.en, ru: q.ru }, pointId: g.id }); });
   }
   return out;
 }
 
 export function formQuestions(level: GrammarLevel, rnd = Math.random): GqQuestion[] {
-  return GRAMMAR.filter((g) => g.level === level).flatMap((g) => g.questions.map((q): GqQuestion => {
+  // (0.9.9.9.9.9 round 4: not the sentence the lesson has you build)
+  return GRAMMAR.filter((g) => g.level === level).flatMap((g) => g.questions.filter((_q, i) => i !== BUILD[g.id]?.[0]).map((q): GqQuestion => {
     const [before, after = ''] = q.jp.split('＿＿');
     const options = shuffle([...q.options], rnd);
     return { type: 'form', before, after, blanks: 1, star: -1, options, answer: options.indexOf(q.options[0]), full: filledQuestion(q), tr: { en: q.en, ru: q.ru }, pointId: g.id };

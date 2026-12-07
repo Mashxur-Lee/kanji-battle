@@ -112,7 +112,7 @@ test('0.9.9.9.9.9 round 2 grammar: a wrong answer that is another topic of the l
   const ui = src('src/client/grammarui.ts');
   assert.ok(ui.includes('pointOf: (k) => pointOfChoice(options[k], g, l)') && ui.includes('const other = ok ? null : it.pointOf(k);'));
   assert.ok(ui.includes("${other ? ` ${o} ${tr('is another topic:')} ${patternName(other.pattern)}.` : ''}"), 'Fumi says it');
-  assert.ok(ui.includes('why.replaceWith(whyEl(g, options[answer], ok ? null : o, other, it.why));'), 'and both rules show under the question');
+  assert.ok(ui.includes('const whyBox = whyEl(g, options[answer], ok ? null : o, other, it.why);') && ui.includes('why.replaceWith(whyBox);'), 'and both rules show under the question'); // (round 4: and a link to the topic)
   assert.ok(ui.includes("if (chosen !== null) box.append(row('gr-why-no', 'You chose', chosen, other));"));
   const css = src('public/style.css');
   assert.ok(css.includes('.gr-why-row.gr-why-no') && css.includes('.gr-why-row.gr-why-yes'), "(not .no/.yes: the page's .no paints text red)");
@@ -225,7 +225,7 @@ test('0.9.9.9.9.9 round 3 grammar: every lesson a drill - the same choices, the 
   assert.ok(src('scripts/voices.mts').includes('...drillLines()') && src('scripts/check-words.ts').includes('...drillLines()'));
   const ui = src('src/client/grammarui.ts');
   assert.ok(ui.includes('const drill = drillOf(l);') && ui.includes('trn.hidden = !!drill;'), 'the translation after the answer');
-  assert.ok(ui.includes('why.replaceWith(whyEl(g, options[answer], ok ? null : o, other, it.why));') && ui.includes("if (note) box.append(h('p', 'gr-why-note', t(note)));"), 'a why after every answer');
+  assert.ok(ui.includes('const whyBox = whyEl(g, options[answer], ok ? null : o, other, it.why);') && ui.includes("if (note) box.append(h('p', 'gr-why-note', t(note)));"), 'a why after every answer');
   const ru = src('src/client/i18n.ts');
   for (const s of ['"The same choices every time - the sentence shows which one fits.": "Каждый раз одни и те же варианты — какой подходит, видно по предложению.",', '"Back to the questions": "Снова к вопросам",']) assert.ok(ru.includes(s), s);
 });
@@ -309,4 +309,187 @@ test('0.9.9.9.9.9 round 3: Customize frames every weapon the same; no stand-in m
   }
   assert.ok(existsSync('public/flames/lost-classic.webp') && existsSync('public/flames/m/lost-classic.webp') && existsSync('public/flames/s/lost-classic.png'));
   assert.ok(src('scripts/streak-flames.mjs').includes('/^(lost-classic)\\.png$/'));
+});
+
+// ── 0.9.9.9.9.9 round 4, the owner's list: the reading passage at 4/8, the daily task's Go, grammar sentences of their own,
+//    the topic after a grammar mistake, and the Moji goi quiz (was the JLPT quiz) with a usage question ──
+import { addPlay as addPlay4, isPass as isPass4, passFail as passFail4, passShare, scoreScale } from '../src/shared/quizstats';
+import { formQuestions as formQ4, particleQuestions as particleQ4, starQuestions as starQ4 } from '../src/shared/grammarquiz';
+import { buildQuiz as buildQuiz4, usageQuestion, verbClass, wordMarkup } from '../src/shared/quiz';
+import { exampleOf, VOCAB as VOCAB4 } from '../src/server/vocab';
+
+test('0.9.9.9.9.9 round 4 reading passage: passes at 4/8, and its scores read out of 8', () => {
+  assert.equal(passShare('passage'), 0.5); assert.equal(passShare('jlpt'), 0.7); assert.equal(passShare('grammar'), 0.7);
+  assert.equal(scoreScale('passage'), 8); assert.equal(scoreScale('jlpt'), 10);
+  assert.ok(isPass4(4, 8, passShare('passage')) && !isPass4(3, 8, passShare('passage')));
+  // a record counted at 7/10: its 5/8 "fail" would pass now, so the old fails leave the pass rate
+  const old = addPlay4(addPlay4(undefined, 8, 8, 0, 1), 5, 8, 0, 2);
+  assert.deepEqual([old.passes, old.fails, old.mark], [1, 1, undefined]);
+  assert.deepEqual(passFail4(old, 0.5), { passes: 1, fails: 0, uncounted: 1, rate: 1 });
+  const now = addPlay4(old, 4, 8, 0, 3, 0.5);
+  assert.deepEqual([now.passes, now.fails, now.mark], [2, 0, 0.5]);
+  assert.ok(src('public/index.html').includes('<li>Pass: 4 / 8</li>'));
+  assert.ok(src('src/client/quizzesui.ts').includes('const pf = passFail(r, passShare(kind)), of = scoreScale(kind);'));
+  assert.ok(src('src/server/study/StudyService.ts').includes('passShare(kind)'), 'the server counts it the same way');
+});
+
+test("0.9.9.9.9.9 round 4 the daily streak task's Go for a quiz opens the Quizzes screen (to pick one), not a quiz", () => {
+  const main = src('src/client/main.ts');
+  assert.ok(main.includes("taskActions.quiz = () => ui.$('quizzesBtn').click();"));
+  assert.ok(main.includes("taskActions.practice = () => ui.$('quizzesBtn').click();"));
+});
+
+test("0.9.9.9.9.9 round 4 grammar: the quiz's and the drills' sentences are never a lesson's examples", () => {
+  const bare = (s: string) => plainJp3(s).replace(/[。！？!?]+$/, '');
+  const examples = new Set(GRAMMAR3.flatMap((g) => g.examples.map((e) => bare(e.jp))));
+  let n = 0;
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1'] as const) {
+    for (const q of [...formQ4(lv, () => 0.5), ...particleQ4(lv, () => 0.5), ...starQ4(lv, () => 0.5)]) { n++; assert.ok(!examples.has(bare(q.full)), q.full); }
+  }
+  assert.ok(n > 1000, `the quiz still has plenty (${n})`);
+  for (const l of GRAMMAR_LESSONS) {
+    const d = drillOf(l);
+    if (d) for (const q of d.questions) assert.ok(!examples.has(bare(q.jp.replace('＿＿', d.choices[q.answer]))), q.jp);
+  }
+  // nor the sentence "Build the sentence" uses
+  for (const g of GRAMMAR3) { const b = BUILD[g.id]; if (b) assert.ok(!examples.has(bare(filledQuestion3(g.questions[b[0]]))), g.id); }
+});
+
+test('0.9.9.9.9.9 round 4 grammar quiz: a wrong answer names the topic, with a link to its lesson', () => {
+  const gq = src('src/client/grammarquiz.ts');
+  const map = /const PARTICLE_TOPIC[^{]*\{([^}]+)\}/.exec(gq)![1];
+  const ids = [...map.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 13);
+  for (const id of ids) assert.ok(grammarById3(id), `a particle's topic is a lesson topic: ${id}`);
+  assert.ok(gq.includes('export function topicOf(q: GqQuestion): GrammarPoint | null {'));
+  assert.ok(src('src/client/grammarui.ts').includes('read.onclick = () => openLesson(l, Math.max(0, l.points.indexOf(g)));'), 'and in a lesson\'s own questions');
+  const ru = src('src/client/i18n.ts');
+  for (const k of ['"The grammar": "Грамматика"', '"Open the lesson": "Открыть урок"', '"Read the topic": "Прочитать тему"']) assert.ok(ru.includes(k), k);
+});
+
+test('0.9.9.9.9.9 round 4 the Moji goi quiz: a usage question - four sentences, the word used right in one of them', () => {
+  assert.equal(verbClass('食べる', 'たべる'), 'ichi'); assert.equal(verbClass('帰る', 'かえる'), 'gる'); assert.equal(verbClass('書く', 'かく'), 'gく');
+  assert.equal(verbClass('気に入る', 'きにいる'), 'gる', 'a compound bends as its last verb');
+  assert.equal(verbClass('持って行く', 'もっていく'), null); assert.equal(verbClass('勉強する', 'べんきょうする'), null);
+  assert.equal(wordMarkup('届ける', 'とどける'), '[届|とど]ける');
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const plain = (s: string) => s.replace(/\[([^\]|]+)\|[^\]]+\]/g, '$1');
+  let made = 0;
+  for (const v of VOCAB4.filter((x) => x.level === 'N5' && /^to /.test(x.meaning)).slice(0, 60)) {
+    const q = usageQuestion({ id: v.id, kanji: v.kanji, reading: v.reading, meaning: v.meaning, level: v.level }, VOCAB4, exampleOf, rnd);
+    if (!q) continue;
+    made++;
+    assert.equal(q.kind, 'usage'); assert.equal(q.choices.length, 4); assert.equal(new Set(q.choices).size, 4);
+    assert.equal(q.choices[q.answer], exampleOf(v.id)![0], "the right one is the word's own sentence");
+    assert.equal(q.ex?.en, exampleOf(v.id)![1], 'its translation shows after answering');
+    for (const [i, c] of q.choices.entries()) {
+      assert.ok(plain(/【([^】]+)】/.exec(c)![1]).startsWith(v.kanji.slice(0, -1)), `the word in every sentence: ${c}`);
+      // a wrong one is another verb's sentence where a を, に or へ (not after an adverb, a time or kana) is wrong for this one
+      if (i !== q.answer) assert.ok(/[一-鿿ァ-ヿ][をにへ]$/.test(plain(c.slice(0, c.indexOf('【')))), c);
+    }
+  }
+  assert.ok(made > 30, `most N5 verbs get one (${made})`);
+  // in a quiz: up to three, and no two share a wrong sentence
+  const words = VOCAB4.filter((x) => x.level === 'N4' && /^to /.test(x.meaning)).slice(0, 10).map((v) => ({ id: v.id, kanji: v.kanji, reading: v.reading, meaning: v.meaning, level: v.level }));
+  const us = buildQuiz4(words, VOCAB4, rnd, undefined, undefined, exampleOf).filter((q) => q.kind === 'usage');
+  assert.ok(us.length >= 1 && us.length <= 3, `${us.length}`);
+  const frames = us.flatMap((q) => q.choices.filter((_, i) => i !== q.answer).map((c) => c.replace(/【[^】]+】/, '【】')));
+  assert.equal(new Set(frames).size, frames.length);
+  assert.equal(buildQuiz4(words, VOCAB4, rnd).filter((q) => q.kind === 'usage').length, 0, 'none without the sentences');
+  // the server and the offline app give it the sentences; the screen shows them
+  assert.ok(src('src/server/study/StudyService.ts').includes('kanjiFacts, exampleOf);'));
+  assert.ok(src('src/client/offline/vocab.ts').includes('export const exampleOf: ExampleOf = (id) => EXAMPLES?.get(id);'));
+  const d = src('src/client/decks.ts');
+  assert.ok(d.includes("usage: ['次のことばの使い方として最もよいものを選びなさい。', 'Choose the sentence that uses the word correctly.'],"));
+  assert.ok(d.includes("$('quizChoices').classList.toggle('sentences', q.kind === 'usage');") && d.includes("q.kind === 'usage' ? q.answer + 1"));
+});
+
+test('0.9.9.9.9.9 round 4 the JLPT quiz is called the Moji goi quiz (文字・語彙) wherever it shows', () => {
+  const html = src('public/index.html');
+  assert.ok(html.includes('<h3>Moji goi quiz</h3>'));
+  assert.ok(!html.replace(/<!--[\s\S]*?-->/g, '').includes('JLPT quiz'), 'the old name is gone from the page');
+  assert.ok(src('src/server/Session.ts').includes("quiz: 'Taking a Moji goi quiz'"));
+  assert.ok(src('src/client/pagetours.ts').includes("title: 'Moji goi quiz'"));
+  assert.ok(!src('src/shared/achievements.ts').includes('JLPT quiz'));
+  const ru = src('src/client/i18n.ts');
+  for (const k of ["'Moji goi quiz': 'Тест модзи-гои',", "'Taking a Moji goi quiz': 'Проходит тест модзи-гои',", "'Choose the sentence that uses the word correctly.':"]) assert.ok(ru.includes(k), k);
+});
+
+test('0.9.9.9.9.9 round 4 lock screen: written quicker and smoother, the seal in the level\'s colour, a new kanji each time the screen turns on (if chosen)', () => {
+  const J = 'mobile/android/app/src/main/java/com/kanjiwizards/app/';
+  const l = src(`${J}LockKanji.java`), w = src(`${J}KanjiWallpaper.java`);
+  // quicker: 150 ms before the first stroke, 70-170 ms a stroke, about 1.6 s at most for a kanji of many strokes
+  assert.ok(l.includes('static final long FIRST_MS = 150;') && l.includes('static long stepMs(int strokes) { return Math.max(70, Math.min(170, 1600 / Math.max(1, strokes))); }'));
+  const stepMs = (n: number) => Math.max(70, Math.min(170, Math.floor(1600 / Math.max(1, n))));
+  for (const n of [1, 6, 12, 20]) assert.ok(150 + n * stepMs(n) <= 1800, `${n} strokes`);
+  assert.ok(!l.includes('STEP_MS = 380'));
+  // smoother: the still parts and the finished strokes kept as pictures, a frame on the graphics chip in step with the screen
+  assert.ok(w.includes('implements Choreographer.FrameCallback') && w.includes('Choreographer.getInstance().postFrameCallback(this)'));
+  assert.ok(w.includes('return holder.lockHardwareCanvas();') && w.includes('LockKanji.back(new Canvas(b), w, hgt, item, art);'));
+  assert.ok(w.includes('LockKanji.stroke(c, at[0], at[1], at[2] / 120f, item.pts[inked], 1f, true);'), 'a finished stroke drawn once, with its blurred glow');
+  assert.ok(w.includes('LockKanji.stroke(c, at[0], at[1], at[2] / 120f, item.pts[done], ease(written - done), false);'), 'the one being written: no blur each frame');
+  assert.ok(!w.includes('h.postDelayed(frame, 16)'));
+  // the level's colour, as the game shows levels
+  for (const [lv, c] of [['N5', '4FD1C5'], ['N4', '7FB2FF'], ['N3', 'C7A6FF'], ['N2', 'F2B866'], ['N1', 'FF6B81']]) assert.ok(l.includes(`case "${lv}": return 0xFF${c};`), lv);
+  assert.ok(src('public/style.css').includes('.ssm-word.lv-n5 { --lv: #4fd1c5; } .ssm-word.lv-n4 { --lv: #7fb2ff; } .ssm-word.lv-n3 { --lv: #c7a6ff; } .ssm-word.lv-n2 { --lv: #f2b866; } .ssm-word.lv-n1 { --lv: #ff6b81; }'), 'the same colours');
+  assert.ok(l.includes('int col = levelColor(it == null ? "" : it.level);') && l.includes('it.level = x.optString("level", "");'));
+  // a new kanji each time the screen has been off: counted once, whichever wallpapers (home, lock) saw it go
+  assert.ok(w.includes('new IntentFilter(Intent.ACTION_SCREEN_OFF)') && w.includes('LockKanji.screenOff(getApplicationContext());'));
+  assert.ok(l.includes('if (t - lastOff < 2000) return;') && l.includes('p.edit().putLong("wakes", p.getLong("wakes", 0) + 1).apply();'));
+  assert.ok(l.includes('static Item current(Context ctx, Data d, long now) {') && w.includes('item = LockKanji.current(app, data, now);'));
+  assert.ok(l.includes('return rus ? "Из следующих дней" : "From the days ahead";'), 'the coming days\' kanji say so');
+  // the game sends the levels and the choice
+  const k = src('src/client/lockkanji.ts');
+  assert.ok(k.includes("items: items.map((it, i) => ({ ...it, day: days[i], level: lv.ofKanji(it.ch) }))") && k.includes('level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch)'));
+  assert.ok(k.includes("turn: p.turn === 'wake' ? 'wake' : ''") && k.includes("tr('A new kanji each time the screen turns on')"));
+  const ru = src('src/client/i18n.ts');
+  for (const s of ['"A new kanji each time the screen turns on": "Новый кандзи при каждом включении экрана",', '"A new kanji each time your screen turns on - the kanji of the day first.":']) assert.ok(ru.includes(s), s);
+});
+
+import { patternFurigana as patternFurigana5 } from '../src/shared/grammar';
+import { lessonOfPoint as lessonOfPoint5 } from '../src/shared/grammarlessons';
+import { GRAMMAR_LESSONS as SAGE_AT } from '../src/shared/achievements';
+import { dictionaryEndings as dictionaryEndings5, EXTRA_WORDS as EXTRA_WORDS5 } from '../src/shared/wordlookup';
+import { spokenPattern as spokenPattern5 } from '../src/shared/chesslines';
+
+test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of 限り and 32 more, each a whole lesson', () => {
+  // (the owner: "there is no kagiri, that has a lot of types, and many more are missing")
+  assert.equal(GRAMMAR3.length, 251);
+  assert.equal(GRAMMAR_LESSONS.length, 85);
+  assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
+  const kagiri = ['n2-ni-kagiri', 'n2-ni-kagiru', 'n2-ni-kagitte', 'n2-to-wa-kagiranai'];
+  assert.equal(new Set(kagiri.map((id) => lessonOfPoint5(id)?.id)).size, 1, 'the kinds of 限り: one lesson');
+  assert.deepEqual(drillOf(lessonOfPoint5('n2-ni-kagiri')!)!.choices, ['に限り', 'に限る', 'に限って', 'とは限らない']);
+  // (and the 限り topics that were lessons already, with を限りに at N1)
+  for (const id of ['n2-kagiri', 'n2-kagiri-dewa', 'n3-ni-kagirazu', 'n1-kagiri-da', 'n1-o-kagiri-ni']) assert.ok(grammarById3(id), id);
+  const added = ['n3-totan', 'n3-you-to-suru', 'n3-kakeru', 'n3-te-tamaranai', 'n3-wa-mochiron', 'n3-ni-kimatte-iru', 'n3-darake', 'n3-gimi', 'n3-kiru',
+    'n3-kara-to-itte', 'n3-to-itte-mo', 'n3-dokoro-ka', ...kagiri, 'n2-ni-kakawarazu', 'n2-ni-mo-kakawarazu', 'n2-osore', 'n2-o-kikkake-ni', 'n2-o-tsuujite',
+    'n2-o-chuushin-ni', 'n2-o-moto-ni', 'n2-te-irai', 'n2-amari', 'n2-kkonai', 'n1-wa-oroka', 'n1-sura', 'n1-taritomo', 'n1-o-kagiri-ni', 'n1-n-bakari', 'n1-de-are'];
+  assert.equal(added.length, 32);
+  for (const id of added) {
+    const g = grammarById3(id)!;
+    assert.ok(g && g.rules.length >= 2 && g.examples.length >= 2 && g.questions.length === 3, id);
+    assert.ok(/[а-яё]/i.test(g.meaning.ru) && g.rules.every((r) => /[а-яё]/i.test(r.ru)) && g.examples.every((e) => /[а-яё]/i.test(e.ru)), `${id}: in Russian`);
+    assert.ok(!/[一-鿿]/.test(patternFurigana5(g.pattern).replace(/\{[^}]*\}/g, '')), `${id}: furigana over the pattern`);
+    assert.ok(BUILD[id] && buildOf(g), `${id}: Build the sentence`);
+    assert.ok(drillOf(lessonOfPoint5(id)!)!.questions.filter((q) => q.point === id).length === 3, `${id}: three drill questions`);
+  }
+  // (the levels stay at no more than 19 lessons each)
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(GRAMMAR_LESSONS.filter((l) => l.level === lv).length <= 19, lv);
+  // Fumi says 気味 as ぎみ; a tap on the grammar's verbs finds them (飲みかけ, 勝てっこない, 言わんばかり, 多すぎて)
+  assert.equal(spokenPattern5('〜気味'), '{気味|ぎみ}');
+  assert.ok(dictionaryEndings5('みかけの').includes('む') && dictionaryEndings5('てっこな').includes('つ') && dictionaryEndings5('わんばか').includes('う') && dictionaryEndings5('すぎて、').includes('い'));
+  assert.ok(!EXTRA_WORDS5['飛|と'], 'no fixed word for every 飛 (it made 飛ぶ, 飛び出す look up as 飛びつく)');
+  assert.ok(dictionaryEndings5('びつく').includes('ぶ'), '(飛びつく: 飛ぶ)');
+  // in What's new
+  const wn = src('src/client/whatsnew.ts');
+  assert.ok(wn.includes('"Grammar: 32 new topics in 10 new lessons') && wn.includes('"Грамматика: 32 новые темы в 10 новых уроках'));
+});
+
+test('0.9.9.9.9.9 round 4 lock screen: "A new kanji each time the screen turns on" shows only in an app that can do it', () => {
+  // (an app made earlier with the same version number would ignore "wake", so the app says it can)
+  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes('public boolean lockKanjiTurns() { return true; }'));
+  const k = src('src/client/lockkanji.ts');
+  assert.ok(k.includes("const turns = typeof bridge()?.lockKanjiTurns === 'function';") && k.includes('wakeRow.hidden = !turns;') && k.includes("const wake = turns && p.turn === 'wake';"));
+  assert.ok(src('public/style.css').includes('.lk-wake[hidden] { display: none !important; }'), '(.toggle-row is flex !important)');
 });

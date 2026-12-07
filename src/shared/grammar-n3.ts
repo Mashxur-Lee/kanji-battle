@@ -82,7 +82,7 @@ export const N3: GrammarPoint[] = [
     ['Noun + ばかり / て-form + ばかりいる: nothing but, all the time (often a complaint).', 'Сущ. + ばかり / て-форма + ばかりいる — только и делает, всё время (часто жалоба).'],
     ['た-form + ばかり: just done, a short time ago (as the speaker feels it).', 'た-форма + ばかり — только что сделано (по ощущению говорящего).'],
   ], [
-    ['{弟|おとうと}はゲームばかりしている。', 'My little brother does nothing but play games.', 'Младший брат только и делает, что играет.'],
+    ['{彼|かれ}は{文句|もんく}ばかり{言|い}っている。', 'He does nothing but complain.', 'Он только и делает, что жалуется.'],
     ['{日本|にほん}に{来|き}たばかりです。', 'I have just come to Japan.', 'Я только что приехал в Японию.'],
   ], [
     ['{甘|あま}いもの＿＿{食|た}べていると、{太|ふと}りますよ。', ['ばかり', 'だけで', 'しか', 'まで'], 'If you eat nothing but sweets, you will put on weight.', 'Если есть одно сладкое, поправишься.'],
@@ -93,7 +93,7 @@ export const N3: GrammarPoint[] = [
     ['Dictionary form / い-adj / noun + の + うちに: do it while the state lasts.', 'Словарная форма / い-прил. / сущ. + の + うちに — сделать, пока длится состояние.'],
     ['ない-form + うちに: before something happens.', 'ない-форма + うちに — пока не случилось.'],
   ], [
-    ['{熱|あつ}いうちに{食|た}べてください。', 'Please eat it while it is hot.', 'Ешьте, пока горячее.'],
+    ['{日本|にほん}にいるうちに、{一度|いちど}{富士山|ふじさん}に{登|のぼ}りたい。', 'While I\'m in Japan, I want to climb Mt Fuji once.', 'Пока я в Японии, хочу хоть раз подняться на Фудзи.'],
     ['{暗|くら}くならないうちに{帰|かえ}りましょう。', 'Let\'s go home before it gets dark.', 'Пойдём домой, пока не стемнело.'],
   ], [
     ['{若|わか}い＿＿に、いろいろな{国|くに}へ{行|い}きたい。', ['うち', 'まえ', 'あと', 'ため'], 'While I am young, I want to go to many countries.', 'Пока молод, хочу побывать во многих странах.'],
@@ -146,7 +146,7 @@ export const N3: GrammarPoint[] = [
     ['Dictionary form / noun + の + かわりに: instead of. Also: in return (A, but in exchange B).', 'Словарная форма / сущ. + の + かわりに — вместо. А также: взамен.'],
   ], [
     ['{父|ちち}のかわりに{私|わたし}が{行|い}きます。', 'I will go instead of my father.', 'Я пойду вместо отца.'],
-    ['{英語|えいご}を{教|おし}えるかわりに、{日本語|にほんご}を{教|おし}えてもらった。', 'In exchange for teaching English, I was taught Japanese.', 'В обмен на английский меня учили японскому.'],
+    ['{車|くるま}を{貸|か}すかわりに、ガソリン{代|だい}を{払|はら}ってもらった。', 'In return for lending the car, I had them pay for the petrol.', 'В обмен на то, что одолжил машину, я попросил оплатить бензин.'],
   ], [
     ['{肉|にく}の＿＿に{豆腐|とうふ}を{使|つか}った。', ['かわり', 'ため', 'おかげ', 'せい'], 'I used tofu instead of meat.', 'Вместо мяса я использовал тофу.'],
     ['{料理|りょうり}をしない＿＿、{掃除|そうじ}をする。', ['かわりに', 'うちに', 'ように', 'ほどに'], 'Instead of cooking, I clean.', 'Вместо готовки я убираю.'],
@@ -156,7 +156,7 @@ export const N3: GrammarPoint[] = [
     ['〜おかげで: a good result, with thanks. 〜せいで: a bad result, with blame.', '〜おかげで — хороший результат, с благодарностью. 〜せいで — плохой, с упрёком.'],
     ['Plain form / noun + の + おかげで / せいで.', 'Простая форма / сущ. + の + おかげで / せいで.'],
   ], [
-    ['{先生|せんせい}のおかげで{合格|ごうかく}できました。', 'Thanks to my teacher, I passed.', 'Благодаря учителю я сдал.'],
+    ['{地図|ちず}アプリのおかげで、{道|みち}に{迷|まよ}わなかった。', 'Thanks to the map app, I didn\'t get lost.', 'Благодаря приложению с картой я не заблудился.'],
     ['{雨|あめ}のせいで{試合|しあい}が{中止|ちゅうし}になった。', 'Because of the rain, the match was called off.', 'Из-за дождя матч отменили.'],
   ], [
     ['{友|とも}だちが{手伝|てつだ}ってくれた＿＿で、{早|はや}く{終|お}わった。', ['おかげ', 'せい', 'くせ', 'ばかり'], 'Thanks to my friend\'s help, I finished early.', 'Благодаря помощи друга я закончил рано.'],

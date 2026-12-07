@@ -54,10 +54,10 @@ public class KanjiWidget extends AppWidgetProvider {
             int w = Math.max(64, Math.round(wdp * k)), h = Math.max(64, Math.round(hdp * k));
             Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             LockKanji.Data d = LockKanji.load(ctx);
-            LockKanji.drawCard(new Canvas(bmp), w, h, d, LockKanji.current(d, System.currentTimeMillis()), LockKanji.backdrop(ctx));
+            LockKanji.drawCard(new Canvas(bmp), w, h, d, LockKanji.current(ctx, d, System.currentTimeMillis()), LockKanji.backdrop(ctx));
             RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_kanji);
             v.setImageViewBitmap(R.id.kw_widget_img, bmp);
-            LockKanji.Item it = LockKanji.current(d, System.currentTimeMillis());
+            LockKanji.Item it = LockKanji.current(ctx, d, System.currentTimeMillis());
             v.setContentDescription(R.id.kw_widget_img, it == null ? "Kanji Wizards" : it.ch + " " + it.mean);
             Intent open = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             v.setOnClickPendingIntent(R.id.kw_widget_img, PendingIntent.getActivity(ctx, 401, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));

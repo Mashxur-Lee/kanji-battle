@@ -98,7 +98,10 @@ test('JLPT quiz: 4 choices with one right answer, from the words you studied', a
     const right = q.choices[q.answer];
     assert.ok(q.kind === 'kanji' ? right === w.kanji : q.kind === 'meaning' ? right === w.meaning : right.length > 0);
   }
-  assert.deepEqual(new Set(qs.map((q) => q.kind)), new Set(['reading', 'meaning', 'kanji']));
+  // (0.9.9.9.9.9 round 4: and now and then a verb's usage question)
+  const kinds = new Set(qs.map((q) => q.kind));
+  for (const k of ['reading', 'meaning', 'kanji']) assert.ok(kinds.has(k as never), k);
+  for (const k of kinds) assert.ok(['reading', 'meaning', 'kanji', 'usage'].includes(k), k);
 });
 
 test('profile badges: up to 3, only achievements you have', async () => {

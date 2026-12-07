@@ -39,7 +39,7 @@ export const N4B: GrammarPoint[] = [
     ['Plain / potential / negative verb + ように: so that a state comes about (not a direct action).', 'Простая / потенциальная / отрицательная форма + ように — чтобы наступило состояние.'],
     ['Compare ために: with a verb you control directly. ように: with can / can\'t / naturally happens.', 'Сравните ために — с действием, которым управляешь; ように — с «смочь», «не»…'],
   ], [
-    ['{忘|わす}れないように、メモします。', 'I take notes so that I don\'t forget.', 'Я записываю, чтобы не забыть.'],
+    ['{遅刻|ちこく}しないように、{目覚|めざ}まし{時計|どけい}を{二|ふた}つかけます。', 'I set two alarm clocks so that I\'m not late.', 'Чтобы не опоздать, я ставлю два будильника.'],
     ['よく{見|み}えるように、{前|まえ}に{座|すわ}ります。', 'I sit in front so that I can see well.', 'Сажусь впереди, чтобы хорошо видеть.'],
   ], [
     ['{風邪|かぜ}をひかない＿＿、{手|て}を{洗|あら}います。', ['ように', 'ために', 'ことに', 'ので'], 'I wash my hands so as not to catch a cold.', 'Я мою руки, чтобы не простудиться.'],
@@ -105,8 +105,8 @@ export const N4B: GrammarPoint[] = [
     ['〜てくる: towards now or here — {寒|さむ}くなってきた (it has been getting cold), {買|か}ってくる (go and buy, then come back).', '〜てくる — к настоящему или сюда: становится холодно; сходить и вернуться.'],
     ['〜ていく: away from now or here — これからも{続|つづ}けていく (keep going from now on).', '〜ていく — от настоящего или отсюда: продолжать и дальше.'],
   ], [
-    ['だんだん{暖|あたた}かくなってきました。', 'It has gradually got warmer.', 'Постепенно потеплело.'],
-    ['これからも{日本語|にほんご}を{勉強|べんきょう}していきます。', 'I will keep studying Japanese from now on.', 'Я и дальше буду учить японский.'],
+    ['{日本語|にほんご}が{少|すこ}しずつ{分|わ}かってきました。', 'I have gradually started to understand Japanese.', 'Я понемногу начал понимать японский.'],
+    ['{鳥|とり}が{南|みなみ}へ{飛|と}んでいきました。', 'The birds flew off to the south.', 'Птицы улетели на юг.'],
   ], [
     ['ちょっと{飲|の}み{物|もの}を{買|か}って＿＿。', ['きます', 'いきます', 'あります', 'おきます'], 'I\'ll go buy something to drink (and come back).', 'Схожу куплю что-нибудь попить.'],
     ['{人口|じんこう}はこれから{減|へ}って＿＿でしょう。', ['いく', 'くる', 'ある', 'みる'], 'The population will probably keep falling from now on.', 'Население, вероятно, будет и дальше сокращаться.'],
@@ -127,7 +127,7 @@ export const N4B: GrammarPoint[] = [
     ['Verb stem + やすい: easy to do. Verb stem + にくい: hard to do.', 'Основа глагола + やすい — легко; + にくい — трудно.'],
     ['Both act like い-adjectives.', 'Обе ведут себя как い-прилагательные.'],
   ], [
-    ['このペンは{書|か}きやすいです。', 'This pen is easy to write with.', 'Этой ручкой удобно писать.'],
+    ['この{漢字|かんじ}は{覚|おぼ}えにくいです。', 'This kanji is hard to remember.', 'Этот кандзи трудно запомнить.'],
     ['{彼|かれ}の{字|じ}は{読|よ}みにくい。', 'His handwriting is hard to read.', 'Его почерк трудно читать.'],
   ], [
     ['この{靴|くつ}は{歩|ある}き＿＿です。', ['やすい', 'すぎ', 'たい', 'ながら'], 'These shoes are easy to walk in.', 'В этих ботинках удобно ходить.'],
@@ -149,7 +149,7 @@ export const N4B: GrammarPoint[] = [
     ['Verb stem + {始|はじ}める: start doing. Verb stem + {終|お}わる: finish doing.', 'Основа глагола + 始める — начать; + 終わる — закончить.'],
     ['Also 〜{続|つづ}ける: keep on doing.', 'Ещё 〜続ける — продолжать делать.'],
   ], [
-    ['{雨|あめ}が{降|ふ}り{始|はじ}めました。', 'It started to rain.', 'Начался дождь.'],
+    ['{赤|あか}ちゃんが{急|きゅう}に{泣|な}き{始|はじ}めました。', 'The baby suddenly started crying.', 'Малыш вдруг заплакал.'],
     ['この{本|ほん}はもう{読|よ}み{終|お}わりました。', 'I have finished reading this book.', 'Я уже дочитал эту книгу.'],
   ], [
     ['{去年|きょねん}から{日本語|にほんご}を{習|なら}い＿＿。', ['{始|はじ}めました', '{終|お}わりました', 'すぎました', 'やすいです'], 'I started learning Japanese last year.', 'Я начал учить японский в прошлом году.'],
@@ -160,7 +160,7 @@ export const N4B: GrammarPoint[] = [
     ['A yes/no question inside a sentence: plain form + かどうか.', 'Вопрос «да/нет» внутри предложения: простая форма + かどうか.'],
     ['With a question word just か: {何時|なんじ}に{来|く}るか{分|わ}からない.', 'С вопросительным словом — просто か.'],
   ], [
-    ['{明日|あした}{行|い}けるかどうか、まだ{分|わ}かりません。', 'I don\'t know yet whether I can go tomorrow.', 'Пока не знаю, смогу ли пойти завтра.'],
+    ['この{店|みせ}が{日曜日|にちようび}も{開|あ}いているかどうか{知|し}っていますか。', 'Do you know whether this shop is open on Sundays too?', 'Вы не знаете, работает ли этот магазин и по воскресеньям?'],
     ['{誰|だれ}が{来|く}るか{知|し}っていますか。', 'Do you know who is coming?', 'Ты знаешь, кто придёт?'],
   ], [
     ['この{答|こた}えが{正|ただ}しい＿＿、{調|しら}べてください。', ['かどうか', 'ように', 'ために', 'のに'], 'Please check whether this answer is right.', 'Проверьте, правилен ли этот ответ.'],
@@ -183,7 +183,7 @@ export const N4B: GrammarPoint[] = [
     ['It is about this exact moment.', 'Речь об этом самом моменте.'],
   ], [
     ['{今|いま}から{出|で}かけるところです。', 'I\'m just about to go out.', 'Я как раз собираюсь выходить.'],
-    ['{今|いま}、ご{飯|はん}を{食|た}べているところです。', 'I\'m in the middle of eating right now.', 'Я как раз сейчас ем.'],
+    ['ちょうど{今|いま}、{仕事|しごと}が{終|お}わったところです。', 'Work has just this moment finished.', 'Работа только что закончилась.'],
   ], [
     ['{今|いま}{駅|えき}に{着|つ}いた＿＿です。', ['ところ', 'ばかり', 'こと', 'もの'], 'I have just arrived at the station.', 'Я только что приехал на станцию.'],
     ['{会議|かいぎ}は{今|いま}{始|はじ}まる＿＿です。', ['ところ', 'はず', 'つもり', 'まま'], 'The meeting is just about to start.', 'Собрание вот-вот начнётся.'],
@@ -226,8 +226,8 @@ export const N4B: GrammarPoint[] = [
     ['〜たい and feelings (ほしい, {怖|こわ}い) are for yourself. For others: stem + たがる, adjective + がる.', '〜たい и чувства — о себе. О других: основа + たがる, прил. + がる.'],
     ['Usually in the ている form: {行|い}きたがっている.', 'Обычно в форме ている: 行きたがっている.'],
   ], [
-    ['{弟|おとうと}は{新|あたら}しいゲームをほしがっています。', 'My younger brother wants a new game.', 'Младший брат хочет новую игру.'],
-    ['{子|こ}どもが{海|うみ}に{行|い}きたがっています。', 'The children want to go to the sea.', 'Дети хотят на море.'],
+    ['{猫|ねこ}がえさをほしがっています。', 'The cat wants its food.', 'Кошка просит есть.'],
+    ['{息子|むすこ}はサッカー{選手|せんしゅ}になりたがっています。', 'My son wants to become a football player.', 'Сын хочет стать футболистом.'],
   ], [
     ['{妹|いもうと}は{犬|いぬ}を{飼|か}い＿＿います。', ['たがって', 'たくて', 'たいで', 'たかって'], 'My younger sister wants to keep a dog.', 'Младшая сестра хочет завести собаку.'],
     ['{彼|かれ}は{暗|くら}いところを{怖|こわ}＿＿。', ['がる', 'たがる', 'い', 'そう'], 'He is scared of dark places.', 'Он боится темноты.'],
@@ -237,7 +237,7 @@ export const N4B: GrammarPoint[] = [
     ['Negative form + で: doing the next thing without doing this one.', 'Отрицательная форма + で — сделать следующее, не сделав этого.'],
     ['Formal / written: 〜ずに.', 'Официально / письменно: 〜ずに.'],
   ], [
-    ['{朝|あさ}ご{飯|はん}を{食|た}べないで{学校|がっこう}へ{行|い}きました。', 'I went to school without eating breakfast.', 'Я пошёл в школу, не позавтракав.'],
+    ['{傘|かさ}を{持|も}たないで{出|で}かけました。', 'I went out without taking an umbrella.', 'Я вышел без зонта.'],
     ['{傘|かさ}を{持|も}たないで{出|で}かけた。', 'I went out without an umbrella.', 'Я вышел без зонта.'],
   ], [
     ['{辞書|じしょ}を{使|つか}わ＿＿{読|よ}んでください。', ['ないで', 'なくて', 'ないと', 'なくても'], 'Please read it without using a dictionary.', 'Читайте, пожалуйста, без словаря.'],
@@ -248,7 +248,7 @@ export const N4B: GrammarPoint[] = [
     ['AはBほど + negative: A doesn\'t reach B\'s level.', 'AはBほど + отрицание — A не дотягивает до B.'],
     ['It compares without saying "more".', 'Сравнение без слова «более».'],
   ], [
-    ['{今年|ことし}の{夏|なつ}は{去年|きょねん}ほど{暑|あつ}くない。', 'This summer is not as hot as last year\'s.', 'Это лето не такое жаркое, как прошлое.'],
+    ['{英語|えいご}は{日本語|にほんご}ほど{難|むずか}しくない。', 'English isn\'t as hard as Japanese.', 'Английский не такой трудный, как японский.'],
     ['{私|わたし}は{兄|あに}ほど{背|せ}が{高|たか}くありません。', 'I am not as tall as my older brother.', 'Я не такой высокий, как старший брат.'],
   ], [
     ['バスは{電車|でんしゃ}＿＿{速|はや}くない。', ['ほど', 'より', 'まで', 'だけ'], 'The bus isn\'t as fast as the train.', 'Автобус не такой быстрый, как поезд.'],
@@ -270,7 +270,7 @@ export const N4B: GrammarPoint[] = [
     ['〜てあげる: I do something for someone. 〜てくれる: someone does something for me.', '〜てあげる — я делаю для кого-то; 〜てくれる — кто-то делает для меня.'],
     ['Person + に + 〜てもらう: I get someone to do it (I receive the favour).', 'Человек + に + 〜てもらう — мне кто-то сделал (я получаю услугу).'],
   ], [
-    ['{友|とも}だちが{駅|えき}まで{送|おく}ってくれました。', 'A friend took me to the station.', 'Друг проводил меня до станции.'],
+    ['{姉|あね}が{宿題|しゅくだい}を{手伝|てつだ}ってくれました。', 'My older sister helped me with my homework.', 'Старшая сестра помогла мне с домашним заданием.'],
     ['{先生|せんせい}に{作文|さくぶん}を{直|なお}してもらいました。', 'I had my teacher correct my essay.', 'Учитель исправил моё сочинение.'],
   ], [
     ['{妹|いもうと}に{本|ほん}を{読|よ}んで＿＿。', ['あげました', 'くれました', 'もらいました', 'いただきました'], 'I read a book to my little sister.', 'Я почитал сестрёнке книгу.'],

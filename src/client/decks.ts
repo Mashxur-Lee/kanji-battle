@@ -315,6 +315,8 @@ const ASK: Record<QuizQuestion['kind'], [string, string]> = {
   onomean: ['このオノマトペの意味として最もよいものを選びなさい。', 'Choose the best meaning for the onomatopoeia.'],
   onoword: ['この意味のオノマトペとして最もよいものを選びなさい。', 'Which onomatopoeia has this meaning?'],
   onoctx: ['＿＿＿に入れるのに最もよいものを選びなさい。', 'Choose the word that fits the sentence.'],
+  // 0.9.9.9.9.9 (round 4): the test's 用法 question — which sentence uses the word right
+  usage: ['次のことばの使い方として最もよいものを選びなさい。', 'Choose the sentence that uses the word correctly.'],
 };
 let quiz: QuizQuestion[] = [];
 let qi = 0;
@@ -423,6 +425,11 @@ let quizStartedAt = 0, passageShownAt = 0;
 function shown(q: QuizQuestion, text: string, isPrompt = false): Node[] {
   if (isPrompt ? q.kind === 'onoword' : q.kind === 'meaning' || q.kind === 'onomean') return [document.createTextNode(meaningIn(text))];
   if (isPrompt && q.kind === 'onoctx') return furigana(text).map((x) => (typeof x === 'string' ? document.createTextNode(x) : x));
+  // 0.9.9.9.9.9 (round 4): a usage choice is a sentence, with furigana, the word in it marked
+  if (!isPrompt && q.kind === 'usage') return text.split(/(【[^】]+】)/).filter(Boolean).flatMap((part) => {
+    if (!part.startsWith('【')) return furigana(part).map((x) => (typeof x === 'string' ? document.createTextNode(x) : x));
+    const m = el('u', 'qu-w'); m.append(...furigana(part.slice(1, -1))); return [m];
+  });
   return [document.createTextNode(text)];
 }
 const isJa = (q: QuizQuestion, prompt: boolean) => (prompt ? q.kind !== 'onoword' : !['meaning', 'onomean'].includes(q.kind));
@@ -440,7 +447,8 @@ function question() {
   prompt.toggleAttribute('data-no-i18n', !isJa(q, true));
   prompt.classList.toggle('underline', q.kind === 'reading' || q.kind === 'kanji');
   prompt.classList.toggle('long', q.kind === 'onoctx' || q.kind === 'onoword');
-  $('quizSub').textContent = q.sub ? meaningIn(q.sub) : '';
+  $('quizSub').textContent = q.kind === 'usage' ? q.word?.reading ?? '' : q.sub ? meaningIn(q.sub) : ''; // (a usage question: the word's reading)
+  $('quizChoices').classList.toggle('sentences', q.kind === 'usage');
   $('quizFeedback').textContent = '';
   $('quizFeedback').className = 'quiz-feedback';
   $('quizWord').hidden = true;
@@ -464,10 +472,12 @@ function choose(i: number) {
   const btns = [...document.querySelectorAll<HTMLButtonElement>('#quizChoices .quiz-choice')];
   btns.forEach((b, j) => { b.disabled = true; b.classList.toggle('right', j === q.answer); b.classList.toggle('wrong', j === i && !ok); });
   const right = q.choices[q.answer];
-  $('quizFeedback').textContent = ok ? '✓ Correct!' : `✗ The answer is ${q.kind === 'meaning' || q.kind === 'onomean' ? meaningIn(right) : right}`;
+  $('quizFeedback').textContent = ok ? '✓ Correct!' : `✗ The answer is ${q.kind === 'usage' ? q.answer + 1 : q.kind === 'meaning' || q.kind === 'onomean' ? meaningIn(right) : right}`;
   $('quizFeedback').className = `quiz-feedback ${ok ? 'ok' : 'no'}`;
   // 0.9.9.4: the whole word after every answer — a right guess still shows what it means
   if (q.word) $('quizWord').replaceChildren(el('b', '', q.word.kanji, { lang: 'ja' }), el('span', 'rd', q.word.reading, { lang: 'ja' }), el('span', 'm', meaningIn(q.word.meaning)));
+  // (0.9.9.9.9.9 round 4: and a usage question's right sentence in English or Russian)
+  if (q.word && q.ex) $('quizWord').append(el('span', 'ex', lang() === 'ru' && q.ex.ru ? q.ex.ru : q.ex.en, { 'data-no-i18n': '' }));
   $('quizWord').hidden = !q.word;
   $('quizScore').textContent = `${score} correct`;
   $('quizNext').hidden = false;

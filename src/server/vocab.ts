@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { VocabEntry } from '../shared/protocol';
 import { rebinByStrokes } from '../shared/rebin';
 import type { FactsOf, KanjiFacts } from '../shared/fakes';
+import type { ExampleOf } from '../shared/quiz';
 
 export { JLPT_WEIGHT, rebinByStrokes } from '../shared/rebin';
 
@@ -20,4 +21,21 @@ export const kanjiFacts: FactsOf = (ch) => {
   const d = KANJI[ch];
   if (!f && d) FACTS.set(ch, (f = { on: d.on, kun: d.kun, parts: d.p.filter((x) => !x.startsWith('CDP')), strokes: d.s?.length ?? 0 }));
   return f;
+};
+
+/** 0.9.9.9.9.9 (round 4): the words' example sentences (data/examples/*.tsv, as the build puts them in examples.json) —
+ *  the quiz's usage questions are made of them. Read on first use. */
+let EXAMPLES: Map<string, readonly [string, string, string]> | null = null;
+export const exampleOf: ExampleOf = (id) => {
+  if (!EXAMPLES) {
+    EXAMPLES = new Map();
+    const dir = path.resolve(__dirname, '../../data/examples');
+    for (const f of readdirSync(dir).filter((x: string) => x.endsWith('.tsv')).sort()) {
+      for (const line of readFileSync(path.join(dir, f), 'utf8').split('\n')) {
+        const [i, ja, en, ru] = line.split('\t');
+        if (i && ja && en) EXAMPLES.set(i, [ja, en, ru ?? '']);
+      }
+    }
+  }
+  return EXAMPLES.get(id);
 };

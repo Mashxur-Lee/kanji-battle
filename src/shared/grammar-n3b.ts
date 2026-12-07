@@ -17,7 +17,7 @@ export const N3B: GrammarPoint[] = [
     ['Source + によると: where the information comes from.', 'Источник + によると — откуда информация.'],
     ['The sentence usually ends in 〜そうだ / 〜らしい / 〜ということだ.', 'Предложение обычно заканчивается на 〜そうだ / 〜らしい / 〜ということだ.'],
   ], [
-    ['{天気予報|てんきよほう}によると、{明日|あした}は{雪|ゆき}だそうです。', 'According to the forecast, it will snow tomorrow.', 'По прогнозу, завтра будет снег.'],
+    ['ニュースによると、{駅前|えきまえ}に{新|あたら}しいデパートができるそうだ。', 'According to the news, a new department store is going up in front of the station.', 'По новостям, у станции откроется новый универмаг.'],
     ['{新聞|しんぶん}によれば、{事故|じこ}の{原因|げんいん}はまだ{分|わ}からないらしい。', 'According to the paper, the cause of the accident is still unknown.', 'Согласно газете, причина аварии пока неизвестна.'],
   ], [
     ['ニュース＿＿、{電車|でんしゃ}が{止|と}まっているそうだ。', ['によると', 'にとって', 'について', 'に対して'], 'According to the news, the trains are stopped.', 'По новостям, поезда стоят.'],
@@ -39,7 +39,7 @@ export const N3B: GrammarPoint[] = [
     ['A だけでなく B も: not just A, B as well.', 'A だけでなく B も — не только A, но и B.'],
     ['〜ばかりか is stronger and more written; often with さえ / まで.', '〜ばかりか сильнее и книжнее; часто с さえ / まで.'],
   ], [
-    ['{彼女|かのじょ}は{英語|えいご}だけでなく、{中国語|ちゅうごくご}も{話|はな}せる。', 'She speaks not only English but also Chinese.', 'Она говорит не только по-английски, но и по-китайски.'],
+    ['この{店|みせ}は{味|あじ}だけでなく、{雰囲気|ふんいき}もいい。', 'This restaurant has not only good food but also a nice atmosphere.', 'В этом ресторане хороши не только блюда, но и атмосфера.'],
     ['{雨|あめ}ばかりか、{風|かぜ}まで{強|つよ}くなってきた。', 'Not only rain — even the wind has got strong.', 'Не только дождь — ещё и ветер усилился.'],
   ], [
     ['この{店|みせ}は{安|やす}い＿＿、サービスもいい。', ['だけでなく', 'だけしか', 'ほど', 'より'], 'This shop is not only cheap, the service is good too.', 'Этот магазин не только дешёвый, но и с хорошим сервисом.'],
@@ -50,8 +50,8 @@ export const N3B: GrammarPoint[] = [
     ['Past form / ない-form / noun + の / adjective + まま: a state stays the same while something else happens.', 'Прошедшая / ない-форма / сущ. + の / прил. + まま — состояние не меняется.'],
     ['Often an unusual or careless state: {靴|くつ}をはいたまま.', 'Часто необычное или небрежное состояние: не снимая обуви.'],
   ], [
-    ['{電気|でんき}をつけたまま{寝|ね}てしまった。', 'I fell asleep with the light on.', 'Я уснул, не выключив свет.'],
-    ['{靴|くつ}をはいたまま{部屋|へや}に{入|はい}らないでください。', 'Please don\'t come into the room with your shoes on.', 'Не заходите в комнату в обуви.'],
+    ['{帽子|ぼうし}をかぶったまま{挨拶|あいさつ}するのは{失礼|しつれい}だ。', 'Greeting someone with your hat still on is rude.', 'Здороваться, не сняв шляпу, невежливо.'],
+    ['{彼|かれ}は{立|た}ったまま{新聞|しんぶん}を{読|よ}んでいる。', 'He is reading the newspaper standing up.', 'Он читает газету стоя.'],
   ], [
     ['{窓|まど}を{開|あ}けた＿＿{出|で}かけた。', ['まま', 'ばかり', 'ところ', 'うち'], 'I went out leaving the window open.', 'Я ушёл, оставив окно открытым.'],
     ['{昔|むかし}の＿＿の{町|まち}が{残|のこ}っている。', ['まま', 'ばかり', 'ほど', 'ため'], 'The town remains as it was long ago.', 'Город сохранился таким, каким был раньше.'],
@@ -61,8 +61,8 @@ export const N3B: GrammarPoint[] = [
     ['Plain form (often past) + っけ: asking to confirm something you have half forgotten. Casual.', 'Простая форма (часто прошедшая) + っけ — уточнить полузабытое. Разговорно.'],
     ['Polite: 〜でしたっけ / 〜ましたっけ.', 'Вежливо: 〜でしたっけ / 〜ましたっけ.'],
   ], [
-    ['{会議|かいぎ}は{何時|なんじ}からだっけ。', 'What time does the meeting start again?', 'Во сколько, напомни, собрание?'],
-    ['あの{人|ひと}の{名前|なまえ}、{何|なん}でしたっけ。', 'What was that person\'s name again?', 'Как, напомните, звали того человека?'],
+    ['{次|つぎ}の{電車|でんしゃ}は{何分|なんぷん}だっけ。', 'What time is the next train again?', 'Во сколько там следующий поезд?'],
+    ['この{映画|えいが}、もう{見|み}たっけ。', 'Have we already seen this film?', 'Мы этот фильм уже смотрели?'],
   ], [
     ['{明日|あした}は{休|やす}み＿＿っけ。', ['だった', 'だ', 'な', 'の'], 'Was tomorrow a day off?', 'Завтра, кажется, выходной?'],
     ['{鍵|かぎ}、どこに{置|お}いた＿＿。', ['っけ', 'って', 'っぽい', 'っこない'], 'Where did I put the key again?', 'Куда я, интересно, положил ключ?'],
@@ -106,7 +106,7 @@ export const N3B: GrammarPoint[] = [
     ['{病気|びょうき}がち, {留守|るす}がち, {遅|おく}れがち.', 'Часто болеет, часто нет дома, часто опаздывает.'],
   ], [
     ['{冬|ふゆ}は{風邪|かぜ}をひきがちだ。', 'In winter we tend to catch colds.', 'Зимой часто простужаются.'],
-    ['{最近|さいきん}、{曇|くも}りがちの{天気|てんき}が{続|つづ}いている。', 'Lately we\'ve had mostly cloudy weather.', 'В последнее время держится облачная погода.'],
+    ['{留守|るす}がちな{家|いえ}は{泥棒|どろぼう}に{狙|ねら}われやすい。', 'Houses that are often empty are easy targets for burglars.', 'Дома, где часто никого нет, легко становятся мишенью воров.'],
   ], [
     ['{彼|かれ}は{約束|やくそく}に{遅|おく}れ＿＿だ。', ['がち', 'っぽい', 'らしい', 'ぎみ'], 'He tends to be late for appointments.', 'Он часто опаздывает на встречи.'],
     ['{忙|いそが}しいと、{食事|しょくじ}が{不規則|ふきそく}に＿＿がちだ。', ['なり', 'なる', 'なって', 'なった'], 'When busy, meals tend to become irregular.', 'Когда занят, питание становится нерегулярным.'],
@@ -116,7 +116,7 @@ export const N3B: GrammarPoint[] = [
     ['Number + くらい: about. ({一時間|いちじかん}くらい)', 'Число + くらい — примерно.'],
     ['Plain form + くらい: to such a degree that… ({泣|な}きたいくらい{痛|いた}い).', 'Простая форма + くらい — настолько, что…'],
   ], [
-    ['{駅|えき}まで{十分|じっぷん}ぐらいかかります。', 'It takes about ten minutes to the station.', 'До станции минут десять.'],
+    ['{毎晩|まいばん}{三十分|さんじゅっぷん}ぐらい{散歩|さんぽ}します。', 'I take a walk for about thirty minutes every evening.', 'Каждый вечер я гуляю минут тридцать.'],
     ['{立|た}っていられないくらい{疲|つか}れた。', 'I was so tired I couldn\'t stand.', 'Я так устал, что не мог стоять.'],
   ], [
     ['{毎日|まいにち}{二時間|にじかん}＿＿{勉強|べんきょう}します。', ['ぐらい', 'ごろ', 'だけ', 'しか'], 'I study about two hours every day.', 'Я занимаюсь каждый день часа два.'],
@@ -160,7 +160,7 @@ export const N3B: GrammarPoint[] = [
     ['Plain form + 一方(で): contrasting two sides of something.', 'Простая форма + 一方(で) — противопоставление двух сторон.'],
     ['〜一方だ (after a verb): keeps getting more and more (usually bad).', '〜一方だ после глагола — всё больше и больше (обычно плохое).'],
   ], [
-    ['{都会|とかい}は{便利|べんり}な{一方|いっぽう}で、{物価|ぶっか}が{高|たか}い。', 'The city is convenient, but on the other hand prices are high.', 'Город удобен, но, с другой стороны, цены высокие.'],
+    ['この{仕事|しごと}は{給料|きゅうりょう}がいい{一方|いっぽう}で、{休|やす}みが{少|すく}ない。', 'This job pays well, but on the other hand there are few days off.', 'Эта работа хорошо оплачивается, но выходных мало.'],
     ['{物価|ぶっか}は{上|あ}がる{一方|いっぽう}だ。', 'Prices just keep rising.', 'Цены только растут.'],
   ], [
     ['{彼|かれ}は{仕事|しごと}が{速|はや}い＿＿、ミスも{多|おお}い。', ['一方で', 'うちに', 'たびに', 'ばかりに'], 'He works fast, but on the other hand makes many mistakes.', 'Он работает быстро, но при этом много ошибается.'],
@@ -193,7 +193,7 @@ export const N3B: GrammarPoint[] = [
     ['Plain form + わけではない: partly denying what might be assumed.', 'Простая форма + わけではない — частично отрицать предположение.'],
     ['With {全部|ぜんぶ} / いつも / {必|かなら}ずしも: not all / not always.', 'С 全部 / いつも / 必ずしも — не все / не всегда.'],
   ], [
-    ['{肉|にく}が{嫌|きら}いなわけではないが、あまり{食|た}べない。', 'It\'s not that I dislike meat, but I don\'t eat much of it.', 'Не то чтобы я не любил мясо, но ем его мало.'],
+    ['お{金|かね}がないわけではないが、{無駄遣|むだづか}いはしたくない。', 'It\'s not that I have no money, but I don\'t want to waste it.', 'Не то чтобы у меня не было денег, просто не хочу тратить их впустую.'],
     ['{高|たか}いものが{必|かなら}ずしもいいわけではない。', 'Expensive things aren\'t necessarily good.', 'Дорогое не обязательно хорошее.'],
   ], [
     ['{毎日|まいにち}{料理|りょうり}をする＿＿。たまに{外食|がいしょく}もする。', ['わけではない', 'わけがない', 'わけだ', 'ことはない'], 'It\'s not that I cook every day. Sometimes I eat out.', 'Не то чтобы я готовил каждый день. Иногда ем вне дома.'],
@@ -215,7 +215,7 @@ export const N3B: GrammarPoint[] = [
     ['Noun + に{代|か}わって: someone or something takes another\'s place.', 'Существительное + に代わって — кто-то или что-то заменяет другого.'],
     ['Also: a new thing replacing an old one.', 'Также: новое вместо старого.'],
   ], [
-    ['{社長|しゃちょう}に{代|か}わって、{私|わたし}がご{挨拶|あいさつ}します。', 'I will give the greeting on behalf of the president.', 'Я выступлю с приветствием вместо директора.'],
+    ['{入院中|にゅういんちゅう}の{父|ちち}に{代|か}わって、{兄|あに}が{店|みせ}を{守|まも}っている。', 'My brother is running the shop in place of our father, who is in hospital.', 'Вместо отца, который лежит в больнице, лавкой занимается старший брат.'],
     ['{手紙|てがみ}に{代|か}わって、メールが{使|つか}われるようになった。', 'Email has come to be used instead of letters.', 'Вместо писем стали использовать электронную почту.'],
   ], [
     ['{病気|びょうき}の{父|ちち}＿＿、{兄|あに}が{会議|かいぎ}に{出|で}た。', ['に代わって', 'にとって', 'によって', 'に対して'], 'My brother attended the meeting in place of my sick father.', 'Вместо больного отца на совещание пошёл брат.'],
@@ -270,7 +270,7 @@ export const N3B: GrammarPoint[] = [
     ['Past / plain form + ばかりに: only because of that one thing, something bad happened.', 'Прошедшая / простая форма + ばかりに — из-за одного этого случилось плохое.'],
     ['Regret is in the air.', 'Чувствуется сожаление.'],
   ], [
-    ['{一言|ひとこと}{言|い}ったばかりに、{彼女|かのじょ}を{怒|おこ}らせてしまった。', 'Just because I said one word, I made her angry.', 'Из-за одного сказанного слова я её рассердил.'],
+    ['{傘|かさ}を{持|も}たずに{出|で}かけたばかりに、びしょ{濡|ぬ}れになった。', 'Just because I went out without an umbrella, I got soaked.', 'Только из-за того, что вышел без зонта, я промок до нитки.'],
     ['お{金|かね}がないばかりに、{進学|しんがく}できなかった。', 'Just because I had no money, I couldn\'t go on to college.', 'Только из-за нехватки денег я не смог учиться дальше.'],
   ], [
     ['{寝坊|ねぼう}した＿＿、{飛行機|ひこうき}に{乗|の}り{遅|おく}れた。', ['ばかりに', 'おかげで', 'からこそ', 'だけあって'], 'Just because I overslept, I missed the plane.', 'Из-за того, что проспал, я опоздал на самолёт.'],
@@ -327,7 +327,7 @@ export const N3B: GrammarPoint[] = [
     ['Noun + の + 気がする, な-adjective + な + 気がする ({嘘|うそ}の{気|き}がする).', 'Существительное + の + 気がする, на-прилагательное + な + 気がする (嘘の気がする).'],
   ], [
     ['{前|まえ}にどこかで{会|あ}った{気|き}がする。', 'I feel like we\'ve met somewhere before.', 'Кажется, мы где-то уже встречались.'],
-    ['{今日|きょう}はいいことがありそうな{気|き}がする。', 'I have a feeling something good will happen today.', 'Есть ощущение, что сегодня случится что-то хорошее.'],
+    ['どこかで{会|あ}ったことがあるような{気|き}がする。', 'I feel like I\'ve met you somewhere before.', 'Кажется, мы где-то уже встречались.'],
   ], [
     ['{誰|だれ}かが{呼|よ}んでいる＿＿がした。', ['気', 'ふり', 'はず', 'わけ'], 'I felt like someone was calling.', 'Мне показалось, что кто-то зовёт.'],
     ['この{道|みち}は{前|まえ}にも{通|とお}った＿＿がする。', ['気', 'こと', 'もの', 'ところ'], 'I feel like I\'ve walked this road before.', 'Кажется, я уже проходил по этой дороге.'],

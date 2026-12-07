@@ -192,7 +192,7 @@
 </dialog>
 <dialog id="appDialog" class="friend-dialog app-dialog" aria-label="Get the app">
   <h3>Get the app</h3>
-  <p class="hint">The app opens straight into the game and works offline too: Study spells, the JLPT quiz, reading passages, Customize, Progress and match history. Online queue, private games and the daily challenge need internet. Your account and progress are the same everywhere.</p>
+  <p class="hint">The app opens straight into the game and works offline too: Study spells, the Moji goi quiz, reading passages, Customize, Progress and match history. Online queue, private games and the daily challenge need internet. Your account and progress are the same everywhere.</p>
   <div class="app-opt">
     <img src="/icons/icon-192.png" alt="" width="44" height="44">
     <div><b>Phone or PC - from this browser</b>
@@ -403,7 +403,7 @@
       <!-- 0.9.9.9.5.1: the JLPT quiz, the onomatopoeia quiz and the reading passage have a card of their own -->
       <button id="quizzesBtn" class="mc-card mc-quizzes" type="button">
         <span class="mc-glyph" lang="ja" aria-hidden="true">試</span>
-        <span class="mc-body"><b class="mc-name">Quizzes</b><span class="mc-info">JLPT quiz, onomatopoeia and reading passages</span></span>
+        <span class="mc-body"><b class="mc-name">Quizzes</b><span class="mc-info">Moji goi quiz, onomatopoeia and reading passages</span></span>
       </button>
       <!-- 0.9.9.9.9.6 (round 4): Grammar, N5 to N1, lesson by lesson with Master Fumi -->
       <button id="grammarBtn" class="mc-card mc-grammar" type="button">
@@ -879,14 +879,15 @@
     <!-- 0.9.9.9.5.2: a screen of its own — today's goal on top, a big card for each quiz with your best and last results -->
     <header class="qz-head">
       <span class="qz-emblem" lang="ja" aria-hidden="true">試</span>
-      <div class="qz-titles"><h2>Quizzes</h2><p class="sub">Test what you know - a passed JLPT quiz or reading passage counts for your daily streak.</p></div>
+      <div class="qz-titles"><h2>Quizzes</h2><p class="sub">Test what you know - a passed Moji goi quiz or reading passage counts for your daily streak.</p></div>
     </header>
     <div id="qzGoal" class="qz-goal" hidden></div>
     <div class="qz-grid">
       <article class="qz-card" data-quiz="jlpt" style="--qc:#b993ff">
         <div class="qz-top"><span class="qz-ico" lang="ja" aria-hidden="true">試</span></div>
-        <h3>JLPT quiz</h3>
-        <p class="qz-desc">10 questions from the spells you studied - or kana: readings, meanings and kanji.</p>
+        <!-- 0.9.9.9.9.9 (round 4, the owner: "replace the jlpt quiz name to moji goi quiz"): 文字・語彙, the JLPT's kanji and words paper -->
+        <h3>Moji goi quiz</h3>
+        <p class="qz-desc">文字・語彙 - 10 questions from the spells you studied, or kana: readings, meanings, kanji and how a word is used.</p>
         <ul class="qz-facts"><li>10 questions</li><li>4 choices</li><li>≈ 3 min</li><li>Pass: 7 / 10</li></ul>
         <div class="qz-stats" data-stats="jlpt"></div>
         <button id="quizBtn" class="qz-go" type="button">Start the quiz</button>
@@ -904,7 +905,7 @@
         <div class="qz-top"><span class="qz-ico" lang="ja" aria-hidden="true">読</span></div>
         <h3>Reading passage</h3>
         <p class="qz-desc">A short story written with your words - fill in the blanks from the context, then check.</p>
-        <ul class="qz-facts"><li>A short story</li><li>Fill the blanks</li><li>≈ 5 min</li><li>Pass: 7 / 10</li></ul>
+        <ul class="qz-facts"><li>A short story</li><li>Fill the blanks</li><li>≈ 5 min</li><li>Pass: 4 / 8</li></ul>
         <div class="qz-stats" data-stats="passage"></div>
         <button id="passageBtn" class="qz-go" type="button">Read a passage</button>
       </article>
@@ -1412,8 +1413,8 @@
       <li><b>Your own words</b> - every battle plays the words of your levels from your All spells (marked ★ on the study cards); random words fill in when you have too few.</li>
       <li><b>Fast + correct = more damage.</b> Combos build up to ×1.5 (5 in a row sets you on fire). <b>Skip</b> (Esc) shows the answer.</li>
       <li><b>Study spells</b> - Anki-style flashcards in four decks: All spells, Struggling spells (the words you miss go there), Custom and Onomatopoeia. In All spells, set how many new words of each level you get a day (− / +, then Apply); Onomatopoeia has its own “New a day” number (0 until you set it). Every card you answer gives +5 XP (up to 500 a day); ↶ Undo takes the last answer back.</li>
-      <li><b>Quizzes</b> - the JLPT quiz, the Onomatopoeia quiz, the Grammar quiz (JLPT-style forms, particles and ★ sentence order) and the Reading passage: an AI writes one short story with 8 of your words, and you fill in the blanks from the context (up to 10 new stories a day - the counter shows how many are left; ★ starred words go in first, and the words you miss go to Struggling spells). Tap any kanji for its parts and a memory story.</li>
-      <li><b>Grammar</b> - 75 lessons from N5 to N1, each with two to four points that belong together: Master Fumi shows each one's formula and examples, you build a sentence from its pieces, then answer three questions on each. Any topic can be opened at any time.</li>
+      <li><b>Quizzes</b> - the Moji goi quiz (文字・語彙: readings, meanings, kanji and which sentence uses a word right), the Onomatopoeia quiz, the Grammar quiz (JLPT-style forms, particles and ★ sentence order) and the Reading passage: an AI writes one short story with 8 of your words, and you fill in the blanks from the context (up to 10 new stories a day - the counter shows how many are left; ★ starred words go in first, and the words you miss go to Struggling spells). Tap any kanji for its parts and a memory story.</li>
+      <li><b>Grammar</b> - 85 lessons from N5 to N1, each with two to four points that belong together: Master Fumi shows each one's formula and examples, you build a sentence from its pieces, then answer three questions on each. Any topic can be opened at any time.</li>
       <li><b>Dictionary</b> (辞書, main menu, works offline) - type a word in kanji, kana, romaji, English or Russian: every meaning, its JLPT level, verb forms, an example, each kanji with its memory picture, other words with that kanji - and “+ Add to…” puts it in any deck.</li>
       <li><b>Combo pose</b> - in <i>Customize</i>, choose what your character does while on fire (5 in a row, or Omnipotence in Deck Duel): Channel, Duelist or Levitation - they unlock at 100, 200 and 300 spells learned. Everyone in the battle sees it.</li>
       <li><b>Kana</b> - hiragana and katakana have their own section, <i>Kana</i> (main menu): a chart that fills in as you master each one, and practice by rows - new kana are shown first, then asked with look-alike answers until each has its stars. Beginners battle with ひらがな until they tick “I’ve mastered hiragana” in Settings (mastering the 46 basic hiragana ticks it for you).</li>
