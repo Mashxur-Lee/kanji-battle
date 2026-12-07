@@ -18,10 +18,7 @@ const strokesOf = new Map(JSON.parse(fs.readFileSync(ROOT + '/data/kanji-pattern
 const api = async (m, u, b, t) => { try { return await (await fetch(BASE + u, { method: m, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) }, body: b ? JSON.stringify(b) : undefined })).json(); } catch (e) { return { error: String(e) }; } };
 const login = (username, password = 'secret12') => api('POST', '/api/login', { username, password });
 
-// (0.9.9.9.9.9 round 3: on the graphics card when there is one - GPU=1, Windows' Direct3D - ten times faster than SwiftShader: 0.1 s a
-// frame for the 3D arena instead of 1.2; SwiftShader stays the default where there's no card)
-const GPU_ARGS = process.env.GPU === '1' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-const DET_ARGS = ['--deterministic-mode', '--enable-begin-frame-control', '--disable-new-content-rendering-timeout', '--run-all-compositor-stages-before-draw', '--disable-threaded-animation', '--disable-threaded-scrolling', '--disable-checker-imaging', ...GPU_ARGS, '--autoplay-policy=no-user-gesture-required', '--no-proxy-server', '--force-color-profile=srgb'];
+const DET_ARGS = ['--deterministic-mode', '--enable-begin-frame-control', '--disable-new-content-rendering-timeout', '--run-all-compositor-stages-before-draw', '--disable-threaded-animation', '--disable-threaded-scrolling', '--disable-checker-imaging', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--no-proxy-server', '--force-color-profile=srgb'];
 const launchDet = (dsf = 1.5, w = 1280, h = 720) => chromium.launch({ args: [...DET_ARGS, `--force-device-scale-factor=${dsf}`, `--window-size=${w},${h}`] });
 
 // a timezone that puts the page's clock at the wanted hour (the arenas follow the local time: day / sunset / night)
