@@ -440,7 +440,15 @@ function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement, fresh = f
           audio.sfx.wrong(); guideMood(guide, 'think');
           typeText(said, `${tr('Not quite - it is')} ${options[answer]}.${other ? ` ${o} ${tr('is another topic:')} ${patternName(other.pattern)}.` : ''}`, guide);
         }
-        why.replaceWith(whyEl(g, options[answer], ok ? null : o, other, it.why));
+        const whyBox = whyEl(g, options[answer], ok ? null : o, other, it.why);
+        // 0.9.9.9.9.9 (round 3, the owner: "after every mistake tell the grammar that was guessed wrong and have a link to that
+        // grammar"): the topic's page, one press away (the questions wait where you left them)
+        if (!ok) {
+          const read = h('button', 'pill gr-why-go', `${tr('Read the topic')}: ${patternName(g.pattern)}`, { type: 'button' });
+          read.onclick = () => openLesson(l, Math.max(0, l.points.indexOf(g)));
+          whyBox.append(read);
+        }
+        why.replaceWith(whyBox);
         if (ok) void readOut(it.filled).then(() => { if (box.contains(opts)) void fumiSays('right'); });
         else void fumiSays('wrong');
         go.hidden = false; go.focus();

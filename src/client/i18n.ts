@@ -299,6 +299,19 @@ const RU: Record<string, string> = {
   'Your own words: from the dictionary, or any word you type in.': 'Ваши слова: из словаря или любые, которые вы введёте.',
   '+ Add words': '+ Добавить слова',
   'JLPT quiz': 'Тест JLPT',
+  // 0.9.9.9.9.9 (round 3): the JLPT quiz is the Moji goi quiz (文字・語彙) now, with a usage question (the old names stay above for old texts)
+  'Moji goi quiz': 'Тест модзи-гои',
+  '文字・語彙 - 10 questions from the spells you studied, or kana: readings, meanings, kanji and how a word is used.': '文字・語彙 — 10 вопросов по изученным заклинаниям или по кане: чтения, значения, кандзи и употребление слова.',
+  'Moji goi quiz, onomatopoeia and reading passages': 'Тест модзи-гои, ономатопея и тексты для чтения',
+  'Test what you know - a passed Moji goi quiz or reading passage counts for your daily streak.': 'Проверьте себя — пройденный тест модзи-гои или текст для чтения засчитывается в ежедневную серию.',
+  'Taking a Moji goi quiz': 'Проходит тест модзи-гои',
+  'Pass 10 Moji goi quizzes (7/10 or better).': 'Пройдите 10 тестов модзи-гои (7/10 или лучше).',
+  'Pass 100 Moji goi quizzes.': 'Пройдите 100 тестов модзи-гои.',
+  'Get 10 / 10 in a Moji goi quiz.': 'Наберите 10 / 10 в тесте модзи-гои.',
+  'Choose the sentence that uses the word correctly.': 'Выберите предложение, где слово употреблено правильно.',
+  "- the Moji goi quiz (文字・語彙: readings, meanings, kanji and which sentence uses a word right), the Onomatopoeia quiz, the Grammar quiz (JLPT-style forms, particles and ★ sentence order) and the Reading passage: an AI writes one short story with 8 of your words, and you fill in the blanks from the context (up to 10 new stories a day - the counter shows how many are left; ★ starred words go in first, and the words you miss go to Struggling spells). Tap any kanji for its parts and a memory story.": "— тест модзи-гои (文字・語彙: чтения, значения, кандзи и какое предложение употребляет слово правильно), тест по ономатопее, тест по грамматике (формы, частицы и порядок слов со ★, как на JLPT) и текст для чтения: ИИ пишет короткий рассказ с 8 вашими словами, а вы заполняете пропуски по смыслу (до 10 новых рассказов в день — счётчик показывает, сколько осталось; слова со ★ идут первыми, а пропущенные попадают в «Трудные заклинания»). Нажмите на любой кандзи, чтобы увидеть его части и историю для запоминания.",
+  'The app opens straight into the game and works offline too: Study spells, the Moji goi quiz, reading passages, Customize, Progress and match history. Online queue, private games and the daily challenge need internet. Your account and progress are the same everywhere.':
+    'Приложение сразу открывает игру и работает без интернета: изучение заклинаний, тест модзи-гои, тексты для чтения, настройка, прогресс и история матчей. Для онлайн-очереди, приватных игр и ежедневного испытания нужен интернет. Аккаунт и прогресс везде одни и те же.',
   'Reading passage': 'Текст для чтения',
   'A short story with your struggling words, each with its reading and meaning.': 'Короткий рассказ с вашими трудными словами — с чтением и значением каждого.',
   '10 questions from the spells you studied - readings, meanings and kanji, 4 choices each.': '10 вопросов по изученным заклинаниям — чтения, значения и кандзи, по 4 варианта.',
@@ -536,7 +549,7 @@ const RU: Record<string, string> = {
   'Test what you know - a passed JLPT quiz or reading passage counts for your daily streak.': 'Проверьте себя — пройденный тест JLPT или текст для чтения засчитывается в ежедневную серию.',
   'Counts for the streak': 'Засчитывается в серию', '10 questions from the spells you studied - or kana: readings, meanings and kanji.': '10 вопросов по изученным заклинаниям — или по кане: чтения, значения и кандзи.',
   'Giongo, gitaigo and gijōgo - the sounds, states and feelings Japanese is full of.': 'Гионго, гитайго и гидзё:го — звуки, состояния и чувства, которыми полон японский.',
-  '10 questions': '10 вопросов', '4 choices': '4 варианта', '≈ 3 min': '≈ 3 мин', '≈ 5 min': '≈ 5 мин', 'Pass: 7 / 10': 'Зачёт: 7 / 10', 'A short story': 'Короткий рассказ',
+  '10 questions': '10 вопросов', '4 choices': '4 варианта', '≈ 3 min': '≈ 3 мин', '≈ 5 min': '≈ 5 мин', 'Pass: 7 / 10': 'Зачёт: 7 / 10', 'Pass: 4 / 8': 'Зачёт: 4 / 8', 'A short story': 'Короткий рассказ',
   'Fill the blanks': 'Заполните пропуски', 'Pass: half right': 'Зачёт: половина верно', 'Start the quiz': 'Начать тест', 'Read a passage': 'Читать текст',
   'Invite notifications': 'Уведомления о приглашениях', 'Test': 'Проверить', 'Testing…': 'Проверяем…',
   'Character': 'Персонаж', 'Profile card': 'Карточка профиля',
@@ -951,6 +964,10 @@ const RU: Record<string, string> = {
   "A kanji written in light, stroke by stroke, each time your screen comes on.": "Кандзи пишется светом черта за чертой каждый раз, когда включается экран.",
   "Ten kanji from the deck - the words you are learning first. Each one stays for 10 minutes, then the next.": "Десять кандзи из колоды — сначала из слов, которые вы учите. Каждый держится 10 минут, потом следующий.",
   "A new kanji every day - the same one as everyone's, and none twice in 1000 days.": "Новый кандзи каждый день — у всех один и тот же, и ни один не повторится за 1000 дней.",
+  // (0.9.9.9.9.9 round 3: a new kanji each time the screen turns on)
+  "A new kanji each time the screen turns on": "Новый кандзи при каждом включении экрана",
+  "Ten kanji from the deck - the words you are learning first. The next one each time your screen turns on.": "Десять кандзи из колоды — сначала из слов, которые вы учите. Следующий — каждый раз, когда включается экран.",
+  "A new kanji each time your screen turns on - the kanji of the day first.": "Новый кандзи каждый раз, когда включается экран, — первым кандзи дня.",
   "Set as wallpaper": "Поставить на обои",
   "Use a still picture": "Неподвижная картинка",
   "Stop the still picture": "Убрать неподвижную картинку",
@@ -1048,7 +1065,7 @@ const RU: Record<string, string> = {
   "- a Japanese song plays; type its missing words in time. Easy or Hard, scored from SS to F.": "— звучит японская песня; печатайте пропущенные слова в такт. Легко или сложно, оценка от SS до F.",
   "- chess against the wizards or a friend, with a Game review of every move afterwards.": "— шахматы против волшебников или друга, а потом разбор каждого хода.",
   "- the JLPT quiz, the Onomatopoeia quiz, the Grammar quiz (JLPT-style forms, particles and ★ sentence order) and the Reading passage: an AI writes one short story with 8 of your words, and you fill in the blanks from the context (up to 10 new stories a day - the counter shows how many are left; ★ starred words go in first, and the words you miss go to Struggling spells). Tap any kanji for its parts and a memory story.": "— тест JLPT, тест по ономатопее, тест по грамматике (формы, частицы и порядок слов со ★, как на JLPT) и текст для чтения: ИИ пишет короткий рассказ с 8 вашими словами, а вы заполняете пропуски по смыслу (до 10 новых рассказов в день — счётчик показывает, сколько осталось; слова со ★ идут первыми, а пропущенные попадают в «Трудные заклинания»). Нажмите на любой кандзи, чтобы увидеть его части и историю для запоминания.",
-  "- 75 lessons from N5 to N1, each with two to four points that belong together: Master Fumi shows each one's formula and examples, you build a sentence from its pieces, then answer three questions on each. Any topic can be opened at any time.": "— 75 уроков от N5 до N1, в каждом от двух до четырёх связанных тем: Мастер Фуми показывает формулу и примеры каждой, вы собираете предложение из частей, а потом отвечаете на три вопроса по каждой теме. Любую тему можно открыть в любое время.",
+  "- 85 lessons from N5 to N1, each with two to four points that belong together: Master Fumi shows each one's formula and examples, you build a sentence from its pieces, then answer three questions on each. Any topic can be opened at any time.": "— 85 уроков от N5 до N1, в каждом от двух до четырёх связанных тем: Мастер Фуми показывает формулу и примеры каждой, вы собираете предложение из частей, а потом отвечаете на три вопроса по каждой теме. Любую тему можно открыть в любое время.",
   "- a day counts when you do the three daily tasks: 7/10 in any quiz (or 4/8 in a reading passage), a grammar lesson, and the daily challenge. Your best streak unlocks magic staffs in": "— день засчитывается, когда выполнены три ежедневных задания: 7/10 в любом тесте (или 4/8 в тексте для чтения), урок грамматики и ежедневное испытание. Лучшая серия открывает магические посохи в",
   // 0.9.9.9.9.8 (round 12): the achievements' groups; the Grammar quiz's levels
   "Game modes and Ranked": "Режимы игры и рейтинг",
@@ -1732,6 +1749,7 @@ const RU: Record<string, string> = {
   // 0.9.9.9.9.8 (round 17): the quiz cards - the pass rate, passes and fails
   "Failed": "Не пройдено",
   "Pass rate: 7/10 or better": "Доля пройденных: 7/10 или лучше",
+  "Pass rate: 4/8 or better": "Доля пройденных: 4/8 или лучше", // (0.9.9.9.9.9 round 3: the reading passage)
   "Earlier plays not in the pass rate": "Прежние попытки вне доли пройденных",
   "Learn": "Учить",
   "← Lessons": "← Уроки",
@@ -1751,6 +1769,10 @@ const RU: Record<string, string> = {
   "Missed one? Tap between two pieces, then the piece.": "Пропустили часть? Нажмите между двумя частями, а затем на нужную часть.",
   "Put the next piece here": "Следующую часть — сюда",
   "Why it goes this way": "Почему именно так",
+  // 0.9.9.9.9.9 (round 3): after a mistake, the grammar it tests and the way to its lesson
+  "The grammar": "Грамматика",
+  "Open the lesson": "Открыть урок",
+  "Read the topic": "Прочитать тему",
   // 0.9.9.9.9.9 (round 2): the lesson quiz explains a wrong choice — the topic it belongs to, and the right one's
   "You chose": "Вы выбрали",
   "Here it is": "Здесь нужно",

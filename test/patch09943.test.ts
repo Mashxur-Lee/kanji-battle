@@ -14,7 +14,7 @@ test('daily challenge thresholds: quiz 7/10, passage 4/8', () => {
 
 test('study screens show a studying activity', () => {
   assert.equal(SCREEN_ACTIVITY.review, 'Studying spells');
-  assert.equal(SCREEN_ACTIVITY.quiz, 'Taking a JLPT quiz');
+  assert.equal(SCREEN_ACTIVITY.quiz, 'Taking a Moji goi quiz'); // (0.9.9.9.9.9 round 3: renamed)
   assert.equal(SCREEN_ACTIVITY.passage, 'Reading a passage');
 });
 

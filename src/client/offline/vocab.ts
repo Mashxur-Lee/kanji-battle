@@ -3,6 +3,8 @@
 import type { VocabEntry } from '../../shared/protocol';
 import { rebinByStrokes } from '../../shared/rebin';
 import type { FactsOf, KanjiFacts } from '../../shared/fakes';
+import type { ExampleOf } from '../../shared/quiz';
+import { loadExamples } from '../examples';
 
 export { JLPT_WEIGHT, rebinByStrokes } from '../../shared/rebin';
 export const VOCAB: VocabEntry[] = [];
@@ -22,9 +24,14 @@ function loadFacts() {
   return facts;
 }
 
+/** 0.9.9.9.9.9 (round 3): the words' example sentences, for the quiz's usage questions (none until loaded) */
+let EXAMPLES: ReadonlyMap<string, readonly [string, string, string]> | null = null;
+export const exampleOf: ExampleOf = (id) => EXAMPLES?.get(id);
+
 let loading: Promise<void> | null = null;
 export function loadVocab(): Promise<void> {
   void loadFacts(); // (not waited for: without it the quiz just uses real words)
+  void loadExamples().then((m) => { EXAMPLES = m; }); // (0.9.9.9.9.9 round 3: likewise — without them, no usage questions)
   loading ??= fetch('/vocab.json').then((r) => {
     if (!r.ok) throw new Error(`vocab ${r.status}`);
     return r.json();

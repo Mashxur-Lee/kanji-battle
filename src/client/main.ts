@@ -9,7 +9,7 @@ import { setGifUser } from './gifpicker';
 import { initReminders, remindersSignedIn, remindersSignedOut } from './reminders';
 import './support'; // error reporting first, so early errors are caught too
 import { refreshOnline, reportLayout } from './support';
-import { onTaskDone, quizMode, showMissedSave, startQuiz } from './decks';
+import { onTaskDone, quizMode, showMissedSave } from './decks';
 import { initTasks, noteBattle, renderTasks, taskActions, tasksAtLogin } from './dailytasks';
 import { checkRewards } from './rewards';
 import { initWhatsNew } from './whatsnew';
@@ -306,10 +306,12 @@ onProfileChange(applyProfile);
 onTaskDone.cb = applyProfile;
 initTasks();
 taskActions.learn = () => (ui.kanaBeginner() ? openKana() : ui.$('studyBtn').click());
-taskActions.quiz = () => void startQuiz();
+// 0.9.9.9.9.9 (round 3, the owner: "When you press on quiz's go from daily streak task window it starts jlpt quiz for you, it should
+// send you to quizzes menu instead"): any quiz counts, so the task opens the Quizzes screen to pick one
+taskActions.quiz = () => ui.$('quizzesBtn').click();
 taskActions.daily = () => ui.$('dailyBtn').click();
 taskActions.passage = () => ui.$('passageBtn').click();
-taskActions.practice = () => void startQuiz(); // (0.9.9.9.6.9: Today's quiz step)
+taskActions.practice = () => ui.$('quizzesBtn').click(); // (0.9.9.9.6.9: Today's quiz step)
 taskActions.grammar = () => ui.$('grammarBtn').click(); // (0.9.9.9.9.7 round 2)
 // 0.9.9.9.6.9: Today's battle — a Kanji Reading duel against the AI at your level
 taskActions.battle = () => {

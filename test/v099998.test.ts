@@ -883,7 +883,7 @@ import { grammarQuiz, particleQuestions, starQuestions } from '../src/shared/gra
 import { QUIZ_KINDS } from '../src/shared/quizstats';
 
 test('0.9.9.9.9.8 (round 10) Grammar: 219 points in 75 lessons of two to four, the owner\'s groups among them', () => {
-  assert.equal(LESSON_LIST.length, 75);
+  assert.equal(LESSON_LIST.length, 85); // (0.9.9.9.9.9 round 3: 75 + the new topics' 10)
   const seen = new Map<string, number>();
   for (const l of LESSON_LIST) {
     assert.ok(l.points.length >= 2 && l.points.length <= 4, l.id);
@@ -926,7 +926,8 @@ test('0.9.9.9.9.8 (round 10) the Grammar quiz: JLPT-style forms, particles (に,
     const qs = grammarQuiz(lv, 'mixed', 10, rnd);
     assert.equal(qs.length, 10, lv);
     assert.deepEqual([...new Set(qs.map((q) => q.type))], ['form', 'particle', 'star'], `${lv}: as the test runs`);
-    assert.ok(particleQuestions(lv, rnd).length > 100 && starQuestions(lv, rnd).length > 100, lv);
+    // (0.9.9.9.9.9 round 3: made only from the sentences no lesson shows - the examples left - so fewer ★ ones)
+    assert.ok(particleQuestions(lv, rnd).length > 100 && starQuestions(lv, rnd).length > 45, lv);
     for (const q of qs) {
       assert.equal(q.options.length, 4); assert.equal(new Set(q.options.map((o) => grPlain(o))).size, 4, 'four different choices');
       assert.ok(q.answer >= 0 && q.answer < 4);
@@ -1432,11 +1433,11 @@ test('0.9.9.9.9.8 (round 17) Quizzes: the pass rate (7/10 for all), the passes a
   const m = mergeRecord(r, old)!;
   assert.equal(m.plays, 8); assert.deepEqual(passFail(m), { passes: 2, fails: 6, uncounted: 0, rate: 0.25 });
   const ui = src('src/client/quizzesui.ts');
-  assert.ok(ui.includes("ring.append(mk('i', '', pct === null ? '-' : `${pct}%`));") && ui.includes("ring.title = tr('Pass rate: 7/10 or better');"), 'the ring is the pass rate');
+  assert.ok(ui.includes("ring.append(mk('i', '', pct === null ? '-' : `${pct}%`));") && ui.includes("ring.title = tr(kind === 'passage' ? 'Pass rate: 4/8 or better' : 'Pass rate: 7/10 or better');") /* (0.9.9.9.9.9 round 3: a passage at 4/8) */, 'the ring is the pass rate');
   assert.ok(ui.includes("pass.append(mk('b', '', String(pf.passes)), mk('small', '', tr('Passed')));") && ui.includes("fail.append(mk('b', '', String(pf.fails)), mk('small', '', tr('Failed')));"));
   assert.ok(ui.includes("tr('Earlier plays not in the pass rate')"));
   const html = src('public/index.html');
-  assert.equal(html.split('<li>Pass: 7 / 10</li>').length - 1, 4, 'every card says 7/10'); assert.ok(!html.includes('<li>Pass: half right</li>'));
+  assert.equal(html.split('<li>Pass: 7 / 10</li>').length - 1, 3, 'every quiz card says 7/10 (0.9.9.9.9.9 round 3: the reading passage 4/8)'); assert.ok(!html.includes('<li>Pass: half right</li>'));
   const css = src('public/style.css');
   assert.ok(css.includes('.qz-stats .qs-tally') && css.includes('.qs-pass') && css.includes('.qs-fail'));
   const i18n = src('src/client/i18n.ts');

@@ -13,7 +13,7 @@ import { displayReading } from '../../shared/vocab';
 import { buildQuiz, kanaQuestion, type QuizQuestion } from '../../shared/quiz';
 import { MATCH_HISTORY_LIMIT, SNAPSHOT_V, type DailyPlan, type Snapshot, type Store, type UserRecord } from '../db/Store';
 import { shuffle } from '../VocabPool';
-import { kanjiFacts, VOCAB, VOCAB_BY_ID } from '../vocab';
+import { exampleOf, kanjiFacts, VOCAB, VOCAB_BY_ID } from '../vocab';
 import { applyKana, cleanKana, isKanaChar, isMasteredMark, kanaCells, masteredCount, type KanaProgress } from '../../shared/kanachart';
 import { MASTERED_DAYS, playerDay, ProgressService, shiftDay, type MonthProgress, resolveToday } from './ProgressService';
 import { now as clockNow } from '../now';
@@ -23,7 +23,7 @@ import { UserDecks } from './UserDecks';
 /** 0.9.9.9.9.8 (round 8): what the achievements count that no record keeps for good */
 export interface Feats { clashWins?: number; chessWins?: number; chessWizard?: number; chessDragon?: number; chessPeople?: number; bossWins?: number; watched?: number; peak?: number }
 export interface ChessGameRecord { at: number; vs: string; vsBot?: string; ranked?: boolean; color: 'w' | 'b'; result: 'win' | 'loss' | 'draw'; reason: string; moves: string[]; times: number[]; base: number; inc: number }
-import { addPlay, cleanStats, isQuizKind, mergeStats, type QuizStats } from '../../shared/quizstats';
+import { addPlay, cleanStats, isQuizKind, mergeStats, passShare, type QuizStats } from '../../shared/quizstats';
 import { aiLearned } from '../AiPlayers';
 import { isAiId } from '../AiPlayers';
 const LEAGUE_ORDER = ['KANA', 'N5', 'N4', 'N3', 'N2', 'N1'];
@@ -578,7 +578,7 @@ export class StudyService {
     for (const c of cards) if (c.reps > 0 || c.state !== 'new') { const w = this.info(c.vocabId, custom); if (fits(w)) studied.set(w.id, w); }
     if (studied.size < 4) for (const c of cards) { const w = this.info(c.vocabId, custom); if (fits(w)) studied.set(w.id, w); }
     const pool = shuffle([...studied.values()], this.rng).slice(0, Math.max(1, Math.min(30, n)));
-    return buildQuiz(pool, VOCAB, this.rng, (id) => VOCAB_BY_ID.get(id), kanjiFacts);
+    return buildQuiz(pool, VOCAB, this.rng, (id) => VOCAB_BY_ID.get(id), kanjiFacts, exampleOf);
   }
 
   /** Quiz / results: words you got wrong → a deck of your choice. */
@@ -825,7 +825,7 @@ export class StudyService {
     const t = Number(total), sc = Number(score), time = Number(ms) || 0;
     if (!Number.isInteger(t) || t < 1 || t > 200 || !Number.isInteger(sc) || sc < 0 || sc > t) throw new StudyError('Bad score');
     const now = (await this.store.findById(u.id)) ?? u;
-    const stats: QuizStats = { ...(now.quizStats ?? {}), [kind]: addPlay(now.quizStats?.[kind], sc, t, Number.isFinite(time) ? time : 0, clockNow()) };
+    const stats: QuizStats = { ...(now.quizStats ?? {}), [kind]: addPlay(now.quizStats?.[kind], sc, t, Number.isFinite(time) ? time : 0, clockNow(), passShare(kind)) }; // (0.9.9.9.9.9 round 3: a passage passes at 4/8)
     await this.store.update(u.id, { quizStats: stats });
     return stats;
   }

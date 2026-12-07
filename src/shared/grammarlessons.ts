@@ -1,6 +1,6 @@
 // 0.9.9.9.9.8 (round 10, the owner: "too many lessons per level … lets combine the lessons we can, for example, desu + ka +
 // mo, kono + kore, te + temo ii + tewa ikemasen"): the grammar points (grammar.ts) gathered into lessons of two to four that
-// belong together — 219 points, 75 lessons. A lesson teaches each of its points in turn (the formula, how it is used,
+// belong together — 219 points, 75 lessons (0.9.9.9.9.9 round 3: 251 in 85). A lesson teaches each of its points in turn (the formula, how it is used,
 // examples, then building a sentence from its pieces), then asks each point's questions. Points are still what is passed
 // (kept on the account as before): a lesson is passed once all of its points are.
 import { grammarById, plainJp, type GrammarLevel, type GrammarPoint, type Tr } from './grammar';
@@ -73,6 +73,11 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     ['Supposing and considering', 'Если предположить и для', ['to-shitara', 'ni-shite-wa']],
     ['About, while, both … and', 'Примерно, с другой стороны, и … и', ['kurai', 'ippou', 'mo-sureba']],
     ['Pretending and showing', 'Притворяться и показывать', ['furi-o-suru', 'te-miseru', 'te-yaru']],
+    // (0.9.9.9.9.9 round 3, the owner: "many more are missing … they are grammar topics as well that appear on JLPT frequently")
+    ['The moment, about to, half-done', 'В тот же миг, вот-вот, недоделанный', ['totan', 'you-to-suru', 'kakeru']],
+    ['Unbearably, of course, surely', 'Невыносимо, само собой, наверняка', ['te-tamaranai', 'wa-mochiron', 'ni-kimatte-iru']],
+    ['Covered in, a touch of, all the way', 'Весь в, слегка, до конца', ['darake', 'gimi', 'kiru']],
+    ['Just because, although, far from', 'Только потому что, хотя, не то что', ['kara-to-itte', 'to-itte-mo', 'dokoro-ka']],
   ],
   N2: [
     ['For, towards, about', 'Для, по отношению к, о', ['ni-totte', 'ni-taishite', 'ni-tsuite']],
@@ -87,6 +92,11 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     ['While and in the middle of', 'Одновременно и в разгар', ['tsutsu', 'tsuide-ni', 'saichuu']],
     ['Before, after, as soon as', 'До, после, как только', ['uede', 'ni-sakidatte', 'shidai']],
     ['Without, whole, rather than, cannot', 'Без, целиком, чем, не могу', ['nuki-de', 'goto', 'kurai-nara', 'kaneru']],
+    // (0.9.9.9.9.9 round 3, the owner: "there is no kagiri, that has a lot of types, and many more are missing")
+    ['限り: only, the best, of all times, not always', '限り: только, лучше всего, как назло, не всегда', ['ni-kagiri', 'ni-kagiru', 'ni-kagitte', 'to-wa-kagiranai']],
+    ['Regardless, despite, a risk', 'Независимо, несмотря на, опасность', ['ni-kakawarazu', 'ni-mo-kakawarazu', 'osore']],
+    ['Started by, through, centred on, made from', 'С чего началось, через, вокруг, на основе', ['o-kikkake-ni', 'o-tsuujite', 'o-chuushin-ni', 'o-moto-ni']],
+    ['Ever since, too much, no way', 'С тех пор, от избытка, ни за что', ['te-irai', 'amari', 'kkonai']],
   ],
   N1: [
     ['As soon as', 'Как только', ['ya-ina-ya', 'nari', 'ga-hayai-ka', 'sobakara']],
@@ -101,6 +111,9 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     ['Without meaning to, without doing', 'Невольно, не делая', ['tomo-naku', 'nagara-ni', 'koto-nashi-ni']],
     ['Covered in, nothing but, extremely', 'Весь в, сплошь, крайне', ['mamire', 'zukume', 'kiwamari-nai']],
     ['Worth, depending on', 'Достойный, в зависимости от', ['ni-taru', 'ikan']],
+    // (0.9.9.9.9.9 round 3: を限りに, a kind of 限り, and other points the JLPT asks often)
+    ['Let alone, even, not even one', 'Не говоря уже, даже, ни единого', ['wa-oroka', 'sura', 'taritomo']],
+    ['The last, as if about to, whatever', 'В последний раз, словно вот-вот, что бы ни', ['o-kagiri-ni', 'n-bakari', 'de-are']],
   ],
 };
 

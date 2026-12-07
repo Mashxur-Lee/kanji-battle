@@ -11,6 +11,7 @@ export const createHash = no('createHash'); // (0.9.9.9.6.6: password-reset code
 export const randomInt = no('randomInt');
 export const existsSync = () => false;
 export const mkdirSync = no('mkdirSync');
+export const readdirSync = no('readdirSync'); // (0.9.9.9.9.9 round 3: the server's example sentences — offline they come from examples.json)
 export const readFileSync = no('readFileSync');
 export const renameSync = no('renameSync');
 export const writeFileSync = no('writeFileSync');
