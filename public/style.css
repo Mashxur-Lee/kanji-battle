@@ -9038,3 +9038,4 @@ body:not(.mv-glyphs-on) .menu-veil .mv-glyphs { display: none !important; }
 /* 0.9.9.9.9.9 (round 4): Kanji on your lock screen - "A new kanji each time the screen turns on" */
 .lk-wake { justify-self: start; font-weight: 700; }
 .lk-wake input { width: 20px; height: 20px; accent-color: #b993ff; flex: none; }
+.lk-wake[hidden] { display: none !important; } /* (only in an app that can: .toggle-row's flex would win over [hidden]) */

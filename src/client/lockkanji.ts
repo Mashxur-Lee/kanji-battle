@@ -15,7 +15,7 @@ import { api, type DeckRow } from './api';
 import { DECK_LABEL, deckChoices } from './decks';
 import * as ui from './ui';
 
-interface Bridge { lockKanjiSave?: (json: string) => boolean; lockKanjiState?: () => string; lockKanjiOpen?: () => boolean; lockKanjiChooser?: () => boolean; lockKanjiStill?: (on: boolean) => void; lockKanjiWidget?: () => boolean }
+interface Bridge { lockKanjiSave?: (json: string) => boolean; lockKanjiState?: () => string; lockKanjiOpen?: () => boolean; lockKanjiChooser?: () => boolean; lockKanjiStill?: (on: boolean) => void; lockKanjiWidget?: () => boolean; lockKanjiTurns?: () => boolean }
 const bridge = () => (window as { KWAndroid?: Bridge }).KWAndroid;
 /** an Android app with the wallpaper in it (older apps don't have it) */
 export const lockKanjiAvailable = () => typeof bridge()?.lockKanjiState === 'function';
@@ -166,6 +166,9 @@ export function openLockKanji() {
   const widgetB = h('button', 'pill', tr('Add the widget'), { type: 'button' }) as HTMLButtonElement;
   widgetBox.append(widgetHint, widgetB);
   widgetBox.hidden = typeof bridge()?.lockKanjiWidget !== 'function';
+  // (0.9.9.9.9.9 round 4: only an app that can - one made earlier this version would ignore it)
+  const turns = typeof bridge()?.lockKanjiTurns === 'function';
+  wakeRow.hidden = !turns;
   box.append(h('h3', '', tr('Kanji on your lock screen')), h('p', 'hint', tr('A kanji written in light, stroke by stroke, each time your screen comes on.')), mode, deckRow, what, wakeRow, status, steps, acts, stillBox, widgetBox, off);
   d.append(box);
 
@@ -174,7 +177,7 @@ export function openLockKanji() {
     dayB.setAttribute('aria-selected', String(p.mode === 'day')); dayB.classList.toggle('on', p.mode === 'day');
     deckB.setAttribute('aria-selected', String(p.mode === 'deck')); deckB.classList.toggle('on', p.mode === 'deck');
     deckRow.hidden = p.mode !== 'deck';
-    const wake = p.turn === 'wake';
+    const wake = turns && p.turn === 'wake';
     wakeBox.checked = wake;
     what.textContent = tr(p.mode === 'deck'
       ? (wake ? 'Ten kanji from the deck - the words you are learning first. The next one each time your screen turns on.' : 'Ten kanji from the deck - the words you are learning first. Each one stays for 10 minutes, then the next.')

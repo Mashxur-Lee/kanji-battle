@@ -485,3 +485,11 @@ test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of
   const wn = src('src/client/whatsnew.ts');
   assert.ok(wn.includes('"Grammar: 32 new topics in 10 new lessons') && wn.includes('"Грамматика: 32 новые темы в 10 новых уроках'));
 });
+
+test('0.9.9.9.9.9 round 4 lock screen: "A new kanji each time the screen turns on" shows only in an app that can do it', () => {
+  // (an app made earlier with the same version number would ignore "wake", so the app says it can)
+  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes('public boolean lockKanjiTurns() { return true; }'));
+  const k = src('src/client/lockkanji.ts');
+  assert.ok(k.includes("const turns = typeof bridge()?.lockKanjiTurns === 'function';") && k.includes('wakeRow.hidden = !turns;') && k.includes("const wake = turns && p.turn === 'wake';"));
+  assert.ok(src('public/style.css').includes('.lk-wake[hidden] { display: none !important; }'), '(.toggle-row is flex !important)');
+});

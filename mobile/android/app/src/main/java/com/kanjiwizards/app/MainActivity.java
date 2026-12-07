@@ -414,6 +414,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean lockKanjiWidget() { return KanjiWidget.requestPin(MainActivity.this); }
 
+        /** 0.9.9.9.9.9 (round 4): this app can change the kanji each time the screen turns on ("turn": "wake") - the game
+         *  offers that only where this is here (an app made earlier with the same version number can't) */
+        @JavascriptInterface
+        public boolean lockKanjiTurns() { return true; }
+
         /** {"mode", "until", "today", "home", "lock", "still", "live"} */
         @JavascriptInterface
         public String lockKanjiState() { return LockKanji.state(MainActivity.this); }
