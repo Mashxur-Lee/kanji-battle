@@ -20,7 +20,7 @@ export function dictionaryEndings(after: string): string[] {
   if (/^(した|して)/.test(a)) add('す', 'する');
   // polite, negative, volitional, potential, passive, causative, conditional (godan: the i / a / e / o row)
   const row: Record<string, string> = { き: 'く', ぎ: 'ぐ', し: 'す', ち: 'つ', に: 'ぬ', び: 'ぶ', み: 'む', り: 'る', い: 'う', か: 'く', が: 'ぐ', さ: 'す', た: 'つ', な: 'ぬ', ば: 'ぶ', ま: 'む', ら: 'る', わ: 'う', け: 'く', げ: 'ぐ', せ: 'す', て: 'つ', ね: 'ぬ', べ: 'ぶ', め: 'む', れ: 'る', え: 'う', こ: 'く', ご: 'ぐ', そ: 'す', と: 'つ', の: 'ぬ', ぼ: 'ぶ', も: 'む', ろ: 'る', お: 'う' };
-  if (a[0] && row[a[0]] && (/^.(ます|ません|まし|ない|なかっ|なく|なけ|なきゃ|ぬ|ず|ざ|う|よう|れ|せ|ば|た|て|に|る|そう|ながら|たい|やす|にく|すぎ|なさ|つつ|っぽ|がち|かた|の)/.test(a) || /^.[、。！？\u4e00-\u9fff]/.test(after))) add(row[a[0]]);
+  if (a[0] && row[a[0]] && (/^.(ます|ません|まし|ない|なかっ|なく|なけ|なきゃ|ぬ|ず|ざ|う|よう|れ|せ|ば|た|て|に|る|そう|ながら|たい|やす|にく|すぎ|なさ|つつ|っぽ|がち|かた|の|かけ|っこ|んば|きれ|きっ|きる)/.test(a) || /^.[、。！？\u4e00-\u9fff]/.test(after))) add(row[a[0]]);
   // (ichidan, its stem alone at the end or before a kanji: 忘|れ, 食|べ, 貯|めて → 忘れる, 食べる, 貯める; `after` still has the kanji and punctuation that `a` lost)
   if (a.length === 1 || /^.[、。！？\u4e00-\u9fff]/.test(after)) add(a[0] + 'る');
   if (a.length >= 2 && /^(て|た|ない|ます|られ|させ)/.test(a.slice(1))) add(a[0] + 'る');
@@ -43,6 +43,10 @@ export function dictionaryEndings(after: string): string[] {
   }
   // the plain form itself (書く, 見る, 高い): the first kana or two
   for (const n of [1, 2, 3]) if (a.length >= n) add(a.slice(0, n));
+  // 0.9.9.9.9.9 (round 4): an い-adjective + すぎ (多すぎて: 多い); and last of all, a godan stem before another verb - a
+  // compound the dictionary lacks (飛びつく: 飛ぶ), the grammar's 〜かけ, 〜っこない, 〜んばかり, 〜きれない above
+  if (/^すぎ/.test(a)) add('い');
+  if (a[0] && row[a[0]]) add(row[a[0]]);
   return out;
 }
 
@@ -87,7 +91,9 @@ export const EXTRA_WORDS: Record<string, { kanji: string; reading: string; en: s
   '罰|ばっ': { kanji: '罰する', reading: 'ばっする', en: 'to punish', ru: 'наказывать' },
   '月|げつ': { kanji: '月', reading: 'げつ', en: 'month (…か月: "… months")', ru: 'месяц (…か月: «… месяцев»)' },
   '腹|なか': { kanji: 'お腹', reading: 'おなか', en: 'stomach; belly', ru: 'живот' },
-  '飛|と': { kanji: '飛びつく', reading: 'とびつく', en: 'to leap at; to jump at', ru: 'наброситься; кинуться' },
+  '全品|ぜんぴん': { kanji: '全品', reading: 'ぜんぴん', en: 'all goods; everything (in the shop)', ru: 'все товары' },
+  '今|こん': { kanji: '今', reading: 'こん', en: 'this, the current (今シーズン: this season)', ru: 'этот, текущий (今シーズン — этот сезон)' },
+  '土砂崩|どしゃくず': { kanji: '土砂崩れ', reading: 'どしゃくずれ', en: 'landslide', ru: 'оползень' },
   '一号店|いちごうてん': { kanji: '一号店', reading: 'いちごうてん', en: 'first shop (of a chain)', ru: 'первый магазин (сети)' },
   '町中|まちじゅう': { kanji: '町中', reading: 'まちじゅう', en: 'the whole town', ru: 'весь город' },
   '金閣寺|きんかくじ': { kanji: '金閣寺', reading: 'きんかくじ', en: 'Kinkaku-ji, the Golden Pavilion (a temple in Kyoto)', ru: 'Кинкаку-дзи, Золотой павильон (храм в Киото)' },
@@ -107,12 +113,14 @@ export const EXTRA_WORDS: Record<string, { kanji: string; reading: string; en: s
   '先立|さきだ': { kanji: '先立つ', reading: 'さきだつ', en: 'to precede; to come before', ru: 'предшествовать' },
   '貯|た': { kanji: '貯める', reading: 'ためる', en: 'to save (money); to store up', ru: 'копить, накапливать' },
   '合格者|ごうかくしゃ': { kanji: '合格者', reading: 'ごうかくしゃ', en: 'successful candidate; those who passed', ru: 'сдавший экзамен; прошедший отбор' },
+  '代|だい': { kanji: '代', reading: 'だい', en: 'charge, fee (…代: the cost of …, ガソリン代 petrol money)', ru: 'плата, стоимость (…代: плата за …, ガソリン代 — деньги на бензин)' },
+  '息苦|いきぐる': { kanji: '息苦しい', reading: 'いきぐるしい', en: 'stifling; suffocating', ru: 'душный; гнетущий' },
 };
 /** a number with a counter (六時, 十年, 六百年前): not a dictionary word — what it says, made from its parts */
 const DIGITS: Record<string, number> = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-const COUNTERS: Record<string, [string, string]> = { 時: ["o'clock", 'часов'], 年: ['years', 'лет'], 分: ['minutes', 'минут'], 人: ['people', 'человек'], 日: ['days', 'дней'], 回: ['times', 'раз'], 歳: ['years old', 'лет (возраст)'], 月: ['months', 'месяцев'], 円: ['yen', 'иен'], 枚: ['(flat things: sheets, tickets)', '(плоских предметов: листов, билетов)'], 時間: ['hours', 'часов'], 日間: ['days', 'дней'], 年間: ['years', 'лет'], 分間: ['minutes', 'минут'], 週間: ['weeks', 'недель'], か月: ['months', 'месяцев'], 本: ['(long things)', '(длинных предметов)'], 冊: ['(books)', '(книг)'], 階: ['(floor)', '(этаж)'] };
+const COUNTERS: Record<string, [string, string]> = { 秒: ['seconds', 'секунд'], 滴: ['drops', 'капель'], 時: ["o'clock", 'часов'], 年: ['years', 'лет'], 分: ['minutes', 'минут'], 人: ['people', 'человек'], 日: ['days', 'дней'], 回: ['times', 'раз'], 歳: ['years old', 'лет (возраст)'], 月: ['months', 'месяцев'], 円: ['yen', 'иен'], 枚: ['(flat things: sheets, tickets)', '(плоских предметов: листов, билетов)'], 時間: ['hours', 'часов'], 日間: ['days', 'дней'], 年間: ['years', 'лет'], 分間: ['minutes', 'минут'], 週間: ['weeks', 'недель'], か月: ['months', 'месяцев'], 本: ['(long things)', '(длинных предметов)'], 冊: ['(books)', '(книг)'], 階: ['(floor)', '(этаж)'] };
 export function numberWord(base: string): { en: string; ru: string } | null {
-  const m = base.match(/^([一二三四五六七八九十百千万億]+)(時間|日間|年間|分間|週間|か月|[時年分人日回歳月円枚本冊階])(前|後)?$/);
+  const m = base.match(/^([一二三四五六七八九十百千万億]+)(時間|日間|年間|分間|週間|か月|[時年分人日回歳月円枚本冊階秒滴])(前|後)?$/);
   if (!m) return null;
   let n = 0, cur = 0;
   for (const ch of m[1]) {

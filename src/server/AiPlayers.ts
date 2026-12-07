@@ -18,13 +18,13 @@ export const AI_MATCH_MS = 6 * MIN;
 const AI_LEVELS: Record<AiPersona['skill'], Level[]> = { BEGINNER: ['N5'], N5: ['N5'], N4: ['N5', 'N4'], N3: ['N4', 'N3'], N2: ['N3', 'N2'], N1: ['N2', 'N1'] };
 /** what an AI player online but not in a match is doing (friends see it) */
 /** 0.9.9.9.9.8 (round 8): the pastimes that are studying — while on one, it learns words like anyone (its profile's "spells learned" and "learned today") */
-const STUDYING = new Set(['Studying spells', 'Studying kana', 'Taking a JLPT quiz', 'Reading a passage']);
+const STUDYING = new Set(['Studying spells', 'Studying kana', 'Taking a Moji goi quiz', 'Reading a passage']);
 /** its words learned in all (an AI has no flashcards: the count is kept on the account) */
 export const AI_LEARNED = 'ai-learned:';
 /** 0.9.9.9.9.8 (round 10): which set of pictures an AI player has (a new set in data/ai-avatars: bump it) */
 export const AI_PIC = 'aipic:2';
 export const aiLearned = (unlocks: readonly string[] | undefined) => Number((unlocks ?? []).find((s) => s.startsWith(AI_LEARNED))?.slice(AI_LEARNED.length) ?? 0) || 0;
-const PASTIMES = ['Studying spells', 'Studying kana', 'Taking a JLPT quiz', 'Reading a passage', 'In the dictionary', 'Customizing', 'Choosing a quiz', 'Looking at their progress']; // (the labels a person shows: Session.SCREEN_ACTIVITY)
+const PASTIMES = ['Studying spells', 'Studying kana', 'Taking a Moji goi quiz', 'Reading a passage', 'In the dictionary', 'Customizing', 'Choosing a quiz', 'Looking at their progress']; // (the labels a person shows: Session.SCREEN_ACTIVITY)
 /** a level's place: how far a league is above (or below) what the player really knows */
 const RANK = { BEGINNER: 0, KANA: 0, N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 } as const;
 

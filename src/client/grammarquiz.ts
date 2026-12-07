@@ -3,13 +3,13 @@
 // particles, ★ sentence order or grammar forms — then ten questions (shared/grammarquiz.ts). After each one the whole
 // sentence, read aloud, and what it means; at the end the score, the ones you missed, and 7 / 10 counts for the daily
 // streak task like the other quizzes.
-import { plainJp, GRAMMAR_LEVELS, type GrammarLevel } from '../shared/grammar';
+import { plainJp, GRAMMAR_LEVELS, grammarById, type GrammarLevel, type GrammarPoint } from '../shared/grammar';
 import { grammarClip, parseLine } from '../shared/chesslines';
 import { grammarQuiz, type GqKind, type GqQuestion } from '../shared/grammarquiz';
 import { api } from './api';
 import * as audio from './audio';
 import { lang, tr } from './i18n';
-import { jpLine } from './grammarui';
+import { jpLine, openGrammarLesson, patternEl } from './grammarui';
 import { recordQuiz } from './quizzesui';
 import * as ui from './ui';
 import { playClip, say as sayWord } from './voice';
@@ -38,6 +38,32 @@ const KINDS: [GqKind, string, string][] = [
 const TYPE_LABEL: Record<GqQuestion['type'], string> = { form: 'Grammar form', particle: 'Particle', star: '★ Sentence order' };
 const readOut = (jp: string) => playClip(grammarClip(jp), () => sayWord(plainJp(jp, true)));
 const t = (x: { en: string; ru: string }) => (lang() === 'ru' ? x.ru : x.en);
+
+/**
+ * 0.9.9.9.9.9 (round 4, the owner: "in grammar quiz, after every mistake tell the grammar that was guessed wrong and have a
+ * link to that grammar"): the topic a question tests - a form or ★ question its sentence's own topic, a particle question
+ * the topic of that particle - and a button into its lesson; Back from the lesson comes back to the quiz where you were
+ */
+const PARTICLE_TOPIC: Record<string, string> = {
+  は: 'n5-wa-desu', が: 'n5-aru-iru', を: 'n5-wo', に: 'n5-ni-time', へ: 'n5-he', で: 'n5-de-place', と: 'n5-to-ya', や: 'n5-to-ya',
+  も: 'n5-mo', の: 'n5-no', から: 'n5-kara-made', まで: 'n5-kara-made', より: 'n5-yori',
+};
+export function topicOf(q: GqQuestion): GrammarPoint | null {
+  const id = q.type === 'particle' ? PARTICLE_TOPIC[plainJp(q.options[q.answer])] ?? q.pointId : q.pointId;
+  return grammarById(id);
+}
+const FROM_QUIZ = { label: 'Grammar quiz', back: () => ui.show('gquiz') };
+function topicEl(q: GqQuestion): HTMLElement | null {
+  const g = topicOf(q);
+  if (!g) return null;
+  const box = h('div', 'gq-topic');
+  const txt = h('p', 'gq-topic-txt');
+  txt.append(h('span', 'gq-topic-lbl', tr('The grammar')), patternEl('b', 'gq-topic-pat', g.pattern), h('span', 'gq-topic-mean', t(g.meaning)));
+  const open = h('button', 'pill gq-topic-go', tr('Open the lesson'), { type: 'button' }) as HTMLButtonElement;
+  open.onclick = () => openGrammarLesson(g.id, FROM_QUIZ);
+  box.append(txt, open);
+  return box;
+}
 
 /** markup with its kanji's readings over them, into an element */
 function rubyInto(el: HTMLElement, markup: string) {
@@ -126,6 +152,7 @@ function run(qs: GqQuestion[]) {
         play.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z" fill="currentColor"/></svg>';
         play.onclick = () => readOut(q.full);
         after.replaceChildren(play);
+        if (!ok) { const topic = topicEl(q); if (topic) after.append(topic); } // (0.9.9.9.9.9 round 4)
         after.hidden = false;
         head.querySelector('.gq-score')!.textContent = `${score} ✓`;
         go.hidden = false; go.focus();
@@ -156,6 +183,7 @@ function run(qs: GqQuestion[]) {
         play.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z" fill="currentColor"/></svg>';
         play.onclick = () => readOut(q.full);
         row.append(play, jpLine(q.full), h('p', 'gr-tr', t(q.tr)));
+        const topic = topicEl(q); if (topic) row.append(topic); // (0.9.9.9.9.9 round 4: its grammar, and the way to its lesson)
         list.append(row);
       }
       res.append(list);

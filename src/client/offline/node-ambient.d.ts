@@ -9,5 +9,5 @@ declare module 'node:crypto' {
   export const randomBytes: any, timingSafeEqual: any, createHmac: any, createHash: any, randomInt: any;
   export function scrypt(pw: string, salt: any, len: number, opts: object, cb: (e: Error | null, k: any) => void): void;
 }
-declare module 'node:fs' { export const existsSync: any, mkdirSync: any, readFileSync: any, renameSync: any, writeFileSync: any; }
+declare module 'node:fs' { export const existsSync: any, mkdirSync: any, readdirSync: any, readFileSync: any, renameSync: any, writeFileSync: any; }
 declare module 'node:path' { const path: any; export default path; }

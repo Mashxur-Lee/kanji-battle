@@ -95,7 +95,7 @@ export const N2: GrammarPoint[] = [
     ['Dictionary form + わけにはいかない: you can\'t, because of duty, feelings or the situation.', 'Словарная форма + わけにはいかない — нельзя из-за долга, чувств или обстоятельств.'],
     ['ない-form + わけにはいかない: you have to.', 'ない-форма + わけにはいかない — придётся.'],
   ], [
-    ['{明日|あした}は{試験|しけん}だから、{遊|あそ}ぶわけにはいかない。', 'There is an exam tomorrow, so I can\'t go out and play.', 'Завтра экзамен, так что гулять никак нельзя.'],
+    ['{恩人|おんじん}の{頼|たの}みだから、{断|ことわ}るわけにはいかない。', 'It\'s a request from someone who once helped me, so I can\'t refuse.', 'Это просьба человека, который мне когда-то помог, — отказать никак нельзя.'],
     ['{約束|やくそく}したから、{行|い}かないわけにはいかない。', 'I promised, so I have to go.', 'Я обещал, так что придётся идти.'],
   ], [
     ['{運転|うんてん}するので、お{酒|さけ}を{飲|の}む＿＿にはいかない。', ['わけ', 'はず', 'こと', 'もの'], 'I am driving, so I can\'t drink.', 'Я за рулём, так что пить нельзя.'],
@@ -125,7 +125,7 @@ export const N2: GrammarPoint[] = [
   p('wari-ni', '〜わりに(は)', ['considering, for (more / less than expected)', 'для, учитывая (не так, как ожидалось)'], [
     ['Plain form / noun + の + わりに: the result is not what the first part would make you expect.', 'Простая форма / сущ. + の + わりに — результат не тот, какого ждёшь из первой части.'],
   ], [
-    ['この{店|みせ}は{値段|ねだん}のわりにおいしい。', 'This place is tasty for the price.', 'Для такой цены здесь вкусно.'],
+    ['この{映画|えいが}は{評判|ひょうばん}のわりにつまらなかった。', 'For all its reputation, this film was dull.', 'Для такой славы фильм оказался скучным.'],
     ['{勉強|べんきょう}しなかったわりには、{点|てん}がよかった。', 'Considering I didn\'t study, I got a good score.', 'Для того, кто не учил, я получил хороший балл.'],
   ], [
     ['{彼|かれ}は{年|とし}の＿＿に{若|わか}く{見|み}える。', ['わり', 'うえ', 'かわり', 'ため'], 'He looks young for his age.', 'Он выглядит молодо для своих лет.'],
@@ -146,8 +146,8 @@ export const N2: GrammarPoint[] = [
   p('ba-yokatta', '〜ばよかった', ['I should have, I wish I had', 'надо было бы, жаль что не'], [
     ['ば-form + よかった: regret for what you did not do. ない → なければよかった: you wish you hadn\'t.', 'ば-форма + よかった — сожаление о несделанном. なければよかった — жаль, что сделал.'],
   ], [
-    ['もっと{早|はや}く{出発|しゅっぱつ}すればよかった。', 'I should have left earlier.', 'Надо было выехать раньше.'],
-    ['あんなことを{言|い}わなければよかった。', 'I wish I hadn\'t said that.', 'Не надо было так говорить.'],
+    ['あの{時|とき}、{本当|ほんとう}のことを{話|はな}せばよかった。', 'I should have told the truth back then.', 'Надо было тогда сказать правду.'],
+    ['{昨日|きのう}、あんなに{夜更|よふ}かししなければよかった。', 'I wish I hadn\'t stayed up so late last night.', 'Зря я вчера так засиделся допоздна.'],
   ], [
     ['{傘|かさ}を{持|も}ってくれ＿＿よかった。', ['ば', 'たら', 'て', 'ても'], 'I should have brought an umbrella.', 'Надо было взять зонт.'],
     ['{食|た}べすぎた。あんなに{食|た}べなけれ＿＿よかった。', ['ば', 'ど', 'て', 'も'], 'I ate too much. I wish I hadn\'t eaten so much.', 'Объелся. Не надо было столько есть.'],
@@ -157,7 +157,7 @@ export const N2: GrammarPoint[] = [
     ['Dictionary form + ものだ: what is natural or proper (人の話はよく聞くものだ).', 'Словарная форма + ものだ — то, что естественно или правильно.'],
     ['た-form + ものだ: fond memories — used to. And a feeling: 時間がたつのは早いものだ.', 'た-форма + ものだ — тёплые воспоминания: бывало. И чувство: 時間がたつのは早いものだ.'],
   ], [
-    ['{子|こ}どものころ、よくこの{川|かわ}で{泳|およ}いだものだ。', 'As a child I often used to swim in this river.', 'В детстве я часто плавал в этой реке.'],
+    ['{学生時代|がくせいじだい}は{毎晩|まいばん}{友|とも}だちと{語|かた}り{合|あ}ったものだ。', 'In my student days, my friends and I used to talk every night.', 'В студенческие годы мы с друзьями каждый вечер вели долгие разговоры.'],
     ['{人|ひと}の{物|もの}を{盗|ぬす}んではいけないものだ。', 'One must not steal other people\'s things.', 'Чужое брать нельзя — так уж положено.'],
   ], [
     ['{学生|がくせい}は{勉強|べんきょう}する＿＿だ。', ['もの', 'こと', 'わけ', 'はず'], 'Students are supposed to study.', 'Студентам положено учиться.'],

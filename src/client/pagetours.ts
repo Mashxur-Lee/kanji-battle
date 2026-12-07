@@ -26,7 +26,7 @@ export const PAGE_TOURS: Record<string, Step[]> = {
   ],
   quizzes: [
     { sel: '#qzGoal', title: 'The streak', text: 'Pass a quiz (7 of 10) and today’s quiz task is done.' },
-    { sel: '#quizBtn', title: 'JLPT quiz', text: 'Ten questions at your level, like the real test.' },
+    { sel: '#quizBtn', title: 'Moji goi quiz', text: 'Ten questions at your level, like the real test.' },
     { sel: '#onoQuizBtn', title: 'Onomatopoeia', text: 'Japanese sound words - ドキドキ, キラキラ - and what they mean.' },
     { sel: '#passageBtn', title: 'Reading passage', text: 'A short story to read, with blanks to fill.' },
   ],

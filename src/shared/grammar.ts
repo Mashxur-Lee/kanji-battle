@@ -13,6 +13,9 @@ import { N4B } from './grammar-n4b';
 import { N3B } from './grammar-n3b';
 import { N2B } from './grammar-n2b';
 import { N1B } from './grammar-n1b';
+import { N3C } from './grammar-n3c';
+import { N2C } from './grammar-n2c';
+import { N1C } from './grammar-n1c';
 
 export type GrammarLevel = 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
 export const GRAMMAR_LEVELS: GrammarLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
@@ -32,7 +35,8 @@ export interface GrammarPoint {
 }
 
 // (0.9.9.9.9.7: and each level's part two — the rest of its core points)
-export const GRAMMAR: GrammarPoint[] = [...N5, ...N5B, ...N4, ...N4B, ...N3, ...N3B, ...N2, ...N2B, ...N1, ...N1B]; // (round 5: N3, N2 and N1 too)
+// (0.9.9.9.9.9 round 4: and part three of N3, N2 and N1 - the kinds of 限り and other points the JLPT asks often)
+export const GRAMMAR: GrammarPoint[] = [...N5, ...N5B, ...N4, ...N4B, ...N3, ...N3B, ...N3C, ...N2, ...N2B, ...N2C, ...N1, ...N1B, ...N1C]; // (round 5: N3, N2 and N1 too)
 export const grammarOf = (level: GrammarLevel) => GRAMMAR.filter((g) => g.level === level);
 export const grammarById = (id: string) => GRAMMAR.find((g) => g.id === id) ?? null;
 /** a lesson is passed with this many of its questions right (all but one) */
@@ -57,6 +61,9 @@ const PATTERN_WORDS: Record<string, string> = {
   基づいて: '{基|もと}づいて', 否: '{否|いな}', 難くない: '{難|かた}くない', 早いか: '{早|はや}いか', 禁じ: '{禁|きん}じ', 余儀: '{余儀|よぎ}',
   足る: '{足|た}る', 足りない: '{足|た}りない', 最後: '{最後|さいご}', 即して: '{即|そく}して', 皮切り: '{皮切|かわき}り', 極まり: '{極|きわ}まり',
   極まる: '{極|きわ}まる', 過ぎない: '{過|す}ぎない', 気: '{気|き}', // (0.9.9.9.9.8: 〜気がする)
+  // (0.9.9.9.9.9 round 4: the new points)
+  限る: '{限|かぎ}る', 限って: '{限|かぎ}って', 限らない: '{限|かぎ}らない', 通じて: '{通|つう}じて', 通して: '{通|とお}して', 中心: '{中心|ちゅうしん}',
+  以来: '{以来|いらい}', 決まって: '{決|き}まって', 気味: '{気味|ぎみ}',
 };
 const PATTERN_RE = new RegExp(Object.keys(PATTERN_WORDS).sort((a, b) => b.length - a.length).join('|'), 'g');
 export const patternFurigana = (pattern: string) => pattern.replace(PATTERN_RE, (w) => PATTERN_WORDS[w]);

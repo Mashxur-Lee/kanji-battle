@@ -9013,3 +9013,28 @@ body:not(.mv-glyphs-on) .menu-veil .mv-glyphs { display: none !important; }
 /* (and when the staff's colours show at the foot of the stage, the weapon is framed above them, not behind them) */
 .cust-stage:has(> .cust-swatches:not([hidden]):not(:empty)) > #staffCanvas { height: calc(100% - 70px); }
 @media (max-width: 640px) { .cust-stage:has(> .cust-swatches:not([hidden]):not(:empty)) > #staffCanvas { height: calc(100% - 62px); } }
+
+/* 0.9.9.9.9.9 (round 4): the Grammar quiz names the grammar after a mistake, with a way into its lesson (in the missed list
+   at the end too); a lesson's own final questions offer the topic's page again */
+.gq-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); border-left: 4px solid #ffb86b; background: rgba(255, 255, 255, .04); }
+.gq-miss .gq-topic { grid-column: 2; margin-top: 6px; }
+.gq-topic-txt { margin: 0; flex: 1 1 220px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.gq-topic-lbl { font-size: .8rem; font-weight: 800; color: var(--muted); }
+.gq-topic-pat { font: 700 1.05rem/1.5 var(--jp, serif); color: #9be37f; }
+.gq-topic-pat rt { font-size: .5em; }
+.gq-topic-mean { font-weight: 700; }
+.gq-topic-go { flex: none; }
+.gr-why-go { justify-self: start; }
+
+/* 0.9.9.9.9.9 (round 4): the Moji goi quiz's usage question - four sentences, one a row, the word underlined in each;
+   the right one's translation under the word after answering */
+#quizChoices.sentences { grid-template-columns: 1fr; }
+#quizChoices.sentences .quiz-choice { font-size: 1.08rem; line-height: 2; padding: 8px 16px; }
+#quizChoices.sentences .quiz-choice .t { font-family: var(--jp); }
+.quiz-choice .qu-w { text-decoration: underline 2px var(--accent2); text-underline-offset: 6px; }
+.quiz-choice ruby rt { font-size: .55em; color: var(--muted); }
+.quiz-word .ex { flex-basis: 100%; text-align: center; color: var(--muted); font-size: .95rem; }
+
+/* 0.9.9.9.9.9 (round 4): Kanji on your lock screen - "A new kanji each time the screen turns on" */
+.lk-wake { justify-self: start; font-weight: 700; }
+.lk-wake input { width: 20px; height: 20px; accent-color: #b993ff; flex: none; }

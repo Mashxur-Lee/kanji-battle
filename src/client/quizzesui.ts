@@ -5,7 +5,7 @@
 
 import { api, type Profile } from './api';
 import { locale, tr } from './i18n';
-import { addPlay, mergeStats, passFail, type QuizKind, type QuizStats } from '../shared/quizstats';
+import { addPlay, mergeStats, passFail, passShare, scoreScale, type QuizKind, type QuizStats } from '../shared/quizstats';
 
 export type { QuizKind };
 // 0.9.9.9.5.5: the records live with your account (the server); every device shows the same. A play made offline
@@ -21,7 +21,7 @@ function setQueue(q: Play[]) { try { if (q.length) localStorage.setItem(queueKey
 
 function load(): QuizStats {
   let all: QuizStats = { ...server };
-  for (const p of queue()) all = { ...all, [p.kind]: addPlay(all[p.kind], p.score, p.total, p.ms, p.at) };
+  for (const p of queue()) all = { ...all, [p.kind]: addPlay(all[p.kind], p.score, p.total, p.ms, p.at, passShare(p.kind)) };
   return all;
 }
 let flushing = false;
@@ -109,18 +109,20 @@ function render() {
   // each card: your record — the score (best, last, average out of 10) and the time (fastest, last, average)
   const all = load();
   for (const box of document.querySelectorAll<HTMLElement>('#quizzes .qz-stats')) {
-    const r = all[box.dataset.stats as QuizKind];
+    const kind = box.dataset.stats as QuizKind;
+    const r = all[kind];
     if (!r?.plays) { box.classList.add('empty'); box.replaceChildren(mk('span', 'qs-none', tr('Not played yet - good luck!'))); continue; }
     box.classList.remove('empty');
     // 0.9.9.9.9.8 (round 17, the owner: "in quiz the percentage should show the pass rate not the score, also alongside that
     // pass rate show how many times passed and how many times failed (pass is 7/10 for all)"): the ring is the share of plays
     // passed (it was the best score), the passes and fails beside it
-    const pf = passFail(r);
+    // 0.9.9.9.9.9 (round 4): a reading passage passes at 4/8, and its average reads out of 8
+    const pf = passFail(r, passShare(kind)), of = scoreScale(kind);
     const pct = pf.rate === null ? null : Math.round(pf.rate * 100);
     const ring = mk('span', 'qs-ring');
     ring.style.setProperty('--p', `${pct ?? 0}%`);
     ring.append(mk('i', '', pct === null ? '-' : `${pct}%`));
-    ring.title = tr('Pass rate: 7/10 or better');
+    ring.title = tr(kind === 'passage' ? 'Pass rate: 4/8 or better' : 'Pass rate: 7/10 or better');
     const head = mk('div', 'qs-head');
     const played = mk('span', 'qs-played');
     played.append(mk('b', '', `${r.plays}×`), mk('small', '', `${tr('Played')} · ${tr('Last')}: ${when(r.at)}`));
@@ -132,7 +134,7 @@ function render() {
     head.append(ring, played, tally);
     // (the plays from before passes were counted: their results weren't kept — left out, and said so)
     const early = pf.uncounted ? mk('span', 'qs-early', `${tr('Earlier plays not in the pass rate')}: ${pf.uncounted}`) : null;
-    const avg10 = (r.sum10 ?? r.plays * (r.last / Math.max(1, r.lastOf)) * 10) / r.plays;
+    const avg = ((r.sum10 ?? r.plays * (r.last / Math.max(1, r.lastOf)) * 10) / r.plays) * (of / 10);
     const row = (label: string, cells: [string, string][]) => {
       const line = mk('div', 'qs-line');
       line.append(mk('span', 'qs-label', tr(label)));
@@ -141,7 +143,7 @@ function render() {
     };
     const t = (ms?: number) => (ms ? clock(ms) : '—');
     box.replaceChildren(head, ...(early ? [early] : []),
-      row('Score', [['Best', `${r.best}/${r.bestOf}`], ['Last', `${r.last}/${r.lastOf}`], ['Avg', `${avg10.toFixed(1)}/10`]]),
+      row('Score', [['Best', `${r.best}/${r.bestOf}`], ['Last', `${r.last}/${r.lastOf}`], ['Avg', `${avg.toFixed(1)}/${of}`]]),
       row('Time', [['Best', t(r.bestMs)], ['Last', t(r.lastMs)], ['Avg', r.timed ? clock((r.sumMs ?? 0) / r.timed) : '—']]));
   }
 }

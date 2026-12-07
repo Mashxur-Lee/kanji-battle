@@ -23,8 +23,9 @@ export const lockKanjiAvailable = () => typeof bridge()?.lockKanjiState === 'fun
 interface PhoneState { mode: '' | 'day' | 'deck'; until: number; today: number; home: boolean; lock: boolean; still: boolean; live: boolean; /** (0.9.9.9.9.9 round 2) */ widgets?: number; pin?: boolean }
 const phone = (): PhoneState | null => { try { return JSON.parse(bridge()?.lockKanjiState?.() ?? 'null') as PhoneState; } catch { return null; } };
 
-/** your choice, kept on this phone: the mode, the deck, the day the deck's ten were last chosen, the language they're in */
-interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string }
+/** your choice, kept on this phone: the mode, the deck, the day the deck's ten were last chosen, the language they're in —
+ *  and (0.9.9.9.9.9 round 4) whether it changes each time the screen turns on ('wake') */
+interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; turn?: '' | 'wake' }
 const PREF = 'kw:lockKanji';
 const readPref = (): Pref => { try { return { mode: 'day', deck: 'all', at: 0, lang: '', ...(JSON.parse(localStorage.getItem(PREF) ?? '{}') as Partial<Pref>) }; } catch { return { mode: 'day', deck: 'all', at: 0, lang: '' }; } };
 const writePref = (p: Pref) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* private mode */ } };
@@ -34,8 +35,26 @@ const DAYS = 30;
 /** a deck's kanji, each shown for ten minutes */
 const DECK_KANJI = 10;
 
-interface Item { ch: string; mean: string; on: string; kun: string; word?: string; wordRead?: string; pts: number[][][]; day?: number }
+interface Item { ch: string; mean: string; on: string; kun: string; word?: string; wordRead?: string; pts: number[][][]; day?: number; level?: string }
 const HAN = /\p{Script=Han}/u;
+
+const JLPT = ['N1', 'N2', 'N3', 'N4', 'N5'];
+/**
+ * 0.9.9.9.9.9 (round 4, the owner: "can you make the circle around the kanji change based on level of the word?"): the seal's
+ * colour on the phone is the level's. A deck's kanji: its word's JLPT list. The kanji of the day: the easiest list a word
+ * with it is on. (From the word list the game keeps for offline use.)
+ */
+async function levels() {
+  const { VOCAB, VOCAB_BY_ID, loadVocab } = await import('./offline/vocab');
+  await loadVocab();
+  const ofKanji = new Map<string, string>();
+  for (const v of VOCAB) {
+    const lv = v.jlpt ?? v.level, i = JLPT.indexOf(lv);
+    if (i >= 0) for (const c of v.kanji) if (HAN.test(c) && JLPT.indexOf(ofKanji.get(c) ?? '') < i) ofKanji.set(c, lv);
+  }
+  const ofWord = (id: string) => { const v = VOCAB_BY_ID.get(id); const lv = v ? v.jlpt ?? v.level : ''; return JLPT.includes(lv) ? lv : ''; };
+  return { ofKanji: (c: string) => ofKanji.get(c) ?? '', ofWord };
+}
 
 /** each kanji with its first meaning, two readings of each kind and its strokes, fitted as the game's seal draws them */
 async function itemsFor(chars: string[]): Promise<Item[]> {
@@ -52,8 +71,8 @@ async function dayData() {
   const keys = Object.keys(await loadKanji());
   const today = dayNumber(new Date());
   const days = Array.from({ length: DAYS }, (_, i) => today + i);
-  const items = await itemsFor(days.map((d) => kanjiOfDay(keys, d)));
-  return { mode: 'day', lang: lang(), label: '', items: items.map((it, i) => ({ ...it, day: days[i] })) };
+  const [items, lv] = await Promise.all([itemsFor(days.map((d) => kanjiOfDay(keys, d))), levels()]);
+  return { mode: 'day', lang: lang(), label: '', items: items.map((it, i) => ({ ...it, day: days[i], level: lv.ofKanji(it.ch) })) };
 }
 
 /** a deck's ten: the kanji of the words being learned first, then of the ones due soonest — each with the word it came from */
@@ -67,14 +86,14 @@ async function deckData(deck: string) {
   const from = new Map<string, DeckRow>();
   for (const w of rows) for (const c of w.kanji) if (HAN.test(c) && c !== '々' && info[c] && !from.has(c)) from.set(c, w);
   const chars = [...from.keys()].slice(0, DECK_KANJI);
-  const items = await itemsFor(chars);
-  return { mode: 'deck', lang: lang(), label, items: items.map((it) => { const w = from.get(it.ch)!; return { ...it, word: w.kanji === it.ch ? '' : w.kanji, wordRead: w.kanji === it.ch ? '' : w.reading }; }) };
+  const [items, lv] = await Promise.all([itemsFor(chars), levels()]);
+  return { mode: 'deck', lang: lang(), label, items: items.map((it) => { const w = from.get(it.ch)!; return { ...it, word: w.kanji === it.ch ? '' : w.kanji, wordRead: w.kanji === it.ch ? '' : w.reading, level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch) }; }) };
 }
 
 /** made and sent to the app; '' when it worked, else why not */
 async function send(p: Pref): Promise<string> {
   try {
-    const data = p.mode === 'deck' ? await deckData(p.deck) : await dayData();
+    const data = { ...(p.mode === 'deck' ? await deckData(p.deck) : await dayData()), turn: p.turn === 'wake' ? 'wake' : '' };
     if (!data.items.length) return tr('That deck has no kanji yet - add some words to it first.');
     if (!bridge()?.lockKanjiSave?.(JSON.stringify(data))) return tr('The app could not save it.');
     writePref({ ...p, at: dayNumber(new Date()), lang: lang() });
@@ -122,6 +141,12 @@ export function openLockKanji() {
   deckChoices(sel, ['all', 'struggling']);
   deckRow.append(sel);
   const what = h('p', 'hint lk-what');
+  // 0.9.9.9.9.9 (round 4, the owner: "is it possible for the kanji to change every time you turn your phone off and on"): yes —
+  // the live wallpaper's next kanji each time the screen has been off (a still picture and the widget keep their own times)
+  const wakeRow = h('label', 'toggle-row lk-wake');
+  const wakeBox = h('input', '', undefined, { type: 'checkbox' }) as HTMLInputElement;
+  wakeRow.append(wakeBox, h('span', '', tr('A new kanji each time the screen turns on')));
+  wakeBox.onchange = () => { p.turn = wakeBox.checked ? 'wake' : ''; draw(); };
   const status = h('p', 'lk-status');
   const steps = h('ol', 'lk-steps');
   for (const s of ['Tap Set as wallpaper below. Your phone shows the kanji wallpaper.', 'Tap Set wallpaper (on some phones: Apply).', 'Choose Home screen and lock screen.']) steps.append(h('li', '', tr(s)));
@@ -141,7 +166,7 @@ export function openLockKanji() {
   const widgetB = h('button', 'pill', tr('Add the widget'), { type: 'button' }) as HTMLButtonElement;
   widgetBox.append(widgetHint, widgetB);
   widgetBox.hidden = typeof bridge()?.lockKanjiWidget !== 'function';
-  box.append(h('h3', '', tr('Kanji on your lock screen')), h('p', 'hint', tr('A kanji written in light, stroke by stroke, each time your screen comes on.')), mode, deckRow, what, status, steps, acts, stillBox, widgetBox, off);
+  box.append(h('h3', '', tr('Kanji on your lock screen')), h('p', 'hint', tr('A kanji written in light, stroke by stroke, each time your screen comes on.')), mode, deckRow, what, wakeRow, status, steps, acts, stillBox, widgetBox, off);
   d.append(box);
 
   const draw = () => {
@@ -149,7 +174,11 @@ export function openLockKanji() {
     dayB.setAttribute('aria-selected', String(p.mode === 'day')); dayB.classList.toggle('on', p.mode === 'day');
     deckB.setAttribute('aria-selected', String(p.mode === 'deck')); deckB.classList.toggle('on', p.mode === 'deck');
     deckRow.hidden = p.mode !== 'deck';
-    what.textContent = tr(p.mode === 'deck' ? 'Ten kanji from the deck - the words you are learning first. Each one stays for 10 minutes, then the next.' : 'A new kanji every day - the same one as everyone\'s, and none twice in 1000 days.');
+    const wake = p.turn === 'wake';
+    wakeBox.checked = wake;
+    what.textContent = tr(p.mode === 'deck'
+      ? (wake ? 'Ten kanji from the deck - the words you are learning first. The next one each time your screen turns on.' : 'Ten kanji from the deck - the words you are learning first. Each one stays for 10 minutes, then the next.')
+      : (wake ? 'A new kanji each time your screen turns on - the kanji of the day first.' : 'A new kanji every day - the same one as everyone\'s, and none twice in 1000 days.'));
     status.textContent = statusText(s);
     const on = !!s && (s.home || s.still);
     steps.hidden = on || !s?.live;

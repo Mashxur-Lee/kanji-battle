@@ -17,7 +17,7 @@ export const N1B: GrammarPoint[] = [
     ['Dictionary / past form + が{早|はや}いか: the instant one thing happened, the next followed.', 'Словарная / прошедшая форма + が早いか — едва одно произошло, тут же другое.'],
     ['Close to 〜や{否|いな}や; describes real events, not wishes.', 'Близко к 〜や否や; о реальных событиях, не о желаниях.'],
   ], [
-    ['ベルが{鳴|な}るが{早|はや}いか、{生徒|せいと}たちは{教室|きょうしつ}を{飛|と}び{出|だ}した。', 'No sooner had the bell rung than the students rushed out.', 'Едва прозвенел звонок, ученики выбежали из класса.'],
+    ['{子|こ}どもたちは{先生|せんせい}の{姿|すがた}が{見|み}えるが{早|はや}いか、{走|はし}り{寄|よ}った。', 'No sooner did the children catch sight of their teacher than they ran over.', 'Едва завидев учителя, дети бросились к нему.'],
     ['{彼|かれ}は{家|いえ}に{着|つ}くが{早|はや}いか、{寝|ね}てしまった。', 'He fell asleep the moment he got home.', 'Едва придя домой, он уснул.'],
   ], [
     ['{信号|しんごう}が{青|あお}になる＿＿、{車|くるま}が{走|はし}り{出|だ}した。', ['が早いか', 'に先立って', 'とともに', 'ものの'], 'The instant the light turned green, the cars sped off.', 'Едва загорелся зелёный, машины рванули.'],
@@ -28,7 +28,7 @@ export const N1B: GrammarPoint[] = [
     ['Dictionary / past form + そばから: right after something is done, it is undone — repeatedly.', 'Словарная / прошедшая форма + そばから — едва сделано, тут же сводится на нет, раз за разом.'],
     ['Often with frustration.', 'Часто с досадой.'],
   ], [
-    ['{片付|かたづ}けるそばから、{子|こ}どもが{散|ち}らかす。', 'As soon as I tidy up, the kids make a mess again.', 'Только уберу — дети тут же разбрасывают.'],
+    ['{聞|き}いたそばから{忘|わす}れてしまう。', 'I forget things the moment I hear them.', 'Забываю, едва услышав.'],
     ['{習|なら}ったそばから{忘|わす}れてしまう。', 'I forget things as soon as I learn them.', 'Только выучу — сразу забываю.'],
   ], [
     ['{注意|ちゅうい}した＿＿、また{同|おな}じミスをする。', ['そばから', 'あげく', 'ところを', 'なり'], 'As soon as I warn him, he makes the same mistake again.', 'Только сделаю замечание — снова та же ошибка.'],
@@ -50,8 +50,8 @@ export const N1B: GrammarPoint[] = [
     ['Dictionary form + ともなく: doing something absent-mindedly, without intention.', 'Словарная форма + ともなく — делать рассеянно, без намерения.'],
     ['Question word + ともなく: {誰|だれ}ともなく (someone or other), どこからともなく (from somewhere).', 'Вопрос. слово + ともなく — кто-то, откуда-то.'],
   ], [
-    ['テレビを{見|み}るともなく{見|み}ていた。', 'I was half-watching the TV.', 'Я рассеянно смотрел телевизор.'],
-    ['どこからともなく、いい{香|かお}りがしてきた。', 'From somewhere came a lovely smell.', 'Откуда-то донёсся приятный аромат.'],
+    ['{隣|となり}の{会話|かいわ}を{聞|き}くともなく{聞|き}いていた。', 'I was half-listening to the conversation next to me.', 'Я невольно прислушивался к разговору по соседству.'],
+    ['{誰|だれ}からともなく{拍手|はくしゅ}が{起|お}こった。', 'Applause broke out, started by no one in particular.', 'Неизвестно кто начал, и раздались аплодисменты.'],
   ], [
     ['{聞|き}く＿＿{聞|き}いていたら、{面白|おもしろ}い{話|はなし}だった。', ['ともなく', 'までもなく', 'ことなく', 'とはいえ'], 'I was half-listening, and it turned out to be an interesting story.', 'Слушал вполуха, а история оказалась интересной.'],
     ['{誰|だれ}＿＿{拍手|はくしゅ}が{起|お}こった。', ['ともなく', 'ともなれば', 'とあって', 'ならでは'], 'Someone or other started clapping.', 'Кто-то начал аплодировать.'],
@@ -61,7 +61,7 @@ export const N1B: GrammarPoint[] = [
     ['Plain form / noun + とあって: since it is such a special case, (naturally) this happened.', 'Простая форма / сущ. + とあって — раз уж такой особый случай, естественно…'],
     ['Written; describes what was observed.', 'Книжно; описывает наблюдаемое.'],
   ], [
-    ['{連休|れんきゅう}とあって、{観光地|かんこうち}はどこも{混|こ}んでいた。', 'Being a long weekend, every tourist spot was crowded.', 'Поскольку были длинные выходные, везде было людно.'],
+    ['{人気歌手|にんきかしゅ}が{来|く}るとあって、{会場|かいじょう}は{満員|まんいん}だった。', 'With a popular singer coming, the hall was packed.', 'Раз приезжал популярный певец, зал был полон.'],
     ['{人気歌手|にんきかしゅ}が{来|く}るとあって、{会場|かいじょう}は{満員|まんいん}だ。', 'With a popular singer coming, the hall is full.', 'Раз приезжает популярный певец, зал полон.'],
   ], [
     ['{年|ねん}に{一度|いちど}のお{祭|まつ}り＿＿、{町|まち}は{賑|にぎ}やかだった。', ['とあって', 'ともなく', 'にしては', 'ものの'], 'It being the once-a-year festival, the town was lively.', 'Ежегодный праздник — город оживлён.'],
@@ -83,7 +83,7 @@ export const N1B: GrammarPoint[] = [
     ['Dictionary form + ことなく: without doing it (formal 〜ないで).', 'Словарная форма + ことなく — не делая (официальное 〜ないで).'],
     ['〜ことなしには〜ない: you can\'t … without ….', '〜ことなしには〜ない — без … невозможно ….'],
   ], [
-    ['{彼|かれ}は{一日|いちにち}も{休|やす}むことなく{働|はたら}いた。', 'He worked without taking a single day off.', 'Он работал, не взяв ни одного выходного.'],
+    ['{彼女|かのじょ}は{誰|だれ}にも{相談|そうだん}することなく{留学|りゅうがく}を{決|き}めた。', 'She decided to study abroad without consulting anyone.', 'Она решила учиться за границей, ни с кем не посоветовавшись.'],
     ['{努力|どりょく}することなしに{成功|せいこう}はない。', 'There is no success without effort.', 'Без усилий нет успеха.'],
   ], [
     ['{諦|あきら}める＿＿、{最後|さいご}まで{頑張|がんば}った。', ['ことなく', 'ことから', 'ことだし', 'ことには'], 'I kept going to the end without giving up.', 'Не сдаваясь, я старался до конца.'],
@@ -105,7 +105,7 @@ export const N1B: GrammarPoint[] = [
     ['Noun + まみれ: completely covered in (a liquid or fine stuff): {泥|どろ}まみれ, {汗|あせ}まみれ.', 'Существительное + まみれ — весь покрыт (жидким, мелким): в грязи, в поту.'],
     ['Noun + だらけ: full of (usually bad): {間違|まちが}いだらけ.', 'Существительное + だらけ — полон (обычно плохого): сплошь ошибки.'],
   ], [
-    ['{子|こ}どもたちは{泥|どろ}まみれになって{遊|あそ}んでいる。', 'The children are playing, covered in mud.', 'Дети играют, все в грязи.'],
+    ['{古|ふる}い{本棚|ほんだな}はほこりまみれだった。', 'The old bookshelf was covered in dust.', 'Старый книжный шкаф был весь в пыли.'],
     ['この{作文|さくぶん}は{間違|まちが}いだらけだ。', 'This essay is full of mistakes.', 'Это сочинение полно ошибок.'],
   ], [
     ['{汗|あせ}＿＿になって{働|はたら}いた。', ['まみれ', 'ずくめ', 'めく', 'ぎみ'], 'I worked drenched in sweat.', 'Я работал весь в поту.'],
@@ -128,7 +128,7 @@ export const N1B: GrammarPoint[] = [
     ['Noun + のいかんによらず / を{問|と}わず: regardless of.', 'Существительное + のいかんによらず / を問わず — независимо от.'],
   ], [
     ['{結果|けっか}いかんで、{来年|らいねん}の{予算|よさん}が{決|き}まる。', 'Next year\'s budget will be decided depending on the results.', 'В зависимости от результатов определится бюджет на следующий год.'],
-    ['{理由|りゆう}のいかんによらず、{遅刻|ちこく}は{認|みと}めない。', 'Regardless of the reason, lateness will not be accepted.', 'Опоздания недопустимы независимо от причины.'],
+    ['{事情|じじょう}のいかんにかかわらず、{返品|へんぴん}はお{受|う}けできません。', 'Whatever the circumstances, we cannot accept returns.', 'Независимо от обстоятельств возврат не принимается.'],
   ], [
     ['{成績|せいせき}＿＿で、{進学|しんがく}できるかどうかが{決|き}まる。', ['いかん', 'ずくめ', 'まみれ', 'ならでは'], 'Whether you can go on depends on your grades.', 'Поступишь ли дальше — зависит от оценок.'],
     ['{年齢|ねんれい}のいかんに＿＿、{誰|だれ}でも{参加|さんか}できる。', ['よらず', 'よって', 'とって', 'ついて'], 'Anyone can take part, regardless of age.', 'Участвовать может каждый, независимо от возраста.'],
@@ -193,7 +193,7 @@ export const N1B: GrammarPoint[] = [
     ['Noun + を{皮切|かわき}りに: that was the first in a series of similar events.', 'Существительное + を皮切りに — с этого началась череда подобного.'],
     ['Often tours, sales, openings.', 'Часто о турах, продажах, открытиях.'],
   ], [
-    ['{東京|とうきょう}を{皮切|かわき}りに、{全国|ぜんこく}ツアーが{始|はじ}まった。', 'Starting with Tokyo, the national tour began.', 'Начиная с Токио, стартовал тур по стране.'],
+    ['{彼|かれ}の{発言|はつげん}を{皮切|かわき}りに、{次々|つぎつぎ}と{反対意見|はんたいいけん}が{出|で}た。', 'Starting with his remark, objections came one after another.', 'Его высказывание стало первым, и возражения посыпались одно за другим.'],
     ['{彼|かれ}の{発言|はつげん}を{皮切|かわき}りに、{次々|つぎつぎ}と{意見|いけん}が{出|で}た。', 'Starting with his remark, opinions came one after another.', 'С его слов началось — мнения посыпались одно за другим.'],
   ], [
     ['{大阪店|おおさかてん}の{開店|かいてん}＿＿、{店|みせ}が{増|ふ}えていった。', ['を皮切りに', 'を余儀なく', 'に即して', 'に足る'], 'Starting with the opening of the Osaka store, the number of shops grew.', 'Начиная с открытия в Осаке, магазинов становилось всё больше.'],
@@ -248,7 +248,7 @@ export const N1B: GrammarPoint[] = [
     ['Noun + ときたら: talking about someone/something with criticism or exasperation. Casual.', 'Существительное + ときたら — говорить о ком-то/чём-то с критикой или раздражением. Разговорно.'],
     ['What follows is a complaint.', 'Дальше — жалоба.'],
   ], [
-    ['うちの{息子|むすこ}ときたら、ゲームばかりしている。', 'As for my son — all he does is play games.', 'Мой сын — вечно только в игры играет.'],
+    ['うちの{夫|おっと}ときたら、{家事|かじ}を{何|なに}も{手伝|てつだ}わない。', 'As for my husband, he doesn\'t help with any of the housework.', 'Ох уж этот мой муж — совсем не помогает по дому.'],
     ['このパソコンときたら、すぐ{止|と}まる。', 'This computer — it freezes all the time.', 'Этот компьютер — постоянно зависает.'],
   ], [
     ['{最近|さいきん}の{天気|てんき}＿＿、{雨|あめ}ばかりだ。', ['ときたら', 'といえども', 'とあって', 'を皮切りに'], 'The weather lately — nothing but rain.', 'Погода в последнее время — один дождь.'],
