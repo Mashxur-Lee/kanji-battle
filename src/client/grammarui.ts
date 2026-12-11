@@ -13,6 +13,7 @@ import { guideEl, guideMood, typeText } from './tutorguide';
 import * as ui from './ui';
 import { playClip, say as sayWord } from './voice';
 import { celebrate } from './achievements';
+import { tasksChanged } from './dailytasks';
 // 0.9.9.9.9.6 (round 7): Master Fumi speaks (a few words in Japanese, an old sage's voice) and every example and
 // question is read by a recorded voice (VOICEVOX); the device's voice if a recording can't play
 const fumiSays = (k: keyof typeof FUMI_LINES) => playClip(fumiClip(FUMI_LINES[k]), () => sayWord(plainJp(FUMI_LINES[k], true)));
@@ -501,6 +502,7 @@ function quiz(l: GrammarLesson, guide: HTMLElement, said: HTMLElement, fresh = f
     for (const g of l.points) {
       try { const r = await api.passGrammar(g.id, right.get(g.id) ?? 0); for (const id of r.passed) passed.add(id); for (const a of r.achievements ?? []) celebrate(a); } catch { /* offline: kept on this device */ }
     }
+    tasksChanged.cb(); // (0.9.9.9.9.9 round 5: the day's grammar task - the streak's moment now if it was the last)
     keep();
     if (area.contains(rows)) { const fresh = rowsEl(); rows.replaceWith(fresh); rows = fresh; }
   };

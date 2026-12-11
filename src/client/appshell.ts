@@ -5,7 +5,7 @@ import * as offline from './offline';
 import { getToken, OFFLINE_TEXT } from './api';
 import * as ui from './ui';
 import { tr } from './i18n';
-import { APP_NEEDS, VERSION } from '../shared/version';
+import { APP_BUILD_NEEDS, APP_NEEDS, VERSION } from '../shared/version';
 
 const RELEASES = 'https://github.com/Mashxur-Lee/kanji-battle/releases/latest/download';
 export const DOWNLOADS = { windows: `${RELEASES}/KanjiWizards-Setup.exe`, android: '/download/KanjiWizards.apk' }; // the APK from our own address (0.9.9.4.1)
@@ -204,7 +204,7 @@ function initBack() {
 // installs APKs itself (Play Protect counts an app that can install other apps as harmful), so the browser downloads
 // the new one and Android installs it from there. Apps from before 0.9.9.9.3 were signed with the old (public) key:
 // once, they have to be uninstalled before the new one installs — the button explains that first.
-interface KWAndroidUpdate { version?: () => string }
+interface KWAndroidUpdate { version?: () => string; appBuild?: () => number }
 const RELEASE_API = 'https://api.github.com/repos/Mashxur-Lee/kanji-battle/releases/latest';
 /** the first app signed with the new private key */
 const NEW_KEY_FROM = '0.9.9.9.3';
@@ -243,22 +243,35 @@ function reinstallSteps() {
   d.showModal();
 }
 
+/** 0.9.9.9.9.9 (round 5): an Android app of this version, but built before the code the game needs now (APP_BUILD_NEEDS) */
+export function sameVersionBehind(): boolean {
+  const kw = (window as { KWAndroid?: KWAndroidUpdate }).KWAndroid, mine = kw?.version?.();
+  if (!kw || !mine || cmpVersion(mine, APP_NEEDS) !== 0) return false;
+  try { return (Number(kw.appBuild?.()) || 0) < APP_BUILD_NEEDS; } catch { return true; }
+}
+
+/** the new app, downloaded by the browser (apps signed with the old key: the steps to reinstall it first) */
+export function updateApp() {
+  const mine = (window as { KWAndroid?: KWAndroidUpdate }).KWAndroid?.version?.() ?? '';
+  if (mine && cmpVersion(mine, NEW_KEY_FROM) < 0) return reinstallSteps();
+  downloadInBrowser();
+  ui.toast('Your browser is downloading the new version - open KanjiWizards.apk when it finishes and tap Update.', 8000);
+}
+
 async function offerUpdate(btn: HTMLElement) {
   const kw = (window as { KWAndroid?: KWAndroidUpdate }).KWAndroid;
   const mine = kw?.version?.();
   if (!kw || !mine) return;
   // 0.9.9.9.6.1: only when this app is missing something (APP_NEEDS) — a new patch of the game reaches the app by
   // itself (it loads the game from the server), so "Update the app" isn't shown after every release any more
-  if (cmpVersion(mine, APP_NEEDS) >= 0) return;
-  const latest = await latestRelease();
-  if (cmpVersion(mine, latest) >= 0) return;
+  // (0.9.9.9.9.9 round 5: or is an older build of the same version - the release's APK is the newer one then)
+  const behind = sameVersionBehind();
+  if (!behind && cmpVersion(mine, APP_NEEDS) >= 0) return;
+  const latest = behind ? mine : await latestRelease();
+  if (!behind && cmpVersion(mine, latest) >= 0) return;
   btn.hidden = false;
   btn.classList.add('update');
   btn.textContent = 'Update the app';
-  btn.title = `${mine} → ${latest}`;
-  btn.onclick = () => {
-    if (cmpVersion(mine, NEW_KEY_FROM) < 0) return reinstallSteps();
-    downloadInBrowser();
-    ui.toast('Your browser is downloading the new version - open KanjiWizards.apk when it finishes and tap Update.', 8000);
-  };
+  btn.title = behind ? mine : `${mine} → ${latest}`;
+  btn.onclick = () => updateApp();
 }

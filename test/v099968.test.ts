@@ -23,7 +23,7 @@ test('0.9.9.9.6.8 filming the trailer: no camera shake, no automatic drop to Lit
   const a3 = src('src/client/arena3d.ts');
   assert.match(a3, /localStorage\.getItem\('kb:filming'\) === '1'/);
   assert.match(a3, /const kick = \(amount: number\) => \{ if \(!filming\)/);
-  assert.match(a3, /if \(lowRes \|\| document\.hidden \|\| filming( \|\| warmingUp)?\) return;/); // (0.9.9.9.9.8 round 9: nor the unseen warm-up)
+  assert.match(a3, /if \(lowRes \|\| document\.hidden \|\| filming( \|\| warmingUp)?\) (\{ perfHeld = 0; )?return;/); // (0.9.9.9.9.8 round 9: nor the unseen warm-up; 0.9.9.9.9.9 round 5: its held frames not counted)
   assert.match(src('src/client/ui.ts'), /if \(!reduced && !filming\(\)\) retrigger\(arena, 'shake', 350\)/);
 });
 

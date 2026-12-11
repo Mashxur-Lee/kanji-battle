@@ -23,7 +23,16 @@ export const taskActions: Partial<Record<string, () => void>> = {};
 const BATTLE_DAY = 'kb:todayBattle';
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 /** a battle finished today (main.ts, at the end of a game) */
-export function noteBattle() { store.set(BATTLE_DAY, localDay()); if (last) renderTasks(last); }
+export function noteBattle() { store.set(BATTLE_DAY, localDay()); if (last) renderTasks(last, lastWho); }
+/**
+ * 0.9.9.9.9.9 (round 5, the owner: "when you do all the tasks pop up notification appears only when you go back to main menu"):
+ * a task may have just been done where no profile comes back (the daily challenge, a grammar lesson) - the profile is
+ * fetched again at once (main.ts), so the day kept shows its moment there and then
+ */
+export const tasksChanged = { cb: () => {} };
+/** (round 5, the owner: "after completing if you go offline mode and go online mode again it shows the daily streak pop up
+ *  notification again"): the day an account's moment was shown - once a day, whatever profile comes next */
+const MOMENT = 'kb:streakMoment';
 // (0.9.9.9.9.6: the streak's two tasks only — a battle isn't one, and "Next today: a battle" said it was)
 const TODAY_ORDER = ['practice', 'grammar', 'daily'] as const;
 const NEXT_LABEL: Record<string, string> = { learn: 'Study', practice: 'A quiz', daily: 'Daily challenge', battle: 'A battle', grammar: 'A grammar lesson' };
@@ -35,6 +44,7 @@ export function todayNext(p: Profile): { id: string; label: string } | null {
 }
 
 let last: Profile | null = null;
+let lastWho = '';
 let shownThisVisit = false;
 // (0.9.9.9.5's folding banner went in round 18 of 0.9.9.9.9.8, with the banner)
 
@@ -76,12 +86,14 @@ export function streakFlame(n: number, lit: boolean, still = false): HTMLElement
 
 /** The flame by your name, the profile card line and the open streak window; called on every profile update. */
 let wasAll: boolean | null = null;
-export function renderTasks(p: Profile) {
-  last = p;
+export function renderTasks(p: Profile, who = lastWho) {
+  last = p; lastWho = who;
   const tasks = p.tasks ?? [];
   if (!tasks.length) return;
   const n = doneCount(p), all = n === tasks.length;
-  const justDone = wasAll === false && all;
+  const moment = `${who}|${localDay()}`;
+  const justDone = wasAll === false && all && store.get(MOMENT) !== moment;
+  if (all) store.set(MOMENT, moment); // (kept already when the game opened: no moment later either)
   // just finished the last task: 0.9.9.9.9.6 — a moment like an achievement's (the flame bursting, the day count), not a
   // line of text at the top ("it should show like an achievement, in a cool way with the flame animation and day")
   if (justDone) {

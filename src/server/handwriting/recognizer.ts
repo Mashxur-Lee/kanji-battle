@@ -226,7 +226,7 @@ function computeWholeDistanceWeighted(p1: Pattern, p2: Pattern, map: number[]): 
 export class Recognizer {
   private readonly byChar = new Set<string>();
 
-  constructor(private readonly refs: RefPattern[]) {
+  constructor(readonly refs: RefPattern[]) {
     for (const r of refs) this.byChar.add(r[0]);
   }
 

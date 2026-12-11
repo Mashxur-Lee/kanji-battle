@@ -137,7 +137,7 @@ test('0.9.9.9.9.6 the dictionary: in your deck (green), full screen with Exit ba
   assert.ok(ui.includes("row.append(h('span', 'dw-tag in-deck', d, { title: tr('In your deck') }))"));
   assert.ok(ui.includes("if (syn.length) sec('Synonyms')") && ui.includes("if (ant.length) sec('Antonyms')"));
   assert.ok(ui.includes('export function openDictionary(q = \'\')') && ui.includes("$('dictBack').onclick = () => { const to = returnTo;"));
-  assert.ok(ui.includes('const r = await api.recognize(strokes);'));
+  assert.ok(ui.includes('const chars = await lookupDrawing(strokes);')); // (0.9.9.9.9.9 round 5: read on the device, the server only if that fails)
   const rail = src('src/client/dictrail.ts');
   assert.ok(rail.includes("$('dictRailFull').onclick") && rail.includes("$('dictRailDraw').onclick"));
   const r = src('src/server/router.ts');

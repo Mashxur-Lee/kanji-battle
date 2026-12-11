@@ -17,3 +17,16 @@ export function kanjiOfDay(keys: readonly string[], day: number): string {
   if (!n) return '';
   return keys[(((day * STEP) % n) + n) % n];
 }
+
+/**
+ * 0.9.9.9.9.9 (round 5, the owner: "it selects 10 kanji for a day and shows them on your lock screen every time you turn your
+ * phone on"): a day's ten — the kanji of the day first, then the ones a tenth of the pool apart from it. The step moves the
+ * first one's place by 19 in each hundred a day, so in 100 days every kanji of the thousand comes exactly once.
+ */
+export function kanjiOfDayTen(keys: readonly string[], day: number, count = 10): string[] {
+  const n = Math.min(KANJI_DAY_POOL, keys.length);
+  if (!n) return [];
+  const first = (((day * STEP) % n) + n) % n, apart = Math.max(1, Math.floor(n / count)), got: string[] = [];
+  for (let j = 0; got.length < Math.min(count, n); j++) { const k = keys[(first + j * apart) % n]; if (!got.includes(k)) got.push(k); else if (j > n) break; }
+  return got;
+}

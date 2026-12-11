@@ -10,7 +10,7 @@ import { initReminders, remindersSignedIn, remindersSignedOut } from './reminder
 import './support'; // error reporting first, so early errors are caught too
 import { refreshOnline, reportLayout } from './support';
 import { onTaskDone, quizMode, showMissedSave } from './decks';
-import { initTasks, noteBattle, renderTasks, taskActions, tasksAtLogin } from './dailytasks';
+import { initTasks, noteBattle, renderTasks, taskActions, tasksAtLogin, tasksChanged } from './dailytasks';
 import { checkRewards } from './rewards';
 import { initWhatsNew } from './whatsnew';
 initWhatsNew();
@@ -288,7 +288,7 @@ function applyProfile(p: Profile) {
   if (!p.tutorialDone && !tutorialShown && user && !inRoom) { tutorialShown = true; startTutorial(); }
   void dailyPending().then((open) => { ui.$('dailyBadge').hidden = !open; });
   refreshFriendsBadge();
-  renderTasks(p); // the daily streak tasks
+  renderTasks(p, user?.id ?? ''); // the daily streak tasks
   quizzesProfile(p, user?.id ?? ''); // (the Quizzes screen shows today's quiz task; 0.9.9.9.5.5: and the account's records)
   setKanaProgress(p.kana); // 0.9.9.9.5: the Kana section
   if (user && !inRoom && ui.currentScreen() === 'menu') checkRewards(user.id, p, user.role === 'admin', applyProfile); // something new unlocked → a reward box
@@ -304,6 +304,7 @@ function applyProfile(p: Profile) {
 }
 onProfileChange(applyProfile);
 onTaskDone.cb = applyProfile;
+tasksChanged.cb = () => void refreshProfile(); // (0.9.9.9.9.9 round 5: the daily challenge, a grammar lesson)
 initTasks();
 taskActions.learn = () => (ui.kanaBeginner() ? openKana() : ui.$('studyBtn').click());
 // 0.9.9.9.9.9 (round 4, the owner: "When you press on quiz's go from daily streak task window it starts jlpt quiz for you, it should

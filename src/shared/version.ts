@@ -7,3 +7,10 @@ export const VERSION = '0.9.9.9.9.9';
  */
 // (0.9.9.9.9.9: the kanji on the lock screen is the app's own code — its wallpaper and the bridge that sets it)
 export const APP_NEEDS = '0.9.9.9.9.9';
+/**
+ * 0.9.9.9.9.9 (round 5, the owner: "lock screen changes need apk update, how am i supposed to test it if you dont release
+ * apk?"): the app is built again on each merge with the same version number, so the number can't tell an old build of it
+ * from a new one. The app says which build it is (KWAndroid.appBuild, none before this): under this one, at APP_NEEDS, it
+ * shows "Update the app" too. Raise with the app's own appBuild when its code changes within a version.
+ */
+export const APP_BUILD_NEEDS = 2;

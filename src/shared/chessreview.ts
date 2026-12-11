@@ -129,7 +129,7 @@ export function reviewGame(uci: string[], an: Array<PosScores | null>, book?: Op
     const others = an[i] ? Object.entries(an[i]!.scores).filter(([u]) => u !== played_[i]).map(([, v]) => v) : [];
     V[i] = Math.max(pv[i], ...others);
   }
-  let prevLoss = 0;
+  let prevLoss = 0, prevBest = 50;
   for (let i = 0; i < g.moves.length; i++) {
     const p = g.positions[i], m = g.moves[i], after = g.positions[i + 1];
     const mover = p.turn;
@@ -141,18 +141,32 @@ export function reviewGame(uci: string[], an: Array<PosScores | null>, book?: Op
     const [bestUci, bestScore] = ranked[0];
     const playedScore = pv[i];
     const wBest = winChance(bestScore), wPlayed = winChance(playedScore);
-    const loss = Math.max(0, wBest - wPlayed);
+    const lost = Math.max(0, wBest - wPlayed);
     const second = ranked[1]?.[1];
     const bestMove = findMove(p, bestUci);
     const bestSan = bestMove ? moveSan(p, bestMove, false) : san;
     let cls: MoveClass;
-    if (played === bestUci || loss < 0.5) cls = 'best';
-    else if (loss <= 2) cls = 'excellent';
-    else if (loss <= 5) cls = 'good';
-    else if (loss <= 10) cls = 'inaccuracy';
-    else if (loss <= 20) cls = 'mistake';
+    // 0.9.9.9.9.9 (round 5, the owner: "even tho you clearly blunder a move, it doesnt show the blunder, and the accuracy is
+    // pretty high"): a blunder from 15 of the winning chance given away, as on lichess (0.3 on its -1…1 scale; it was 20 here)
+    if (played === bestUci || lost < 0.5) cls = 'best';
+    else if (lost <= 2) cls = 'excellent';
+    else if (lost <= 5) cls = 'good';
+    else if (lost <= 10) cls = 'inaccuracy';
+    else if (lost < 15) cls = 'mistake';
     else cls = 'blunder';
-    if ((cls === 'mistake' || cls === 'blunder' || cls === 'inaccuracy') && prevLoss >= 10 && loss >= 8 && wBest >= 60) cls = 'miss';
+    // (round 5) and by what it gives away while the game is still on — the chance's curve is flat far from equal: a rook hung
+    // at -9.7 (to -21.7) "cost" 3 and was Good. A piece's worth (3 pawns) or walking into mate is a blunder, 1.5 a mistake —
+    // unless the game was already lost before it, or is still clearly won after it
+    const inPlay = !isMateScore(bestScore) && bestScore > -1000 && !(playedScore >= 500);
+    const cpLost = inPlay && !isMateScore(playedScore) ? bestScore - playedScore : 0;
+    const intoMate = inPlay && isMateScore(playedScore) && playedScore < 0;
+    if (cls !== 'best' && (intoMate || cpLost >= 300)) cls = 'blunder';
+    else if (cls !== 'best' && cpLost >= 150 && (cls === 'excellent' || cls === 'good' || cls === 'inaccuracy')) cls = 'mistake';
+    // (Miss: the opponent had just slipped and this lets it go — round 5: only if it leaves you no worse off than before their
+    // slip; worse than that it's your own mistake or blunder, and it was hidden as a Miss)
+    if ((cls === 'mistake' || cls === 'blunder' || cls === 'inaccuracy') && prevLoss >= 10 && lost >= 8 && wBest >= 60 && wPlayed >= 100 - prevBest - 3) cls = 'miss';
+    // what the move counts for in the accuracy: a blunder or a mistake by what it gave away counts as one
+    const loss = Math.max(lost, cls === 'blunder' ? 15 : cls === 'mistake' ? 10 : 0);
     if (cls === 'best' || cls === 'excellent') {
       // (round 9: a sacrifice that forces mate is brilliant even from a won position — Morphy's Qb8+)
       if (loss <= 2 && sacrifice(after, m) && wPlayed >= 50 && (wBest < 97 || (isMateScore(playedScore) && playedScore > 0))) cls = 'brilliant';
@@ -189,20 +203,30 @@ export function reviewGame(uci: string[], an: Array<PosScores | null>, book?: Op
     else if (cls === 'inaccuracy') say = { text: 'Not the best: {best} was better.', vars: { best: bestSan } };
     else say = { text: '{best} was much stronger.', vars: { best: bestSan } };
     out.push({ ply: i, mover, cls, loss, accuracy: moveAccuracy(loss), /* (round 9: a Book move counts what it really gave away — it counted as perfect) */ best: bestUci, bestSan, san, barAfter: mated ? (mover === 'w' ? 100 : 0) : ended ? 50 : winChance(wcAfter), labelAfter: mated ? (mover === 'w' ? '1-0' : '0-1') : ended ? '½-½' : evalLabel(wcAfter), say, opening });
-    prevLoss = loss;
+    prevLoss = loss; prevBest = wBest;
   }
+  const start = whiteCpAt(0);
+  // (round 5) lichess's weights: each move by how much the game swung around it (the spread of white's chance over a few
+  // moves, 0.5 to 12) — the moves where the game was decided count most, a quiet stretch of book-like moves less
+  const wp = [winChance(start), ...out.map((x) => x.barAfter)];
+  const size = Math.min(8, Math.max(2, Math.floor(wp.length / 10)));
+  const windows: number[][] = [];
+  for (let k = 0; k < Math.min(size, wp.length) - 2; k++) windows.push(wp.slice(0, size));
+  for (let k = 0; k + size <= wp.length; k++) windows.push(wp.slice(k, k + size));
+  const spread = (xs: number[]) => { const m = xs.reduce((a, x) => a + x, 0) / xs.length; return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / xs.length); };
+  const weight = (i: number) => Math.min(12, Math.max(0.5, windows[i] ? spread(windows[i]) : 0.5));
   const accuracy = { w: 0, b: 0 } as Record<Color, number>;
   const counts = { w: {}, b: {} } as GameReview['counts'];
   for (const c of ['w', 'b'] as Color[]) {
     const mine = out.filter((x) => x.mover === c);
     // (round 9) as lichess: the mean and the harmonic mean, halved — one blunder costs a game's accuracy what it should
     // (the plain mean left an 84% on a game chess.com gave 33)
-    const mean = mine.length ? mine.reduce((a, x) => a + x.accuracy, 0) / mine.length : 0;
+    const wsum = mine.reduce((a, x) => a + weight(x.ply), 0);
+    const mean = mine.length ? mine.reduce((a, x) => a + x.accuracy * weight(x.ply), 0) / wsum : 0; // (round 5: weighted by the swing)
     const harmonic = mine.length ? mine.length / mine.reduce((a, x) => a + 1 / Math.max(1, x.accuracy), 0) : 0;
     accuracy[c] = (mean + harmonic) / 2;
     for (const x of mine) counts[c][x.cls] = (counts[c][x.cls] ?? 0) + 1;
   }
-  const start = whiteCpAt(0);
   return { moves: out, accuracy, counts, barStart: winChance(start), labelStart: evalLabel(start), opening };
 }
 

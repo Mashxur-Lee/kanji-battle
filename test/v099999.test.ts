@@ -435,12 +435,12 @@ test('0.9.9.9.9.9 round 4 lock screen: written quicker and smoother, the seal in
   assert.ok(l.includes('int col = levelColor(it == null ? "" : it.level);') && l.includes('it.level = x.optString("level", "");'));
   // a new kanji each time the screen has been off: counted once, whichever wallpapers (home, lock) saw it go
   assert.ok(w.includes('new IntentFilter(Intent.ACTION_SCREEN_OFF)') && w.includes('LockKanji.screenOff(getApplicationContext());'));
-  assert.ok(l.includes('if (t - lastOff < 2000) return;') && l.includes('p.edit().putLong("wakes", p.getLong("wakes", 0) + 1).apply();'));
+  assert.ok(l.includes('if (t - lastOff < 2000) return;') && l.includes('p.edit().putLong("wakes", wakes).putLong("wakeDay", today).apply();')); // (round 5: counted per day)
   assert.ok(l.includes('static Item current(Context ctx, Data d, long now) {') && w.includes('item = LockKanji.current(app, data, now);'));
   assert.ok(l.includes('return rus ? "Из следующих дней" : "From the days ahead";'), 'the coming days\' kanji say so');
   // the game sends the levels and the choice
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes("items: items.map((it, i) => ({ ...it, day: days[i], level: lv.ofKanji(it.ch) }))") && k.includes('level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch)'));
+  assert.ok(k.includes("items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji(it.ch) }))") /* (round 5: ten a day when it changes with the screen) */ && k.includes('level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch)'));
   assert.ok(k.includes("turn: p.turn === 'wake' ? 'wake' : ''") && k.includes("tr('A new kanji each time the screen turns on')"));
   const ru = src('src/client/i18n.ts');
   for (const s of ['"A new kanji each time the screen turns on": "Новый кандзи при каждом включении экрана",', '"A new kanji each time your screen turns on - the kanji of the day first.":']) assert.ok(ru.includes(s), s);
@@ -490,6 +490,111 @@ test('0.9.9.9.9.9 round 4 lock screen: "A new kanji each time the screen turns o
   // (an app made earlier with the same version number would ignore "wake", so the app says it can)
   assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes('public boolean lockKanjiTurns() { return true; }'));
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes("const turns = typeof bridge()?.lockKanjiTurns === 'function';") && k.includes('wakeRow.hidden = !turns;') && k.includes("const wake = turns && p.turn === 'wake';"));
+  assert.ok(k.includes("const turns = typeof bridge()?.lockKanjiTurns === 'function';") && k.includes('wakeBox.disabled = !turns;') && k.includes("const wake = turns && p.turn === 'wake';"));
   assert.ok(src('public/style.css').includes('.lk-wake[hidden] { display: none !important; }'), '(.toggle-row is flex !important)');
+});
+
+// ── round 5 ──
+import { kanjiOfDay as kanjiOfDayR5, kanjiOfDayTen as kanjiOfDayTenR5 } from '../src/shared/kanjiday';
+import { APP_BUILD_NEEDS as APP_BUILD_NEEDS_R5 } from '../src/shared/version';
+import { reviewGame as reviewGameR5 } from '../src/shared/chessreview';
+import { Lookup as LookupR5 } from '../src/server/handwriting/lookup';
+
+test('0.9.9.9.9.9 round 5 the daily streak moment: at once when the last task is done, and once a day', () => {
+  const t = src('src/client/dailytasks.ts'), m = src('src/client/main.ts');
+  // (the daily challenge and a grammar lesson return no profile: it's fetched again at once, not on the way back to the menu)
+  assert.ok(t.includes('export const tasksChanged = { cb: () => {} };') && m.includes('tasksChanged.cb = () => void refreshProfile();'));
+  assert.ok(src('src/client/dailyui.ts').includes('    if (r.done) {\n      tasksChanged.cb();'), 'the daily challenge');
+  assert.ok(/passGrammar[^\n]*\n    \}\n    tasksChanged\.cb\(\);/.test(src('src/client/grammarui.ts')), 'after a grammar lesson is passed');
+  // (offline and back: the offline profile's tasks undone, then all done again - the day's moment kept per account)
+  assert.ok(t.includes("const MOMENT = 'kb:streakMoment';") && t.includes('const moment = `${who}|${localDay()}`;'));
+  assert.ok(t.includes('const justDone = wasAll === false && all && store.get(MOMENT) !== moment;') && t.includes('if (all) store.set(MOMENT, moment);'));
+  assert.ok(m.includes("renderTasks(p, user?.id ?? '');"));
+});
+
+test('0.9.9.9.9.9 round 5 lock screen: ten kanji a day, the next each time the screen turns on; older builds of the app asked to update', () => {
+  const keys = Array.from({ length: 1500 }, (_, i) => `k${i}`);
+  const seen = new Set<string>();
+  for (let d = 20000; d < 20100; d++) {
+    const ten = kanjiOfDayTenR5(keys, d);
+    assert.equal(ten.length, 10); assert.equal(new Set(ten).size, 10);
+    assert.equal(ten[0], kanjiOfDayR5(keys, d), 'the kanji of the day first');
+    for (const k of ten) { assert.ok(!seen.has(k), 'none twice in 100 days'); seen.add(k); }
+  }
+  assert.equal(seen.size, 1000, 'all of the thousand in 100 days');
+  assert.deepEqual(kanjiOfDayTenR5(keys.slice(0, 4), 3).length, 4, '(fewer than ten known: each once)');
+  const k = src('src/client/lockkanji.ts');
+  assert.ok(k.includes("(wake ? kanjiOfDayTen(keys, d) : [kanjiOfDay(keys, d)]).map((ch) => ({ ch, day: d }))") && k.includes('const WAKE_DAYS = 16;'));
+  assert.ok(k.includes('(p.v ?? 0) < PREF_V'), 'sent again once to an app that has the old days');
+  const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
+  assert.ok(j.includes('static java.util.List<Item> ofDay(Data d, long today) {') && j.includes('return day.get((int) Math.floorMod(wakes, (long) day.size()));'), "today's ten, in turn");
+  assert.ok(j.includes('long wakes = p.getLong("wakeDay", -1) == today ? p.getLong("wakes", 0) + 1 : 1;'), 'counted per day');
+  assert.ok(j.includes('return (rus ? "Кандзи на сегодня " : "Today\'s kanji ") + (k + 1) + "/" + day.size();'), 'the other nine say which they are');
+  assert.ok(j.includes('if (day.size() == 1) {'), '(one a day from a game before it: the days ahead in turn, as before)');
+  // (the APK is rebuilt on each merge with the same version number: the app says which build it is)
+  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes(`public int appBuild() { return ${APP_BUILD_NEEDS_R5}; }`));
+  const a = src('src/client/appshell.ts');
+  assert.ok(a.includes('return (Number(kw.appBuild?.()) || 0) < APP_BUILD_NEEDS;') && a.includes('const behind = sameVersionBehind();') && a.includes('btn.onclick = () => updateApp();'));
+  assert.ok(k.includes('oldApp.hidden = turns && !sameVersionBehind();') && k.includes('updB.onclick = () => updateApp();'), 'beside the choice too');
+});
+
+test('0.9.9.9.9.9 round 5 quizzes: bigger text', () => {
+  const css = src('public/style.css'), at = css.lastIndexOf('"the texts in quizzes are small"');
+  assert.ok(at > 0);
+  const tail = css.slice(at);
+  assert.ok(tail.includes('.quiz-choice { font-size: 1.35rem;') && tail.includes('.quiz-ask .ja { font-size: 1.3rem; }') && tail.includes('.quiz-prompt.long { font-size: 1.85rem; }'));
+});
+
+test('0.9.9.9.9.9 round 5 High graphics on phones: no frame held for a spark, a shader built once never waited on again', () => {
+  const a = src('src/client/arena3d.ts');
+  // (every spark was a new material: compiled alone, the frame held - with no parallel compiling, every frame of a combo)
+  assert.ok(a.includes('const s = sparkSprite(!!o.solid), sm = s.material as THREE.SpriteMaterial;') && a.includes('if (p.life >= p.max) { sparkGone(p.sprite); particles.splice(i, 1); continue; }'));
+  assert.ok(!a.includes('const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color,'), 'no new material for each spark');
+  assert.ok(a.includes('if (p && !builtProgs.has(p)) progs.add(p);') && a.includes('if (!progs.size) return { ready: true, job: Promise.resolve() };') && a.includes('progs.delete(prog); builtProgs.add(prog);'));
+  assert.ok(a.includes('else perfHeld++;') && a.includes('const held = perfHeld > perfFrames * 0.75;'), 'held frames count as slow ones');
+});
+
+test('0.9.9.9.9.9 round 5 the chess Game review marks blunders: a piece given away while the game is on, a blunder from 15, no Miss for your own', () => {
+  const none = {}; // (an empty book: no move is Book)
+  // White's first move "costs" 0 → -1.9 (16.8 of the winning chance): a Mistake before, a Blunder as on lichess
+  let r = reviewGameR5(['e2e4', 'e7e5'], [{ scores: { d2d4: 0 } }, { scores: { e7e5: 190 } }, { scores: { g1f3: -190 } }], none);
+  assert.equal(r.moves[0].cls, 'blunder');
+  // a rook hung at -9.7 (to -21.7): 2.7 of the chance, it was Good - a piece given away is a blunder
+  r = reviewGameR5(['e2e4', 'e7e5'], [{ scores: { d2d4: -970 } }, { scores: { e7e5: 2170 } }, { scores: { g1f3: -2170 } }], none);
+  assert.equal(r.moves[0].cls, 'blunder');
+  assert.ok(r.moves[0].accuracy < 55, 'and counts as one in the accuracy');
+  // already lost (-25 to -29): not marked
+  r = reviewGameR5(['e2e4', 'e7e5'], [{ scores: { d2d4: -2500 } }, { scores: { e7e5: 2900 } }, { scores: { g1f3: -2900 } }], none);
+  assert.ok(!['blunder', 'mistake'].includes(r.moves[0].cls));
+  // still clearly won after it (+15 to +6): not a blunder by the piece rule
+  r = reviewGameR5(['e2e4', 'e7e5'], [{ scores: { d2d4: 1500 } }, { scores: { e7e5: -600 } }, { scores: { g1f3: 600 } }], none);
+  assert.notEqual(r.moves[0].cls, 'blunder');
+  const c = src('src/shared/chessreview.ts');
+  assert.ok(c.includes("else if (lost < 15) cls = 'mistake';") && c.includes('wPlayed >= 100 - prevBest - 3) cls = \'miss\';'), 'a Miss only when not worse off than before their slip');
+  assert.ok(c.includes('const weight = (i: number) => Math.min(12, Math.max(0.5,'), "lichess's weights in the accuracy");
+});
+
+test('0.9.9.9.9.9 round 5 the dictionary reads a drawing on the device, by shape and by strokes', () => {
+  const refs = JSON.parse(src('data/kanji-patterns.json')) as Array<[string, number, Array<Array<[number, number]>>]>;
+  const look = new LookupR5(refs);
+  const byCh = new Map(refs.map((x) => [x[0], x[2]]));
+  // drawn slanted and bigger, two strokes run together (the old matcher looked only at kanji with nearly as many strokes)
+  const drawn = (ch: string) => {
+    const s = byCh.get(ch)!.map((st) => st.map(([x, y]) => [Math.round(40 + 2 * x + 0.25 * y), Math.round(60 + 2 * y)] as [number, number]));
+    return [s[0].concat(s[1]), ...s.slice(2)];
+  };
+  for (const ch of ['語', '書', '曜', '働', '飲', '鬱', '込']) {
+    const top = look.find(drawn(ch), 12);
+    assert.ok(top.slice(0, 3).includes(ch), `${ch}: ${top.join('')}`);
+  }
+  assert.ok(src('src/client/dictui.ts').includes('const chars = await lookupDrawing(strokes);'), 'no trip to the server after every stroke');
+  assert.ok(src('src/client/handlookup.ts').includes("worker = new Worker('handworker.js');") && src('src/client/handlookup.ts').includes('return (await api.recognize(strokes)).chars;'), 'the server only if the worker fails');
+  const b = src('scripts/build-client.mjs');
+  assert.ok(b.includes("entryPoints: [r('src/client/handworker.ts')]") && b.includes("'/handworker.js'") && b.includes("'/kanji-patterns.json']"), 'built, and kept for offline use');
+  assert.ok(src('src/server/index.ts').includes('(lookup ??= new Lookup(recognizer.refs, undefined, recognizer)).find(s, 12)'), 'the server reads it the same way');
+});
+
+test('0.9.9.9.9.9 round 5 in What\'s new', () => {
+  const wn = src('src/client/whatsnew.ts');
+  for (const s of ['"Daily streak: the moment', '"Quizzes: bigger text', '"High graphics on phones: smooth again.', '"Kanji chess Game review: blunders are marked.', '"Dictionary, draw a kanji:', "it's ten kanji a day", '"Ежедневная серия:', '"Тесты: текст крупнее', '"Высокая графика на телефонах', '"Разбор партии в кандзи-шахматах: зевки', '"Словарь, нарисовать кандзи', 'это десять кандзи в день']) assert.ok(wn.includes(s), s);
 });
