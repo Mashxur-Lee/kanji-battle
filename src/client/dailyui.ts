@@ -12,6 +12,7 @@ import * as audio from './audio';
 import * as ui from './ui';
 import { tickCards } from './decks';
 import { useGameKb } from './gamekb';
+import { tasksChanged } from './dailytasks';
 
 const $ = ui.$;
 const el = (tag: string, cls = '', text?: string | number) => {
@@ -267,6 +268,7 @@ async function submit(text: string) {
     const o = await api.daily();
     renderOverview(o);
     if (r.done) {
+      tasksChanged.cb(); // (0.9.9.9.9.9 round 5: a streak task - the day kept shows its moment now, not back on the menu)
       ui.toast(`Daily challenge: ${r.done.correct}/10 · rank ${r.done.rank} of ${r.done.players}${r.done.xp ? ` · +${r.done.xp} XP` : ''}`, 6000); // (0.9.9.9.7.1: always online now)
       // 0.9.9.9.6: a league up is a moment — its own screen, with the rewards (it was a toast)
       // (0.9.9.9.6.4: with the rewards of the league you just passed — the top one has no next league)

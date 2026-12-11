@@ -968,6 +968,7 @@ const RU: Record<string, string> = {
   "A new kanji each time the screen turns on": "Новый кандзи при каждом включении экрана",
   "Ten kanji from the deck - the words you are learning first. The next one each time your screen turns on.": "Десять кандзи из колоды — сначала из слов, которые вы учите. Следующий — каждый раз, когда включается экран.",
   "A new kanji each time your screen turns on - the kanji of the day first.": "Новый кандзи каждый раз, когда включается экран, — первым кандзи дня.",
+  "Ten kanji a day - the next one each time your screen turns on, the kanji of the day first. None twice in 100 days.": "Десять кандзи в день — следующий каждый раз, когда включается экран, первым кандзи дня. Ни один не повторится за 100 дней.",
   "Set as wallpaper": "Поставить на обои",
   "Use a still picture": "Неподвижная картинка",
   "Stop the still picture": "Убрать неподвижную картинку",

@@ -1144,13 +1144,13 @@ test('0.9.9.9.9.8 (round 13) High graphics: shaders built for the way High draws
   assert.ok(a.includes('const ways: Array<THREE.WebGLRenderTarget | null> = post ? [post.target] : [null];'), 'the glow on High; Lite: the screen');
   assert.ok(a.includes('fp.visible = true;\n      for (const rt of ways) {') && a.includes('} finally { fp.visible = handWas; }'), 'the hand put back as it was');
   // the programs a compile made are kept as it makes them (the material's own is replaced by the next kind)
-  assert.ok(a.includes('for (const m of mats) { const p = (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram; if (p) progs.add(p); }'));
+  assert.ok(a.includes('for (const m of mats) { const p = (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram; if (p && !builtProgs.has(p)) progs.add(p); }')); // (0.9.9.9.9.9 round 5: one seen ready isn't waited on again)
   assert.ok(a.includes("try { job = Promise.all([compileEvery().job, compileGlow()]); } catch { job = Promise.resolve(); }"), 'the warm-up: every kind, and the glow');
   assert.ok(look.includes('    target,\n') && look.includes('for (const p of composer.passes) for (const v of Object.values(p)) {'), 'the glow tells what it draws into and its materials');
   assert.ok(a.includes('const jobs = [compileAll(tmp, post.target, tmp).job, compileAll(tmp, null, tmp).job];'), 'its passes: no lights, into a buffer or onto the screen');
   // a material let go keeps its shader if no other kept one does
   assert.ok(a.includes('const keepers = new Map<string, THREE.Material>();') && a.includes('if (progs) for (const k of progs.keys()) if (!keepers.has(k)) { keepers.set(k, m); keep = true; }') && a.includes('if (!keep) m.dispose();'));
-  assert.equal((a.match(/drop\(/g) ?? []).length, 12, 'the fighters, the spells, the sparks, the bolts, the numbers');
+  assert.equal((a.match(/drop\(/g) ?? []).length, 11, 'the fighters, the spells, the sparks, the bolts, the numbers'); // (0.9.9.9.9.9 round 5: the sparks' two through sparkGone - kept for the next spark, or let go)
   assert.ok(!/\(p\.sprite\.material as THREE\.Material\)\.dispose\(\)/.test(a), 'no spark lets its shader go');
   assert.ok(a.includes('for (const m of new Set(keepers.values())) m.dispose(); keepers.clear();'), 'all go with the arena');
   assert.ok(a.includes('const hold = compiling && (holdSince === 0 || now - holdSince < 1500);') && a.includes('holdSince = hold ? holdSince || now : 0;'));

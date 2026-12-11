@@ -763,10 +763,33 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   // ── short-lived effects ─────────────────────────────────────────────────────
   const particles: Particle[] = [];
   let sparkN = 0;
+  /**
+   * 0.9.9.9.9.9 (round 5, the owner: "on high graphics, on mobile it freezes, and when someone reaches combo, it becomes 1 fps"):
+   * a spark's sprite, kept for the next one when it fades. Every spark was a new material, and each new material was
+   * compiled on its own (a walk of the whole arena for its lights) with the frame held for it - on a phone without parallel
+   * compiling, held every time: combo flames make dozens a second, and the battle stood still while the page ran on. The
+   * kept ones are the same materials, compiled once.
+   */
+  const sparkPool = { glow: [] as THREE.Sprite[], solid: [] as THREE.Sprite[] };
+  const SPARK_POOL = 600;
+  function sparkSprite(solid: boolean): THREE.Sprite {
+    const kept = (solid ? sparkPool.solid : sparkPool.glow).pop();
+    if (kept) return kept;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    s.userData.sparkSolid = solid;
+    return s;
+  }
+  /** a spark gone: its sprite kept for the next (a few hundred at most), the rest let go as before */
+  function sparkGone(s: THREE.Sprite) {
+    scene.remove(s);
+    const pool = s.userData.sparkSolid === true ? sparkPool.solid : s.userData.sparkSolid === false ? sparkPool.glow : null;
+    if (pool && pool.length < SPARK_POOL) pool.push(s); else drop(s.material as THREE.Material);
+  }
   function spark(at: THREE.Vector3, color: THREE.ColorRepresentation, o: { size?: number; vel?: THREE.Vector3; life?: number; grow?: number; gravity?: number; opacity?: number; solid?: boolean } = {}) {
     if (lite && (sparkN++ & 1)) return; // Lite: half the particles
     // solid: normal blending (shows on bright daylight scenes); otherwise an additive glow
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color, blending: o.solid ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: o.opacity ?? 1 }));
+    const s = sparkSprite(!!o.solid), sm = s.material as THREE.SpriteMaterial;
+    sm.color.set(color); sm.opacity = o.opacity ?? 1;
     s.position.copy(at); s.scale.setScalar(o.size ?? 0.25);
     scene.add(s);
     particles.push({ sprite: s, vel: o.vel ?? new THREE.Vector3(), life: 0, max: o.life ?? 0.6, grow: o.grow ?? 0, gravity: o.gravity ?? 0 });
@@ -1099,7 +1122,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (fl.wave) { scene.remove(fl.wave); fl.wave.geometry.dispose(); drop(fl.wave.material as THREE.Material); }
       // (its done() is never called: the cast waiting on it was the old battle's)
     }
-    for (const p of particles.splice(0)) { scene.remove(p.sprite); drop(p.sprite.material as THREE.Material); }
+    for (const p of particles.splice(0)) sparkGone(p.sprite);
     for (const b of bolts.splice(0)) { scene.remove(b.line); b.line.geometry.dispose(); drop(b.line.material as THREE.Material); }
     for (const f of floats.splice(0)) { scene.remove(f.sprite); (f.sprite.material as THREE.SpriteMaterial).map?.dispose(); drop(f.sprite.material as THREE.Material); }
     hits.clear();
@@ -1340,15 +1363,18 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   function startCine(c: Cine) { if (!opts.preview && cinemaOn) cine = c; }
   let focusOn = false, focus = 0;
   // adaptive quality: a slow machine drops to Lite (then lower resolution) by itself, instead of lagging
-  let perfFrames = 0, perfTime = 0, perfSkip = 0;
+  let perfFrames = 0, perfTime = 0, perfSkip = 0, perfHeld = 0;
   function watchPerf(ms: number) {
-    if (lowRes || document.hidden || filming || warmingUp) return; // (round 9: not the unseen warm-up's frames)
-    if (perfSkip < 45) { perfSkip++; return; } // the first frames compile shaders, upload textures
+    if (lowRes || document.hidden || filming || warmingUp) { perfHeld = 0; return; } // (round 9: not the unseen warm-up's frames)
+    if (perfSkip < 45) { perfSkip++; perfHeld = 0; return; } // the first frames compile shaders, upload textures
     perfFrames++; perfTime += ms;
     if (perfTime < 2500) return;
     const fps = (perfFrames * 1000) / perfTime;
-    perfFrames = 0; perfTime = 0;
-    if (fps >= (lite ? 22 : 34)) return;
+    // (0.9.9.9.9.9 round 5: a held frame isn't drawn - the page ran at 60 while the battle showed one picture a second, and
+    // it never went to Lite. Held for most of the time counts as slow; a model's one wait of up to 1.5 s doesn't)
+    const held = perfHeld > perfFrames * 0.75;
+    perfFrames = 0; perfTime = 0; perfHeld = 0;
+    if (fps >= (lite ? 22 : 34) && !held) return;
     if (!lite) api.setLite(true); else { lowRes = true; renderer.setPixelRatio(pixelRatio()); resize(); }
     dispatchEvent(new CustomEvent('kw:arena-lite', { detail: { fps: Math.round(fps), lowRes } }));
   }
@@ -1360,6 +1386,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
    * Started by prime (the study phase) or, if the battle got here first, by setActive.
    */
   let warm = true, warmGen = 0, warmedFor: unknown = null, primeGen = 0, warmingUp = false;
+  /** (0.9.9.9.9.9 round 5) the shader programs seen ready - never waited on again */
+  const builtProgs = new WeakSet<object>();
   /**
    * 0.9.9.9.9.8 (round 10): compileAsync's own wait threw ("reading 'isReady'") when a material it was waiting on was
    * disposed meanwhile — the arena rebuilt in the warm-up, a preview swapping models — and its promise never settled: the
@@ -1380,7 +1408,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // the material's own — asking it later asked about the wrong one
     type Prog = { program?: unknown; isReady(): boolean; getUniforms?(): unknown };
     const progs = new Set<Prog>();
-    for (const m of mats) { const p = (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram; if (p) progs.add(p); }
+    for (const m of mats) { const p = (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram; if (p && !builtProgs.has(p)) progs.add(p); }
+    // 0.9.9.9.9.9 (round 5): only programs never seen ready are waited on - a new material with a shader built before (a
+    // spell's second flight) is ready at once. Without the parallel-compile extension (many phones) it was always "not ready
+    // yet": every such frame was held, and the next new one held the next.
+    if (!progs.size) return { ready: true, job: Promise.resolve() };
     // (round 11: a program deleted meanwhile — its material changed or went — counts as ready: asking about it only filled the
     // console with "Program object expected"; and the waiting ends after 8 s whatever happens: it could go on for ever)
     const until = performance.now() + 8000;
@@ -1394,7 +1426,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         // three.js reads them on the program's first draw, a wait on the graphics driver each time, so the warm-up's first
         // frame (every program's first draw) held the page for 0.45 s. Read here, they come a few at a time.
         try { if (prog.program) prog.getUniforms?.(); } catch { /* read on its first draw, as before */ }
-        progs.delete(prog);
+        progs.delete(prog); builtProgs.add(prog);
       }
       return progs.size === 0;
     };
@@ -2001,7 +2033,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life += dt;
-      if (p.life >= p.max) { scene.remove(p.sprite); drop(p.sprite.material as THREE.Material); particles.splice(i, 1); continue; }
+      if (p.life >= p.max) { sparkGone(p.sprite); particles.splice(i, 1); continue; }
       p.vel.y += p.gravity * dt;
       p.sprite.position.addScaledVector(p.vel, dt);
       if (p.grow) p.sprite.scale.multiplyScalar(1 + p.grow * dt);
@@ -2041,6 +2073,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     holdSince = hold ? holdSince || now : 0;
     const gemWas = placeGemLight(); // (round 15)
     if (!hold) drawFrame(); // (0.9.9.9.9.1: on High, through the glow)
+    else perfHeld++; // (round 5)
     gemLight.intensity = gemWas;
     fp.visible = fpShown; trail.visible = trailShown;
     if (inset && focus > 0.5 && !hold) {
@@ -2453,6 +2486,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       overlay.remove();
       if (env) { env.dispose(); env = null; }
       for (const m of new Set(keepers.values())) m.dispose(); keepers.clear(); // (round 13: the shaders kept go with the arena)
+      for (const s of [...sparkPool.glow, ...sparkPool.solid]) (s.material as THREE.Material).dispose(); // (round 5)
+      sparkPool.glow.length = 0; sparkPool.solid.length = 0;
       pmrem?.dispose(); pmrem = null; // (round 16)
       renderer.dispose();
     },

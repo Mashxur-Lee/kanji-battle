@@ -419,6 +419,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean lockKanjiTurns() { return true; }
 
+        /** 0.9.9.9.9.9 (round 5, the owner: "you need to release a new apk and an update button if needed"): which build of
+         *  this version the app is — one made earlier with the same version number has none (0), and the game offers
+         *  "Update the app" while it's under APP_BUILD_NEEDS (src/shared/version.ts). Raise both with a change to the app's code. */
+        @JavascriptInterface
+        public int appBuild() { return 2; }
+
         /** {"mode", "until", "today", "home", "lock", "still", "live"} */
         @JavascriptInterface
         public String lockKanjiState() { return LockKanji.state(MainActivity.this); }

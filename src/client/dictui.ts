@@ -5,6 +5,7 @@
 import { api } from './api';
 import { antonymsOf, Dictionary, exactMatch, type DictData, type DictEntry } from '../shared/dict';
 import { HandwritingPad } from './pad';
+import { lookupDrawing, warmLookup } from './handlookup';
 import type { VocabEntry } from '../shared/protocol';
 import * as idb from './offline/idb';
 import { conjugate } from './conjugate';
@@ -473,9 +474,10 @@ export function openDraw(onSearch: (text: string) => void, start = '') {
     if (!strokes.length) { hint(); return; }
     const n = ++drawN;
     try {
-      const r = await api.recognize(strokes);
+      // (0.9.9.9.9.9 round 5: read on the device - handlookup.ts - not by the server after every stroke)
+      const chars = await lookupDrawing(strokes);
       if (n !== drawN) return;
-      cands.replaceChildren(...r.chars.map((c) => {
+      cands.replaceChildren(...chars.map((c) => {
         const b = h('button', 'dd-cand', c, { type: 'button', lang: 'ja' });
         b.onclick = () => { chosen.push(c); paintChosen(); drawPad!.clear(); hint(); };
         return b;
@@ -483,7 +485,7 @@ export function openDraw(onSearch: (text: string) => void, start = '') {
     } catch (e) { if (n === drawN) cands.replaceChildren(h('span', 'hint', (e as Error).message)); }
   };
   if (!drawPad) {
-    drawPad = new HandwritingPad($<HTMLCanvasElement>('drawPad'), () => { clearTimeout(drawT); drawT = window.setTimeout(() => void guess(), 220); });
+    drawPad = new HandwritingPad($<HTMLCanvasElement>('drawPad'), () => { clearTimeout(drawT); drawT = window.setTimeout(() => void guess(), 40); }); // (round 5: at once - it's read here now)
     drawPad.inkColour = '#f1effb'; // (dark like the rest of the game — it was a white sheet)
     $('drawUndo').onclick = () => drawPad!.undo();
     $('drawClear').onclick = () => { drawPad!.clear(); hint(); };
@@ -492,6 +494,7 @@ export function openDraw(onSearch: (text: string) => void, start = '') {
   }
   drawPad.clear();
   hint();
+  warmLookup(); // (round 5: the reference strokes ready before the first stroke is finished)
   if (!d.open) d.showModal();
 }
 

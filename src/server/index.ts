@@ -16,6 +16,7 @@ import { PgStore } from './db/PgStore';
 import { FileStore, type Store } from './db/Store';
 import { createWritingJudge, isWritable } from './handwriting/judge';
 import { Recognizer } from './handwriting/recognizer';
+import { Lookup } from './handwriting/lookup';
 import { readApkg } from './study/apkg';
 import { Gifs } from './gifs';
 import { ChessHub } from './ChessHub';
@@ -173,6 +174,7 @@ function kanjiStory(ch: string): { en: string; meaning: string } | null {
   return k && typeof k[5] === 'string' && k[5] ? { en: k[5], meaning: String(k[0] ?? '') } : null;
 }
 const recognizer = Recognizer.fromFile();
+let lookup: Lookup | null = null; // (made on the first drawing looked up)
 const insights = new InsightsService(store);
 onServerError((message, details) => void insights.error(message, details, null));
 const stories = new StoryService();
@@ -211,7 +213,7 @@ const resetMail = async (m: ResetMail) => {
   await store.addReport({ kind: 'error', userId: m.user.id, username: m.user.username, text: `Password reset asked by ${m.user.username} - code ${m.code} (30 min). Email is not set up on the server (SMTP_URL or RESEND_API_KEY), so pass the code on yourself.`, meta: m.email, at: Date.now() });
 };
 const ranked = new RankedService(store); // 0.9.9.9.9: the ladder and replays
-const api = createApiHandler(auth, study, { presence: (id) => hub.presence(id), daily, social, strokes: (ch) => recognizer.strokes(ch), recognize: (s) => recognizer.recognize(s, 12), readApkg: (b64) => readApkg(Buffer.from(b64, 'base64')), ...(process.env.GIPHY_API_KEY ? { gifs: new Gifs(process.env.GIPHY_API_KEY) } : {}), ...(process.env.MNEMONIC_IMAGE_KEY ? { mnemonics: new MnemonicPictures(store, { key: process.env.MNEMONIC_IMAGE_KEY, model: process.env.MNEMONIC_IMAGE_MODEL || undefined, dailyCap: Number(process.env.MNEMONIC_DAILY_CAP) || 60, story: kanjiStory }) } : {}), insights, onlineCount: () => hub.onlineCount, aiOnline: () => aiPlayers.onlineNow(), aiAdmin: { list: () => aiPlayers.list(), setOff: (id, off) => aiPlayers.setOff(id, off) }, stories, dict: new DictService(), inviteDecline: (id, name, fromId) => hub.decline(id, name, fromId), pushOn: () => push.enabled, messages, resetMail, ranked });
+const api = createApiHandler(auth, study, { presence: (id) => hub.presence(id), daily, social, strokes: (ch) => recognizer.strokes(ch), recognize: (s) => (lookup ??= new Lookup(recognizer.refs, undefined, recognizer)).find(s, 12) /* (0.9.9.9.9.9 round 5: the device's way, for an app that can't run it) */, readApkg: (b64) => readApkg(Buffer.from(b64, 'base64')), ...(process.env.GIPHY_API_KEY ? { gifs: new Gifs(process.env.GIPHY_API_KEY) } : {}), ...(process.env.MNEMONIC_IMAGE_KEY ? { mnemonics: new MnemonicPictures(store, { key: process.env.MNEMONIC_IMAGE_KEY, model: process.env.MNEMONIC_IMAGE_MODEL || undefined, dailyCap: Number(process.env.MNEMONIC_DAILY_CAP) || 60, story: kanjiStory }) } : {}), insights, onlineCount: () => hub.onlineCount, aiOnline: () => aiPlayers.onlineNow(), aiAdmin: { list: () => aiPlayers.list(), setOff: (id, off) => aiPlayers.setOff(id, off) }, stories, dict: new DictService(), inviteDecline: (id, name, fromId) => hub.decline(id, name, fromId), pushOn: () => push.enabled, messages, resetMail, ranked });
 
 // ── game ──────────────────────────────────────────────────────────────────────
 const judges = createJudgePool({

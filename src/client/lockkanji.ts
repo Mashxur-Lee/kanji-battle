@@ -7,7 +7,8 @@
 // learned first, each for ten minutes) — and opens the phone's own screen for setting it: Android lets only the person
 // apply a live wallpaper, so the steps are shown first. A lock screen that takes only pictures (some makers' own) can have a
 // still picture of it instead, which the app puts there itself.
-import { dayNumber, kanjiOfDay } from '../shared/kanjiday';
+import { dayNumber, kanjiOfDay, kanjiOfDayTen } from '../shared/kanjiday';
+import { sameVersionBehind, updateApp } from './appshell';
 import { kun, loadKanji } from './kanjihelp';
 import { fittedPoints, strokesOfAll } from './strokes';
 import { lang, tr } from './i18n';
@@ -25,13 +26,17 @@ const phone = (): PhoneState | null => { try { return JSON.parse(bridge()?.lockK
 
 /** your choice, kept on this phone: the mode, the deck, the day the deck's ten were last chosen, the language they're in —
  *  and (0.9.9.9.9.9 round 4) whether it changes each time the screen turns on ('wake') */
-interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; turn?: '' | 'wake' }
+interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; turn?: '' | 'wake'; v?: number }
+/** (0.9.9.9.9.9 round 5: what was sent is sent again once when this goes up - the kanji of the day as ten a day) */
+const PREF_V = 2;
 const PREF = 'kw:lockKanji';
 const readPref = (): Pref => { try { return { mode: 'day', deck: 'all', at: 0, lang: '', ...(JSON.parse(localStorage.getItem(PREF) ?? '{}') as Partial<Pref>) }; } catch { return { mode: 'day', deck: 'all', at: 0, lang: '' }; } };
 const writePref = (p: Pref) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* private mode */ } };
 
 /** the days of kanji of the day sent at once (the wallpaper needs nothing else until they run out) */
 const DAYS = 30;
+/** (0.9.9.9.9.9 round 5) the days sent at once when it changes with the screen - ten kanji each */
+const WAKE_DAYS = 16;
 /** a deck's kanji, each shown for ten minutes */
 const DECK_KANJI = 10;
 
@@ -67,12 +72,16 @@ async function itemsFor(chars: string[]): Promise<Item[]> {
   });
 }
 
-async function dayData() {
+async function dayData(wake: boolean) {
   const keys = Object.keys(await loadKanji());
   const today = dayNumber(new Date());
-  const days = Array.from({ length: DAYS }, (_, i) => today + i);
-  const [items, lv] = await Promise.all([itemsFor(days.map((d) => kanjiOfDay(keys, d))), levels()]);
-  return { mode: 'day', lang: lang(), label: '', items: items.map((it, i) => ({ ...it, day: days[i], level: lv.ofKanji(it.ch) })) };
+  const days = Array.from({ length: wake ? WAKE_DAYS : DAYS }, (_, i) => today + i);
+  // (0.9.9.9.9.9 round 5: changing with the screen - each day's ten, the kanji of the day first; the app goes round them)
+  const plan = days.flatMap((d) => (wake ? kanjiOfDayTen(keys, d) : [kanjiOfDay(keys, d)]).map((ch) => ({ ch, day: d })));
+  const [items, lv] = await Promise.all([itemsFor(plan.map((x) => x.ch)), levels()]);
+  return { mode: 'day', lang: lang(), label: '', items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji(it.ch) }))
+    // (the other nine of a day only with their strokes - 17 of the thousand have none, and would be an empty seal)
+    .filter((it, i) => it.pts.length || i === 0 || plan[i - 1].day !== plan[i].day) };
 }
 
 /** a deck's ten: the kanji of the words being learned first, then of the ones due soonest — each with the word it came from */
@@ -93,10 +102,10 @@ async function deckData(deck: string) {
 /** made and sent to the app; '' when it worked, else why not */
 async function send(p: Pref): Promise<string> {
   try {
-    const data = { ...(p.mode === 'deck' ? await deckData(p.deck) : await dayData()), turn: p.turn === 'wake' ? 'wake' : '' };
+    const data = { ...(p.mode === 'deck' ? await deckData(p.deck) : await dayData(p.turn === 'wake')), turn: p.turn === 'wake' ? 'wake' : '' };
     if (!data.items.length) return tr('That deck has no kanji yet - add some words to it first.');
     if (!bridge()?.lockKanjiSave?.(JSON.stringify(data))) return tr('The app could not save it.');
-    writePref({ ...p, at: dayNumber(new Date()), lang: lang() });
+    writePref({ ...p, at: dayNumber(new Date()), lang: lang(), v: PREF_V });
     return '';
   } catch (e) { return (e as Error).message || tr('You\'re offline'); }
 }
@@ -107,7 +116,7 @@ async function refresh() {
   const s = phone();
   if (!s?.mode && !s?.widgets) return;
   const p = readPref(), today = dayNumber(new Date()), mode = s.mode || p.mode;
-  const stale = !s.mode || p.lang !== lang() || (mode === 'day' ? s.until < today + 10 : p.at !== today);
+  const stale = !s.mode || p.lang !== lang() || (p.v ?? 0) < PREF_V || (mode === 'day' ? s.until < today + 10 : p.at !== today);
   if (stale) await send({ ...p, mode });
 }
 
@@ -168,8 +177,15 @@ export function openLockKanji() {
   widgetBox.hidden = typeof bridge()?.lockKanjiWidget !== 'function';
   // (0.9.9.9.9.9 round 4: only an app that can - one made earlier this version would ignore it)
   const turns = typeof bridge()?.lockKanjiTurns === 'function';
-  wakeRow.hidden = !turns;
-  box.append(h('h3', '', tr('Kanji on your lock screen')), h('p', 'hint', tr('A kanji written in light, stroke by stroke, each time your screen comes on.')), mode, deckRow, what, wakeRow, status, steps, acts, stillBox, widgetBox, off);
+  wakeBox.disabled = !turns;
+  // (round 5, the owner: "you need to release a new apk and an update button if needed"): an app built before the ten a day
+  // shows the choice too, with the way to the new one, instead of hiding it
+  const oldApp = h('div', 'lk-old');
+  const updB = h('button', 'pill', tr('Update the app'), { type: 'button' }) as HTMLButtonElement;
+  updB.onclick = () => updateApp();
+  oldApp.append(h('span', 'hint', tr('Needs the newest app')), updB);
+  oldApp.hidden = turns && !sameVersionBehind();
+  box.append(h('h3', '', tr('Kanji on your lock screen')), h('p', 'hint', tr('A kanji written in light, stroke by stroke, each time your screen comes on.')), mode, deckRow, what, wakeRow, oldApp, status, steps, acts, stillBox, widgetBox, off);
   d.append(box);
 
   const draw = () => {
@@ -181,7 +197,7 @@ export function openLockKanji() {
     wakeBox.checked = wake;
     what.textContent = tr(p.mode === 'deck'
       ? (wake ? 'Ten kanji from the deck - the words you are learning first. The next one each time your screen turns on.' : 'Ten kanji from the deck - the words you are learning first. Each one stays for 10 minutes, then the next.')
-      : (wake ? 'A new kanji each time your screen turns on - the kanji of the day first.' : 'A new kanji every day - the same one as everyone\'s, and none twice in 1000 days.'));
+      : (wake ? 'Ten kanji a day - the next one each time your screen turns on, the kanji of the day first. None twice in 100 days.' : 'A new kanji every day - the same one as everyone\'s, and none twice in 1000 days.'));
     status.textContent = statusText(s);
     const on = !!s && (s.home || s.still);
     steps.hidden = on || !s?.live;

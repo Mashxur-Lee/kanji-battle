@@ -125,10 +125,23 @@ final class LockKanji {
         int n = d.items.length;
         if (n == 0) return null;
         if ("deck".equals(d.mode)) return d.items[(int) Math.floorMod(now / DECK_STEP_MS, (long) n)];
-        long today = localDay(now);
-        for (Item it : d.items) if (it.day == today) return it;
-        // (the days sent ran out — the app not opened for weeks: they come round again)
-        return d.items[(int) Math.floorMod(today - d.items[0].day, (long) n)];
+        return ofDay(d, localDay(now)).get(0);
+    }
+
+    /**
+     * 0.9.9.9.9.9 (round 5, the owner: "it selects 10 kanji for a day and shows them on your lock screen every time you turn
+     * your phone on and off"): a day's kanji as the game sent them — one, or ten when it changes with the screen (the kanji
+     * of the day first). The days sent ran out (the app not opened for weeks): they come round again.
+     */
+    static java.util.List<Item> ofDay(Data d, long today) {
+        java.util.ArrayList<Item> got = new java.util.ArrayList<>();
+        for (Item it : d.items) if (it.day == today) got.add(it);
+        if (!got.isEmpty()) return got;
+        java.util.ArrayList<Long> days = new java.util.ArrayList<>();
+        for (Item it : d.items) if (days.isEmpty() || days.get(days.size() - 1) != it.day) days.add(it.day);
+        long day = days.get((int) Math.floorMod(today - days.get(0), (long) days.size()));
+        for (Item it : d.items) if (it.day == day) got.add(it);
+        return got;
     }
 
     /** the number of the ten minutes now is in (a deck's kanji changes with it) */
@@ -142,9 +155,20 @@ final class LockKanji {
     static Item current(Context ctx, Data d, long now) {
         int n = d.items.length;
         if (!"wake".equals(d.turn) || n == 0) return current(d, now);
-        int first = 0;
-        if (!"deck".equals(d.mode)) { Item today = current(d, now); for (int i = 0; i < n; i++) if (d.items[i] == today) { first = i; break; } }
-        return d.items[(int) Math.floorMod(first + ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("wakes", 0), (long) n)];
+        // (round 5: the screen-ons are counted per day — each day starts from its first: the kanji of the day, or the deck's
+        // first word being learned — and go round today's ten)
+        long today = localDay(now);
+        SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long wakes = p.getLong("wakeDay", -1) == today ? p.getLong("wakes", 0) : 0;
+        if ("deck".equals(d.mode)) return d.items[(int) Math.floorMod(wakes, (long) n)];
+        java.util.List<Item> day = ofDay(d, today);
+        if (day.size() == 1) {
+            // (sent by a game from before the ten a day — one kanji a day: the days ahead in turn, from today's, as in round 4)
+            int first = 0;
+            for (int i = 0; i < n; i++) if (d.items[i] == day.get(0)) { first = i; break; }
+            return d.items[(int) Math.floorMod(first + wakes, (long) n)];
+        }
+        return day.get((int) Math.floorMod(wakes, (long) day.size()));
     }
     private static long lastOff = -10_000;
     /** the screen went off: the next kanji when it comes on (counted once, however many of its wallpapers saw it go) */
@@ -154,7 +178,9 @@ final class LockKanji {
         if (t - lastOff < 2000) return;
         lastOff = t;
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        p.edit().putLong("wakes", p.getLong("wakes", 0) + 1).apply();
+        long today = localDay(System.currentTimeMillis());
+        long wakes = p.getLong("wakeDay", -1) == today ? p.getLong("wakes", 0) + 1 : 1;
+        p.edit().putLong("wakes", wakes).putLong("wakeDay", today).apply();
     }
 
     // ── drawing ──
@@ -380,8 +406,14 @@ final class LockKanji {
 
     private static String labelOf(Data d, Item it, boolean rus) {
         if ("deck".equals(d.mode)) return d.label.isEmpty() ? (rus ? "Из вашей колоды" : "From your deck") : d.label;
-        // (0.9.9.9.9.9 round 4: changing with the screen, the ones after today's are the coming days' kanji)
-        if ("wake".equals(d.turn) && it != null && it.day != localDay(System.currentTimeMillis())) return rus ? "Из следующих дней" : "From the days ahead";
+        if ("wake".equals(d.turn) && it != null) {
+            // (round 5: changing with the screen, a day's ten - the kanji of the day, then which of the ten it is)
+            java.util.List<Item> day = ofDay(d, it.day);
+            int k = day.indexOf(it);
+            if (day.size() > 1 && k > 0) return (rus ? "Кандзи на сегодня " : "Today's kanji ") + (k + 1) + "/" + day.size();
+            // (0.9.9.9.9.9 round 4: one a day, from a game before the ten - the ones after today's are the coming days' kanji)
+            if (day.size() == 1 && it.day != localDay(System.currentTimeMillis())) return rus ? "Из следующих дней" : "From the days ahead";
+        }
         return rus ? "Кандзи дня" : "Kanji of the day";
     }
 
