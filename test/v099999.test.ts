@@ -457,8 +457,8 @@ import { spokenPattern as spokenPattern5 } from '../src/shared/chesslines';
 
 test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of 限り and 32 more, each a whole lesson', () => {
   // (the owner: "there is no kagiri, that has a lot of types, and many more are missing")
-  assert.equal(GRAMMAR3.length, 251);
-  assert.equal(GRAMMAR_LESSONS.length, 85);
+  assert.equal(GRAMMAR3.length, 284); // (round 6: 251 + 33 more)
+  assert.equal(GRAMMAR_LESSONS.length, 94); // (round 6: 85 + 9)
   assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
   const kagiri = ['n2-ni-kagiri', 'n2-ni-kagiru', 'n2-ni-kagitte', 'n2-to-wa-kagiranai'];
   assert.equal(new Set(kagiri.map((id) => lessonOfPoint5(id)?.id)).size, 1, 'the kinds of 限り: one lesson');
@@ -477,8 +477,8 @@ test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of
     assert.ok(BUILD[id] && buildOf(g), `${id}: Build the sentence`);
     assert.ok(drillOf(lessonOfPoint5(id)!)!.questions.filter((q) => q.point === id).length === 3, `${id}: three drill questions`);
   }
-  // (the levels stay at no more than 19 lessons each)
-  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(GRAMMAR_LESSONS.filter((l) => l.level === lv).length <= 19, lv);
+  // (the levels stay at no more than 23 lessons each - round 6: was 19; the new lessons hold four topics each instead)
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(GRAMMAR_LESSONS.filter((l) => l.level === lv).length <= 23, lv);
   // Fumi says 気味 as ぎみ; a tap on the grammar's verbs finds them (飲みかけ, 勝てっこない, 言わんばかり, 多すぎて)
   assert.equal(spokenPattern5('〜気味'), '{気味|ぎみ}');
   assert.ok(dictionaryEndings5('みかけの').includes('む') && dictionaryEndings5('てっこな').includes('つ') && dictionaryEndings5('わんばか').includes('う') && dictionaryEndings5('すぎて、').includes('い'));
@@ -676,6 +676,52 @@ test('0.9.9.9.9.9 round 6 grammar search finds a point by its reading (kagiri, d
   assert.ok(find('かぎり').some((p) => p.includes('限り')));
   assert.ok(find('dewa').some((p) => p.includes('では')), 'は said as wa');
   assert.equal(normSearchR6(' 〜Kagiri '), 'kagiri');
+});
+
+test('0.9.9.9.9.9 round 6 grammar: 33 more topics the JLPT asks often, four to a lesson, none added to a lesson already passed', () => {
+  // (the owner: "i still dont see grammars for kagiri, and many other more that are common in N2, N3 and other levels")
+  const added = ['n4-baai', 'n4-ba-ii', 'n4-kana',
+    'n3-koto-da', 'n3-koto-ni-natte-iru', 'n3-you-ga-nai', 'n3-ba-noni', 'n3-te-hajimete', 'n3-te-kara-de-nai-to', 'n3-tokoro-e', 'n3-buri',
+    'n3-to-iu-koto-da', 'n3-to-iu-yori', 'n3-to-ieba', 'n3-hodo', 'n3-zu-ni', 'n3-muki-muke', 'n3-mono-dakara',
+    'n2-hanmen', 'n2-ippou-da', 'n2-ni-kuwaete', 'n2-o-hajime', 'n2-o-towazu', 'n2-wa-tomokaku', 'n2-ni-shiro', 'n2-mono-nara', 'n2-gatai',
+    'n2-uru', 'n2-ka-no-you-ni', 'n2-sue-ni', 'n2-koto-ni', 'n2-nai-koto-ni-wa', 'n2-koto-kara'];
+  assert.equal(added.length, 33);
+  for (const id of added) {
+    const g = grammarById3(id)!;
+    assert.ok(g && g.rules.length >= 2 && g.examples.length >= 2 && g.questions.length === 3, id);
+    assert.ok(/[а-яё]/i.test(g.meaning.ru) && g.rules.every((r) => /[а-яё]/i.test(r.ru)) && g.questions.every((q) => /[а-яё]/i.test(q.ru)), `${id}: in Russian`);
+    assert.ok(!/[一-鿿]/.test(patternFurigana5(g.pattern).replace(/\{[^}]*\}/g, '')), `${id}: furigana over the pattern`);
+    assert.ok(BUILD[id] && buildOf(g), `${id}: Build the sentence`);
+    assert.ok(drillOf(lessonOfPoint5(id)!)!.questions.filter((q) => q.point === id).length === 3, `${id}: three drill questions`);
+  }
+  // each found by its reading, as a learner would type it
+  const typed: Record<string, string> = { 'n4-baai': 'baai', 'n4-ba-ii': 'baii', 'n4-kana': 'kana', 'n3-koto-da': 'kotoda', 'n3-koto-ni-natte-iru': 'kotoninatteiru',
+    'n3-you-ga-nai': 'youganai', 'n3-ba-noni': 'baiinoni', 'n3-te-hajimete': 'tehajimete', 'n3-te-kara-de-nai-to': 'tekaradenaito', 'n3-tokoro-e': 'tokoroe',
+    'n3-buri': 'buri', 'n3-to-iu-koto-da': 'toiukotoda', 'n3-to-iu-yori': 'toiuyori', 'n3-to-ieba': 'toieba', 'n3-hodo': 'hodo', 'n3-zu-ni': 'zuni',
+    'n3-muki-muke': 'muke', 'n3-mono-dakara': 'monodakara', 'n2-hanmen': 'hanmen', 'n2-ippou-da': 'ippouda', 'n2-ni-kuwaete': 'nikuwaete',
+    'n2-o-hajime': 'ohajime', 'n2-o-towazu': 'otowazu', 'n2-wa-tomokaku': 'watomokaku', 'n2-ni-shiro': 'nishiro', 'n2-mono-nara': 'mononara',
+    'n2-gatai': 'gatai', 'n2-uru': 'uru', 'n2-ka-no-you-ni': 'kanoyouni', 'n2-sue-ni': 'sue', 'n2-koto-ni': 'kotoni', 'n2-nai-koto-ni-wa': 'naikotoniwa',
+    'n2-koto-kara': 'kotokara' };
+  assert.deepEqual(Object.keys(typed).sort(), [...added].sort());
+  for (const [id, q] of Object.entries(typed)) assert.ok(GRAMMAR_R6.filter((x) => grammarHaystackR6(x).includes(normSearchR6(q))).some((x) => x.id === id), `${id}: found as "${q}"`);
+  // new lessons only: a lesson someone has passed stays passed
+  for (const l of GRAMMAR_LESSONS) if (l.points.some((p) => added.includes(p.id))) assert.ok(l.points.every((p) => added.includes(p.id)), l.id);
+  assert.deepEqual(drillOf(lessonOfPoint5('n2-hanmen')!)!.choices, ['反面', '一方だ', 'に加えて', 'をはじめ']);
+  assert.deepEqual(drillOf(lessonOfPoint5('n3-te-hajimete')!)!.choices, ['はじめて', 'からでないと', 'ところへ', 'ぶりに'], 'the look-alikes side by side');
+  // Fumi says 得る as うる and 末 as すえ
+  assert.equal(spokenPattern5('〜得る・〜得ない'), '{得|う}る');
+  assert.equal(spokenPattern5('〜末(に)'), '{末|すえ}に');
+  assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
+  // Build the sentence: the lesson's own form is one piece (the word splitter had cut こと|に|なって|いる)
+  const pieces = (id: string) => buildOf(grammarById3(id)!)!.tiles.map((x) => plainJp3(x));
+  assert.ok(pieces('n3-koto-ni-natte-iru').includes('ことになっている。'), 'the form one piece');
+  assert.ok(pieces('n2-ka-no-you-ni').includes('かのように') && pieces('n3-to-iu-yori').includes('というより、'));
+  assert.deepEqual(pieces('n3-ni-kawatte').slice(0, 3), ['病気の', '父', 'に代わって、'], 'cut where the particle starts');
+  assert.ok(pieces('n5-masu').includes('飲みません。') && pieces('n5-tai').includes('食べたいです。'), 'a verb keeps its endings');
+  assert.ok(pieces('n3-you-ga-nai').includes('しようがない。'), 'no kana left alone');
+  assert.ok(!pieces('n3-ni-kimatte-iru').includes('ん'), 'a lone ん joins the piece before');
+  const wn = src('src/client/whatsnew.ts');
+  assert.ok(wn.includes('"Grammar: 33 new topics in 9 new lessons') && wn.includes('"Грамматика: 33 новые темы в 9 новых уроках'));
 });
 
 test('0.9.9.9.9.9 round 6 Build the sentence: pieces dragged anywhere in the line, or out of it', () => {

@@ -46,6 +46,7 @@ const PATCHES: Patch[] = [
       "Grammar search: finds a point by its reading too - kagiri finds 〜限り, dewa finds では.",
       "Kanji on your lock screen: the painting moves - the sky lanterns float, the pagoda's windows and the stone lanterns flicker, clouds drift, waterfalls flow, the aurora shimmers and stars twinkle; by day the floating islands bob. Only what is in the painting (it has no birds). It rests in the battery saver.",
       "Kanji on your lock screen, from a deck: whole words now - 月並み, not just 月. The circle stretches to fit the word, written stroke by stroke, with its reading and meaning under it. Needs the new app: Update the app.",
+      "Grammar: 33 new topics in 9 new lessons, the ones the JLPT asks often - at N3 〜ようがない, 〜ことだ, 〜てはじめて, 〜ということだ, 〜というより, 〜ものだから and more; at N2 〜反面, 〜一方だ, 〜をはじめ, 〜を問わず, 〜はともかく, 〜ものなら, 〜がたい, 〜末に, 〜かのように, 〜ないことには and more; at N4 〜場合は, 〜ばいい, 〜かな. Each with its examples read aloud, its drill and Build the sentence.",
     ],
     ru: [
       "Кандзи на экране блокировки: теперь в настройках видно, где это работает. На компьютере и в браузере в строке написано «Только в приложении для Android» и есть кнопка «Скачать приложение»; в старом приложении для Android — что нужна новая версия, и кнопка «Обновить приложение». Установите новое приложение (0.9.9.9.9.9), затем откройте в настройках «Кандзи на экране блокировки».",
@@ -85,6 +86,7 @@ const PATCHES: Patch[] = [
       "Поиск по грамматике: находит и по чтению — kagiri находит 〜限り, dewa находит では.",
       "Кандзи на экране блокировки: картина двигается — небесные фонарики плывут, окна пагоды и каменные фонари мерцают, облака плывут, водопады текут, сияние переливается, звёзды мигают; днём покачиваются летающие острова. Только то, что есть на картине (птиц на ней нет). В режиме энергосбережения она замирает.",
       "Кандзи на экране блокировки из колоды: теперь целые слова — 月並み, а не только 月. Круг растягивается под слово, оно пишется черта за чертой, под ним чтение и значение. Нужно новое приложение: «Обновить приложение».",
+      "Грамматика: 33 новые темы в 9 новых уроках — те, что часто бывают на JLPT: на N3 〜ようがない, 〜ことだ, 〜てはじめて, 〜ということだ, 〜というより, 〜ものだから и другие; на N2 〜反面, 〜一方だ, 〜をはじめ, 〜を問わず, 〜はともかく, 〜ものなら, 〜がたい, 〜末に, 〜かのように, 〜ないことには и другие; на N4 〜場合は, 〜ばいい, 〜かな. У каждой — примеры с озвучкой, упражнение и «Соберите предложение».",
     ],
   },
   {

@@ -1,6 +1,6 @@
 // 0.9.9.9.9.8 (round 10, the owner: "too many lessons per level … lets combine the lessons we can, for example, desu + ka +
 // mo, kono + kore, te + temo ii + tewa ikemasen"): the grammar points (grammar.ts) gathered into lessons of two to four that
-// belong together — 219 points, 75 lessons (0.9.9.9.9.9 round 4: 251 in 85). A lesson teaches each of its points in turn (the formula, how it is used,
+// belong together — 219 points, 75 lessons (0.9.9.9.9.9 round 4: 251 in 85; round 6: 284 in 94). A lesson teaches each of its points in turn (the formula, how it is used,
 // examples, then building a sentence from its pieces), then asks each point's questions. Points are still what is passed
 // (kept on the account as before): a lesson is passed once all of its points are.
 import { grammarById, plainJp, type GrammarLevel, type GrammarPoint, type Tr } from './grammar';
@@ -56,6 +56,8 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     ['How, start, finish, while', 'Как, начинать, заканчивать, одновременно', ['kata', 'hajimeru-owaru', 'nagara']],
     ['Quoting and thinking', 'Цитата и мнение', ['to-iu', 'to-omou', 'ka-douka']],
     ['Polite speech and orders', 'Вежливая речь и приказы', ['keigo', 'nasai', 'meireikei']],
+    // (0.9.9.9.9.9 round 6)
+    ['In case, you only need to, I wonder', 'В случае, достаточно, интересно', ['baai', 'ba-ii', 'kana']],
   ],
   N3: [
     ['わけ and はず: reasoning', 'わけ и はず: рассуждаем', ['wake-da', 'hazu', 'wake-ga-nai', 'wake-dewa-nai']],
@@ -78,6 +80,12 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     ['Unbearably, of course, surely', 'Невыносимо, само собой, наверняка', ['te-tamaranai', 'wa-mochiron', 'ni-kimatte-iru']],
     ['Covered in, a touch of, all the way', 'Весь в, слегка, до конца', ['darake', 'gimi', 'kiru']],
     ['Just because, although, far from', 'Только потому что, хотя, не то что', ['kara-to-itte', 'to-itte-mo', 'dokoro-ka']],
+    // (0.9.9.9.9.9 round 6, the owner: "many other more that are common in N2, N3 and other levels" - four to a lesson, so a
+    // level doesn't grow too long)
+    ['Advice, the rule, no way, if only', 'Совет, правило, никак, вот бы', ['koto-da', 'koto-ni-natte-iru', 'you-ga-nai', 'ba-noni']],
+    ['Only after, not until, just as, the first in a while', 'Лишь после, не раньше, как раз когда, впервые за', ['te-hajimete', 'te-kara-de-nai-to', 'tokoro-e', 'buri']],
+    ['という: I hear, rather than, speaking of', 'という: говорят, скорее, кстати о', ['to-iu-koto-da', 'to-iu-yori', 'to-ieba']],
+    ['So much, without, made for, it\'s just that', 'Настолько, не делая, для, просто потому что', ['hodo', 'zu-ni', 'muki-muke', 'mono-dakara']],
   ],
   N2: [
     ['For, towards, about', 'Для, по отношению к, о', ['ni-totte', 'ni-taishite', 'ni-tsuite']],
@@ -97,6 +105,11 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     ['Regardless, despite, a risk', 'Независимо, несмотря на, опасность', ['ni-kakawarazu', 'ni-mo-kakawarazu', 'osore']],
     ['Started by, through, centred on, made from', 'С чего началось, через, вокруг, на основе', ['o-kikkake-ni', 'o-tsuujite', 'o-chuushin-ni', 'o-moto-ni']],
     ['Ever since, too much, no way', 'С тех пор, от избытка, ни за что', ['te-irai', 'amari', 'kkonai']],
+    // (0.9.9.9.9.9 round 6)
+    ['On the other hand, more and more, on top of, starting with', 'С другой стороны, всё больше, вдобавок, начиная с', ['hanmen', 'ippou-da', 'ni-kuwaete', 'o-hajime']],
+    ['Regardless, leaving aside, even if', 'Независимо, оставим в стороне, даже если', ['o-towazu', 'wa-tomokaku', 'ni-shiro']],
+    ['If only I could, hard to, could, as if', 'Если бы только, трудно, может, будто', ['mono-nara', 'gatai', 'uru', 'ka-no-you-ni']],
+    ['After much, to my surprise, unless, from the fact', 'После долгих, к удивлению, пока не, из того что', ['sue-ni', 'koto-ni', 'nai-koto-ni-wa', 'koto-kara']],
   ],
   N1: [
     ['As soon as', 'Как только', ['ya-ina-ya', 'nari', 'ga-hayai-ka', 'sobakara']],
@@ -209,6 +222,8 @@ export function fitTiles(tiles: string[]): string[] {
       }
     }
   }
+  // (0.9.9.9.9.9 round 6: a lone ん is never a piece - したん|だ, not した|ん|だ)
+  for (let i = t.length - 1; i > 0; i--) if (plainJp(t[i]) === 'ん') join(i - 1);
   // (a kana-only piece — a particle — goes first: 部屋|に → 部屋に, not 部屋に|誰 → 部屋に誰)
   const weight = (x: string) => plainJp(x).length + (/[一-鿿゠-ヿ]/.test(plainJp(x)) ? 10 : 0);
   while (t.length > MAX_TILES) {
@@ -218,6 +233,47 @@ export function fitTiles(tiles: string[]): string[] {
   }
   return t;
 }
+/** 0.9.9.9.9.9 (round 6): a piece (markup) cut where its plain text has n letters before - null inside a {漢字|かな} word */
+function cutAt(x: string, n: number): [string, string] | null {
+  let plain = 0;
+  for (let i = 0; i < x.length;) {
+    if (plain === n) return [x.slice(0, i), x.slice(i)];
+    if (x[i] === '{') { const bar = x.indexOf('|', i), end = x.indexOf('}', i); if (bar < 0 || end < 0) return null; plain += bar - i - 1; i = end + 1; } else { plain++; i++; }
+    if (plain > n) return null;
+  }
+  return null;
+}
+/**
+ * 0.9.9.9.9.9 (round 6, while adding the owner's "many other more" topics: the word splitter cut こと|に|なって|いる, と|いう|より,
+ * かの|よう|に - the very form the lesson teaches came apart): the form - what fills the question's gap, `len` letters from
+ * `at` - is one piece. Where the form starts with a particle right after a word (父に|代わって → 父|に代わって), that piece
+ * is cut there; anywhere else the piece goes into the form whole - a verb keeps its endings (飲みません, しようがない, as
+ * grammar-tiles.mts cut them) - and its 、 or 。 stays on.
+ */
+const PARTICLE_START = /^(から|まで|より|で(?![すし])|[にをはとがもへのや])/; // (not です, でした: a word's own ending)
+export function glueForm(tiles: string[], at: number, len: number, formText: string): string[] {
+  const out: string[] = [];
+  const end = at + len;
+  let pos = 0, form: string | null = null;
+  for (const x of tiles) {
+    const s = pos, e = pos + plainJp(x).length;
+    pos = e;
+    if (e <= at || s >= end) { if (form !== null) { out.push(form); form = null; } out.push(x); continue; }
+    let piece = x, tail = '';
+    if (s < at && PARTICLE_START.test(formText)) {
+      const c = cutAt(piece, at - s);
+      if (c && /[一-鿿々゠-ヿ]$/.test(plainJp(c[0]))) { out.push(c[0]); piece = c[1]; }
+    }
+    if (e > end) {
+      const c = cutAt(piece, plainJp(piece).length - (e - end));
+      if (c && PARTICLE_START.test(plainJp(c[1])) && plainJp(c[1]).replace(/[。、！？!?」]+$/, '').length > 1) { piece = c[0]; tail = c[1]; }
+    }
+    form = (form ?? '') + piece;
+    if (tail) { out.push(form, tail); form = null; }
+  }
+  if (form !== null) out.push(form);
+  return out;
+}
 /** a point's "Build the sentence": the sentence (markup), its pieces, its translation and why it goes that way */
 export function buildOf(g: GrammarPoint): { jp: string; tiles: string[]; tr: Tr; why: Tr } | null {
   const b = BUILD[g.id];
@@ -226,7 +282,9 @@ export function buildOf(g: GrammarPoint): { jp: string; tiles: string[]; tr: Tr;
   const jp = q.jp.replace(/＿＿/, q.options[0]);
   const tiles = tilesOf(jp, `${g.id}:q${b[0]}`);
   if (!tiles || tiles.length < 3) return null;
-  return { jp, tiles: fitTiles(tiles), tr: { en: q.en, ru: q.ru }, why: { en: b[1], ru: b[2] } };
+  // (round 6: the lesson's own form one piece, when that still leaves three or more)
+  const glued = glueForm(tiles, plainJp(q.jp.split('＿＿')[0]).length, plainJp(q.options[0]).length, plainJp(q.options[0]));
+  return { jp, tiles: fitTiles(glued.length >= 3 ? glued : tiles), tr: { en: q.en, ru: q.ru }, why: { en: b[1], ru: b[2] } };
 }
 
 /**

@@ -14,7 +14,8 @@ export function grammarHaystack(g: GrammarPoint): string {
   if (!x) {
     const kana = plainJp(patternFurigana(g.pattern.replace(/\s*\([^)]*\)\s*$/, '')), true).replace(/[^぀-ヿ・]/g, '');
     const roma = kana.split('・').map((k) => toRomaji(k));
-    const spoken = roma.map((r) => r.replace(/ha$|ha(?=[^aiueoy])/g, 'wa').replace(/(^|[^aiueo])he(?=[^aiueo]|$)/g, '$1e').replace(/wo/g, 'o'));
+    // (a pattern's last へ is the particle too: ところへ, tokoroe)
+    const spoken = roma.map((r) => r.replace(/ha$|ha(?=[^aiueoy])/g, 'wa').replace(/(^|[^aiueo])he(?=[^aiueo]|$)/g, '$1e').replace(/he$/, 'e').replace(/wo/g, 'o'));
     x = normSearch([g.pattern, g.meaning.en, g.meaning.ru, kana, ...roma, ...spoken].join('|'));
     hay.set(g.id, x);
   }
