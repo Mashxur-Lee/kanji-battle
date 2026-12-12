@@ -10,13 +10,14 @@
 import { dayNumber, kanjiOfDay, kanjiOfDayTen } from '../shared/kanjiday';
 import { sameVersionBehind, updateApp } from './appshell';
 import { kun, loadKanji } from './kanjihelp';
-import { fittedPoints, strokesOfAll } from './strokes';
+import { strokesOfAll } from './strokes';
+import { WORD_CELLS, fittedPoints, shortMeaning, wordShape } from '../shared/lockword';
 import { lang, tr } from './i18n';
 import { api, type DeckRow } from './api';
 import { DECK_LABEL, deckChoices } from './decks';
 import * as ui from './ui';
 
-interface Bridge { lockKanjiSave?: (json: string) => boolean; lockKanjiState?: () => string; lockKanjiOpen?: () => boolean; lockKanjiChooser?: () => boolean; lockKanjiStill?: (on: boolean) => void; lockKanjiWidget?: () => boolean; lockKanjiTurns?: () => boolean }
+interface Bridge { lockKanjiSave?: (json: string) => boolean; lockKanjiState?: () => string; lockKanjiOpen?: () => boolean; lockKanjiChooser?: () => boolean; lockKanjiStill?: (on: boolean) => void; lockKanjiWidget?: () => boolean; lockKanjiTurns?: () => boolean; lockKanjiWords?: () => boolean }
 const bridge = () => (window as { KWAndroid?: Bridge }).KWAndroid;
 /** an Android app with the wallpaper in it (older apps don't have it) */
 export const lockKanjiAvailable = () => typeof bridge()?.lockKanjiState === 'function';
@@ -26,7 +27,7 @@ const phone = (): PhoneState | null => { try { return JSON.parse(bridge()?.lockK
 
 /** your choice, kept on this phone: the mode, the deck, the day the deck's ten were last chosen, the language they're in —
  *  and (0.9.9.9.9.9 round 4) whether it changes each time the screen turns on ('wake') */
-interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; turn?: '' | 'wake'; v?: number }
+interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; turn?: '' | 'wake'; v?: number; /** (round 6) a deck's words sent whole */ words?: boolean }
 /** (0.9.9.9.9.9 round 5: what was sent is sent again once when this goes up - the kanji of the day as ten a day) */
 const PREF_V = 2;
 const PREF = 'kw:lockKanji';
@@ -40,7 +41,7 @@ const WAKE_DAYS = 16;
 /** a deck's kanji, each shown for ten minutes */
 const DECK_KANJI = 10;
 
-interface Item { ch: string; mean: string; on: string; kun: string; word?: string; wordRead?: string; pts: number[][][]; day?: number; level?: string }
+interface Item { ch: string; mean: string; on: string; kun: string; word?: string; wordRead?: string; pts: number[][][]; day?: number; level?: string; kind?: 'word'; cells?: number; glyphs?: Array<[number, string, number]> }
 const HAN = /\p{Script=Han}/u;
 
 const JLPT = ['N1', 'N2', 'N3', 'N4', 'N5'];
@@ -84,13 +85,43 @@ async function dayData(wake: boolean) {
     .filter((it, i) => it.pts.length || i === 0 || plan[i - 1].day !== plan[i].day) };
 }
 
-/** a deck's ten: the kanji of the words being learned first, then of the ones due soonest — each with the word it came from */
+// ── 0.9.9.9.9.9 (round 6, the owner: "i am N2 learner, and i struglled with a word tsukinami, which translates as common, but
+// it shows me the tsuki kanji, the moon kanji, which is N5 level, and i dont really need it, so redesign the circle and show
+// the kanji from your deck fully, so you remember that word"): a deck's ten are its words, whole — 月並み, not 月. The app
+// writes a word's characters side by side in one seal (a circle drawn out sideways, LockKanji.Seal), stroke by stroke;
+// a character with no strokes (katakana, 々) shows as text once the ones before it are written. Only an app that can
+// (lockKanjiWords) gets words; an older one still gets the kanji one at a time ──
+// (the layout of a word, its meaning made short: src/shared/lockword.ts)
+const wordsOn = () => typeof bridge()?.lockKanjiWords === 'function';
+
+/** a deck's words with a kanji in them, at most WORD_CELLS long, as the app writes them */
+async function wordItems(rows: DeckRow[]): Promise<Item[]> {
+  const pick = rows.filter((w) => HAN.test(w.kanji) && [...w.kanji].length <= WORD_CELLS).slice(0, DECK_KANJI);
+  const [strokes, lv] = await Promise.all([strokesOfAll(pick.flatMap((w) => [...w.kanji])), levels()]);
+  // (in Russian: the dictionary's meaning, where it has one)
+  let ruMeaning: (w: DeckRow) => string | null = () => null;
+  if (lang() === 'ru') {
+    try {
+      const { dictionary, ruOf } = await import('./dictui');
+      const d = await dictionary();
+      ruMeaning = (w) => { const hit = d.search(w.kanji, 8).find((x) => x.kanji.includes(w.kanji)); return hit ? ruOf(hit)?.[0] ?? null : null; };
+    } catch { /* (the English one) */ }
+  }
+  return pick.map((w) => ({
+    kind: 'word', ch: w.kanji, mean: shortMeaning(ruMeaning(w) ?? w.meaning), on: '', kun: '', wordRead: w.reading,
+    level: lv.ofWord(w.vocabId) || (JLPT.includes(w.level) ? w.level : ''),
+    ...wordShape([...w.kanji], (c) => strokes.get(c)),
+  }));
+}
+
+/** a deck's ten: the words being learned first, then the ones due soonest (round 6: whole; before, the kanji of them) */
 async function deckData(deck: string) {
   const set = deck.startsWith('set:');
   const r: { name?: string; words: DeckRow[] } = set ? await api.userDeckWords(deck.slice(4)) : await api.deckWords(deck as keyof typeof DECK_LABEL);
   const label = set ? r.name ?? '' : tr(DECK_LABEL[deck as keyof typeof DECK_LABEL] ?? 'All spells');
   const learning = (w: DeckRow) => (w.state === 'learning' || w.state === 'relearning' ? 0 : 1);
   const rows = [...r.words].sort((a, b) => learning(a) - learning(b) || (a.due || Infinity) - (b.due || Infinity));
+  if (wordsOn()) return { mode: 'deck', lang: lang(), label, items: await wordItems(rows) };
   const info = await loadKanji();
   const from = new Map<string, DeckRow>();
   for (const w of rows) for (const c of w.kanji) if (HAN.test(c) && c !== '々' && info[c] && !from.has(c)) from.set(c, w);
@@ -105,7 +136,7 @@ async function send(p: Pref): Promise<string> {
     const data = { ...(p.mode === 'deck' ? await deckData(p.deck) : await dayData(p.turn === 'wake')), turn: p.turn === 'wake' ? 'wake' : '' };
     if (!data.items.length) return tr('That deck has no kanji yet - add some words to it first.');
     if (!bridge()?.lockKanjiSave?.(JSON.stringify(data))) return tr('The app could not save it.');
-    writePref({ ...p, at: dayNumber(new Date()), lang: lang(), v: PREF_V });
+    writePref({ ...p, at: dayNumber(new Date()), lang: lang(), v: PREF_V, words: wordsOn() });
     return '';
   } catch (e) { return (e as Error).message || tr('You\'re offline'); }
 }
@@ -116,7 +147,8 @@ async function refresh() {
   const s = phone();
   if (!s?.mode && !s?.widgets) return;
   const p = readPref(), today = dayNumber(new Date()), mode = s.mode || p.mode;
-  const stale = !s.mode || p.lang !== lang() || (p.v ?? 0) < PREF_V || (mode === 'day' ? s.until < today + 10 : p.at !== today);
+  // (round 6: an app updated to one that shows words whole gets the deck's words at once)
+  const stale = !s.mode || p.lang !== lang() || (p.v ?? 0) < PREF_V || (mode === 'day' ? s.until < today + 10 : p.at !== today || !!p.words !== wordsOn());
   if (stale) await send({ ...p, mode });
 }
 
@@ -195,8 +227,11 @@ export function openLockKanji() {
     deckRow.hidden = p.mode !== 'deck';
     const wake = turns && p.turn === 'wake';
     wakeBox.checked = wake;
+    // (round 6: an app that shows words whole - the deck's ten words, not their kanji one by one)
     what.textContent = tr(p.mode === 'deck'
-      ? (wake ? 'Ten kanji from the deck - the words you are learning first. The next one each time your screen turns on.' : 'Ten kanji from the deck - the words you are learning first. Each one stays for 10 minutes, then the next.')
+      ? wordsOn()
+        ? (wake ? 'Ten words from the deck, written whole - the ones you are learning first. The next one each time your screen turns on.' : 'Ten words from the deck, written whole - the ones you are learning first. Each one stays for 10 minutes, then the next.')
+        : (wake ? 'Ten kanji from the deck - the words you are learning first. The next one each time your screen turns on.' : 'Ten kanji from the deck - the words you are learning first. Each one stays for 10 minutes, then the next.')
       : (wake ? 'Ten kanji a day - the next one each time your screen turns on, the kanji of the day first. None twice in 100 days.' : 'A new kanji every day - the same one as everyone\'s, and none twice in 1000 days.'));
     status.textContent = statusText(s);
     const on = !!s && (s.home || s.still);

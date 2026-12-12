@@ -12,5 +12,6 @@ export const APP_NEEDS = '0.9.9.9.9.9';
  * apk?"): the app is built again on each merge with the same version number, so the number can't tell an old build of it
  * from a new one. The app says which build it is (KWAndroid.appBuild, none before this): under this one, at APP_NEEDS, it
  * shows "Update the app" too. Raise with the app's own appBuild when its code changes within a version.
+ * (round 6: 3 - the lock screen's painting moves, and a deck's words are shown whole)
  */
-export const APP_BUILD_NEEDS = 2;
+export const APP_BUILD_NEEDS = 3;

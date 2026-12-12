@@ -4,6 +4,7 @@
 
 import { api } from './api';
 import { tr } from './i18n';
+import { fittedPoints } from '../shared/lockword';
 
 type Strokes = number[][][];
 const cache = new Map<string, Strokes | null>();
@@ -125,16 +126,9 @@ export async function showStrokeOrder(box: HTMLElement, word: string, o: { stepM
 export function fittedPaths(strokes: Strokes, fill = 76): string[] {
   return fittedPoints(strokes, fill).map(pathOf);
 }
-/** (0.9.9.9.9.8 round 19) the strokes' points fitted into a 100 box — what the phone's kanji wallpaper draws through, as pathOf does */
-export function fittedPoints(strokes: Strokes, fill = 76): number[][][] {
-  const all = strokes.flat();
-  if (!all.length) return [];
-  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const scale = fill / Math.max(x1 - x0, y1 - y0, 1);
-  const ox = 50 - ((x0 + x1) / 2) * scale, oy = 50 - ((y0 + y1) / 2) * scale;
-  return strokes.map((s) => s.map(([x, y]) => [+(x * scale + ox).toFixed(1), +(y * scale + oy).toFixed(1)]));
-}
+// (0.9.9.9.9.8 round 19) the strokes' points fitted into a 100 box — what the phone's kanji wallpaper draws through, as
+// pathOf does (0.9.9.9.9.9 round 6: in src/shared/lockword.ts, with the lock screen's other drawing maths)
+export { fittedPoints };
 /** (round 19) the strokes of many characters (asked for eight at a time — the server's most per request) */
 export async function strokesOfAll(chars: string[]): Promise<Map<string, Strokes | null>> {
   const want = [...new Set(chars)];

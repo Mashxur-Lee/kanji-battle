@@ -3,7 +3,7 @@
 // questions; all but one right and the lesson is passed (kept on your account). Levels N5 → N1.
 import { filledQuestion, grammarById, patternFurigana, GRAMMAR_LEVELS, passMark, plainJp, shuffled, type GrammarLevel, type GrammarPoint, type Tr } from '../shared/grammar';
 import { GRAMMAR_LESSONS, drillOf, formulasOf, lessonOfPoint, lessonPassed, lessonsOf, mixedOrder, pointOfChoice, quizSize, buildOf, type GrammarLesson } from '../shared/grammarlessons';
-import { toRomaji } from '../shared/kana';
+import { grammarHaystack, normSearch } from '../shared/grammarsearch';
 import { FUMI_LINES, fumiClip, fumiLessonLine, grammarClip, parseLine } from '../shared/chesslines';
 import { api } from './api';
 import * as audio from './audio';
@@ -133,10 +133,10 @@ function showList() {
     return b;
   }));
   // (0.9.9.9.9.7) a search: every level's lessons with a point that matches, each with its level; empty: this level's list
-  const q = norm(($('grammarSearch') as HTMLInputElement).value);
+  const q = normSearch(($('grammarSearch') as HTMLInputElement).value);
   const searching = q.length > 0;
   $('grammarLevels').hidden = searching;
-  const list = searching ? GRAMMAR_LESSONS.filter((l) => l.points.some((g) => haystack(g).includes(q))) : lessonsOf(level);
+  const list = searching ? GRAMMAR_LESSONS.filter((l) => l.points.some((g) => grammarHaystack(g).includes(q))) : lessonsOf(level);
   const done = list.filter((l) => lessonPassed(l, have)).length;
   $('grammarProg').textContent = tr(`${done} of ${list.length} lessons passed`);
   ($('grammarBar') as HTMLElement).style.width = `${list.length ? (done / list.length) * 100 : 0}%`;
@@ -202,22 +202,7 @@ function startCheck() {
   });
 }
 
-/** what a search looks in: the pattern (and its kana without 〜), its meanings, its romaji */
-const norm = (s: string) => s.trim().toLowerCase().replace(/[〜~・\s]/g, '');
-const hay = new Map<string, string>();
-// (0.9.9.9.9.9 round 6, the owner: "i still dont see grammars for kagiri"): the romaji only had the kana of a pattern - 〜限り
-// was "ri", so "kagiri" found nothing. Now its kanji are read too (かぎり, kagiri), and は / を / へ as particles (dewa, wo)
-function haystack(g: GrammarPoint): string {
-  let x = hay.get(g.id);
-  if (!x) {
-    const kana = plainJp(patternFurigana(g.pattern.replace(/\s*\([^)]*\)\s*$/, '')), true).replace(/[^぀-ヿ・]/g, '');
-    const roma = kana.split('・').map((k) => toRomaji(k));
-    const spoken = roma.map((r) => r.replace(/ha$|ha(?=[^aiueoy])/g, 'wa').replace(/(^|[^aiueo])he(?=[^aiueo]|$)/g, '$1e').replace(/wo/g, 'o'));
-    x = norm([g.pattern, g.meaning.en, g.meaning.ru, kana, ...roma, ...spoken].join('|'));
-    hay.set(g.id, x);
-  }
-  return x;
-}
+// (what a search looks in - the pattern, its reading in kana and romaji, its meanings: src/shared/grammarsearch.ts)
 /** 0.9.9.9.9.7 (round 3): straight into one lesson (a song's grammar) */
 /**
  * 0.9.9.9.9.8 (the owner: "when you press lesson from song lyrics grammar … if you press back, it should return you to

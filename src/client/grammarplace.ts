@@ -3,24 +3,13 @@
 // need to do grammars for at least N5 N4"): the level check — four questions from each level, N5 first; three right and it
 // goes on to the next level, fewer and it stops there. You start at the level it stopped at; the levels below count as known
 // (the server keeps it: StudyService.placeGrammar). Taken again from the path's header at any time.
-import { GRAMMAR_LEVELS, grammarOf, shuffled, type GrammarLevel, type GrammarPoint, type GrammarQuestion } from '../shared/grammar';
+import { GRAMMAR_LEVELS, shuffled, type GrammarLevel } from '../shared/grammar';
+import { CHECK_PASS, CHECK_PER_LEVEL, checkQuestions, placedLevel } from '../shared/grammarcheck';
 import * as audio from './audio';
 import { lang, tr } from './i18n';
 
-export const CHECK_PER_LEVEL = 4;
-export const CHECK_PASS = 3;
-
-/** the level a check ends at: the first level with fewer than CHECK_PASS right (all passed: the last level) */
-export function placedLevel(rightPerLevel: number[]): GrammarLevel {
-  const i = rightPerLevel.findIndex((r) => r < CHECK_PASS);
-  return GRAMMAR_LEVELS[i < 0 ? GRAMMAR_LEVELS.length - 1 : i];
-}
-/** a level's questions for the check: different topics, one question each */
-export function checkQuestions(level: GrammarLevel, rnd = Math.random): { g: GrammarPoint; q: GrammarQuestion }[] {
-  const pool = grammarOf(level).filter((g) => g.questions.length);
-  for (let k = pool.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [pool[k], pool[j]] = [pool[j], pool[k]]; }
-  return pool.slice(0, CHECK_PER_LEVEL).map((g) => ({ g, q: g.questions[Math.floor(rnd() * g.questions.length)] }));
-}
+// (its rules - how many questions, how many right to go on: src/shared/grammarcheck.ts)
+export { CHECK_PASS, CHECK_PER_LEVEL, checkQuestions, placedLevel };
 
 export interface CheckOpts {
   box: HTMLElement;

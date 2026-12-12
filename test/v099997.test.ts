@@ -36,7 +36,7 @@ test('0.9.9.9.9.7 grammar: N5 to N1, 210 lessons, every one whole, read aloud â€
     }
   }
   const ui = src('src/client/grammarui.ts');
-  assert.ok(src('public/index.html').includes('id="grammarSearch"') && ui.includes('const list = searching ? GRAMMAR_LESSONS.filter((l) => l.points.some((g) => haystack(g).includes(q))) : lessonsOf(level);')); // (0.9.9.9.9.8 round 10: lessons of several points)
+  assert.ok(src('public/index.html').includes('id="grammarSearch"') && ui.includes('const list = searching ? GRAMMAR_LESSONS.filter((l) => l.points.some((g) => grammarHaystack(g).includes(q))) : lessonsOf(level);')); // (0.9.9.9.9.8 round 10: lessons of several points; 0.9.9.9.9.9 round 6: the haystack in src/shared/grammarsearch.ts)
 });
 
 test('0.9.9.9.9.7 a tapped word is found: conjugated verbs, stems before another verb, numbers, compounds, names', async () => {

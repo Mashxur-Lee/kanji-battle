@@ -963,6 +963,9 @@ const RU: Record<string, string> = {
   "Turn it off": "Выключить",
   "A kanji written in light, stroke by stroke, each time your screen comes on.": "Кандзи пишется светом черта за чертой каждый раз, когда включается экран.",
   "Ten kanji from the deck - the words you are learning first. Each one stays for 10 minutes, then the next.": "Десять кандзи из колоды — сначала из слов, которые вы учите. Каждый держится 10 минут, потом следующий.",
+  // 0.9.9.9.9.9 (round 6): a deck's words whole on the lock screen
+  "Ten words from the deck, written whole - the ones you are learning first. Each one stays for 10 minutes, then the next.": "Десять слов из колоды, целиком — сначала те, что вы учите. Каждое держится 10 минут, потом следующее.",
+  "Ten words from the deck, written whole - the ones you are learning first. The next one each time your screen turns on.": "Десять слов из колоды, целиком — сначала те, что вы учите. Следующее — каждый раз, когда включается экран.",
   "A new kanji every day - the same one as everyone's, and none twice in 1000 days.": "Новый кандзи каждый день — у всех один и тот же, и ни один не повторится за 1000 дней.",
   // (0.9.9.9.9.9 round 4: a new kanji each time the screen turns on)
   "A new kanji each time the screen turns on": "Новый кандзи при каждом включении экрана",
