@@ -23,12 +23,14 @@ async function rightAnswer(page: Page) {
   return q!.options[0];
 }
 
+// (0.9.9.9.9.9 round 6: a level's lessons are an ink path - .gpath-node opens one, its row is .done once passed; the
+// search still lists .gr-item)
 test('a grammar lesson: read, answered right, passed — and still passed after a reload', async ({ page }) => {
   const errors = watchErrors(page);
   const { token } = await signedIn(page);
   await openPage(page, 'grammarBtn', 'grammar');
   const lesson = firstLesson(), first = lesson.points[0];
-  await page.locator('.gr-item').first().click();
+  await page.locator('.gpath-node').first().click();
   await expect(page.locator('#grammarLesson .gr-pattern')).toHaveText(first.pattern);
   await page.locator('#grammarLesson .gr-stepq .gr-stepbtn').click();
   const count = quizSize(lesson);
@@ -47,7 +49,7 @@ test('a grammar lesson: read, answered right, passed — and still passed after 
   for (const g of lesson.points) await expect.poll(async () => (await api<{ passed: string[] }>(page, token, 'GET', '/api/grammar')).json?.passed ?? []).toContain(g.id);
   await page.reload();
   await openPage(page, 'grammarBtn', 'grammar');
-  await expect(page.locator('.gr-item').first()).toHaveClass(/passed/);
+  await expect(page.locator('.gpath-row').first()).toHaveClass(/done/);
   expect(errors).toEqual([]);
 });
 
@@ -55,7 +57,7 @@ test('a reload in the middle of a lesson\'s questions: the game comes back, and 
   const errors = watchErrors(page);
   const { token } = await signedIn(page);
   await openPage(page, 'grammarBtn', 'grammar');
-  await page.locator('.gr-item').first().click();
+  await page.locator('.gpath-node').first().click();
   await page.locator('#grammarLesson .gr-stepq .gr-stepbtn').click();
   await page.locator('#grammarLesson .gr-opt').first().click();
   await page.reload();
