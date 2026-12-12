@@ -256,12 +256,13 @@ test('0.9.9.9.9.9 round 3 grammar: Build the sentence - a sentence not shown yet
   assert.deepEqual(fitTiles(['部屋', 'に', '誰', 'か', 'います', 'か。', 'いいえ、', '誰', 'も', 'いません。']), ['部屋に', '誰か', 'います', 'か。', 'いいえ、', '誰', 'も', 'いません。']);
   const ui = src('src/client/grammarui.ts');
   assert.ok(ui.includes('const b = buildOf(g);') && !ui.includes('for (const [i, e] of g.examples.entries()) { const tl = tilesOf('), 'no longer the first example');
-  assert.ok(ui.includes('placed.splice(caret, 0, i); caret++;') && ui.includes("b.onclick = () => { caret = k; paint(); };"), 'a piece goes where the lit slot is');
+  // (round 6: the slots between the pieces went - a piece is dragged to any place in the line, piecedrag.ts)
+  assert.ok(ui.includes('if (at !== null) placed.splice(at, 0, i);'), 'a piece goes where it is dropped');
   assert.ok(ui.includes('typeText(said, `${line} ${task.why}`, guide);'), 'Master Fumi says why');
   const css = src('public/style.css');
-  assert.ok(css.includes('.gr-gap.on::after {') && !/@media[^{]*prefers-reduced-motion/.test(css));
+  assert.ok(!/@media[^{]*prefers-reduced-motion/.test(css));
   const ru = src('src/client/i18n.ts');
-  for (const s of ['"Missed one? Tap between two pieces, then the piece.":', '"Put the next piece here":', '"Why it goes this way": "Почему именно так",']) assert.ok(ru.includes(s), s);
+  for (const s of ['"Why it goes this way": "Почему именно так",']) assert.ok(ru.includes(s), s);
 });
 
 test('0.9.9.9.9.9 round 3 grammar: the final questions picked up where you left them; Finish only once, the result at once', () => {

@@ -1,4 +1,5 @@
 import type { QuizStats } from '../shared/quizstats';
+import type { GrammarLevel } from '../shared/grammar'; // 0.9.9.9.9.9 (round 6)
 /** 0.9.9.9.9.7 (round 8): one play of a song (server/songstore.ts) */
 export interface SongPlay { at: number; mode: 'easy' | 'hard' | 'pick'; score: number; right: number; total: number; typos: number; waited: number }
 import type { DmView, PlayerStatus } from '../shared/protocol';
@@ -220,7 +221,9 @@ export const api = {
   unsaveReplay: (id: string) => call<{ saved: SavedReplay[]; max: number }>('DELETE', `/api/me/replays/${encodeURIComponent(id)}`),
   // 0.9.9.9.9.6 (round 4): your Kanji chess games; a game against a wizard is sent here when it ends
   // 0.9.9.9.9.6 (round 4): the grammar lessons passed
-  grammarPassed: () => call<{ passed: string[] }>('GET', '/api/grammar'),
+  grammarPassed: () => call<{ passed: string[]; placed?: GrammarLevel | null }>('GET', '/api/grammar'),
+  // 0.9.9.9.9.9 (round 6): the grammar level check's result
+  placeGrammar: (level: GrammarLevel) => call<{ placed: GrammarLevel }>('POST', '/api/grammar/placement', { level }),
   // 0.9.9.9.9.7 (round 6): Song lyrics — your best scores, the editor's timings; a finished song's score; an admin's timing
   songs: () => call<{ best: Record<string, { easy?: number; hard?: number; pick?: number }>; timing: Record<string, { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[]; at: number }>; history?: Record<string, SongPlay[]>; hidden?: string[] }>('GET', '/api/songs'),
   /** 0.9.9.9.9.8 (round 4): your friends' best score on each song */

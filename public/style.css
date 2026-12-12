@@ -8991,20 +8991,10 @@ body:not(.mv-glyphs-on) .menu-veil .mv-glyphs { display: none !important; }
 .gr-why-note { margin: 0; padding: 10px 14px; border-radius: 14px; background: rgba(255, 214, 102, .08); border: 1px solid rgba(255, 214, 102, .28); color: var(--text); font-size: .98rem; line-height: 1.5; }
 .gr-quiz.drill .gr-tr:not([hidden]) { animation: grWhyIn .25s ease-out; }
 
-/* 0.9.9.9.9.9 (round 3, the owner: "we should be able to put the word blocks in between the already put ones … in case we
-   missed"): Build the sentence — a thin slot before, between and after the placed pieces; the lit one is where the next
-   piece goes (it starts at the end). The pieces sit closer, the slots make the space between them. */
-.gr-answer { column-gap: 0; row-gap: 8px; }
-.gr-answer.right, .gr-answer.shown { column-gap: 8px; }
-.gr-gap { position: relative; flex: none; align-self: stretch; width: 18px; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; cursor: pointer; }
-.gr-gap::after { content: ''; position: absolute; left: 50%; top: 8px; bottom: 8px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: rgba(255, 255, 255, .14); transition: background-color .15s, box-shadow .15s; }
-.gr-gap:hover::after { background: rgba(155, 227, 127, .55); }
-.gr-gap.on::after { background: #9be37f; box-shadow: 0 0 10px rgba(155, 227, 127, .8); animation: grCaret 1.1s ease-in-out infinite; }
-.gr-gap:focus-visible { outline: 2px solid #9be37f; outline-offset: -2px; border-radius: 6px; }
-@keyframes grCaret { 50% { opacity: .35; } }
+/* 0.9.9.9.9.9 (round 3): Build the sentence - its hint under the line. (round 6: the slots between the pieces went - the
+   pieces are dragged into place, see the round 6 block) */
 .gr-gaphint { margin: -2px 0 0; font-size: .85rem; text-align: center; }
 .gr-build .gr-why-slot { margin-top: 2px; }
-@media (max-width: 560px) { .gr-gap { width: 14px; min-height: 40px; } }
 
 /* 0.9.9.9.9.9 (round 3, the owner: "in weapon preview in customization, the weapon size is different sometimes"): the weapon's
    canvas fills the stage exactly. In the stage's grid its height came from its own picture size - made while hidden (300 x 420),
@@ -9068,3 +9058,141 @@ body:not(.mv-glyphs-on) .menu-veil .mv-glyphs { display: none !important; }
   .quiz-prompt.long { font-size: 1.55rem; }
   .quiz-prompt.long[lang="en"] { font-size: 1.35rem; }
 }
+
+/* ══ 0.9.9.9.9.9 (round 6) ═══════════════════════════════════════════════════════════════════════════════════ */
+/* the owner: "on mobile, the moment you draw something the options appear and it tilts your drawing screen" - the twelve
+   closest characters have a fixed box of two rows of six from the start (auto-fill made three rows on a narrow phone,
+   the window grew and, centred, moved the pad under the finger); the picked characters' line keeps its height too */
+.dd-cands { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, 46px); height: 98px; min-height: 98px; max-height: 98px; overflow: hidden; }
+.dd-cands > .hint { grid-row: 1 / -1; }
+.dd-row { min-height: 46px; }
+.dd-row .dd-typed { height: 46px; flex-wrap: nowrap; align-items: flex-end; justify-content: safe center; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.dd-row .dd-chip { flex: none; padding-top: 15px; }
+.dd-row .dd-chip-x { top: 0; }
+/* Messages: a deleted message's five seconds to undo it (like Telegram) - a bar over the box, the seconds in a ring that
+   empties, Undo on the right */
+.msg-undo { position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 6; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  width: max-content; max-width: calc(100% - 20px); padding: 6px 8px 6px 8px; border-radius: 14px; background: #241f4d; color: #f1effb;
+  border: 1px solid rgba(160, 140, 255, .35); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); animation: undoIn .22s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes undoIn { from { transform: translate(-50%, 10px); opacity: 0; } }
+.msg-undo-ring { position: relative; flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%;
+  background: conic-gradient(#9d86ff var(--undo-left, 100%), rgba(255, 255, 255, .12) 0); animation: undoRing var(--undo-ms, 5s) linear forwards; }
+.msg-undo-ring::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #241f4d; }
+.msg-undo-n { position: relative; font-size: .85rem; font-variant-numeric: tabular-nums; }
+@property --undo-left { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+@keyframes undoRing { to { --undo-left: 0%; } }
+.msg-undo-t { font-size: .92rem; white-space: nowrap; }
+.msg-undo-btn { margin: 0 0 0 6px; padding: 6px 14px; border-radius: 10px; border: 0; background: rgba(157, 134, 255, .2); color: #c9bcff; font-weight: 800; cursor: pointer; }
+.msg-undo-btn:hover, .msg-undo-btn:focus-visible { background: rgba(157, 134, 255, .34); color: #fff; }
+/* Build the sentence like Duolingo (the owner: "the green lines after each word are weird … where you grab them and put
+   wherever you like"): a piece is held and dragged - it floats under the finger, tilted a little, and the line opens a gap
+   where it will land; the line's pieces glide aside. Its place in the pool stays as a faint outline. */
+.gr-build .gr-tile { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.gr-build .gr-answer .gr-tile { cursor: grab; }
+.gr-answer { column-gap: 8px; row-gap: 10px; min-height: 66px; }
+.gr-answer > .gr-linehint { width: 100%; text-align: center; opacity: .75; }
+.gr-tile.gr-hole, .gr-answer .gr-tile.held { color: transparent; background: rgba(157, 134, 255, .1); border: 2px dashed rgba(157, 134, 255, .55); box-shadow: none; transform: none; }
+.gr-answer .gr-tile.held rt { color: transparent; }
+.gr-tile.gr-hole { display: inline-block; flex: none; padding: 0; }
+.gr-answer .gr-tile.held.out { display: none; }
+.gr-tile.gr-float { position: fixed; z-index: 1000; margin: 0; pointer-events: none; cursor: grabbing; transform: rotate(-3deg) scale(1.08);
+  background: #2a2458; border-color: #9d86ff; box-shadow: 0 14px 28px rgba(0, 0, 0, .5), 0 0 0 3px rgba(157, 134, 255, .25); transition: transform .12s ease-out; }
+.gr-tile.gr-float.landing { transform: none; box-shadow: 0 3px 0 var(--line); transition: left .14s ease-out, top .14s ease-out, transform .14s ease-out, box-shadow .14s; }
+body.piece-dragging, body.piece-dragging * { cursor: grabbing !important; }
+.gr-pool .gr-tile.used { opacity: 1; color: transparent; background: rgba(255, 255, 255, .03); border-style: dashed; box-shadow: none; }
+.gr-pool .gr-tile.used rt { color: transparent; }
+
+/* ── Grammar as an ink path (the owner: "lets reword the grammar menu … creative design like duolingo with circles that go
+   downwards, but ours should be different") — grammarpath.ts. Each lesson an ensō, the brush circle, its number in kanji;
+   the ring turns gold topic by topic, a passed lesson carries the red 済 seal; a dotted ink trail winds between them, gold
+   as far as you have come; the next lesson glows in its level's colour; a torii at the bottom leads to the next level. */
+.grammar-screen { --lv: #6ee7a8; }
+#grammarItems[data-level="N4"], .gpath-check-lvl[data-level="N4"] { --lv: #6ec5ff; }
+#grammarItems[data-level="N3"], .gpath-check-lvl[data-level="N3"] { --lv: #a48bff; }
+#grammarItems[data-level="N2"], .gpath-check-lvl[data-level="N2"] { --lv: #ffb86b; }
+#grammarItems[data-level="N1"], .gpath-check-lvl[data-level="N1"] { --lv: #ff7f96; }
+.gr-items.gr-pathbox { display: block; }
+.gpath-path { position: relative; max-width: 620px; margin: 6px auto 30px; --row: 112px; --amp: 26%; --node: 84px; }
+.gpath-trail { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.gpath-ink { fill: none; stroke: rgba(200, 188, 255, .32); stroke-width: 5; stroke-linecap: round; stroke-dasharray: .1 13; vector-effect: non-scaling-stroke; }
+.gpath-ink.gold { stroke: #ffd479; stroke-width: 4; stroke-dasharray: none; opacity: .85; filter: drop-shadow(0 0 5px rgba(255, 212, 121, .5)); }
+/* a row: the label on one side of its node (the side away from the bend), as tall as the label needs */
+.gpath-row { --cx: calc(50% + var(--sway) * var(--amp)); display: grid; grid-template-columns: max(0px, calc(var(--cx) - var(--node) / 2 - 12px)) var(--node) minmax(0, 1fr);
+  column-gap: 12px; align-items: center; min-height: var(--row); padding: 8px 0; }
+.gpath-node { position: relative; grid-column: 2; grid-row: 1; width: var(--node); height: var(--node); margin: 0; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; border: 0; background: radial-gradient(circle at 50% 38%, #2a2356, #17122f 70%); color: #f1effb; cursor: pointer;
+  box-shadow: 0 6px 0 rgba(8, 6, 22, .65), inset 0 0 0 1px rgba(200, 188, 255, .12); transition: transform .15s; }
+.gpath-node:hover { transform: translateY(-2px); }
+.gpath-node:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(8, 6, 22, .65); }
+.gpath-node:focus-visible { outline: 3px solid var(--lv); outline-offset: 4px; }
+.gpath-enso { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); overflow: visible; }
+.gpath-enso circle { fill: none; stroke-linecap: round; }
+.gpath-ring { stroke: rgba(200, 188, 255, .38); stroke-width: 5.5; }
+.gpath-fill { stroke: #ffd479; stroke-width: 6; transition: stroke-dasharray .6s; }
+.gpath-num { position: relative; font: 700 1.55rem/1 var(--jp, serif); letter-spacing: -.04em; }
+.gpath-row.done .gpath-node { background: radial-gradient(circle at 50% 38%, #4a3a1c, #221a10 72%); }
+.gpath-row.done .gpath-num { color: #ffe3a3; }
+.gpath-seal { position: absolute; right: -6px; bottom: -2px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 5px; transform: rotate(-10deg);
+  font: 700 .95rem/1 var(--jp, serif); font-style: normal; color: #fff4ef; background: #c8323f; box-shadow: inset 0 0 0 2px rgba(255, 230, 225, .55), 0 2px 6px rgba(0, 0, 0, .4); }
+.gpath-row.next .gpath-node { box-shadow: 0 6px 0 rgba(8, 6, 22, .65), 0 0 0 4px color-mix(in srgb, var(--lv) 35%, transparent); animation: gpGlow 2.2s ease-in-out infinite; }
+.gpath-row.next .gpath-ring { stroke: var(--lv); }
+@keyframes gpGlow { 50% { box-shadow: 0 6px 0 rgba(8, 6, 22, .65), 0 0 0 9px color-mix(in srgb, var(--lv) 12%, transparent), 0 0 26px color-mix(in srgb, var(--lv) 45%, transparent); } }
+.gpath-next { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+  font: 800 .72rem/1.2 var(--ui, sans-serif); color: #120f2a; background: var(--lv); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); animation: gpBob 2.2s ease-in-out infinite; }
+@keyframes gpBob { 50% { transform: translate(-50%, -3px); } }
+.gpath-label { grid-row: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 2px 0; color: var(--text); cursor: pointer; }
+.gpath-row.right .gpath-label { grid-column: 1; text-align: right; align-items: flex-end; }
+.gpath-row.left .gpath-label { grid-column: 3; text-align: left; align-items: flex-start; }
+.gpath-title { font-size: 1rem; line-height: 1.25; overflow-wrap: anywhere; }
+.gpath-label .gr-pats { grid-column: auto; justify-content: inherit; }
+.gpath-row.right .gpath-label .gr-pats { justify-content: flex-end; }
+.gpath-sub { font-size: .8rem; font-weight: 700; color: var(--muted); }
+.gpath-row.done .gpath-sub { color: #ffd479; }
+.gpath-label:hover .gpath-title { color: var(--lv); }
+/* the gate to the next level */
+.gpath-row.gpath-gaterow { display: grid; grid-template-columns: 1fr; place-items: center; padding: 18px 0 4px; }
+.gpath-gate { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 6px 14px; border: 0; background: none; box-shadow: none; color: var(--text); cursor: pointer; }
+.gpath-torii { position: relative; width: 96px; height: 62px; }
+.gpath-torii i { position: absolute; display: block; background: #e2483d; }
+.gpath-torii .kasagi { left: -6px; right: -6px; top: 0; height: 9px; border-radius: 10px 10px 3px 3px; box-shadow: 0 -3px 0 #2a1214 inset; }
+.gpath-torii .nuki { left: 6px; right: 6px; top: 20px; height: 6px; border-radius: 2px; }
+.gpath-torii .hashira { top: 8px; bottom: 0; width: 9px; border-radius: 2px 2px 0 0; }
+.gpath-torii .hashira.l { left: 18px; } .gpath-torii .hashira.r { right: 18px; }
+.gpath-gate:hover .gpath-torii { filter: drop-shadow(0 0 10px rgba(226, 72, 61, .6)); }
+.gpath-gatelbl { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.gpath-gatelbl b { font-size: 1.35rem; }
+.gpath-gatelbl small { color: var(--muted); font-weight: 700; }
+@media (max-width: 560px) {
+  .gpath-path { --row: 100px; --amp: 24%; --node: 72px; }
+  .gpath-row { column-gap: 10px; }
+  .gpath-num { font-size: 1.3rem; }
+  .gpath-title { font-size: .9rem; }
+  .gpath-label .gr-chip { font-size: .74rem; padding: 0 6px; }
+}
+/* the level check: offered the first time, a card above the path */
+.gpath-checkslot:empty { display: none; }
+.gpath-intro { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; padding: 18px 20px; border-radius: 20px;
+  background: linear-gradient(135deg, rgba(255, 212, 121, .12), rgba(164, 139, 255, .1) 60%), #1a1538; border: 1px solid rgba(255, 212, 121, .4); }
+.gpath-intro-t { font-size: 1.25rem; }
+.gpath-intro-p { margin: 0; color: var(--muted); max-width: 62ch; }
+.gpath-intro-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 4px; }
+.gpath-intro-btns .big { margin: 0; }
+.gpath-placed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
+.gpath-retake { margin: 0 0 0 auto; padding: 6px 14px; }
+.gpath-check-run { display: flex; flex-direction: column; gap: 14px; max-width: 760px; width: 100%; margin: 0 auto; padding: 18px 20px; border-radius: 20px; background: var(--card); border: 2px solid var(--line); }
+.gpath-check-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gpath-check-head h3 { margin: 0; }
+.gpath-ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gpath-ladder li { padding: 6px 0; border-radius: 10px; text-align: center; font-weight: 800; color: var(--muted); background: rgba(255, 255, 255, .05); border: 2px solid transparent; transition: background-color .3s, border-color .3s; }
+.gpath-ladder li.on { color: #fff; border-color: #a48bff; background: rgba(164, 139, 255, .18); }
+.gpath-ladder li.ok { color: #6ee7a8; background: rgba(110, 231, 168, .14); }
+.gpath-ladder li.ok::after { content: " ✓"; }
+.gpath-ladder li.no { color: #ff8fa3; background: rgba(255, 111, 138, .12); }
+.gpath-check-q { display: flex; flex-direction: column; gap: 10px; }
+.gpath-check-step { margin: 0; color: var(--muted); font-weight: 800; }
+.gpath-check-res { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; text-align: center; }
+.gpath-check-res small { color: var(--muted); font-weight: 700; }
+.gpath-check-lvl { --lv: #6ee7a8; font-size: 3.4rem; line-height: 1; color: var(--lv); text-shadow: 0 0 24px color-mix(in srgb, var(--lv) 55%, transparent); }
+.gpath-check-line { margin: 0; max-width: 52ch; }
+.gpath-check-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+.gpath-check-btns .big { margin: 0; }

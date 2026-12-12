@@ -8,7 +8,7 @@ import { ACH_PREFIX, earnedAchievements, type AchFacts } from '../../shared/achi
 import { taskPassed, BETA_BORDER, BORDERS, borderOf, borderUnlocked, isBorder, type DailyTaskState, isKanaBeginner, KANA_BEGINNER, BACKGROUNDS, CRIT_BASE, dailyCrit, FLAMES, flameUnlocked, isBackground, isFlame, isStaff, STAFFS, staffUnlocked, levelOf, nextLocalMidnight, STUDY_LOCK, unlocked, xpFor, type BackgroundId, type FlameId, type MatchOutcome, type StaffId, isPose, POSE_DEFS, poseUnlocked, isCharacter, CHARACTER_DEFS, characterUnlocked, characterOf, poseOf, leagueIn } from '../../shared/progress';
 import { answer, CUSTOM_PREFIX, deckOf, isDeck, isDue, newCard, previewIntervals, RATINGS, type CustomWord, type DeckId, type Rating, type SrsCard } from '../../shared/srs';
 import { isCorrectReading, toRomaji } from '../../shared/kana';
-import { grammarById, passMark } from '../../shared/grammar';
+import { GRAMMAR_LEVELS, grammarById, passMark, type GrammarLevel } from '../../shared/grammar';
 import { displayReading } from '../../shared/vocab';
 import { buildQuiz, kanaQuestion, type QuizQuestion } from '../../shared/quiz';
 import { MATCH_HISTORY_LIMIT, SNAPSHOT_V, type DailyPlan, type Snapshot, type Store, type UserRecord } from '../db/Store';
@@ -82,6 +82,21 @@ export class StudyService {
   /** 0.9.9.9.9.6 (round 4): the grammar lessons you have passed (Grammar on the menu) */
   async grammarPassed(userId: string): Promise<string[]> {
     try { const v = JSON.parse((await this.store.getValue(`grammar:${userId}`)) ?? '[]'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; }
+  }
+  /**
+   * 0.9.9.9.9.9 (round 6, the owner: "when someone logs in to the Grammar session first, you need to give them mini quiz to
+   * determine their level, and based on their level it should pre pass the grammar"): the level the level check placed you
+   * at - every level below it counts as known (kept apart from the lessons passed: no achievements for it, and a check
+   * taken again can move it down as well as up). null: not taken yet.
+   */
+  async grammarPlaced(userId: string): Promise<GrammarLevel | null> {
+    const v = await this.store.getValue(`grammarplaced:${userId}`);
+    return v && (GRAMMAR_LEVELS as string[]).includes(v) ? (v as GrammarLevel) : null;
+  }
+  async placeGrammar(userId: string, level: unknown): Promise<GrammarLevel> {
+    if (typeof level !== 'string' || !(GRAMMAR_LEVELS as string[]).includes(level)) throw new StudyError('No such level');
+    await this.store.setValue(`grammarplaced:${userId}`, level);
+    return level as GrammarLevel;
   }
   /** a lesson's questions answered: passed with all but one right (the lesson must exist) */
   async passGrammar(userId: string, id: unknown, right: unknown, day?: string): Promise<{ passed: string[]; ok: boolean }> {

@@ -137,8 +137,11 @@ export const DAILY_TASKS = [
   { id: 'daily', label: 'Play the daily challenge', target: 1 },
   // 0.9.9.9.9.7 (round 2, the owner: "one grammar lesson for the daily streak — and if they have completed all of them, it
   // is done automatically")
-  { id: 'grammar', label: 'Pass a grammar lesson', target: 1 },
+  // (0.9.9.9.9.9 round 6, the owner: "in daily tasks, you should either do grammar lesson, or study 10 spells")
+  { id: 'grammar', label: 'Pass a grammar lesson or study 10 spells', target: 1 },
 ] as const;
+/** 0.9.9.9.9.9 (round 6): the spells studied that do the grammar task instead of a lesson */
+export const TASK_SPELLS = 10;
 /** 0.9.9.4.3: a quiz counts for the daily task at 7/10 or better, a passage at 4/8 (the same share of a shorter one) */
 export const TASK_PASS = { quiz: 0.7, passage: 0.5 } as const;
 export const taskPassed = (task: 'quiz' | 'passage', score: number, total: number) => total > 0 && score / total >= TASK_PASS[task] - 1e-9;

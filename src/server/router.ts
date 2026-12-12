@@ -551,7 +551,14 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
       } else if (r.method === 'GET' && url === '/api/grammar') {
         // 0.9.9.9.9.6 (round 4): the grammar lessons you have passed
         const u = await auth.authenticate(r.token);
-        return res(200, { passed: await study.grammarPassed(u.id) });
+        // (0.9.9.9.9.9 round 6: and the level the level check placed you at - null before you take it)
+        const [passed, placed] = await Promise.all([study.grammarPassed(u.id), study.grammarPlaced(u.id)]);
+        return res(200, { passed, placed });
+      } else if (r.method === 'POST' && url === '/api/grammar/placement') {
+        // 0.9.9.9.9.9 (round 6): the grammar level check's result - the levels below it count as known
+        const u = await auth.authenticate(r.token);
+        const b = (await r.json()) as Record<string, unknown>;
+        try { return res(200, { placed: await study.placeGrammar(u.id, b.level) }); } catch (e) { return res(400, { error: (e as Error).message }); }
       } else if (r.method === 'POST' && url === '/api/grammar/pass') {
         const u = await auth.authenticate(r.token);
         const b = (await r.json()) as Record<string, unknown>;

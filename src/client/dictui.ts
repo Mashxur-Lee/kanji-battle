@@ -454,13 +454,15 @@ let drawT = 0, drawN = 0;
  *  Clear wipes only the drawing — it took the picked characters with it) */
 let chosen: string[] = [];
 function paintChosen() {
-  $('drawTyped').replaceChildren(...chosen.map((c, i) => {
+  const typed = $('drawTyped');
+  typed.replaceChildren(...chosen.map((c, i) => {
     const chip = h('span', 'dd-chip', undefined, { lang: 'ja' });
     const x = h('button', 'dd-chip-x', '✕', { type: 'button', 'aria-label': tr('Remove') });
     x.onclick = () => { chosen.splice(i, 1); paintChosen(); };
     chip.append(x, h('b', '', c));
     return chip;
   }));
+  typed.scrollLeft = typed.scrollWidth; // (0.9.9.9.9.9 round 6: one line that scrolls - the newest in sight; it wrapped and moved the pad)
 }
 export function openDraw(onSearch: (text: string) => void, start = '') {
   const d = $<HTMLDialogElement>('drawDialog');

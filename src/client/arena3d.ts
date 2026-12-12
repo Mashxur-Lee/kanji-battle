@@ -902,6 +902,9 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   overlay.className = 'arena3d-hit';
   document.body.append(overlay);
   function screenHit(color = '255,40,60', cls = '') {
+    // 0.9.9.9.9.9 (round 6): not for the unseen warm-up while you study (prime() casts a spell of each kind at you, and
+    // the bolt's flash showed on the screen's edge in the preparation)
+    if (!active || warmingUp) return;
     overlay.style.setProperty('--hit', color);
     overlay.className = 'arena3d-hit';
     void overlay.offsetWidth;

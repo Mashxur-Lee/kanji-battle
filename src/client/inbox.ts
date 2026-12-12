@@ -24,6 +24,7 @@ import { knownFriends } from './friendrail';
 import { showPlayer } from './playerview';
 import { openSongs } from './songs';
 import { openChess } from './chess';
+import { renderKeyed, type KeyedCache } from './keyed';
 
 const $ = ui.$;
 const SUPPORT = 'support';
@@ -169,7 +170,7 @@ function stopTyping() {
   typingTo = ''; typingAt = 0;
 }
 /** main.ts: Messages closed */
-export function inboxLeft() { stopTyping(); closeMenus(); closeGifs(); }
+export function inboxLeft() { stopTyping(); closeMenus(); closeGifs(); void flushDelete(); }
 
 // ── the list ──
 function sysText(m: DmView): string {
@@ -288,27 +289,36 @@ function playerPicker(): HTMLElement {
   wrap.append(q, hits);
   return wrap;
 }
+// 0.9.9.9.9.9 (round 6): the list drawn again keeps the rows that didn't change (keyed.ts) - and the Team inbox's
+// "Message everyone" box is made once (drawn again, it lost what the admin was typing)
+let bcastBox: HTMLElement | null = null;
+const convRows: KeyedCache = new Map();
 function renderList() {
   const list = $('msgList');
-  const top = side === 'support' ? [broadcastBox()] : [];
-  if (!convs.length) { list.replaceChildren(...top, h('p', 'hint msg-empty', side === 'support' ? 'No messages to the team yet.' : 'No messages yet - write to a friend from their profile.')); return; }
-  list.replaceChildren(...top, ...convs.map((c) => {
-    const b = h('button', `msg-conv${c.id === openId ? ' on' : ''}${c.unread ? ' unread' : ''}`) as HTMLButtonElement;
-    b.type = 'button'; b.dataset.id = c.id;
-    const txt = h('span', 'msg-c-txt');
-    const top = h('span', 'msg-c-top');
-    const nm = h('b', 'msg-c-name', c.support ? tr('Kanji Wizards team') : c.name);
-    if (c.group) { const gi = h('i', 'msg-c-grp'); gi.innerHTML = GROUP_ICON; nm.prepend(gi); }
-    top.append(nm, h('time', 'msg-c-time', time(c.last.at)));
-    const t = typingText(c.id);
-    txt.append(top, h('span', `msg-c-last${t ? ' typing' : ''}`, t || previewOf(c)));
-    b.append(avatar(c), txt);
-    if (c.notify === 'none' || c.muted) { const m = h('span', 'msg-c-muted'); m.innerHTML = BELL_OFF; m.title = tr('Muted'); b.append(m); }
-    else if (c.notify === 'mentions') { const m = h('span', 'msg-c-muted'); m.innerHTML = BELL_MENTION; m.title = tr('Only @mentions'); b.append(m); }
-    if (c.unread) b.append(h('span', `badge msg-c-n${c.muted || c.notify === 'none' ? ' muted' : ''}`, String(c.unread)));
-    b.onclick = () => void openThread(c.id);
-    return b;
-  }));
+  const top = side === 'support' ? [bcastBox ??= broadcastBox()] : [];
+  if (!convs.length) { convRows.clear(); list.replaceChildren(...top, h('p', 'hint msg-empty', side === 'support' ? 'No messages to the team yet.' : 'No messages yet - write to a friend from their profile.')); return; }
+  renderKeyed(list, convs, {
+    key: (c) => `${side}:${c.id}`,
+    sig: (c) => JSON.stringify([c, c.id === openId, typingText(c.id), previewOf(c), time(c.last.at), locale()]),
+    make: convRow,
+  }, convRows, top);
+}
+function convRow(c: Conversation): HTMLElement {
+  const b = h('button', `msg-conv${c.id === openId ? ' on' : ''}${c.unread ? ' unread' : ''}`) as HTMLButtonElement;
+  b.type = 'button'; b.dataset.id = c.id;
+  const txt = h('span', 'msg-c-txt');
+  const top = h('span', 'msg-c-top');
+  const nm = h('b', 'msg-c-name', c.support ? tr('Kanji Wizards team') : c.name);
+  if (c.group) { const gi = h('i', 'msg-c-grp'); gi.innerHTML = GROUP_ICON; nm.prepend(gi); }
+  top.append(nm, h('time', 'msg-c-time', time(c.last.at)));
+  const t = typingText(c.id);
+  txt.append(top, h('span', `msg-c-last${t ? ' typing' : ''}`, t || previewOf(c)));
+  b.append(avatar(c), txt);
+  if (c.notify === 'none' || c.muted) { const m = h('span', 'msg-c-muted'); m.innerHTML = BELL_OFF; m.title = tr('Muted'); b.append(m); }
+  else if (c.notify === 'mentions') { const m = h('span', 'msg-c-muted'); m.innerHTML = BELL_MENTION; m.title = tr('Only @mentions'); b.append(m); }
+  if (c.unread) b.append(h('span', `badge msg-c-n${c.muted || c.notify === 'none' ? ' muted' : ''}`, String(c.unread)));
+  b.onclick = () => void openThread(c.id);
+  return b;
 }
 
 let listRetry = 0, listRetryTimer = 0;
@@ -352,9 +362,19 @@ const canEdit = (m: DmView) => m.from === myId() && !m.deleted && m.kind !== 'sy
 const teamMsg = (m: DmView) => isAdmin && m.from === SUPPORT && !openWith?.group;
 const canDelete = (m: DmView) => !m.deleted && m.kind !== 'sys' && (m.from === myId() || teamMsg(m) || (!!openWith?.group && openWith.group.role !== 'member'));
 
-function bubble(m: DmView, prev?: DmView, next?: DmView) {
-  const newDay = !prev || new Date(prev.at).toDateString() !== new Date(m.at).toDateString();
-  const row = renderRow(m, prev && !newDay ? prev : undefined, next && new Date(next.at).toDateString() === new Date(m.at).toDateString() ? next : undefined);
+/** 0.9.9.9.9.9 (round 6): where a message stands among its neighbours - a new day above it, the first or last of one
+ *  person's run (a group's name on the first, their picture by the last) - all its bubble needs from them */
+interface Place { newDay: boolean; first: boolean; last: boolean }
+const run = (a: DmView, b: DmView) => a.from === b.from && a.kind !== 'sys' && b.kind !== 'sys' && Math.abs(b.at - a.at) <= 5 * 60_000;
+function placeOf(m: DmView, prev?: DmView, next?: DmView): Place {
+  const day = (x: DmView) => new Date(x.at).toDateString();
+  const newDay = !prev || day(prev) !== day(m);
+  const sameDayNext = !!next && day(next) === day(m);
+  return { newDay, first: newDay || !run(prev!, m), last: !sameDayNext || !run(m, next!) };
+}
+function bubble(m: DmView, at: Place) {
+  const { newDay } = at;
+  const row = renderRow(m, at);
   if (!newDay) return row;
   const day = h('div', 'msg-day', new Date(m.at).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'long' }));
   const wrap = h('div', 'msg-day-wrap'); wrap.append(day);
@@ -364,15 +384,14 @@ function bubble(m: DmView, prev?: DmView, next?: DmView) {
 }
 const hue = (id: string) => { let x = 0; for (const c of id) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
 const SMILE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14.5s1.5 2 4 2 4-2 4-2"/><circle cx="9" cy="9.5" r=".6" fill="currentColor"/><circle cx="15" cy="9.5" r=".6" fill="currentColor"/></svg>';
-function renderRow(m: DmView, prev?: DmView, next?: DmView): HTMLElement {
+function renderRow(m: DmView, at: Place): HTMLElement {
   if (m.kind === 'sys') { const r = h('div', 'msg-sys'); r.append(h('span', '', sysText(m))); return r; }
   const mine = m.from === myId();
   const grp = !!openWith?.group;
   const row = h('div', `msg-row${mine ? ' mine' : ''}${m.kind ? ` k-${m.kind}` : ''}${m.deleted ? ' gone' : ''}`);
   row.dataset.id = m.id;
   // in a group: their picture by the last of a run, their name on the first
-  const firstOfRun = !prev || prev.from !== m.from || prev.kind === 'sys' || m.at - prev.at > 5 * 60_000;
-  const lastOfRun = !next || next.from !== m.from || next.kind === 'sys' || next.at - m.at > 5 * 60_000;
+  const firstOfRun = at.first, lastOfRun = at.last;
   if (grp && !mine) {
     const p = people.get(m.from);
     const av = h('span', `msg-pav${lastOfRun ? '' : ' blank'}`);
@@ -540,10 +559,62 @@ function openMenu(m: DmView, anchor: HTMLElement) {
   if (canEdit(m)) item(ICON.edit, tr('Edit'), () => startEdit(m));
   if (canDelete(m)) item(ICON.del, tr('Delete'), () => void (async () => {
     if (!(await ui.confirmBox(tr('Delete this message?'), tr(teamMsg(m) ? 'It is deleted for everyone in the chat. A message to everyone is deleted for every player.' : 'It is deleted for everyone in the chat.'), tr('Delete'), tr('Cancel')))) return;
-    try { onDmUpdate((await api.deleteMessage(m.id)).message); } catch (e) { ui.toast((e as Error).message); }
+    deleteLater(m); // (0.9.9.9.9.9 round 6: with 5 seconds to undo it)
   })(), true);
   place(pop, anchor);
 }
+
+// ── 0.9.9.9.9.9 (round 6, the owner: "when you press delete it should ask if the user is sure, and after deleting there should
+// be a 5 second undo button just like in telegram"): the message looks deleted at once, and a bar over the box counts down
+// five seconds with Undo; only then is it deleted (for everyone). Another delete, leaving the chat or the app sends it at once.
+const UNDO_MS = 5000;
+let pendingDelete: { m: DmView; timer: number; bar: HTMLElement } | null = null;
+/** sent to be deleted, the server not answered yet (shown deleted meanwhile) */
+const deleting = new Set<string>();
+const looksDeleted = (m: DmView) => !m.deleted && (pendingDelete?.m.id === m.id || deleting.has(m.id));
+/** the open conversation drawn again where it is (not scrolled to the end) */
+function redrawInPlace() {
+  if ($('inbox').hidden) return;
+  const box = $('msgLog'), y = box.scrollTop;
+  renderLog(false);
+  box.scrollTop = y;
+}
+function deleteLater(m: DmView) {
+  void flushDelete();
+  const bar = h('div', 'msg-undo');
+  bar.setAttribute('role', 'status');
+  const ring = h('span', 'msg-undo-ring');
+  ring.style.setProperty('--undo-ms', `${UNDO_MS}ms`);
+  const secs = h('b', 'msg-undo-n', String(UNDO_MS / 1000));
+  ring.append(secs);
+  const undo = h('button', 'msg-undo-btn', tr('Undo')) as HTMLButtonElement;
+  undo.type = 'button';
+  undo.onclick = (e) => { e.stopPropagation(); undoDelete(); };
+  bar.append(ring, h('span', 'msg-undo-t', tr('Message deleted')), undo);
+  const started = Date.now();
+  const tick = window.setInterval(() => { const left = Math.ceil((UNDO_MS - (Date.now() - started)) / 1000); if (left < 1 || !bar.isConnected) clearInterval(tick); else secs.textContent = String(left); }, 200);
+  $('msgForm').append(bar);
+  pendingDelete = { m, timer: window.setTimeout(() => void flushDelete(), UNDO_MS), bar };
+  redrawInPlace();
+}
+/** the message kept back deleted now (its five seconds are up, or something else needs it gone first) */
+async function flushDelete() {
+  const p = pendingDelete;
+  if (!p) return;
+  pendingDelete = null; clearTimeout(p.timer); p.bar.remove();
+  deleting.add(p.m.id);
+  try { const r = await api.deleteMessage(p.m.id); deleting.delete(p.m.id); onDmUpdate(r.message); }
+  catch (e) { deleting.delete(p.m.id); ui.toast((e as Error).message); redrawInPlace(); }
+}
+function undoDelete() {
+  const p = pendingDelete;
+  if (!p) return;
+  pendingDelete = null; clearTimeout(p.timer); p.bar.remove();
+  redrawInPlace();
+}
+// (the app closed or sent to the background within the five seconds: deleted as asked)
+addEventListener('pagehide', () => void flushDelete());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void flushDelete(); });
 
 async function react(m: DmView, emoji: string) {
   try { onDmUpdate((await api.react(m.id, emoji)).message); } catch (e) { ui.toast((e as Error).message); }
@@ -673,11 +744,32 @@ export function onDmRead(reader: string) {
   if (changed) renderLog(false);
 }
 
+// 0.9.9.9.9.9 (round 6, the owner: "whenever you type or put a reaction, it feels like the whole chat is refreshing"): every
+// message was built again for each new one, reaction or read tick - the pictures loaded again (the bubbles shrank and grew)
+// and the chat jumped. Now only a new or changed message is built (keyed.ts); a read tick is set in place.
+const msgRows: KeyedCache = new Map();
+/** what a message's bubble is drawn from (its read tick aside: patched in place) */
+function msgSig(m: DmView, at: Place): string {
+  const p = m.kind === 'sys' ? null : people.get(m.from);
+  const grp = !!openWith?.group, runs = grp && m.from !== myId(); // (the run matters only to the others' messages in a group)
+  return JSON.stringify([{ ...m, read: undefined }, at.newDay, runs && [at.first, at.last], grp, p?.name, p?.pic, myId(), locale(), looksDeleted(m)]);
+}
+function patchRead(el: HTMLElement, m: DmView) {
+  const t = el.querySelector<HTMLElement>('.msg-tick');
+  if (!t || t.classList.contains('read') === !!m.read) return;
+  t.classList.toggle('read', !!m.read); t.textContent = m.read ? '✓✓' : '✓'; t.title = tr(m.read ? 'Read' : 'Sent');
+}
 function renderLog(stick = true) {
   const box = $('msgLog');
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  box.replaceChildren(...log.map((m, i) => bubble(m, log[i - 1], log[i + 1])));
-  if (!log.length) box.append(h('p', 'hint msg-empty', openId === SUPPORT ? 'Write to the team - questions, bugs, ideas. We answer here.' : openWith?.group ? tr('Say hi to the group!') : 'Say hi!'));
+  const places = log.map((m, i) => placeOf(m, log[i - 1], log[i + 1]));
+  const empty = log.length ? [] : [h('p', 'hint msg-empty', openId === SUPPORT ? 'Write to the team - questions, bugs, ideas. We answer here.' : openWith?.group ? tr('Say hi to the group!') : 'Say hi!')];
+  renderKeyed(box, log, {
+    key: (m) => `${side}:${openId}:${m.id}`,
+    sig: (m, i) => msgSig(m, places[i]),
+    make: (m, i) => bubble(looksDeleted(m) ? { ...m, deleted: true } : m, places[i]),
+    patch: (el, m) => patchRead(el, m),
+  }, msgRows, [], empty);
   if (stick || atBottom) box.scrollTop = box.scrollHeight;
 }
 
@@ -689,10 +781,22 @@ function subLine(c: Conversation): { text: string; cls: string } {
   if (c.status) return { text: ui.statusText(c.status), cls: c.status.online ? (c.status.away ? 'away' : c.status.activity?.startsWith('Playing') ? 'playing' : 'on') : '' };
   return { text: c.online ? tr('Online') : '', cls: c.online ? 'on' : '' };
 }
+// (0.9.9.9.9.9 round 6: built again only when who it is changes - "typing…" and a status change only its line; the picture
+// was made again for each "typing…")
+let headSig = '';
 function renderHead() {
   const head = $('msgHead');
-  if (!openWith) { head.replaceChildren(); paintComposer(); return; }
+  if (!openWith) { head.replaceChildren(); headSig = ''; paintComposer(); return; }
   const w = openWith;
+  const sig = JSON.stringify([w.id, w.name, w.pic, w.support, w.group, w.online, w.notify, w.muted, side, locale()]);
+  const line = head.querySelector<HTMLElement>('.msg-who-t small');
+  if (sig === headSig && line) {
+    const sub = subLine(w);
+    line.className = sub.cls; line.textContent = sub.text;
+    paintComposer();
+    return;
+  }
+  headSig = sig;
   const back = h('button', 'pill msg-back', '←') as HTMLButtonElement;
   back.type = 'button'; back.setAttribute('aria-label', tr('Back'));
   back.onclick = () => { stopTyping(); openId = ''; document.getElementById('inbox')!.classList.remove('thread-open'); renderList(); };
@@ -746,7 +850,7 @@ function paintComposer() {
 }
 
 export async function openThread(id: string) {
-  if (openId && openId !== id) stopTyping();
+  if (openId && openId !== id) { stopTyping(); void flushDelete(); }
   if (editing) cancelEdit();
   closeMenus();
   openId = id;

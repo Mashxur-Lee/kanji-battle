@@ -336,7 +336,7 @@ test('0.9.9.9.9.7 round 4: Grammar — furigana over every kanji of a pattern; t
   }
   assert.equal(patternFurigana('〜を余儀なくされる'), '〜を{余儀|よぎ}なくされる');
   assert.equal(patternFurigana('〜一方(で)'), '〜{一方|いっぽう}(で)');
-  assert.ok(src('src/client/grammarui.ts').includes("patternEl('span', `gr-chip${passed.has(g.id) ? ' done' : ''}`, g.pattern)") && src('src/client/clash.ts').includes("patternEl('span', 'gc-why-pat', q.why.pattern)"));
+  assert.ok(src('src/client/grammarui.ts').includes("patternEl('span', `gr-chip${have.has(g.id) ? ' done' : ''}`, g.pattern)") && src('src/client/clash.ts').includes("patternEl('span', 'gc-why-pat', q.why.pattern)"));
 });
 
 test('0.9.9.9.9.7 round 4: your character says the words you cast — its recordings from their own site, kept once heard', async () => {

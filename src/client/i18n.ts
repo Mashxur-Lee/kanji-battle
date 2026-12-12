@@ -1029,6 +1029,7 @@ const RU: Record<string, string> = {
   "{name} won!": "{name} побеждает!",
   // 0.9.9.9.9.7 (round 2): the grammar streak task, AI players in Grammar Clash
   "Pass a grammar lesson": "Пройти урок грамматики",
+  "Pass a grammar lesson or study 10 spells": "Пройти урок грамматики или изучить 10 заклинаний", // 0.9.9.9.9.9 (round 6)
   "A grammar lesson": "Урок грамматики",
   "Share the code with your friends, or add AI players - then press Ready.": "Поделитесь кодом с друзьями или добавьте ИИ-игроков — затем нажмите «Готов».",
   // 0.9.9.9.9.7: the break after 500 cards, Grammar's search, the chess sounds' credit
@@ -1067,7 +1068,7 @@ const RU: Record<string, string> = {
   "- chess against the wizards or a friend, with a Game review of every move afterwards.": "— шахматы против волшебников или друга, а потом разбор каждого хода.",
   "- the JLPT quiz, the Onomatopoeia quiz, the Grammar quiz (JLPT-style forms, particles and ★ sentence order) and the Reading passage: an AI writes one short story with 8 of your words, and you fill in the blanks from the context (up to 10 new stories a day - the counter shows how many are left; ★ starred words go in first, and the words you miss go to Struggling spells). Tap any kanji for its parts and a memory story.": "— тест JLPT, тест по ономатопее, тест по грамматике (формы, частицы и порядок слов со ★, как на JLPT) и текст для чтения: ИИ пишет короткий рассказ с 8 вашими словами, а вы заполняете пропуски по смыслу (до 10 новых рассказов в день — счётчик показывает, сколько осталось; слова со ★ идут первыми, а пропущенные попадают в «Трудные заклинания»). Нажмите на любой кандзи, чтобы увидеть его части и историю для запоминания.",
   "- 85 lessons from N5 to N1, each with two to four points that belong together: Master Fumi shows each one's formula and examples, you build a sentence from its pieces, then answer three questions on each. Any topic can be opened at any time.": "— 85 уроков от N5 до N1, в каждом от двух до четырёх связанных тем: Мастер Фуми показывает формулу и примеры каждой, вы собираете предложение из частей, а потом отвечаете на три вопроса по каждой теме. Любую тему можно открыть в любое время.",
-  "- a day counts when you do the three daily tasks: 7/10 in any quiz (or 4/8 in a reading passage), a grammar lesson, and the daily challenge. Your best streak unlocks magic staffs in": "— день засчитывается, когда выполнены три ежедневных задания: 7/10 в любом тесте (или 4/8 в тексте для чтения), урок грамматики и ежедневное испытание. Лучшая серия открывает магические посохи в",
+  "- a day counts when you do the three daily tasks: 7/10 in any quiz (or 4/8 in a reading passage), a grammar lesson (or 10 spells studied), and the daily challenge. Your best streak unlocks magic staffs in": "— день засчитывается, когда выполнены три ежедневных задания: 7/10 в любом тесте (или 4/8 в тексте для чтения), урок грамматики (или 10 изученных заклинаний) и ежедневное испытание. Лучшая серия открывает магические посохи в",
   // 0.9.9.9.9.8 (round 12): the achievements' groups; the Grammar quiz's levels
   "Game modes and Ranked": "Режимы игры и рейтинг",
   "Quizzes and reading": "Тесты и чтение",
@@ -1767,8 +1768,14 @@ const RU: Record<string, string> = {
   "The same choices every time - the sentence shows which one fits.": "Каждый раз одни и те же варианты — какой подходит, видно по предложению.",
   "Back to the questions": "Снова к вопросам",
   // 0.9.9.9.9.9 (round 3): Build the sentence — a piece can go between two placed ones, and why it goes that way
-  "Missed one? Tap between two pieces, then the piece.": "Пропустили часть? Нажмите между двумя частями, а затем на нужную часть.",
-  "Put the next piece here": "Следующую часть — сюда",
+  "Hold a piece and drag it anywhere in the line - or out of it.": "Зажмите часть и перетащите её в любое место строки - или из неё.", // 0.9.9.9.9.9 (round 6)
+  "Tap the pieces, or drag them here": "Нажимайте на части или перетаскивайте их сюда",
+  // 0.9.9.9.9.9 (round 6): the grammar path and the level check
+  "Next level": "Следующий уровень", "Level check": "Проверка уровня", "Stop the check": "Прервать проверку",
+  "Take it again": "Пройти ещё раз", "Take the level check": "Пройти проверку уровня", "Level check again": "Проверить уровень заново",
+  "Start from N5": "Начать с N5", "Find your level first": "Сначала узнайте свой уровень",
+  "A few questions from each level, N5 first - about two minutes. The levels you already know are marked as passed, so you start where it is new.": "Несколько вопросов с каждого уровня, начиная с N5, - около двух минут. Уровни, которые вы уже знаете, будут отмечены как пройденные, и вы начнёте с нового.",
+  "Start at N5 - every lesson from the beginning.": "Начните с N5 - все уроки с самого начала.",
   "Why it goes this way": "Почему именно так",
   // 0.9.9.9.9.9 (round 4): after a mistake, the grammar it tests and the way to its lesson
   "The grammar": "Грамматика",
@@ -2019,6 +2026,11 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   // 0.9.9.9.9.6 (round 4): Grammar
   [/^(\d+) of (\d+) passed$/, "Пройдено $1 из $2"],
   [/^(\d+) of (\d+) lessons passed$/, "Пройдено уроков: $1 из $2"], // (0.9.9.9.9.8 round 10)
+  // 0.9.9.9.9.9 (round 6): the grammar path and the level check
+  [/^(\d+) topics$/, "Тем: $1"],
+  [/^Start (N[1-5])$/, "Начать $1"],
+  [/^Start at (N[1-5])\. The (.+) lessons count as known - you can still open any of them\.$/, "Начните с $1. Уроки $2 засчитаны как известные - любой из них можно открыть."],
+  [/^Level check: (N[1-5]) - the levels below count as known$/, "Проверка уровня: $1 - уровни ниже засчитаны"],
   [/^Topic (\d+) of (\d+)$/, "Тема $1 из $2"],
   [/^You need (\d+) right - read the lesson once more and try again\.$/, "Нужно $1 верных — прочитайте урок ещё раз и попробуйте снова."],
   // 0.9.9.9.9.6 (round 4): the import's preview
