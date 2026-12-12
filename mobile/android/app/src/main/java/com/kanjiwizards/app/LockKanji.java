@@ -64,7 +64,19 @@ final class LockKanji {
 
     // (0.9.9.9.9.9 round 4: an item's JLPT level — its seal's colour — and the data's "turn": "wake" for a new kanji each time
     // the screen turns on)
-    static final class Item { String ch = "", mean = "", on = "", kun = "", word = "", wordRead = "", level = ""; float[][][] pts = new float[0][][]; long day; }
+    // 0.9.9.9.9.9 (round 6, the owner: "i am N2 learner, and i struglled with a word tsukinami … but it shows me the tsuki kanji,
+    // the moon kanji, which is N5 level … redesign the circle and show the kanji from your deck fully"): a deck's item is the
+    // whole word ("kind": "word") — its characters side by side (`cells`), their strokes in one row, its reading in `wordRead`;
+    // a character with no strokes (katakana, 々) is a glyph: its cell, and the strokes written before it shows
+    static final class Item {
+        String ch = "", mean = "", on = "", kun = "", word = "", wordRead = "", level = "", kind = "";
+        float[][][] pts = new float[0][][];
+        long day;
+        int cells = 1;
+        String[] glyphs = new String[0];
+        int[] glyphCell = new int[0], glyphAt = new int[0];
+        boolean isWord() { return "word".equals(kind); }
+    }
     static final class Data { String mode = "", lang = "en", label = "", turn = ""; Item[] items = new Item[0]; }
 
     private static Data cached;
@@ -103,6 +115,14 @@ final class LockKanji {
             it.ch = x.optString("ch", ""); it.mean = x.optString("mean", ""); it.on = x.optString("on", ""); it.kun = x.optString("kun", "");
             it.word = x.optString("word", ""); it.wordRead = x.optString("wordRead", ""); it.day = x.optLong("day", 0);
             it.level = x.optString("level", "");
+            it.kind = x.optString("kind", "");
+            it.cells = Math.max(1, Math.min(8, x.optInt("cells", 1)));
+            JSONArray gs = x.optJSONArray("glyphs");
+            if (gs != null) {
+                int n = gs.length();
+                it.glyphs = new String[n]; it.glyphCell = new int[n]; it.glyphAt = new int[n];
+                for (int g = 0; g < n; g++) { JSONArray e = gs.getJSONArray(g); it.glyphCell[g] = e.getInt(0); it.glyphs[g] = e.getString(1); it.glyphAt[g] = e.getInt(2); }
+            }
             JSONArray ss = x.optJSONArray("pts");
             if (ss != null) {
                 it.pts = new float[ss.length()][][];
@@ -288,16 +308,10 @@ final class LockKanji {
      */
     private static void night(Canvas c, float x, float y, int w, int h, Bitmap art, float focusX, float focusY) {
         if (art != null) {
-            float k = Math.max(w / (float) art.getWidth(), h / (float) art.getHeight());
-            float dw = art.getWidth() * k, dh = art.getHeight() * k;
-            // (its middle at focusY of the space, as far as the picture reaches)
-            float top = Math.max(h - dh, Math.min(0f, h * focusY - dh * .5f)), left = -(dw - w) * focusX;
-            c.drawBitmap(art, null, new android.graphics.RectF(x + left, y + top, x + left + dw, y + top + dh), pic);
-            // a little darker at the very top (the clock) and the bottom (the shortcuts, the home screen's icons), more on a
-            // bright day; the valley between is left as painted (the words get their own shade, in draw())
-            float k2 = dim();
-            shade.setShader(new LinearGradient(0, y, 0, y + h, new int[] { a(0x70050310, k2), a(0x00050310, k2), a(0x00050310, k2), a(0x80050310, k2) }, new float[] { 0f, .2f, .84f, 1f }, Shader.TileMode.CLAMP));
-            c.drawRect(x, y, x + w, y + h, shade);
+            android.graphics.RectF r = artRect(w, h, art, focusX, focusY);
+            r.offset(x, y);
+            c.drawBitmap(art, null, r, pic);
+            shadeOver(c, x, y, w, h);
             return;
         }
         bg.setShader(new LinearGradient(0, y, 0, y + h, new int[] { 0xFF1A1040, 0xFF100B2C, 0xFF0A0720, 0xFF05030E }, new float[] { 0f, .4f, .7f, 1f }, Shader.TileMode.CLAMP));
@@ -314,6 +328,28 @@ final class LockKanji {
             c.drawCircle(sx, sy, sr, star);
         }
     }
+
+    /** where the painting goes on a screen w × h: filling it, cut to fit (0.9.9.9.9.9 round 6: the wallpaper draws its moving parts there) */
+    static android.graphics.RectF artRect(int w, int h, Bitmap art, float focusX, float focusY) {
+        float k = Math.max(w / (float) art.getWidth(), h / (float) art.getHeight());
+        float dw = art.getWidth() * k, dh = art.getHeight() * k;
+        // (its middle at focusY of the space, as far as the picture reaches)
+        float top = Math.max(h - dh, Math.min(0f, h * focusY - dh * .5f)), left = -(dw - w) * focusX;
+        return new android.graphics.RectF(left, top, left + dw, top + dh);
+    }
+
+    /**
+     * over the painting, a little darker at the very top (the clock) and the bottom (the shortcuts, the home screen's icons),
+     * more on a bright day; the valley between is left as painted (the words get their own shade, in words())
+     */
+    private static void shadeOver(Canvas c, float x, float y, int w, int h) {
+        float k2 = dim();
+        shade.setShader(new LinearGradient(0, y, 0, y + h, new int[] { a(0x70050310, k2), a(0x00050310, k2), a(0x00050310, k2), a(0x80050310, k2) }, new float[] { 0f, .2f, .84f, 1f }, Shader.TileMode.CLAMP));
+        c.drawRect(x, y, x + w, y + h, shade);
+    }
+
+    /** the time of day of the painting backdrop() gave ("day", "sunset", "night") */
+    static synchronized String backdropTime() { return backdropOf; }
 
     /**
      * 0.9.9.9.9.9 (round 4, the owner: "can you make the circle around the kanji change based on level of the word?"): the
@@ -336,38 +372,108 @@ final class LockKanji {
         return (a & 0xFF000000) | (r << 16) | (g << 8) | bl;
     }
 
-    /** the seal, two thin rings with ticks between them, and the kanji in it: `written` strokes (the last in part) */
-    private static void seal(Canvas c, float cx, float cy, float S, Item it, float written) {
-        sealBack(c, cx, cy, S, it);
-        if (it != null) for (int i = 0; i < it.pts.length && i < written; i++) stroke(c, cx, cy, S / 120f, it.pts[i], Math.min(1f, written - i), true);
+    /**
+     * 0.9.9.9.9.9 (round 6): where the seal goes and how big: its middle, its unit (a one-kanji seal is 120 of them across),
+     * and the half width and height of its outer ring. A word's seal is the circle drawn out sideways, a character more for
+     * each cell (PITCH units apart), made smaller when the word wouldn't fit `maxW`.
+     */
+    static final class Seal { float cx, cy, u, hw, hh; int cells = 1; }
+    static final float PITCH = 76;
+    static Seal fit(float cx, float cy, float S, float maxW, Item it) {
+        Seal s = new Seal();
+        s.cx = cx; s.cy = cy; s.cells = it == null ? 1 : Math.max(1, it.cells);
+        float u = S / 120f, half = 60 + (s.cells - 1) * PITCH / 2f;
+        if (s.cells > 1) u = Math.min(u, maxW / 2f / half);
+        s.u = u; s.hh = 57 * u; s.hw = (57 + (s.cells - 1) * PITCH / 2f) * u;
+        return s;
+    }
+    /** where the seal goes on a screen w × h (as draw() puts it) */
+    static Seal sealAt(int w, int h, Item it) { return fit(w / 2f, h * .55f, Math.min(w * .55f, h * .27f), w * .86f, it); }
+
+    /** the seal, two thin rings with ticks between them, and the kanji (or the word) in it: `written` strokes (the last in part) */
+    private static void seal(Canvas c, Seal s, Item it, float written) {
+        sealBack(c, s, it);
+        if (it == null) return;
+        for (int i = 0; i < it.pts.length && i < written; i++) stroke(c, s.cx, s.cy, s.u, it.pts[i], Math.min(1f, written - i), true);
+        glyphs(c, s, it, written);
+    }
+
+    /** a ring of the seal: a circle, or for a word the same drawn out sideways (round at its ends) */
+    private static Path ringPath(Seal s, float r) {
+        Path p = new Path();
+        float hw = s.hw - (57 * s.u - r);
+        p.addRoundRect(new android.graphics.RectF(s.cx - hw, s.cy - r, s.cx + hw, s.cy + r), r, r, Path.Direction.CW);
+        return p;
     }
 
     /** the seal's still parts: its glow, its rings in the level's colour, and the kanji's faint shape (or the kanji as text) */
-    private static void sealBack(Canvas c, float cx, float cy, float S, Item it) {
-        float r = S / 2f, u = S / 120f;
+    private static void sealBack(Canvas c, Seal s, Item it) {
+        float cx = s.cx, cy = s.cy, u = s.u, r = 60 * u, stretch = s.hw / s.hh;
         int col = levelColor(it == null ? "" : it.level);
-        // (the glow round it a deep shade of the same colour)
+        // (the glow round it a deep shade of the same colour — drawn out with a word's seal)
+        c.save();
+        c.scale(stretch, 1f, cx, cy);
         glow.setShader(new RadialGradient(cx, cy, r * 1.9f, new int[] { mix(0x993A2475, col, .28f), mix(0x441F1550, col, .18f), 0x00000000 }, new float[] { 0f, .55f, 1f }, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, r * 1.9f, glow);
+        c.restore();
         // (inside the seal a little darker, so the light of the strokes stands out on a painting)
-        glow.setShader(new RadialGradient(cx, cy, 57 * u, new int[] { 0xA0080516, 0x70080516, 0x00080516 }, new float[] { 0f, .8f, 1f }, Shader.TileMode.CLAMP));
-        c.drawCircle(cx, cy, 57 * u, glow);
-        ring.setColor(col); ring.setAlpha(150); ring.setStrokeWidth(Math.max(1.5f, u * .9f));
-        c.drawCircle(cx, cy, 57 * u, ring);
-        ring.setAlpha(95); ring.setStrokeWidth(Math.max(1f, u * .6f));
-        c.drawCircle(cx, cy, 51.5f * u, ring);
-        for (int i = 0; i < 36; i++) {
-            double a = i / 36.0 * Math.PI * 2;
-            float r0 = (i % 3 == 0 ? 52.5f : 53.5f) * u, r1 = 55.5f * u;
-            c.drawLine(cx + (float) Math.cos(a) * r0, cy + (float) Math.sin(a) * r0, cx + (float) Math.cos(a) * r1, cy + (float) Math.sin(a) * r1, ring);
+        if (s.cells == 1) {
+            glow.setShader(new RadialGradient(cx, cy, 57 * u, new int[] { 0xA0080516, 0x70080516, 0x00080516 }, new float[] { 0f, .8f, 1f }, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, 57 * u, glow);
+        } else {
+            glow.setShader(null); glow.setColor(0x78080516);
+            c.drawPath(ringPath(s, 57 * u), glow);
+            glow.setColor(0xFF000000); // (its alpha back: a shader's colours are drawn at the paint's alpha)
+            c.save();
+            c.scale(stretch, 1f, cx, cy);
+            glow.setShader(new RadialGradient(cx, cy, 57 * u, new int[] { 0x40080516, 0x00080516 }, new float[] { 0f, 1f }, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, 57 * u, glow);
+            c.restore();
         }
-        if (it == null) { line(c, "漢", cx, cy + 22 * u, 62 * u, S, 0xFFF4EFFF, Typeface.DEFAULT, 255); return; }
+        ring.setColor(col); ring.setAlpha(150); ring.setStrokeWidth(Math.max(1.5f, u * .9f));
+        c.drawPath(ringPath(s, 57 * u), ring);
+        ring.setAlpha(95); ring.setStrokeWidth(Math.max(1f, u * .6f));
+        c.drawPath(ringPath(s, 51.5f * u), ring);
+        // (the ticks between the rings, every third a little longer: 36 round a circle, as many as fit round a word's)
+        PathMeasure pm = new PathMeasure(ringPath(s, 55.5f * u), false);
+        float len = pm.getLength(), step = (float) (Math.PI * 2 * 55.5f * u / 36);
+        int ticks = Math.max(36, Math.round(len / step / 3f) * 3);
+        float[] pos = new float[2], tan = new float[2];
+        for (int i = 0; i < ticks; i++) {
+            if (s.cells == 1) {
+                double a = i / 36.0 * Math.PI * 2;
+                float r0 = (i % 3 == 0 ? 52.5f : 53.5f) * u, r1 = 55.5f * u;
+                c.drawLine(cx + (float) Math.cos(a) * r0, cy + (float) Math.sin(a) * r0, cx + (float) Math.cos(a) * r1, cy + (float) Math.sin(a) * r1, ring);
+                continue;
+            }
+            pm.getPosTan(len * i / ticks, pos, tan);
+            float in = (i % 3 == 0 ? 3f : 2f) * u; // (inwards: the path goes round clockwise)
+            c.drawLine(pos[0], pos[1], pos[0] - tan[1] * in, pos[1] + tan[0] * in, ring);
+        }
+        if (it == null) { line(c, "漢", cx, cy + 22 * u, 62 * u, 120 * u, 0xFFF4EFFF, Typeface.DEFAULT, 255); return; }
         // the kanji: its faint shape, and its strokes written in light, in order
-        // (the strokes come fitted to a 100 box, 68 wide — the game's seal: 68 of its 120 — one unit each)
+        // (the strokes come fitted to a 100 box, 68 wide — the game's seal: 68 of its 120 — one unit each; a word's in a row)
         int n = it.pts.length;
-        if (n == 0) { line(c, it.ch, cx, cy + 22 * u, 62 * u, S, 0xFFF4EFFF, Typeface.DEFAULT, 255); return; }
+        if (n == 0 && it.glyphs.length == 0) { line(c, it.ch, cx, cy + 22 * u, 62 * u, s.hw * 2 - 10 * u, 0xFFF4EFFF, Typeface.DEFAULT, 255); return; }
         ghost.setColor(0xFFFFFFFF); ghost.setAlpha(26); ghost.setStrokeWidth(4.2f * u);
-        for (float[][] s : it.pts) c.drawPath(strokePath(s, cx, cy, u), ghost);
+        for (float[][] st : it.pts) c.drawPath(strokePath(st, cx, cy, u), ghost);
+        for (int g = 0; g < it.glyphs.length; g++) glyph(c, s, it, g, 26, false);
+    }
+
+    private static final Paint glyphText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    static { glyphText.setTextAlign(Paint.Align.CENTER); }
+    /** a character of a word that has no strokes (katakana, 々), as text in its cell: faint, or in light */
+    private static void glyph(Canvas c, Seal s, Item it, int g, int alpha, boolean lit) {
+        float u = s.u, x = s.cx + (it.glyphCell[g] - (s.cells - 1) / 2f) * PITCH * u;
+        glyphText.setTextSize(62 * u);
+        if (lit) glyphText.setShadowLayer(5 * u, 0, 0, 0xFFA98BFF); else glyphText.clearShadowLayer();
+        glyphText.setColor(lit ? 0xFFF6F1FF : 0xFFFFFFFF); glyphText.setAlpha(alpha);
+        c.drawText(it.glyphs[g], x, s.cy + 22 * u, glyphText);
+    }
+    /** a word's glyphs shown once the strokes before them are written */
+    static void glyphs(Canvas c, Seal s, Item it, float written) {
+        if (it == null) return;
+        for (int g = 0; g < it.glyphs.length; g++) if (written >= it.glyphAt[g]) glyph(c, s, it, g, 255, true);
     }
 
     private static BlurMaskFilter blur;
@@ -401,9 +507,6 @@ final class LockKanji {
         c.drawPath(p, ink);
     }
 
-    /** where the seal goes on a screen w × h: its middle and its size (as draw() puts it) */
-    static float[] sealAt(int w, int h) { return new float[] { w / 2f, h * .55f, Math.min(w * .55f, h * .27f) }; }
-
     private static String labelOf(Data d, Item it, boolean rus) {
         if ("deck".equals(d.mode)) return d.label.isEmpty() ? (rus ? "Из вашей колоды" : "From your deck") : d.label;
         if ("wake".equals(d.turn) && it != null) {
@@ -424,17 +527,23 @@ final class LockKanji {
      * only the stroke being written and the words each frame)
      */
     static synchronized void draw(Canvas c, int w, int h, Data d, Item it, float written, float words, Bitmap art, Bitmap logo) {
-        back(c, w, h, it, art);
-        float[] at = sealAt(w, h);
-        if (it != null) for (int i = 0; i < it.pts.length && i < written; i++) stroke(c, at[0], at[1], at[2] / 120f, it.pts[i], Math.min(1f, written - i), true);
+        back(c, w, h, it, art, true);
+        Seal s = sealAt(w, h, it);
+        if (it != null) {
+            for (int i = 0; i < it.pts.length && i < written; i++) stroke(c, s.cx, s.cy, s.u, it.pts[i], Math.min(1f, written - i), true);
+            glyphs(c, s, it, written);
+        }
         words(c, w, h, d, it, words, art, logo);
     }
 
-    /** the picture's still parts: the night behind, and the seal with the kanji's faint shape */
-    static synchronized void back(Canvas c, int w, int h, Item it, Bitmap art) {
-        float[] at = sealAt(w, h);
-        night(c, 0, 0, w, h, art, .7f, .5f);
-        sealBack(c, at[0], at[1], at[2], it);
+    /**
+     * the picture's still parts: the night behind, and the seal with the kanji's faint shape. 0.9.9.9.9.9 (round 6): without
+     * `withArt`, the painting is left out (only its shade drawn) — the wallpaper draws it, and its moving parts, under this
+     */
+    static synchronized void back(Canvas c, int w, int h, Item it, Bitmap art, boolean withArt) {
+        if (withArt || art == null) night(c, 0, 0, w, h, art, .7f, .5f);
+        else shadeOver(c, 0, 0, w, h);
+        sealBack(c, sealAt(w, h, it), it);
     }
 
     /** the kanji's words under the seal (faded in by `words`, 0-1) with a soft dark oval behind them, and the logo above it */
@@ -443,7 +552,8 @@ final class LockKanji {
         // 0.9.9.9.9.9 (round 2, the owner: "can you put the kanji a bit lower, because the clock and the messages would hide the
         // kanji"): lower and a little smaller - the seal's top at about 43% of the screen (it was 32%), under the clock and a
         // notification or two; the words keep their size (u is the size they had, not the seal's)
-        float u = Math.min(w * .62f, h * .32f) / 120f, S = Math.min(w * .55f, h * .27f), cx = w / 2f, cy = h * .55f, r = S / 2f;
+        // (0.9.9.9.9.9 round 6: r is the seal's own half height - a long word's seal is smaller)
+        float u = Math.min(w * .62f, h * .32f) / 120f, cx = w / 2f, cy = h * .55f, r = 60 * sealAt(w, h, it).u;
         boolean rus = ru(d);
         int a = it == null ? 255 : Math.round(255 * Math.max(0f, Math.min(1f, words)));
         // where its lines go (the baselines), worked out first: the shade behind them follows them
@@ -452,6 +562,8 @@ final class LockKanji {
             if (!it.on.isEmpty()) { last = on; kun = on + 11.5f * u; word = kun; }
             if (!it.kun.isEmpty()) { last = kun; word = kun + 11.5f * u; }
             if (!it.word.isEmpty()) { word += 1.5f * u; last = word; }
+            // (a deck's word: its reading under its meaning)
+            if (it.isWord() && !it.wordRead.isEmpty()) last = on;
         } else last = cy + r + 42 * u;
         // (the logo above the seal: under the words it would meet the lock screen's lock and the home screen's dock)
         float brandY = cy - r - 10 * u;
@@ -482,6 +594,7 @@ final class LockKanji {
         if (!it.on.isEmpty()) pair(c, rus ? "он" : "on", it.on, cx, on, 8.2f * u, maxW, a, true);
         if (!it.kun.isEmpty()) pair(c, rus ? "кун" : "kun", it.kun, cx, kun, 8.2f * u, maxW, a, true);
         if (!it.word.isEmpty()) line(c, it.word + (it.wordRead.isEmpty() ? "" : "  " + it.wordRead), cx, word, 8.6f * u, maxW, 0xFFF0E9FF, Typeface.DEFAULT, a);
+        if (it.isWord()) line(c, it.wordRead, cx, on, 9.6f * u, maxW, 0xFFEDE7FF, Typeface.DEFAULT, a);
         brand(c, logo, cx, brandY, u, w, a);
     }
 
@@ -528,8 +641,12 @@ final class LockKanji {
         int full = it == null ? 0 : it.pts.length;
         text.setShadowLayer(Math.max(1.5f, Math.min(w, h) / 160f), 0, 1, 0xCC000000);
         if (wide) {
-            float S = h * .86f, cx = h * .5f, cy = h * .5f, x = h * .98f, maxW = w - x - h * .1f, u = S / 120f;
-            seal(c, cx, cy, S, it, full);
+            // (0.9.9.9.9.9 round 6: a word's seal is wider - its left end where the circle's was, the words after it)
+            float S = h * .86f, u = S / 120f, cy = h * .5f;
+            Seal s = fit(0, cy, S, w * .52f, it);
+            s.cx = h * .5f - 57 * u + s.hw;
+            float x = s.cx + s.hw + h * .07f, maxW = w - x - h * .1f;
+            seal(c, s, it, full);
             if (it == null) {
                 line(c, rus ? "Выберите кандзи" : "Choose your kanji", x, cy - 2 * u, 9 * u, maxW, 0xFFF7F3FF, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), 255, Paint.Align.LEFT);
                 line(c, rus ? "в Kanji Wizards" : "in Kanji Wizards", x, cy + 11 * u, 7 * u, maxW, 0xFFB7ADE6, Typeface.DEFAULT, 255, Paint.Align.LEFT);
@@ -544,18 +661,21 @@ final class LockKanji {
                 pair(c, rus ? "кун" : "kun", it.kun, x, y, 10 * u, maxW, 255, false);
                 if (!it.kun.isEmpty()) y += 14 * u;
                 if (!it.word.isEmpty() && y < h * .95f) line(c, it.word + (it.wordRead.isEmpty() ? "" : "  " + it.wordRead), x, y, 10 * u, maxW, 0xFFF0E9FF, Typeface.DEFAULT, 255, Paint.Align.LEFT);
+                if (it.isWord()) line(c, it.wordRead, x, y, 11 * u, maxW, 0xFFEDE7FF, Typeface.DEFAULT, 255, Paint.Align.LEFT);
             }
         } else {
             // (a tall one: the seal at the top, then its meaning and each reading on a line of its own, sized by the width)
             boolean words = h >= w * .95f;
             float unit = w / 100f;
             // (the seal and its lines together, in the middle of the card: the lines it has — a kanji with no kun reading has fewer)
-            int lines = it == null ? 1 : 1 + (it.on.isEmpty() ? 0 : 1) + (it.kun.isEmpty() ? 0 : 1) + (it.word.isEmpty() ? 0 : 1);
-            float S = Math.min(w * .7f, h * (words ? .5f : .86f)), block = S + 10.5f * unit + (lines - 1) * 9.5f * unit + 2.5f * unit;
-            float cx = w / 2f, cy = words ? Math.max(h * .05f, (h - block) / 2f) + S / 2f : h / 2f, maxW = w * .88f;
-            seal(c, cx, cy, S, it, full);
+            int lines = it == null ? 1 : 1 + (it.on.isEmpty() ? 0 : 1) + (it.kun.isEmpty() ? 0 : 1) + (it.word.isEmpty() ? 0 : 1) + (it.isWord() && !it.wordRead.isEmpty() ? 1 : 0);
+            Seal s = fit(w / 2f, 0, Math.min(w * .7f, h * (words ? .5f : .86f)), w * .92f, it);
+            float sh = 120 * s.u, block = sh + 10.5f * unit + (lines - 1) * 9.5f * unit + 2.5f * unit;
+            float cx = w / 2f, cy = words ? Math.max(h * .05f, (h - block) / 2f) + sh / 2f : h / 2f, maxW = w * .88f;
+            s.cy = cy;
+            seal(c, s, it, full);
             if (words) {
-                float y = cy + S / 2f + 10.5f * unit, end = h * .95f;
+                float y = cy + sh / 2f + 10.5f * unit, end = h * .95f;
                 if (it == null) line(c, rus ? "Выберите кандзи в Kanji Wizards" : "Choose your kanji in Kanji Wizards", cx, y, 7 * unit, maxW, 0xFFE2DCFF, Typeface.DEFAULT, 255);
                 else {
                     line(c, it.mean, cx, y, 10.5f * unit, maxW, 0xFFF7F3FF, Typeface.create(Typeface.DEFAULT, Typeface.BOLD), 255);
@@ -563,6 +683,7 @@ final class LockKanji {
                     if (!it.on.isEmpty() && y < end) { pair(c, rus ? "он" : "on", it.on, cx, y, 8 * unit, maxW, 255, true); y += 9.5f * unit; }
                     if (!it.kun.isEmpty() && y < end) { pair(c, rus ? "кун" : "kun", it.kun, cx, y, 8 * unit, maxW, 255, true); y += 9.5f * unit; }
                     if (!it.word.isEmpty() && y < end) line(c, it.word + (it.wordRead.isEmpty() ? "" : "  " + it.wordRead), cx, y, 8 * unit, maxW, 0xFFF0E9FF, Typeface.DEFAULT, 255);
+                    if (it.isWord() && y < end) line(c, it.wordRead, cx, y, 8.5f * unit, maxW, 0xFFEDE7FF, Typeface.DEFAULT, 255);
                 }
             }
         }

@@ -36,7 +36,7 @@ test('0.9.9.9.9.7 grammar: N5 to N1, 210 lessons, every one whole, read aloud �
     }
   }
   const ui = src('src/client/grammarui.ts');
-  assert.ok(src('public/index.html').includes('id="grammarSearch"') && ui.includes('const list = searching ? GRAMMAR_LESSONS.filter((l) => l.points.some((g) => haystack(g).includes(q))) : lessonsOf(level);')); // (0.9.9.9.9.8 round 10: lessons of several points)
+  assert.ok(src('public/index.html').includes('id="grammarSearch"') && ui.includes('const list = searching ? GRAMMAR_LESSONS.filter((l) => l.points.some((g) => grammarHaystack(g).includes(q))) : lessonsOf(level);')); // (0.9.9.9.9.8 round 10: lessons of several points; 0.9.9.9.9.9 round 6: the haystack in src/shared/grammarsearch.ts)
 });
 
 test('0.9.9.9.9.7 a tapped word is found: conjugated verbs, stems before another verb, numbers, compounds, names', async () => {
@@ -336,7 +336,7 @@ test('0.9.9.9.9.7 round 4: Grammar — furigana over every kanji of a pattern; t
   }
   assert.equal(patternFurigana('〜を余儀なくされる'), '〜を{余儀|よぎ}なくされる');
   assert.equal(patternFurigana('〜一方(で)'), '〜{一方|いっぽう}(で)');
-  assert.ok(src('src/client/grammarui.ts').includes("patternEl('span', `gr-chip${passed.has(g.id) ? ' done' : ''}`, g.pattern)") && src('src/client/clash.ts').includes("patternEl('span', 'gc-why-pat', q.why.pattern)"));
+  assert.ok(src('src/client/grammarui.ts').includes("patternEl('span', `gr-chip${have.has(g.id) ? ' done' : ''}`, g.pattern)") && src('src/client/clash.ts').includes("patternEl('span', 'gc-why-pat', q.why.pattern)"));
 });
 
 test('0.9.9.9.9.7 round 4: your character says the words you cast — its recordings from their own site, kept once heard', async () => {

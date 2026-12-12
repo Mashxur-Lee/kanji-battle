@@ -1,6 +1,6 @@
 import { LEVELS, studyLevelOf, type Level } from '../../shared/protocol';
 import { GRAMMAR } from '../../shared/grammar';
-import { DAILY_TASKS, MONTH_GOALS, seasonOf, type DailyTaskState, type MonthGoalId } from '../../shared/progress';
+import { DAILY_TASKS, MONTH_GOALS, TASK_SPELLS, seasonOf, type DailyTaskState, type MonthGoalId } from '../../shared/progress';
 import type { DayActivity, Store, UserRecord } from '../db/Store';
 import { VOCAB } from '../vocab';
 import { now } from '../now';
@@ -91,7 +91,9 @@ export class ProgressService {
   /** Today's daily tasks (Study 10 spells, a quiz, the daily challenge, a passage) and how far along each is. */
   async tasks(userId: string, day: string): Promise<DailyTaskState[]> {
     const a = (await this.store.activity(userId, day)).find((r) => r.day === day);
-    const value: Record<string, number> = { learn: a?.reviews ?? 0, practice: (a?.quizzes ?? 0) + (a?.passages ?? 0), daily: a?.challenges ?? 0, grammar: await this.grammarToday(userId, day) };
+    // (0.9.9.9.9.9 round 6: the grammar task - a lesson, or 10 spells studied)
+    const spells = (a?.reviews ?? 0) >= TASK_SPELLS ? 1 : 0;
+    const value: Record<string, number> = { learn: a?.reviews ?? 0, practice: (a?.quizzes ?? 0) + (a?.passages ?? 0), daily: a?.challenges ?? 0, grammar: spells || await this.grammarToday(userId, day) };
     return DAILY_TASKS.map((t) => ({ id: t.id, label: t.label, target: t.target, value: Math.min(t.target, value[t.id] ?? 0) }));
   }
 

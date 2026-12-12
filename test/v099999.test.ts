@@ -163,7 +163,9 @@ test('0.9.9.9.9.9 round 2 Android: the lock screen painted for the time of day (
   assert.ok(j.includes('pair(c, rus ? "он" : "on", it.on, cx, on, 8.2f * u, maxW, a, true);') && j.includes('pair(c, rus ? "кун" : "kun", it.kun, cx, kun, 8.2f * u, maxW, a, true);'));
   // lower, under the clock and a notification or two (the owner: "the clock and the messages would hide the kanji"), the
   // words keeping their size; the logo above the seal (low down it went behind the dock and the lock)
-  assert.ok(j.includes('float u = Math.min(w * .62f, h * .32f) / 120f, S = Math.min(w * .55f, h * .27f), cx = w / 2f, cy = h * .55f, r = S / 2f;'));
+  // (round 6: r is the seal's own half height - a long word's seal is smaller)
+  assert.ok(j.includes('float u = Math.min(w * .62f, h * .32f) / 120f, cx = w / 2f, cy = h * .55f, r = 60 * sealAt(w, h, it).u;'));
+  assert.ok(j.includes('static Seal sealAt(int w, int h, Item it) { return fit(w / 2f, h * .55f, Math.min(w * .55f, h * .27f), w * .86f, it); }'));
   assert.ok(j.includes('float brandY = cy - r - 10 * u;') && j.includes('brand(c, logo, cx, brandY, u, w, a);'));
   assert.ok(src('CREDITS.md').includes('lock_bg_*.webp'));
   const wn = src('src/client/whatsnew.ts');
@@ -256,12 +258,13 @@ test('0.9.9.9.9.9 round 3 grammar: Build the sentence - a sentence not shown yet
   assert.deepEqual(fitTiles(['部屋', 'に', '誰', 'か', 'います', 'か。', 'いいえ、', '誰', 'も', 'いません。']), ['部屋に', '誰か', 'います', 'か。', 'いいえ、', '誰', 'も', 'いません。']);
   const ui = src('src/client/grammarui.ts');
   assert.ok(ui.includes('const b = buildOf(g);') && !ui.includes('for (const [i, e] of g.examples.entries()) { const tl = tilesOf('), 'no longer the first example');
-  assert.ok(ui.includes('placed.splice(caret, 0, i); caret++;') && ui.includes("b.onclick = () => { caret = k; paint(); };"), 'a piece goes where the lit slot is');
+  // (round 6: the slots between the pieces went - a piece is dragged to any place in the line, piecedrag.ts)
+  assert.ok(ui.includes('if (at !== null) placed.splice(at, 0, i);'), 'a piece goes where it is dropped');
   assert.ok(ui.includes('typeText(said, `${line} ${task.why}`, guide);'), 'Master Fumi says why');
   const css = src('public/style.css');
-  assert.ok(css.includes('.gr-gap.on::after {') && !/@media[^{]*prefers-reduced-motion/.test(css));
+  assert.ok(!/@media[^{]*prefers-reduced-motion/.test(css));
   const ru = src('src/client/i18n.ts');
-  for (const s of ['"Missed one? Tap between two pieces, then the piece.":', '"Put the next piece here":', '"Why it goes this way": "Почему именно так",']) assert.ok(ru.includes(s), s);
+  for (const s of ['"Why it goes this way": "Почему именно так",']) assert.ok(ru.includes(s), s);
 });
 
 test('0.9.9.9.9.9 round 3 grammar: the final questions picked up where you left them; Finish only once, the result at once', () => {
@@ -425,9 +428,9 @@ test('0.9.9.9.9.9 round 4 lock screen: written quicker and smoother, the seal in
   assert.ok(!l.includes('STEP_MS = 380'));
   // smoother: the still parts and the finished strokes kept as pictures, a frame on the graphics chip in step with the screen
   assert.ok(w.includes('implements Choreographer.FrameCallback') && w.includes('Choreographer.getInstance().postFrameCallback(this)'));
-  assert.ok(w.includes('return holder.lockHardwareCanvas();') && w.includes('LockKanji.back(new Canvas(b), w, hgt, item, art);'));
-  assert.ok(w.includes('LockKanji.stroke(c, at[0], at[1], at[2] / 120f, item.pts[inked], 1f, true);'), 'a finished stroke drawn once, with its blurred glow');
-  assert.ok(w.includes('LockKanji.stroke(c, at[0], at[1], at[2] / 120f, item.pts[done], ease(written - done), false);'), 'the one being written: no blur each frame');
+  assert.ok(w.includes('return holder.lockHardwareCanvas();') && w.includes('LockKanji.back(new Canvas(b), w, hgt, item, art, !live);'));
+  assert.ok(w.includes('LockKanji.stroke(c, s.cx, s.cy, s.u, item.pts[inked], 1f, true);'), 'a finished stroke drawn once, with its blurred glow');
+  assert.ok(w.includes('LockKanji.stroke(c, s.cx, s.cy, s.u, item.pts[done], ease(written - done), false);'), 'the one being written: no blur each frame');
   assert.ok(!w.includes('h.postDelayed(frame, 16)'));
   // the level's colour, as the game shows levels
   for (const [lv, c] of [['N5', '4FD1C5'], ['N4', '7FB2FF'], ['N3', 'C7A6FF'], ['N2', 'F2B866'], ['N1', 'FF6B81']]) assert.ok(l.includes(`case "${lv}": return 0xFF${c};`), lv);
@@ -454,8 +457,8 @@ import { spokenPattern as spokenPattern5 } from '../src/shared/chesslines';
 
 test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of 限り and 32 more, each a whole lesson', () => {
   // (the owner: "there is no kagiri, that has a lot of types, and many more are missing")
-  assert.equal(GRAMMAR3.length, 251);
-  assert.equal(GRAMMAR_LESSONS.length, 85);
+  assert.equal(GRAMMAR3.length, 284); // (round 6: 251 + 33 more)
+  assert.equal(GRAMMAR_LESSONS.length, 94); // (round 6: 85 + 9)
   assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
   const kagiri = ['n2-ni-kagiri', 'n2-ni-kagiru', 'n2-ni-kagitte', 'n2-to-wa-kagiranai'];
   assert.equal(new Set(kagiri.map((id) => lessonOfPoint5(id)?.id)).size, 1, 'the kinds of 限り: one lesson');
@@ -474,8 +477,8 @@ test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of
     assert.ok(BUILD[id] && buildOf(g), `${id}: Build the sentence`);
     assert.ok(drillOf(lessonOfPoint5(id)!)!.questions.filter((q) => q.point === id).length === 3, `${id}: three drill questions`);
   }
-  // (the levels stay at no more than 19 lessons each)
-  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(GRAMMAR_LESSONS.filter((l) => l.level === lv).length <= 19, lv);
+  // (the levels stay at no more than 23 lessons each - round 6: was 19; the new lessons hold four topics each instead)
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(GRAMMAR_LESSONS.filter((l) => l.level === lv).length <= 23, lv);
   // Fumi says 気味 as ぎみ; a tap on the grammar's verbs finds them (飲みかけ, 勝てっこない, 言わんばかり, 多すぎて)
   assert.equal(spokenPattern5('〜気味'), '{気味|ぎみ}');
   assert.ok(dictionaryEndings5('みかけの').includes('む') && dictionaryEndings5('てっこな').includes('つ') && dictionaryEndings5('わんばか').includes('う') && dictionaryEndings5('すぎて、').includes('い'));
@@ -597,4 +600,205 @@ test('0.9.9.9.9.9 round 5 the dictionary reads a drawing on the device, by shape
 test('0.9.9.9.9.9 round 5 in What\'s new', () => {
   const wn = src('src/client/whatsnew.ts');
   for (const s of ['"Daily streak: the moment', '"Quizzes: bigger text', '"High graphics on phones: smooth again.', '"Kanji chess Game review: blunders are marked.', '"Dictionary, draw a kanji:', "it's ten kanji a day", '"Ежедневная серия:', '"Тесты: текст крупнее', '"Высокая графика на телефонах', '"Разбор партии в кандзи-шахматах: зевки', '"Словарь, нарисовать кандзи', 'это десять кандзи в день']) assert.ok(wn.includes(s), s);
+});
+
+// ── round 6 ──
+import { placeChildren as placeChildrenR6 } from '../src/client/keyed';
+import { CHECK_PASS as CHECK_PASS_R6, CHECK_PER_LEVEL as CHECK_PER_LEVEL_R6, checkQuestions as checkQuestionsR6, placedLevel as placedLevelR6 } from '../src/shared/grammarcheck';
+import { grammarHaystack as grammarHaystackR6, normSearch as normSearchR6 } from '../src/shared/grammarsearch';
+import { PITCH as PITCH_R6, WORD_CELLS as WORD_CELLS_R6, fittedPoints as fittedPointsR6, shortMeaning as shortMeaningR6, wordShape as wordShapeR6 } from '../src/shared/lockword';
+import { APP_BUILD_NEEDS as APP_BUILD_NEEDS_R6 } from '../src/shared/version';
+import { GRAMMAR as GRAMMAR_R6, GRAMMAR_LEVELS as GRAMMAR_LEVELS_R6 } from '../src/shared/grammar';
+
+/** a stand-in for a DOM box: just what placeChildren uses, and a count of what it did */
+class FakeBox {
+  kids: FakeNode[] = []; inserts = 0; removes = 0;
+  get firstChild() { return this.kids[0] ?? null; }
+  insertBefore(n: FakeNode, ref: FakeNode | null) { const i = this.kids.indexOf(n); if (i >= 0) this.kids.splice(i, 1); n.box = this; this.kids.splice(ref ? this.kids.indexOf(ref) : this.kids.length, 0, n); this.inserts++; return n; }
+  removeChild(n: FakeNode) { this.kids.splice(this.kids.indexOf(n), 1); n.box = null; this.removes++; return n; }
+}
+class FakeNode { box: FakeBox | null = null; constructor(readonly id: string) {} get nextSibling(): FakeNode | null { const k = this.box!.kids; return k[k.indexOf(this) + 1] ?? null; } }
+const placeR6 = (box: FakeBox, nodes: FakeNode[]) => placeChildrenR6(box as unknown as Node, nodes as unknown as Node[]);
+
+test('0.9.9.9.9.9 round 6 chat: a message changed or added touches only itself (nothing disappears and comes back)', () => {
+  const n = Object.fromEntries('abcdefgxy'.split('').map((c) => [c, new FakeNode(c)]));
+  const box = new FakeBox();
+  placeR6(box, [n.a, n.b, n.c, n.d, n.e]);
+  assert.deepEqual(box.kids.map((k) => k.id), ['a', 'b', 'c', 'd', 'e']);
+  box.inserts = box.removes = 0;
+  placeR6(box, [n.a, n.b, n.x, n.d, n.e]); // (a reaction: c drawn again as x)
+  assert.deepEqual(box.kids.map((k) => k.id), ['a', 'b', 'x', 'd', 'e']);
+  assert.deepEqual([box.removes, box.inserts], [1, 1], 'only the changed one - the ones after it are not moved');
+  box.inserts = box.removes = 0;
+  placeR6(box, [n.a, n.b, n.x, n.d, n.e, n.f]); // (a message sent)
+  assert.deepEqual([box.removes, box.inserts], [0, 1]);
+  box.inserts = box.removes = 0;
+  placeR6(box, [n.a, n.x, n.d, n.e, n.f]); // (one deleted)
+  assert.deepEqual([box.removes, box.inserts], [1, 0]);
+  placeR6(box, [n.f, n.a, n.y]);
+  assert.deepEqual(box.kids.map((k) => k.id), ['f', 'a', 'y'], 'any new order comes out right');
+  const inbox = src('src/client/inbox.ts');
+  assert.ok(inbox.includes("import { renderKeyed, type KeyedCache } from './keyed';"));
+  assert.ok(inbox.includes('const UNDO_MS = 5000;') && inbox.includes("ui.confirmBox(tr('Delete this message?')"), 'Delete asks, then 5 seconds to undo');
+  for (const f of ['function deleteLater(m: DmView)', 'async function flushDelete()', 'function undoDelete()']) assert.ok(inbox.includes(f), f);
+});
+
+test('0.9.9.9.9.9 round 6 grammar: the level check places you, and the server keeps it', async () => {
+  assert.equal(CHECK_PER_LEVEL_R6, 4); assert.equal(CHECK_PASS_R6, 3);
+  assert.equal(placedLevelR6([4, 3, 2, 0, 0]), 'N3', 'stops at the first level with fewer than three right');
+  assert.equal(placedLevelR6([1, 4, 4, 4, 4]), 'N5');
+  assert.equal(placedLevelR6([4, 4, 4, 4, 4]), GRAMMAR_LEVELS_R6[GRAMMAR_LEVELS_R6.length - 1], 'all right: the last level');
+  for (const l of GRAMMAR_LEVELS_R6) {
+    const qs = checkQuestionsR6(l);
+    if (!GRAMMAR_R6.some((g) => g.level === l && g.questions.length)) continue;
+    assert.ok(qs.length > 0 && qs.length <= CHECK_PER_LEVEL_R6, l);
+    assert.equal(new Set(qs.map((x) => x.g.id)).size, qs.length, 'different topics');
+    for (const x of qs) assert.equal(x.g.level, l);
+  }
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { StudyService } = await import('../src/server/study/StudyService');
+  const store = new MemoryStore();
+  const study = new StudyService(store);
+  const u = await store.create({ username: 'gp6', passwordHash: 'x', role: 'user' } as never);
+  assert.equal(await study.grammarPlaced(u.id), null, 'not taken yet');
+  assert.equal(await study.placeGrammar(u.id, 'N3'), 'N3');
+  assert.equal(await study.grammarPlaced(u.id), 'N3');
+  await assert.rejects(study.placeGrammar(u.id, 'N9'), /No such level/);
+  assert.deepEqual(await study.grammarPassed(u.id), [], 'placing passes nothing on the server: the page counts the levels below as known');
+  const r = src('src/server/router.ts');
+  assert.ok(r.includes('const [passed, placed] = await Promise.all([study.grammarPassed(u.id), study.grammarPlaced(u.id)]);'));
+  assert.ok(r.includes('try { return res(200, { placed: await study.placeGrammar(u.id, b.level) }); } catch (e) { return res(400, { error: (e as Error).message }); }'));
+});
+
+test('0.9.9.9.9.9 round 6 grammar search finds a point by its reading (kagiri, dewa)', () => {
+  const find = (q: string) => GRAMMAR_R6.filter((g) => grammarHaystackR6(g).includes(normSearchR6(q))).map((g) => g.pattern);
+  assert.ok(find('kagiri').some((p) => p.includes('限り')), '〜限り by its reading');
+  assert.ok(find('かぎり').some((p) => p.includes('限り')));
+  assert.ok(find('dewa').some((p) => p.includes('では')), 'は said as wa');
+  assert.equal(normSearchR6(' 〜Kagiri '), 'kagiri');
+});
+
+test('0.9.9.9.9.9 round 6 grammar: 33 more topics the JLPT asks often, four to a lesson, none added to a lesson already passed', () => {
+  // (the owner: "i still dont see grammars for kagiri, and many other more that are common in N2, N3 and other levels")
+  const added = ['n4-baai', 'n4-ba-ii', 'n4-kana',
+    'n3-koto-da', 'n3-koto-ni-natte-iru', 'n3-you-ga-nai', 'n3-ba-noni', 'n3-te-hajimete', 'n3-te-kara-de-nai-to', 'n3-tokoro-e', 'n3-buri',
+    'n3-to-iu-koto-da', 'n3-to-iu-yori', 'n3-to-ieba', 'n3-hodo', 'n3-zu-ni', 'n3-muki-muke', 'n3-mono-dakara',
+    'n2-hanmen', 'n2-ippou-da', 'n2-ni-kuwaete', 'n2-o-hajime', 'n2-o-towazu', 'n2-wa-tomokaku', 'n2-ni-shiro', 'n2-mono-nara', 'n2-gatai',
+    'n2-uru', 'n2-ka-no-you-ni', 'n2-sue-ni', 'n2-koto-ni', 'n2-nai-koto-ni-wa', 'n2-koto-kara'];
+  assert.equal(added.length, 33);
+  for (const id of added) {
+    const g = grammarById3(id)!;
+    assert.ok(g && g.rules.length >= 2 && g.examples.length >= 2 && g.questions.length === 3, id);
+    assert.ok(/[а-яё]/i.test(g.meaning.ru) && g.rules.every((r) => /[а-яё]/i.test(r.ru)) && g.questions.every((q) => /[а-яё]/i.test(q.ru)), `${id}: in Russian`);
+    assert.ok(!/[一-鿿]/.test(patternFurigana5(g.pattern).replace(/\{[^}]*\}/g, '')), `${id}: furigana over the pattern`);
+    assert.ok(BUILD[id] && buildOf(g), `${id}: Build the sentence`);
+    assert.ok(drillOf(lessonOfPoint5(id)!)!.questions.filter((q) => q.point === id).length === 3, `${id}: three drill questions`);
+  }
+  // each found by its reading, as a learner would type it
+  const typed: Record<string, string> = { 'n4-baai': 'baai', 'n4-ba-ii': 'baii', 'n4-kana': 'kana', 'n3-koto-da': 'kotoda', 'n3-koto-ni-natte-iru': 'kotoninatteiru',
+    'n3-you-ga-nai': 'youganai', 'n3-ba-noni': 'baiinoni', 'n3-te-hajimete': 'tehajimete', 'n3-te-kara-de-nai-to': 'tekaradenaito', 'n3-tokoro-e': 'tokoroe',
+    'n3-buri': 'buri', 'n3-to-iu-koto-da': 'toiukotoda', 'n3-to-iu-yori': 'toiuyori', 'n3-to-ieba': 'toieba', 'n3-hodo': 'hodo', 'n3-zu-ni': 'zuni',
+    'n3-muki-muke': 'muke', 'n3-mono-dakara': 'monodakara', 'n2-hanmen': 'hanmen', 'n2-ippou-da': 'ippouda', 'n2-ni-kuwaete': 'nikuwaete',
+    'n2-o-hajime': 'ohajime', 'n2-o-towazu': 'otowazu', 'n2-wa-tomokaku': 'watomokaku', 'n2-ni-shiro': 'nishiro', 'n2-mono-nara': 'mononara',
+    'n2-gatai': 'gatai', 'n2-uru': 'uru', 'n2-ka-no-you-ni': 'kanoyouni', 'n2-sue-ni': 'sue', 'n2-koto-ni': 'kotoni', 'n2-nai-koto-ni-wa': 'naikotoniwa',
+    'n2-koto-kara': 'kotokara' };
+  assert.deepEqual(Object.keys(typed).sort(), [...added].sort());
+  for (const [id, q] of Object.entries(typed)) assert.ok(GRAMMAR_R6.filter((x) => grammarHaystackR6(x).includes(normSearchR6(q))).some((x) => x.id === id), `${id}: found as "${q}"`);
+  // new lessons only: a lesson someone has passed stays passed
+  for (const l of GRAMMAR_LESSONS) if (l.points.some((p) => added.includes(p.id))) assert.ok(l.points.every((p) => added.includes(p.id)), l.id);
+  assert.deepEqual(drillOf(lessonOfPoint5('n2-hanmen')!)!.choices, ['反面', '一方だ', 'に加えて', 'をはじめ']);
+  assert.deepEqual(drillOf(lessonOfPoint5('n3-te-hajimete')!)!.choices, ['はじめて', 'からでないと', 'ところへ', 'ぶりに'], 'the look-alikes side by side');
+  // Fumi says 得る as うる and 末 as すえ
+  assert.equal(spokenPattern5('〜得る・〜得ない'), '{得|う}る');
+  assert.equal(spokenPattern5('〜末(に)'), '{末|すえ}に');
+  assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
+  // Build the sentence: the lesson's own form is one piece (the word splitter had cut こと|に|なって|いる)
+  const pieces = (id: string) => buildOf(grammarById3(id)!)!.tiles.map((x) => plainJp3(x));
+  assert.ok(pieces('n3-koto-ni-natte-iru').includes('ことになっている。'), 'the form one piece');
+  assert.ok(pieces('n2-ka-no-you-ni').includes('かのように') && pieces('n3-to-iu-yori').includes('というより、'));
+  assert.deepEqual(pieces('n3-ni-kawatte').slice(0, 3), ['病気の', '父', 'に代わって、'], 'cut where the particle starts');
+  assert.ok(pieces('n5-masu').includes('飲みません。') && pieces('n5-tai').includes('食べたいです。'), 'a verb keeps its endings');
+  assert.ok(pieces('n3-you-ga-nai').includes('しようがない。'), 'no kana left alone');
+  assert.ok(!pieces('n3-ni-kimatte-iru').includes('ん'), 'a lone ん joins the piece before');
+  const wn = src('src/client/whatsnew.ts');
+  assert.ok(wn.includes('"Grammar: 33 new topics in 9 new lessons') && wn.includes('"Грамматика: 33 новые темы в 9 новых уроках'));
+});
+
+test('0.9.9.9.9.9 round 6 Build the sentence: pieces dragged anywhere in the line, or out of it', () => {
+  const g = src('src/client/grammarui.ts'), d = src('src/client/piecedrag.ts');
+  assert.ok(g.includes("if (from === 'line') { placed.splice(placed.indexOf(i), 1); if (at !== null) placed.splice(at, 0, i); }"), 'a line piece moved, or taken out');
+  assert.ok(g.includes("else if (at !== null && !placed.includes(i)) placed.splice(at, 0, i);"), 'a pool piece put in where it is dropped');
+  assert.ok(d.includes('export function pieceDrag(o: PieceDragOpts)') && d.includes('const NEAR_PX = 28;'));
+  assert.ok(!/\.gr-gap\s*\{/.test(src('public/style.css')), 'the green gap lines are gone');
+});
+
+test('0.9.9.9.9.9 round 6 the daily grammar task: a lesson or 10 spells', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { StudyService } = await import('../src/server/study/StudyService');
+  const { TASK_SPELLS, DAILY_TASKS } = await import('../src/shared/progress');
+  assert.equal(TASK_SPELLS, 10);
+  assert.equal(DAILY_TASKS.find((t) => t.id === 'grammar')?.label, 'Pass a grammar lesson or study 10 spells');
+  const store = new MemoryStore();
+  const study = new StudyService(store);
+  const u = await store.create({ username: 'dt6', passwordHash: 'x', role: 'user' } as never);
+  const day = '2026-12-12';
+  const grammar = async () => (await study.progress.tasks(u.id, day)).find((t) => t.id === 'grammar')!.value;
+  await store.addActivity(u.id, day, { reviews: 9 });
+  assert.equal(await grammar(), 0, '9 spells: not yet');
+  await store.addActivity(u.id, day, { reviews: 1 });
+  assert.equal(await grammar(), 1, '10 spells studied: done');
+  assert.ok(src('src/client/i18n.ts').includes('"Pass a grammar lesson or study 10 spells":'));
+});
+
+test('0.9.9.9.9.9 round 6 no lightning while you study; the draw pad keeps still', () => {
+  const a = src('src/client/arena3d.ts');
+  assert.ok(a.includes('if (!active || warmingUp) return;'), 'the unseen warm-up spells hit nobody on screen');
+  const css = src('public/style.css'), tail = css.slice(css.lastIndexOf('.dd-cands {'));
+  assert.ok(tail.startsWith('.dd-cands { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, 46px); height: 98px;'), 'two rows of six, always the same height');
+  assert.ok(tail.includes('.dd-row .dd-typed { height: 46px; flex-wrap: nowrap;'), 'the picked characters in one line that scrolls');
+});
+
+test('0.9.9.9.9.9 round 6 lock screen: a deck\'s words whole, in one seal drawn out sideways', () => {
+  // (strokes fitted as one kanji's, side by side: the row's middle at 50)
+  const box: number[][][] = [[[0, 0], [100, 100]]];
+  assert.deepEqual(fittedPointsR6(box, 68), [[[16, 16], [84, 84]]]);
+  const w = wordShapeR6(['月', 'コ', '並'], (c) => (c === 'コ' ? null : box));
+  assert.equal(w.cells, 3);
+  assert.deepEqual(w.glyphs, [[1, 'コ', 1]], 'katakana as text, after the strokes before it');
+  assert.deepEqual(w.pts, [[[16 - PITCH_R6, 16], [84 - PITCH_R6, 84]], [[16 + PITCH_R6, 16], [84 + PITCH_R6, 84]]]);
+  assert.equal(PITCH_R6, 76); assert.equal(WORD_CELLS_R6, 6);
+  assert.equal(shortMeaningR6('common; trite; ordinary'), 'common, trite', 'a short first sense: two');
+  assert.equal(shortMeaningR6('application form; entry blank'), 'application form');
+  const k = src('src/client/lockkanji.ts');
+  assert.ok(k.includes('if (wordsOn()) return { mode: \'deck\', lang: lang(), label, items: await wordItems(rows) };'), 'words only to an app that can draw them');
+  assert.ok(k.includes("kind: 'word', ch: w.kanji, mean: shortMeaning(ruMeaning(w) ?? w.meaning), on: '', kun: '', wordRead: w.reading,"));
+  assert.ok(k.includes('p.at !== today || !!p.words !== wordsOn()'), 'sent again once the app is updated');
+  const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
+  assert.ok(j.includes('static final float PITCH = 76;'), 'the same spacing on the phone');
+  assert.ok(j.includes('it.cells = Math.max(1, Math.min(8, x.optInt("cells", 1)));') && j.includes('it.glyphAt[g] = e.getInt(2);'));
+  assert.ok(j.includes('p.addRoundRect(new android.graphics.RectF(s.cx - hw, s.cy - r, s.cx + hw, s.cy + r), r, r, Path.Direction.CW);'), 'a ring: a circle, or drawn out for a word');
+  assert.ok(j.includes('if (it.isWord()) line(c, it.wordRead, cx, on, 9.6f * u, maxW, 0xFFEDE7FF, Typeface.DEFAULT, a);'), "the word's reading under its meaning");
+  const m = src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java');
+  assert.ok(m.includes('public boolean lockKanjiWords() { return true; }'));
+  assert.equal(APP_BUILD_NEEDS_R6, 3);
+  assert.ok(m.includes(`public int appBuild() { return ${APP_BUILD_NEEDS_R6}; }`), 'the app and the game agree on the build');
+});
+
+test('0.9.9.9.9.9 round 6 lock screen: the painting moves - only what is in it, on the graphics chip, not in the battery saver', () => {
+  const s = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockScene.java');
+  for (const k of ['NIGHT_LANTERNS', 'SUNSET_LANTERNS', 'DAY_ISLES', 'NIGHT_LIGHTS', 'NIGHT_AURORA', 'NIGHT_CLOUDS', 'DAY_FALLS']) assert.ok(s.includes(`private static final int[][] ${k} = {`), k);
+  assert.ok(!/bird/i.test(s.replace(/The paintings have no birds, so none fly\./, '').replace(/clouds and birds/, '')), 'nothing that is not in the paintings');
+  assert.ok(s.includes('art.getPixels(px, 0, w, x0, y0, w, h);'), 'each part cut from the painting itself');
+  assert.ok(s.includes('}, "lock-scene").start();'), 'made away from the screen\'s thread');
+  const w = src('mobile/android/app/src/main/java/com/kanjiwizards/app/KanjiWallpaper.java');
+  assert.ok(w.includes('return pm == null || !pm.isPowerSaveMode();') && w.includes('if (!hardware) return false;'));
+  assert.ok(w.includes('MOVE_NS = 30_000_000L, MOVE_FOR_MS = 3 * 60_000L;'), 'about 30 frames a second, three minutes at most');
+  assert.ok(w.includes('scene.draw(c, to, SystemClock.uptimeMillis() / 1000.0);'));
+  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java').includes('else shadeOver(c, 0, 0, w, h);'), 'moving: the still picture is only the shade and the seal');
+});
+
+test('0.9.9.9.9.9 round 6 in What\'s new', () => {
+  const wn = src('src/client/whatsnew.ts');
+  for (const s of ['no more flash of lightning', 'the drawing pad stays still', 'the chat no longer flickers', 'a 5-second Undo', 'hold a piece and drag it anywhere', 'a grammar lesson or 10 spells studied', 'a winding ink trail', 'a level check the first time', 'kagiri finds 〜限り', 'the sky lanterns float', 'whole words now - 月並み']) assert.ok(wn.includes(s), s);
+  for (const s of ['больше нет вспышки молнии', 'поле для рисования больше не сдвигается', 'чат больше не мигает', 'кнопка «Отменить»', 'зажмите кусочек', '10 изученных заклинаний', 'извилистой тропе из туши', 'проверка уровня в первый раз', 'kagiri находит 〜限り', 'небесные фонарики плывут', 'теперь целые слова — 月並み']) assert.ok(wn.includes(s), s);
 });

@@ -158,7 +158,8 @@ export const spokenOf = (jp: string) => jp.replace(/\{([^|}]*)\|([^}]*)\}/g, '$2
  * Japanese"): Master Fumi names each lesson aloud. The pattern as it is spoken: its first form, kana in brackets kept
  * ((よ)う → よう), English notes dropped, 〜 gone, A and B read as letters; the two adjective lessons said in words.
  */
-const SAID: Record<string, string> = { 'い-adjectives': 'い{形容詞|けいようし}', 'な-adjectives': 'な{形容詞|けいようし}', '〜気味': '{気味|ぎみ}' }; // (0.9.9.9.9.9 round 4: 気味 alone is read きみ)
+const SAID: Record<string, string> = { 'い-adjectives': 'い{形容詞|けいようし}', 'な-adjectives': 'な{形容詞|けいようし}', '〜気味': '{気味|ぎみ}',
+  '〜得る・〜得ない': '{得|う}る', '〜末(に)': '{末|すえ}に' }; // (0.9.9.9.9.9 round 4: 気味 alone is read きみ; round 6: 得る is うる here, 末 alone すえ)
 export function spokenPattern(pattern: string): string {
   if (SAID[pattern]) return SAID[pattern];
   return pattern.split('・')[0]

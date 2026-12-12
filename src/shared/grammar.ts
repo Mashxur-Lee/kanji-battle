@@ -16,6 +16,10 @@ import { N1B } from './grammar-n1b';
 import { N3C } from './grammar-n3c';
 import { N2C } from './grammar-n2c';
 import { N1C } from './grammar-n1c';
+// (0.9.9.9.9.9 round 6, the owner: "many other more that are common in N2, N3 and other levels")
+import { N4C } from './grammar-n4c';
+import { N3D } from './grammar-n3d';
+import { N2D } from './grammar-n2d';
 
 export type GrammarLevel = 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
 export const GRAMMAR_LEVELS: GrammarLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
@@ -36,7 +40,8 @@ export interface GrammarPoint {
 
 // (0.9.9.9.9.7: and each level's part two — the rest of its core points)
 // (0.9.9.9.9.9 round 4: and part three of N3, N2 and N1 - the kinds of 限り and other points the JLPT asks often)
-export const GRAMMAR: GrammarPoint[] = [...N5, ...N5B, ...N4, ...N4B, ...N3, ...N3B, ...N3C, ...N2, ...N2B, ...N2C, ...N1, ...N1B, ...N1C]; // (round 5: N3, N2 and N1 too)
+// (0.9.9.9.9.9 round 6: N4's part three, N3's and N2's part four - more of what the JLPT asks often: 〜ようがない, 〜ことだ, 〜反面, 〜を問わず…)
+export const GRAMMAR: GrammarPoint[] = [...N5, ...N5B, ...N4, ...N4B, ...N4C, ...N3, ...N3B, ...N3C, ...N3D, ...N2, ...N2B, ...N2C, ...N2D, ...N1, ...N1B, ...N1C]; // (round 5: N3, N2 and N1 too)
 export const grammarOf = (level: GrammarLevel) => GRAMMAR.filter((g) => g.level === level);
 export const grammarById = (id: string) => GRAMMAR.find((g) => g.id === id) ?? null;
 /** a lesson is passed with this many of its questions right (all but one) */
@@ -64,6 +69,9 @@ const PATTERN_WORDS: Record<string, string> = {
   // (0.9.9.9.9.9 round 4: the new points)
   限る: '{限|かぎ}る', 限って: '{限|かぎ}って', 限らない: '{限|かぎ}らない', 通じて: '{通|つう}じて', 通して: '{通|とお}して', 中心: '{中心|ちゅうしん}',
   以来: '{以来|いらい}', 決まって: '{決|き}まって', 気味: '{気味|ぎみ}',
+  // (0.9.9.9.9.9 round 6: the new points)
+  場合: '{場合|ばあい}', 向き: '{向|む}き', 向け: '{向|む}け', 反面: '{反面|はんめん}', 加えて: '{加|くわ}えて', 問わず: '{問|と}わず',
+  得る: '{得|う}る', 末: '{末|すえ}',
 };
 const PATTERN_RE = new RegExp(Object.keys(PATTERN_WORDS).sort((a, b) => b.length - a.length).join('|'), 'g');
 export const patternFurigana = (pattern: string) => pattern.replace(PATTERN_RE, (w) => PATTERN_WORDS[w]);

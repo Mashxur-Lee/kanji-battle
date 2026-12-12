@@ -3,7 +3,7 @@
 // questions; all but one right and the lesson is passed (kept on your account). Levels N5 → N1.
 import { filledQuestion, grammarById, patternFurigana, GRAMMAR_LEVELS, passMark, plainJp, shuffled, type GrammarLevel, type GrammarPoint, type Tr } from '../shared/grammar';
 import { GRAMMAR_LESSONS, drillOf, formulasOf, lessonOfPoint, lessonPassed, lessonsOf, mixedOrder, pointOfChoice, quizSize, buildOf, type GrammarLesson } from '../shared/grammarlessons';
-import { toRomaji } from '../shared/kana';
+import { grammarHaystack, normSearch } from '../shared/grammarsearch';
 import { FUMI_LINES, fumiClip, fumiLessonLine, grammarClip, parseLine } from '../shared/chesslines';
 import { api } from './api';
 import * as audio from './audio';
@@ -14,6 +14,10 @@ import * as ui from './ui';
 import { playClip, say as sayWord } from './voice';
 import { celebrate } from './achievements';
 import { tasksChanged } from './dailytasks';
+import { pieceDrag } from './piecedrag';
+import { placeChildren } from './keyed';
+import { grammarPath } from './grammarpath';
+import { levelCheck } from './grammarplace';
 // 0.9.9.9.9.6 (round 7): Master Fumi speaks (a few words in Japanese, an old sage's voice) and every example and
 // question is read by a recorded voice (VOICEVOX); the device's voice if a recording can't play
 const fumiSays = (k: keyof typeof FUMI_LINES) => playClip(fumiClip(FUMI_LINES[k]), () => sayWord(plainJp(FUMI_LINES[k], true)));
@@ -33,6 +37,19 @@ const t = (x: { en: string; ru: string }) => (lang() === 'ru' ? x.ru : x.en);
 let level: GrammarLevel = 'N5';
 let passed = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]; } catch { return []; } })());
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify([...passed])); } catch { /* private mode */ } };
+// 0.9.9.9.9.9 (round 6): the level check's level (grammarplace.ts) - the levels below it count as known. undefined: not heard
+// from the server yet (the check isn't offered until it has answered), null: never taken
+const PLACED_KEY = 'kb:grammarPlaced';
+let placed: GrammarLevel | null | undefined = (() => { try { const v = localStorage.getItem(PLACED_KEY); return v && (GRAMMAR_LEVELS as string[]).includes(v) ? (v as GrammarLevel) : undefined; } catch { return undefined; } })();
+let levelPicked = false; // (a tab pressed this visit: the path stays on it)
+const setPlaced = (l: GrammarLevel | null) => { placed = l; try { if (l) localStorage.setItem(PLACED_KEY, l); else localStorage.removeItem(PLACED_KEY); } catch { /* private mode */ } };
+/** the topics passed, and those of the levels below the level check's */
+function known(): Set<string> {
+  const k = new Set(passed);
+  const below = placed ? GRAMMAR_LEVELS.slice(0, GRAMMAR_LEVELS.indexOf(placed)) : [];
+  for (const l of below) for (const lesson of lessonsOf(l)) for (const p of lesson.points) k.add(p.id);
+  return k;
+}
 
 let searchWired = false;
 export function openGrammar() {
@@ -41,8 +58,18 @@ export function openGrammar() {
   ui.show('grammar');
   if (!searchWired) { searchWired = true; // (0.9.9.9.9.7 round 4: the dictionary is the side panel's, as on the other pages)
     let t = 0; ($('grammarSearch') as HTMLInputElement).oninput = () => { clearTimeout(t); t = window.setTimeout(showList, 120); }; }
+  if (placed && !levelPicked) level = placed;
   showList();
-  void api.grammarPassed().then((r) => { for (const id of r.passed) passed.add(id); keep(); if (!$('grammarList').hidden) showList(); }).catch(() => { /* offline: what this device knows */ });
+  void api.grammarPassed().then((r) => {
+    for (const id of r.passed) passed.add(id);
+    keep();
+    // (the server's level; one taken while it couldn't be reached is sent now)
+    if (r.placed) setPlaced(r.placed);
+    else if (placed) void api.placeGrammar(placed).catch(() => { /* later */ });
+    else setPlaced(null);
+    if (placed && !levelPicked) level = placed;
+    if (!$('grammarList').hidden) showList();
+  }).catch(() => { /* offline: what this device knows */ });
 }
 
 /** a Japanese line with furigana, each kanji tappable */
@@ -92,30 +119,48 @@ export function jpLine(s: string, cls = 'gr-jp'): HTMLElement {
 // list is of lessons (grammarlessons.ts: two to four points that belong together); a lesson takes each point in turn —
 // its formula, how it is used, examples, then the sentence built from its pieces — and ends with every point's questions.
 // A point is passed with all but one of its questions right (as before, kept on the account); the lesson, with all of them.
-const lessonState = (l: GrammarLesson) => { const n = l.points.filter((p) => passed.has(p.id)).length; return { n, all: n === l.points.length }; };
+const lessonState = (l: GrammarLesson, have: ReadonlySet<string> = passed) => { const n = l.points.filter((p) => have.has(p.id)).length; return { n, all: n === l.points.length }; };
 
 function showList() {
   $('grammarList').hidden = false; $('grammarLesson').hidden = true;
+  const have = known();
   $('grammarLevels').replaceChildren(...GRAMMAR_LEVELS.map((l) => {
     const n = lessonsOf(l).length;
     const b = h('button', `word-tab${l === level ? ' on' : ''}`, l, { type: 'button', role: 'tab', 'aria-selected': String(l === level) }) as HTMLButtonElement;
+    b.dataset.level = l;
     if (!n) { b.disabled = true; b.title = tr('Coming soon'); b.append(h('small', 'gr-soon', tr('soon'))); }
-    b.onclick = () => { level = l; showList(); };
+    b.onclick = () => { level = l; levelPicked = true; showList(); };
     return b;
   }));
   // (0.9.9.9.9.7) a search: every level's lessons with a point that matches, each with its level; empty: this level's list
-  const q = norm(($('grammarSearch') as HTMLInputElement).value);
+  const q = normSearch(($('grammarSearch') as HTMLInputElement).value);
   const searching = q.length > 0;
   $('grammarLevels').hidden = searching;
-  const list = searching ? GRAMMAR_LESSONS.filter((l) => l.points.some((g) => haystack(g).includes(q))) : lessonsOf(level);
-  const done = list.filter((l) => lessonPassed(l, passed)).length;
+  const list = searching ? GRAMMAR_LESSONS.filter((l) => l.points.some((g) => grammarHaystack(g).includes(q))) : lessonsOf(level);
+  const done = list.filter((l) => lessonPassed(l, have)).length;
   $('grammarProg').textContent = tr(`${done} of ${list.length} lessons passed`);
   ($('grammarBar') as HTMLElement).style.width = `${list.length ? (done / list.length) * 100 : 0}%`;
-  $('grammarItems').replaceChildren(...list.map((l, i) => {
-    const st = lessonState(l);
+  $('grammarCheck').replaceChildren(...(searching ? [] : checkCard()));
+  // 0.9.9.9.9.9 (round 6): a level is an ink path of its lessons (grammarpath.ts); a search still lists what it found
+  const items = $('grammarItems');
+  items.classList.toggle('gr-pathbox', !searching);
+  items.dataset.level = level;
+  if (!searching) {
+    const nextLevel = GRAMMAR_LEVELS[GRAMMAR_LEVELS.indexOf(level) + 1];
+    items.replaceChildren(grammarPath({
+      lessons: list, known: have, tr,
+      title: (l) => t(l.title),
+      patterns: (l) => { const s = h('span', 'gr-pats'); for (const g of l.points) s.append(patternEl('span', `gr-chip${have.has(g.id) ? ' done' : ''}`, g.pattern)); return s; },
+      open: (l) => openLesson(l),
+      gate: nextLevel && lessonsOf(nextLevel).length ? { label: nextLevel, sub: tr('Next level'), go: () => { level = nextLevel; levelPicked = true; showList(); window.scrollTo({ top: 0, behavior: 'smooth' }); } } : undefined,
+    }));
+    return;
+  }
+  items.replaceChildren(...list.map((l, i) => {
+    const st = lessonState(l, have);
     const b = h('button', `gr-item gr-lessonitem${st.all ? ' passed' : ''}`, undefined, { type: 'button' });
     const pats = h('span', 'gr-pats');
-    for (const g of l.points) { const c = patternEl('span', `gr-chip${passed.has(g.id) ? ' done' : ''}`, g.pattern); pats.append(c); }
+    for (const g of l.points) { const c = patternEl('span', `gr-chip${have.has(g.id) ? ' done' : ''}`, g.pattern); pats.append(c); }
     b.append(h('span', 'gr-n', searching ? l.level : String(i + 1)), h('b', 'gr-title', t(l.title)), pats,
       h('span', 'gr-state', st.all ? tr('Passed') : st.n ? `${st.n} / ${l.points.length}` : tr('Learn')));
     b.onclick = () => openLesson(l);
@@ -123,14 +168,41 @@ function showList() {
   }));
 }
 
-/** what a search looks in: the pattern (and its kana without 〜), its meanings, its romaji */
-const norm = (s: string) => s.trim().toLowerCase().replace(/[〜~・\s]/g, '');
-const hay = new Map<string, string>();
-function haystack(g: GrammarPoint): string {
-  let x = hay.get(g.id);
-  if (!x) { x = norm([g.pattern, g.meaning.en, g.meaning.ru, toRomaji(g.pattern.replace(/[^぀-ヿ]/g, ''))].join('|')); hay.set(g.id, x); }
-  return x;
+/**
+ * 0.9.9.9.9.9 (round 6): above the path - the first time (no check taken, nothing passed) the offer of the level check; after
+ * it, where it placed you and a button to take it again
+ */
+function checkCard(): HTMLElement[] {
+  if (placed === undefined) return [];
+  const take = h('button', placed === null && !passed.size ? 'big' : 'pill gpath-retake', tr(placed === null ? 'Take the level check' : 'Level check again'), { type: 'button' });
+  take.onclick = () => startCheck();
+  if (placed === null && !passed.size) {
+    const card = h('div', 'gpath-intro');
+    const scratch = h('button', 'pill', tr('Start from N5'), { type: 'button' });
+    scratch.onclick = () => { setPlaced('N5'); void api.placeGrammar('N5').catch(() => { /* later */ }); level = 'N5'; showList(); };
+    const btns = h('div', 'gpath-intro-btns');
+    btns.append(scratch, take);
+    card.append(h('b', 'gpath-intro-t', tr('Find your level first')),
+      h('p', 'gpath-intro-p', tr('A few questions from each level, N5 first - about two minutes. The levels you already know are marked as passed, so you start where it is new.')), btns);
+    return [card];
+  }
+  const row = h('div', 'gpath-placed');
+  if (placed && placed !== 'N5') row.append(h('span', 'gpath-placed-t', tr(`Level check: ${placed} - the levels below count as known`)));
+  row.append(take);
+  return [row];
 }
+function startCheck() {
+  $('grammarList').hidden = true;
+  const box = $('grammarLesson');
+  box.hidden = false;
+  levelCheck({
+    box, jpLine,
+    done: (at) => { setPlaced(at); void api.placeGrammar(at).catch(() => { /* offline: kept here, sent later */ }); level = at; levelPicked = true; showList(); window.scrollTo({ top: 0 }); },
+    leave: () => showList(),
+  });
+}
+
+// (what a search looks in - the pattern, its reading in kana and romaji, its meanings: src/shared/grammarsearch.ts)
 /** 0.9.9.9.9.7 (round 3): straight into one lesson (a song's grammar) */
 /**
  * 0.9.9.9.9.8 (the owner: "when you press lesson from song lyrics grammar … if you press back, it should return you to
@@ -216,11 +288,11 @@ function buildTask(g: GrammarPoint): BuildTask | null {
 }
 interface BuildTask { jp: string; tiles: string[]; prompt: string; why: string }
 /**
- * "Build the sentence": the pieces shuffled below, tapped into place above (a tap on a placed piece puts it back); Check
- * says right or wrong — wrong, the pieces stay to try again, and the answer can be shown. `done` when it's right or shown.
- * 0.9.9.9.9.9 (round 3, the owner: "we should be able to put the word blocks in between the already put ones … in case
- * we missed"): a thin slot before, between and after the placed pieces — tap one and the next piece goes there (the lit
- * one; it starts at the end, and moves on with each piece put in).
+ * "Build the sentence": the pieces shuffled below, put into the line above; Check says right or wrong — wrong, the pieces
+ * stay to try again, and the answer can be shown. `done` when it's right or shown.
+ * 0.9.9.9.9.9 (round 6, the owner: "the green lines after each word are weird … like in duolingo where you can hold it and put
+ * in between stuff"): no slots between the pieces (round 3's) - a piece is dragged to any place in the line, the others
+ * making room (piecedrag.ts), or dragged out of it; a tap still puts a piece at the end, or back.
  */
 function buildEl(task: BuildTask, guide: HTMLElement, said: HTMLElement, done: () => void): HTMLElement {
   const box = h('section', 'gr-build');
@@ -231,32 +303,42 @@ function buildEl(task: BuildTask, guide: HTMLElement, said: HTMLElement, done: (
   for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
   if (order.every((x, i) => x === i) && order.length > 1) order = [...order.slice(1), order[0]]; // (never already in order)
   const placed: number[] = [];
-  let caret = 0; // (where the next piece goes)
   const check = h('button', 'big gr-check', tr('Check'), { type: 'button' }) as HTMLButtonElement;
   const show = h('button', 'pill', tr('Show the answer'), { type: 'button' }) as HTMLButtonElement;
   show.hidden = true;
-  const hint = h('p', 'gr-hint gr-gaphint', tr('Missed one? Tap between two pieces, then the piece.'));
+  const hint = h('p', 'gr-hint gr-gaphint', tr('Hold a piece and drag it anywhere in the line - or out of it.'));
   const why = h('div', 'gr-why-slot');
   let finished = false, tries = 0;
-  const gap = (k: number) => {
-    const b = h('button', `gr-gap${k === caret ? ' on' : ''}`, undefined, { type: 'button', 'aria-label': tr('Put the next piece here') });
-    b.onclick = () => { caret = k; paint(); };
+  const changed = () => { slots.classList.remove('wrong'); paint(); };
+  const drag = pieceDrag({
+    line: slots,
+    linePieces: () => placed.map((i) => inLine[i]),
+    live: () => !finished,
+    drop: (from, i, at) => {
+      if (from === 'line') { placed.splice(placed.indexOf(i), 1); if (at !== null) placed.splice(at, 0, i); }
+      else if (at !== null && !placed.includes(i)) placed.splice(at, 0, i);
+      changed();
+    },
+  });
+  // (each piece's two elements made once - in the line, and its place in the pool - and moved, not made again)
+  const inLine = task.tiles.map((t, i) => {
+    const b = tileEl(t);
+    b.onclick = () => { if (finished) return; placed.splice(placed.indexOf(i), 1); changed(); };
+    drag.bind(b, 'line', i);
     return b;
-  };
+  });
+  const inPool = task.tiles.map((t, i) => {
+    const b = tileEl(t);
+    b.onclick = () => { if (finished || placed.includes(i)) return; placed.push(i); changed(); };
+    drag.bind(b, 'pool', i);
+    return b;
+  });
+  const empty = h('span', 'gr-hint gr-linehint', tr('Tap the pieces, or drag them here'));
   const paint = () => {
-    caret = Math.min(caret, placed.length);
-    const row: HTMLElement[] = [];
-    placed.forEach((i, k) => {
-      if (!finished) row.push(gap(k));
-      const b = tileEl(task.tiles[i]);
-      b.onclick = () => { if (finished) return; placed.splice(k, 1); if (caret > k) caret--; slots.classList.remove('wrong'); paint(); };
-      row.push(b);
-    });
-    if (placed.length && !finished) row.push(gap(placed.length));
-    slots.replaceChildren(...row);
-    if (!placed.length) slots.append(h('span', 'gr-hint', tr('Tap the pieces in order')));
+    placeChildren(slots, placed.length ? placed.map((i) => inLine[i]) : [empty]);
     hint.hidden = finished || placed.length < 2;
-    pool.replaceChildren(...order.map((i) => { const b = tileEl(task.tiles[i]); b.disabled = finished || placed.includes(i); b.classList.toggle('used', placed.includes(i)); b.onclick = () => { placed.splice(caret, 0, i); caret++; slots.classList.remove('wrong'); paint(); }; return b; }));
+    placeChildren(pool, order.map((i) => inPool[i]));
+    for (const i of order) { const used = placed.includes(i); inPool[i].disabled = finished || used; inPool[i].classList.toggle('used', used); }
     check.disabled = finished || placed.length !== task.tiles.length;
   };
   const finish = (right: boolean, line: string) => {
