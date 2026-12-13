@@ -993,3 +993,14 @@ test('0.9.9.9.9.9 round 7 the main menu plays the owner\'s track, slowed and loo
   assert.ok(size > 3_000_000 && size < 4_000_000, `the file (${size})`);
   assert.ok(src('CREDITS.md').includes('Temple of Still Waters') && src('public/index.html').includes('Main menu music:'));
 });
+
+test('0.9.9.9.9.9 round 7 the Dragon\'s chess portrait is its head from the front (the 3D model rendered)', () => {
+  const c = src('src/client/chess.ts');
+  assert.ok(c.includes(`const DRAGON_HEAD = '<svg class="dragon-head" viewBox="0 0 512 512" aria-hidden="true"><image href="/chess/dragon-head.webp" width="512" height="512"/></svg>';`));
+  assert.ok(c.includes("const botPic = (id: BotId) => (id === 'dragon' ? DRAGON_HEAD : heroSvg(id, 'opp'));"), 'the portrait, the picker and the match history');
+  const pic = readFileSync('public/chess/dragon-head.webp');
+  assert.equal(pic.subarray(0, 4).toString(), 'RIFF'); assert.equal(pic.subarray(8, 12).toString(), 'WEBP');
+  assert.ok(pic.length < 60_000, 'small');
+  // (in the offline shell: every picture in public/chess is)
+  assert.ok(src('scripts/build-client.mjs').includes("...readdirSync(r('public/chess')).filter((f) => f.endsWith('.webp')).map((f) => `/chess/${f}`),"));
+});

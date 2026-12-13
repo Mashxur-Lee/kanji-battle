@@ -16,7 +16,7 @@ import { lang, locale, tr } from './i18n';
 import { showKanji, wordsTappable } from './kanjihelp';
 import * as ui from './ui';
 import { playClip, speakAs } from './voice';
-import { dragonSvg, heroSvg } from './wizard';
+import { heroSvg } from './wizard';
 import { preloadPieces } from './chesspieces';
 import { celebrate } from './achievements';
 import { loadBook, startReview, stopReview } from './chessreview';
@@ -25,8 +25,15 @@ import { emojiPanel, insertAtCaret } from './emojis';
 import { attachMentionSuggest, type Mentionable } from './mentionsuggest';
 import { knowPlayer, mentionsMe, withMentions } from './mentions';
 import { knownFriends } from './friendrail';
-/** a bot's portrait (round 5: the Dragon is the boss's own) */
-const botPic = (id: BotId) => (id === 'dragon' ? dragonSvg() : heroSvg(id, 'opp'));
+/**
+ * 0.9.9.9.9.9 (round 7, the owner: "add dragons profile, like his front view of his head for the chess battle avatar"): the
+ * Dragon's portrait in chess is its head from the front - the arena's 3D model rendered (three.js: near-black scales lit in
+ * steel and violet, the green eyes glowing; public/chess/dragon-head.webp). A picture inside an <svg>, so it is sized and
+ * moved by the moods as the wizards' portraits are. (Before: its whole figure, side on.)
+ */
+const DRAGON_HEAD = '<svg class="dragon-head" viewBox="0 0 512 512" aria-hidden="true"><image href="/chess/dragon-head.webp" width="512" height="512"/></svg>';
+/** a bot's portrait */
+const botPic = (id: BotId) => (id === 'dragon' ? DRAGON_HEAD : heroSvg(id, 'opp'));
 
 const $ = ui.$;
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string, attrs: Record<string, string> = {}) => {
