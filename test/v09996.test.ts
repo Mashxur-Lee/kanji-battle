@@ -120,16 +120,18 @@ test('0.9.9.9.6 daily challenge: an earlier day — every league\'s words, its b
   await assert.rejects(() => daily.past(user as never, '2026-04-01', '2026-05-10'), /last 7 days/);
 });
 
-test('0.9.9.9.6 league borders: one per league — 0.9.9.9.6.4: earned by PASSING that league', () => {
+// (0.9.9.9.6.4 gave a league's rewards for passing it; 0.9.9.9.9.9 round 7, the owner: back to reaching it — and kept when you move down)
+test('0.9.9.9.6 league borders: one per league — earned by REACHING that league (round 7), kept after moving down', () => {
   const lg = BORDERS.filter((b) => b.league).map((b) => b.id);
   assert.deepEqual(lg, ['lg-kana', 'lg-n5', 'lg-n4', 'lg-n3', 'lg-n2', 'lg-n1']);
   assert.ok(!borderUnlocked('lg-kana', 99, []), 'not before playing');
-  assert.ok(!borderUnlocked('lg-kana', 0, ['dplayed:2026-05-09:KANA']), 'playing the Kana league is not passing it');
-  assert.ok(borderUnlocked('lg-kana', 0, ['dleague:N5']), 'in N5: Kana passed');
+  assert.ok(borderUnlocked('lg-kana', 0, ['dplayed:2026-05-09:KANA']), 'the first challenge reaches the Kana league');
+  assert.ok(borderUnlocked('lg-kana', 0, ['dleague:N5']), 'in N5: Kana reached');
   const n3 = ['dleague:N3'];
-  for (const id of ['lg-kana', 'lg-n5', 'lg-n4']) assert.ok(borderUnlocked(id, 0, n3), id);
-  for (const id of ['lg-n3', 'lg-n2', 'lg-n1']) assert.ok(!borderUnlocked(id, 99, n3), id);
-  assert.ok(borderUnlocked('lg-n1', 0, ['dleague:N1', 'dpassed:N1']), 'the top league: passed with 7/10 in it');
+  for (const id of ['lg-kana', 'lg-n5', 'lg-n4', 'lg-n3']) assert.ok(borderUnlocked(id, 0, n3), id);
+  for (const id of ['lg-n2', 'lg-n1']) assert.ok(!borderUnlocked(id, 99, n3), id);
+  assert.ok(borderUnlocked('lg-n1', 0, ['dleague:N1']), 'the top league: reached');
+  assert.ok(borderUnlocked('lg-n3', 0, ['dleague:N4', 'dreached:N3']), 'moved down from N3: still yours');
 });
 
 test('0.9.9.9.6 tutorial battle: the answer comes with each word; the AI casts once for every two of yours', () => {

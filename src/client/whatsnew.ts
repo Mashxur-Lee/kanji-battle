@@ -47,6 +47,11 @@ const PATCHES: Patch[] = [
       "Kanji on your lock screen: the painting moves - the sky lanterns float, the pagoda's windows and the stone lanterns flicker, clouds drift, waterfalls flow, the aurora shimmers and stars twinkle; by day the floating islands bob. Only what is in the painting (it has no birds). It rests in the battery saver.",
       "Kanji on your lock screen, from a deck: whole words now - 月並み, not just 月. The circle stretches to fit the word, written stroke by stroke, with its reading and meaning under it. Needs the new app: Update the app.",
       "Grammar: 33 new topics in 9 new lessons, the ones the JLPT asks often - at N3 〜ようがない, 〜ことだ, 〜てはじめて, 〜ということだ, 〜というより, 〜ものだから and more; at N2 〜反面, 〜一方だ, 〜をはじめ, 〜を問わず, 〜はともかく, 〜ものなら, 〜がたい, 〜末に, 〜かのように, 〜ないことには and more; at N4 〜場合は, 〜ばいい, 〜かな. Each with its examples read aloud, its drill and Build the sentence.",
+      "Grammar: Back in a lesson - the Back above the menu and your phone's - takes you one step, to the lessons, not to the main menu.",
+      "Online queue: a match against one of the AI players counts like one against a person - Forfeit instead of Leave, the results screen, full XP and your match history. Leaving a game that came from the queue takes you back to the queue, not to a private room.",
+      "Battle results: a forfeit says whose - You forfeited, or Your opponent forfeited.",
+      "Daily leagues: a league's rewards are yours when you reach it, as before - moved up to N4, the N4 border and sword. Your first challenge brings the Kana league's. Moving down never takes them back, and rewards a move down took away before are yours again.",
+      "Daily leaderboards: who moves up (7/10 or better) and who moves down (2/10 or less) - a line where each group starts and an arrow on each row.",
     ],
     ru: [
       "Кандзи на экране блокировки: теперь в настройках видно, где это работает. На компьютере и в браузере в строке написано «Только в приложении для Android» и есть кнопка «Скачать приложение»; в старом приложении для Android — что нужна новая версия, и кнопка «Обновить приложение». Установите новое приложение (0.9.9.9.9.9), затем откройте в настройках «Кандзи на экране блокировки».",
@@ -87,6 +92,11 @@ const PATCHES: Patch[] = [
       "Кандзи на экране блокировки: картина двигается — небесные фонарики плывут, окна пагоды и каменные фонари мерцают, облака плывут, водопады текут, сияние переливается, звёзды мигают; днём покачиваются летающие острова. Только то, что есть на картине (птиц на ней нет). В режиме энергосбережения она замирает.",
       "Кандзи на экране блокировки из колоды: теперь целые слова — 月並み, а не только 月. Круг растягивается под слово, оно пишется черта за чертой, под ним чтение и значение. Нужно новое приложение: «Обновить приложение».",
       "Грамматика: 33 новые темы в 9 новых уроках — те, что часто бывают на JLPT: на N3 〜ようがない, 〜ことだ, 〜てはじめて, 〜ということだ, 〜というより, 〜ものだから и другие; на N2 〜反面, 〜一方だ, 〜をはじめ, 〜を問わず, 〜はともかく, 〜ものなら, 〜がたい, 〜末に, 〜かのように, 〜ないことには и другие; на N4 〜場合は, 〜ばいい, 〜かな. У каждой — примеры с озвучкой, упражнение и «Соберите предложение».",
+      "Грамматика: «Назад» в уроке - над меню и на телефоне - ведёт на шаг назад, к списку уроков, а не в главное меню.",
+      "Онлайн-очередь: матч против ИИ-игрока считается как матч с человеком - «Сдаться» вместо «Выйти», экран итогов, полный опыт и история матчей. Выход из игры, найденной через очередь, возвращает в очередь, а не в приватную комнату.",
+      "Итоги боя: при сдаче видно, кто сдался - «Вы сдались» или «Соперник сдался».",
+      "Ежедневные лиги: награды лиги снова ваши, когда вы до неё доходите - поднялись в N4, получаете рамку и меч N4. Первое испытание даёт награды лиги Кана. При понижении награды не отбираются, а отобранные раньше возвращаются.",
+      "Таблицы ежедневного вызова: видно, кто поднимается (7/10 и лучше) и кто опускается (2/10 и меньше) - линия, где начинается каждая группа, и стрелка у каждой строки.",
     ],
   },
   {

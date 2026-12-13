@@ -1451,7 +1451,8 @@ export function showResults(mode: GameMode, players: PlayerView[], you: PlayerId
   title.className = `result-title ${outcome}`;
   title.textContent = outcome === 'win' ? 'VICTORY' : outcome === 'loss' ? 'DEFEAT' : 'DRAW';
   if (mode === 'boss') $('resultReason').textContent = reason === 'time' && teamWon ? 'Time up - you held the dragon off!' : teamWon ? REASONS.boss_slain : reason === 'time' ? 'Time up - you held the dragon off!' : REASONS[reason];
-  else $('resultReason').textContent = reason === 'time' ? 'Time up - most HP left wins' : REASONS[reason];
+  // (0.9.9.9.9.9 round 7: a forfeit says whose — you gave up, or they did)
+  else $('resultReason').textContent = reason === 'time' ? 'Time up - most HP left wins' : reason === 'forfeit' && outcome !== 'draw' ? (outcome === 'loss' ? 'You forfeited' : 'Your opponent forfeited') : REASONS[reason];
   // 0.9.9.9.9.5: one row of equal tiles — Rematch · Replay · Lobby · Menu (an old match from history: Replay only). The
   // Replay tile waits, greyed, until the server says the match was kept (Deck Duel isn't recorded).
   for (const id of ['rematch', 'resultLobby', 'leave', 'rematchStatus']) $(id).hidden = !!opts.history;

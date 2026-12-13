@@ -321,7 +321,7 @@ export type ServerMessage =
   | { type: 'clash_queue'; on: boolean; waiting: number; ranked: boolean }
   | { type: 'clash_invite'; from: { id: string; name: string }; code: string }
   | { type: 'kicked'; message: string }
-  | { type: 'joined'; code: string; you: PlayerId; mode: GameMode }
+  | { type: 'joined'; code: string; you: PlayerId; mode: GameMode; /** 0.9.9.9.9.9 (round 7): a room the online queue made */ queued?: boolean }
   | { type: 'left' }
   | { type: 'lobby'; players: PlayerView[]; hostId: PlayerId; maxPlayers: number; minPlayers: number; mode: GameMode; /** 0.9.9.9.5.5 */ open?: boolean;
       /** 0.9.9.9.9.6 (round 5): chess's clock, Grammar Clash's level and length */ settings?: { base: number; inc: number; level: string; count: number } }

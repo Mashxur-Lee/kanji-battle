@@ -10,7 +10,7 @@ import { DailyService, DAILY_WORDS, dailyWords } from '../src/server/study/Daily
 import { ProgressService } from '../src/server/study/ProgressService';
 import { SocialService } from '../src/server/study/SocialService';
 import { runMigrations } from '../src/server/migrations';
-import { borderUnlocked, leaguePassed, staffUnlocked } from '../src/shared/progress';
+import { borderUnlocked, staffUnlocked } from '../src/shared/progress';
 
 const ask = (route: ReturnType<typeof createApiRouter>, token: string, method: string, url: string, body: unknown = {}, query = '') =>
   route({ method, url, query: new URLSearchParams(query), token, ip: '1.2.3.4', json: async () => body });
@@ -41,7 +41,8 @@ async function world() {
 }
 const PNG = 'data:image/png;base64,' + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]).toString('base64');
 
-test('0.9.9.9.6.4 daily leagues: a league\'s rewards come when you PASS it (7/10), the top one keeps a mark', async () => {
+// (0.9.9.9.9.9 round 7, the owner: "return the previous league reward system … promoted to N4 level, you get the N4 rewards")
+test('0.9.9.9.6.4 daily leagues: a league\'s rewards come when you REACH it (round 7; 0.9.9.9.6.4: when you passed it)', async () => {
   const store = new MemoryStore();
   let now = Date.parse('2026-11-14T08:00:00Z');
   const daily = new DailyService(store, new ProgressService(store), () => now);
@@ -55,32 +56,32 @@ test('0.9.9.9.6.4 daily leagues: a league\'s rewards come when you PASS it (7/10
   };
   const u = await store.create({ username: 'climber', passwordHash: 'x', role: 'user' } as never);
   await store.update(u.id, { unlocks: ['dleague:N5'] });
-  assert.ok(!borderUnlocked('lg-n5', 0, ['dleague:N5']), 'arriving in N5 is not passing it');
+  assert.ok(borderUnlocked('lg-n5', 0, ['dleague:N5']), 'in N5: its rewards are yours');
   const d1 = await run(u, '2026-11-14', 'N5', 7);
   assert.equal(d1.promoted, 'N4');
-  assert.equal(d1.passed, 'N5', 'N5 passed: its rewards (border and the Knight) are yours');
+  assert.equal(d1.passed, 'N4', 'up to N4: the N4 rewards');
+  assert.deepEqual(d1.reached, ['N4']);
   const un = (await store.findById(u.id))!.unlocks;
-  assert.ok(borderUnlocked('lg-n5', 0, un) && staffUnlocked('iron', 0, un) && !borderUnlocked('lg-n4', 0, un));
-  // the top league: 7/10 in N1 passes it (once)
+  assert.ok(borderUnlocked('lg-n4', 0, un) && staffUnlocked('saber', 0, un) && !borderUnlocked('lg-n3', 0, un));
+  // the top league: reached already, nothing new for scoring in it
   const top = await store.create({ username: 'topper', passwordHash: 'x', role: 'user' } as never);
   await store.update(top.id, { unlocks: ['dleague:N1'] });
-  assert.ok(!leaguePassed('N1', ['dleague:N1']));
+  assert.ok(borderUnlocked('lg-n1', 0, ['dleague:N1']));
   const d2 = await run(top, '2026-11-14', 'N1', 8);
   assert.equal(d2.promoted, null);
-  assert.equal(d2.passed, 'N1');
-  assert.ok(borderUnlocked('lg-n1', 0, (await store.findById(top.id))!.unlocks));
+  assert.equal(d2.passed, null);
   now += 86_400_000; // (0.9.9.9.7.1: the next day's challenge comes the next day — at 08:00 UTC no time zone is on the 15th yet)
   const d3 = await run(top, '2026-11-15', 'N1', 9);
-  assert.equal(d3.passed, null, 'passed already: no second reward screen');
-  // fewer than 7: nothing
+  assert.equal(d3.passed, null, 'no second reward screen');
+  // the first challenge, even with 0 right: the Kana league's rewards (as before 0.9.9.9.6.4)
   const low = await store.create({ username: 'lowscore', passwordHash: 'x', role: 'user' } as never);
   const d4 = await run(low, '2026-11-14', 'KANA', 0);
-  assert.equal(d4.passed, null);
-  assert.ok(!borderUnlocked('lg-kana', 0, (await store.findById(low.id))!.unlocks), 'the Kana border no longer comes with the first try');
-  assert.deepEqual((await daily.overview((await store.findById(u.id))!, '2026-11-14')).passed, ['KANA', 'N5']);
+  assert.equal(d4.passed, 'KANA');
+  assert.ok(borderUnlocked('lg-kana', 0, (await store.findById(low.id))!.unlocks), 'the Kana border comes with the first try');
+  assert.deepEqual((await daily.overview((await store.findById(u.id))!, '2026-11-14')).passed, ['KANA', 'N5', 'N4']);
 });
 
-test('0.9.9.9.6.4 migration: a league border or character worn without having passed that league comes off', async () => {
+test('0.9.9.9.6.4 migration: a character worn without having earned it comes off (round 7: a league border never does)', async () => {
   const store = new MemoryStore();
   const a = await store.create({ username: 'early', passwordHash: 'x', role: 'user' } as never);
   await store.update(a.id, { border: 'lg-kana', unlocks: ['dplayed:2026-11-01:KANA'] });
@@ -89,8 +90,8 @@ test('0.9.9.9.6.4 migration: a league border or character worn without having pa
   const c = await store.create({ username: 'witchy', passwordHash: 'x', role: 'user' } as never);
   await store.update(c.id, { unlocks: ['dleague:N3', 'char:witch'] });
   await runMigrations(store);
-  assert.equal((await store.findById(a.id))!.border, 'none');
-  assert.equal((await store.findById(b.id))!.border, 'lg-kana', 'passed Kana: kept');
+  assert.equal((await store.findById(a.id))!.border, 'lg-kana', '(round 7) played the Kana league: reached, kept');
+  assert.equal((await store.findById(b.id))!.border, 'lg-kana', 'kept');
   assert.ok((await store.findById(b.id))!.unlocks.includes('char:knight'), 'passed N5: the Knight stays');
   assert.ok(!(await store.findById(c.id))!.unlocks.includes('char:witch'), 'in N3, not yet passed it: back to the Goblin');
 });

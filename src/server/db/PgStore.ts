@@ -541,6 +541,11 @@ export class PgStore implements Store {
     ]);
     return { reviews: a.reviews, games: a.games, quizzes: a.quizzes, passages: a.passages, challenges: a.challenges, activeDays: a.active_days, bestDay: a.best_day, mastered: c.mastered, custom: c.custom, friends: f.n };
   }
+  async dailyLeagues() {
+    // (0.9.9.9.9.9 round 7) a day's key is "<day>:<league>" — the oldest results, before the leagues, have none
+    const rows = await this.sql<{ user_id: string; league: string; best: number }[]>`select user_id, split_part(day, ':', 2) as league, max(correct) as best from kw_daily where day like '%:%' group by 1, 2`;
+    return rows.map((r) => ({ userId: r.user_id, league: r.league, best: Number(r.best) }));
+  }
   async dailyCount(day: string) {
     const [r] = await this.sql<{ n: string }[]>`select count(*) as n from kw_daily where day = ${day}`;
     return Number(r.n);

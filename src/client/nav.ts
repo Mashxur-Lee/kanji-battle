@@ -77,6 +77,14 @@ function leaveCurrent(onward = false) {
   if (back) back.click(); else ui.show('menu');
 }
 
+/**
+ * 0.9.9.9.9.9 (round 7, the owner: "in the lesson if you press back, it sends you to the very main menu instead of grammar
+ * menu, back button of both device and the one above the menu button … should work as 1 action back button"): a page's own
+ * step back inside it (a grammar lesson → its lessons), asked before the trail. true: it took the step
+ */
+const inner = new Map<string, () => boolean>();
+export function innerBack(screen: string, step: () => boolean) { inner.set(screen, step); }
+
 /** (round 11) the tab highlight placed on the tab you are on */
 let placeInd: (pop: boolean) => void = () => {};
 export function initNav() {
@@ -89,6 +97,7 @@ export function initNav() {
   backBtn.innerHTML = `${svg('back')}<span>${tr('Back')}</span>`;
   backBtn.onclick = () => {
     const s = ui.currentScreen() ?? '';
+    if (inner.get(s)?.()) return; // (round 7: a lesson, the level check, a quiz - back to the page they are in)
     const own = [...document.querySelectorAll<HTMLElement>(`#${s} > .back:not(.to-menu)`)].find((b) => !b.hidden && !(b as HTMLButtonElement).disabled);
     if (own) { own.click(); return; }
     // the screen before this one (0.9.9.9.9.5: it went Home — the menu passed through on every jump wiped the trail;

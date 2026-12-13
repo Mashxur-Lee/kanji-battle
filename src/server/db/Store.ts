@@ -129,6 +129,8 @@ export interface Store {
   dailyCount(day: string): Promise<number>;
   /** 0.9.9.9.7.3: these players' results, in one go (the friends' race asked once per friend) */
   dailyOf(day: string, userIds: string[]): Promise<Map<string, { correct: number; ms: number; marks?: string }>>;
+  /** 0.9.9.9.9.9 (round 7): each player's best score in each Daily league they played (results are kept as "<day>:<league>") */
+  dailyLeagues(): Promise<Array<{ userId: string; league: string; best: number }>>;
   friends(userId: string): Promise<FriendLink[]>;
   /** A request from → to. If `to` had already asked `from`, they become friends at once. */
   requestFriend(from: string, to: string): Promise<'requested' | 'accepted' | 'exists'>;
@@ -444,6 +446,14 @@ export class MemoryStore implements Store {
     const d = this.dailyResults.get(day);
     for (const id of userIds) { const r = d?.get(id); if (r) out.set(id, { ...r }); }
     return out;
+  }
+  async dailyLeagues() {
+    const best = new Map<string, number>();
+    for (const [key, m] of this.dailyResults) {
+      const league = key.split(':')[1];
+      if (league) for (const [id, r] of m) best.set(`${id}|${league}`, Math.max(best.get(`${id}|${league}`) ?? 0, r.correct));
+    }
+    return [...best].map(([k, b]) => { const [userId, league] = k.split('|'); return { userId, league, best: b }; });
   }
   protected friendLinks = new Map<string, Map<string, 'pending' | 'accepted'>>(); // from → to → status
   private link(a: string, b: string) { return this.friendLinks.get(a)?.get(b); }

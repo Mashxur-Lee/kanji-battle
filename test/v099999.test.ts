@@ -802,3 +802,135 @@ test('0.9.9.9.9.9 round 6 in What\'s new', () => {
   for (const s of ['no more flash of lightning', 'the drawing pad stays still', 'the chat no longer flickers', 'a 5-second Undo', 'hold a piece and drag it anywhere', 'a grammar lesson or 10 spells studied', 'a winding ink trail', 'a level check the first time', 'kagiri finds 〜限り', 'the sky lanterns float', 'whole words now - 月並み']) assert.ok(wn.includes(s), s);
   for (const s of ['больше нет вспышки молнии', 'поле для рисования больше не сдвигается', 'чат больше не мигает', 'кнопка «Отменить»', 'зажмите кусочек', '10 изученных заклинаний', 'извилистой тропе из туши', 'проверка уровня в первый раз', 'kagiri находит 〜限り', 'небесные фонарики плывут', 'теперь целые слова — 月並み']) assert.ok(wn.includes(s), s);
 });
+
+// ── round 7 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+test('0.9.9.9.9.9 round 7 Back in a grammar lesson goes to the lessons (the navigation\'s Back and the phone\'s), one step', () => {
+  const nav = src('src/client/nav.ts'), g = src('src/client/grammarui.ts'), shell = src('src/client/appshell.ts');
+  assert.ok(nav.includes('export function innerBack(screen: string, step: () => boolean) { inner.set(screen, step); }'));
+  const back = nav.slice(nav.indexOf('backBtn.onclick = () => {'));
+  assert.ok(back.indexOf('if (inner.get(s)?.()) return;') < back.indexOf("const own = [...document.querySelectorAll<HTMLElement>(`#${s} > .back:not(.to-menu)`)]"), 'asked before the page\'s own button and the trail');
+  const step = g.slice(g.indexOf("innerBack('grammar', () => {"), g.indexOf('function showList()'));
+  assert.ok(step.includes("if ($('grammarLesson').hidden) return false;") && step.includes('if (r) r.back(); else { showList(); window.scrollTo({ top: 0 }); }'));
+  assert.ok(shell.includes("const navBack = document.querySelector<HTMLElement>('body.has-nav .app-nav:not([hidden]) .an-back');"), 'the phone\'s Back presses the same button');
+});
+
+test('0.9.9.9.9.9 round 7 the queue\'s AI player is a player: no quiet Leave, no pause, Forfeit ends it with results at full XP', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 });
+  const { Room, DEFAULT_ROOM_OPTIONS } = await import('../src/server/Room');
+  const sent: unknown[] = [];
+  let results: Array<{ id: string; vsAi: boolean; forfeited: boolean; outcome: string; record?: { opponents: Array<{ ai?: boolean }> } }> = [];
+  const room = new Room('QAI7', 'reading', { onEmpty: () => {}, onMatchEnd: async (_m, r) => { results = r as never; return {}; } }, { ...DEFAULT_ROOM_OPTIONS, graceLobbyMs: 60_000, graceGameMs: 20_000 });
+  room.queued = true;
+  const msgs: Array<{ type: string; queued?: boolean; reason?: string }> = [];
+  room.join('me', 'Me', { send: (m) => { msgs.push(m as never); sent.push(m); } });
+  assert.equal(msgs.find((m) => m.type === 'joined')?.queued, true, 'the app knows the room came from the queue');
+  assert.ok(room.addAiPlayer({ id: 'ai-hana', name: 'Hana', skill: 'N5', levels: ['N5'], profile: { crit: 0, xp: 0 } }));
+  room.start('me');
+  assert.equal(room.canPause('me'), false, 'an AI player waits for no one');
+  room.leaveGame('me');
+  assert.ok(!msgs.some((m) => m.type === 'game_over'), 'Leave (back to the lobby, nothing recorded) is not for this game');
+  room.forfeit('me');
+  for (let i = 0; i < 10 && !results.length; i++) { t.mock.timers.tick(10); await new Promise((r) => setImmediate(r)); }
+  assert.equal(msgs.filter((m) => m.type === 'game_over').at(-1)?.reason, 'forfeit');
+  assert.deepEqual(results.map((r) => [r.id, r.outcome, r.forfeited, r.vsAi]), [['me', 'loss', true, false]], 'counted as a game against a person');
+  assert.equal(results[0].record?.opponents[0]?.ai, true, 'match history still shows who it was');
+  room.leave('me');
+});
+
+test('0.9.9.9.9.9 round 7 a private game against a bot still pauses and leaves quietly', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 });
+  const { Room, DEFAULT_ROOM_OPTIONS } = await import('../src/server/Room');
+  const room = new Room('BOT7', 'reading', { onEmpty: () => {} }, { ...DEFAULT_ROOM_OPTIONS, graceLobbyMs: 60_000, graceGameMs: 20_000 });
+  const msgs: Array<{ type: string; queued?: boolean }> = [];
+  room.join('me', 'Me', { send: (m) => msgs.push(m as never) });
+  assert.equal(msgs.find((m) => m.type === 'joined')?.queued, undefined);
+  room.addBot('me', 'N5');
+  room.start('me');
+  assert.equal(room.canPause('me'), true);
+  room.leave('me');
+});
+
+test('0.9.9.9.9.9 round 7 the app: Forfeit (not Leave) in a game from the queue, and leaving it goes back to the queue', () => {
+  const m = src('src/client/main.ts'), mm = src('src/server/Matchmaker.ts');
+  assert.ok(mm.includes('room.ranked = ranked;\n      room.queued = true;'));
+  assert.ok(m.includes('if (msg.code !== code) fromQueue = !!msg.queued || !!pendingAi;'), 'a match found, or a bot while you wait');
+  assert.ok(m.includes('soloVsAi = msg.players.filter((p) => !p.bot || p.ai).length === 1;'));
+  assert.ok(m.includes('const leaveOnly = () => soloVsAi && !fromQueue;'));
+  assert.ok(m.includes("socket.send(quiet ? { type: 'leave_game' } : { type: 'forfeit' });"));
+  assert.ok(m.includes("{ const toQueue = fromQueue && !pendingJoin && !pendingChallenge; backToMenu(); if (toQueue) openQueue(); }"));
+  assert.ok(m.includes("if (inRoom && fromQueue) return ui.$('leave').click();"), 'the results\' Back too');
+  const u = src('src/client/ui.ts');
+  assert.ok(u.includes("reason === 'forfeit' && outcome !== 'draw' ? (outcome === 'loss' ? 'You forfeited' : 'Your opponent forfeited')"));
+});
+
+test('0.9.9.9.9.9 round 7 Daily leagues: reaching a league brings its rewards; moving down never takes them back', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { DailyService, DAILY_WORDS, dailyWords } = await import('../src/server/study/DailyService');
+  const { ProgressService } = await import('../src/server/study/ProgressService');
+  const { borderUnlocked, staffUnlocked, leagueReached } = await import('../src/shared/progress');
+  const { toRomaji } = await import('../src/shared/kana');
+  const store = new MemoryStore();
+  let now = Date.parse('2026-12-13T08:00:00Z');
+  const daily = new DailyService(store, new ProgressService(store), () => now);
+  const run = async (id: string, day: string, league: string, right: number) => {
+    await daily.start((await store.findById(id))!, day);
+    const words = dailyWords(day, league as never);
+    let r;
+    // (the Kana league takes romaji)
+    for (let i = 0; i < DAILY_WORDS; i++) { r = await daily.answer((await store.findById(id))!, i < right ? (league === 'KANA' ? toRomaji(words[i].reading) : words[i].reading) : 'zzz'); now += 1000; }
+    return r!.done!;
+  };
+  const u = await store.create({ username: 'climber7', passwordHash: 'x', role: 'user' } as never);
+  await store.update(u.id, { unlocks: ['dleague:N4', 'dplayed:2026-12-12:N4'] });
+  const up = await run(u.id, '2026-12-13', 'N4', 8);
+  assert.equal(up.promoted, 'N3');
+  assert.deepEqual(up.reached, ['N3'], 'up to N3: the N3 rewards');
+  let un = (await store.findById(u.id))!.unlocks;
+  assert.ok(un.includes('dreached:N3') && borderUnlocked('lg-n3', 0, un) && staffUnlocked('katana', 0, un));
+  now += 86_400_000;
+  const down = await run(u.id, '2026-12-14', 'N3', 1);
+  assert.equal(down.demoted, 'N4');
+  assert.deepEqual(down.reached, []);
+  un = (await store.findById(u.id))!.unlocks;
+  assert.ok(un.includes('dleague:N4') && un.includes('dreached:N3'));
+  assert.ok(borderUnlocked('lg-n3', 0, un) && staffUnlocked('katana', 0, un) && leagueReached('N3', un), 'still yours after moving down');
+  now += 86_400_000;
+  const again = await run(u.id, '2026-12-15', 'N4', 9);
+  assert.equal(again.promoted, 'N3');
+  assert.deepEqual(again.reached, [], 'back up to N3: reached before, no second reward screen');
+  // the first challenge that moves you up reaches two leagues
+  const fresh = await store.create({ username: 'newbie7', passwordHash: 'x', role: 'user' } as never);
+  const first = await run(fresh.id, '2026-12-15', 'KANA', 10);
+  assert.deepEqual(first.reached, ['KANA', 'N5']);
+});
+
+test('0.9.9.9.9.9 round 7 migration: rewards a move down took away come back (from the Daily results), once; league borders stay on', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { runMigrations } = await import('../src/server/migrations');
+  const { borderUnlocked } = await import('../src/shared/progress');
+  const store = new MemoryStore();
+  const a = await store.create({ username: 'demoted', passwordHash: 'x', role: 'user' } as never);
+  await store.update(a.id, { border: 'lg-n3', unlocks: ['dleague:N4'] });
+  await store.saveDaily('2026-12-01:N4', a.id, 8, 9000);
+  await store.saveDaily('2026-12-02:N3', a.id, 1, 9000); // in N3, then down
+  const b = await store.create({ username: 'promoted', passwordHash: 'x', role: 'user' } as never);
+  await store.update(b.id, { unlocks: ['dleague:N4'] });
+  await store.saveDaily('2026-12-03:N4', b.id, 7, 9000); // 7/10 in N4: up to N3 (the result was its last)
+  await runMigrations(store);
+  const ua = (await store.findById(a.id))!, ub = (await store.findById(b.id))!;
+  assert.ok(ua.unlocks.includes('dreached:N3') && borderUnlocked('lg-n3', 0, ua.unlocks));
+  assert.equal(ua.border, 'lg-n3', 'the border worn stays on');
+  assert.ok(ub.unlocks.includes('dreached:N3'));
+  assert.equal(await store.getValue('mig:0.9.9.9.9.9-7-reached'), '1', 'once');
+  const m = src('src/server/migrations.ts');
+  assert.ok(!m.includes("patch.border = 'none'"), 'a league border is never taken off');
+});
+
+test('0.9.9.9.9.9 round 7 the Daily boards: who moves up and who moves down', () => {
+  const d = src('src/client/dailyui.ts'), css = src('public/style.css');
+  assert.ok(d.includes("const move = (c: number) => (c >= upAt && at < LEAGUES.length - 1 ? 'up' : c <= downAt && at > 0 ? 'down' : 'stay');"));
+  assert.ok(d.includes("const z = el('li', `db-zone db-zone-${m}`);") && d.includes("const li = el('li', `${r.id === me ? 'me ' : ''}db-${m}`);"));
+  assert.ok(css.includes('.daily-board li.db-up { box-shadow: inset 3px 0 0 var(--good, #4fd18b); }'));
+  const ru = src('src/client/i18n.ts');
+  for (const s of ["'Moving up': 'Поднимаются'", "'Moving down': 'Опускаются'", "'Staying': 'Остаются'"]) assert.ok(ru.includes(s), s);
+});

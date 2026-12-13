@@ -230,7 +230,7 @@ export class StudyService {
   async setStaff(u: UserRecord, s: unknown) {
     if (!isStaff(s)) throw new StudyError('Unknown staff');
     const def = STAFFS.find((x) => x.id === s)!;
-    if (u.role !== 'admin' && !staffUnlocked(s, u.bestStreak ?? 0, u.unlocks, u.xp ?? 0)) throw new StudyError(def.league ? `Unlocks when you pass the ${def.league === 'KANA' ? 'Kana' : def.league} league in the Daily challenge` : def.season ? 'A monthly reward: complete that month\'s goals' : `Unlocks with a ${def.streak}-day daily streak`, 403);
+    if (u.role !== 'admin' && !staffUnlocked(s, u.bestStreak ?? 0, u.unlocks, u.xp ?? 0)) throw new StudyError(def.league ? `Unlocks when you reach the ${def.league === 'KANA' ? 'Kana' : def.league} league in the Daily challenge` /* (0.9.9.9.9.9 round 7: reached, not passed) */ : def.season ? 'A monthly reward: complete that month\'s goals' : `Unlocks with a ${def.streak}-day daily streak`, 403);
     await this.store.update(u.id, { staff: s });
   }
 
@@ -829,7 +829,7 @@ export class StudyService {
   async setBorder(u: UserRecord, b: unknown) {
     if (!isBorder(b)) throw new StudyError('Unknown border');
     const def = BORDERS.find((x) => x.id === b)!;
-    if (u.role !== 'admin' && !borderUnlocked(b, levelOf(u.xp), u.unlocks)) throw new StudyError(def.league ? `Pass the ${def.league === 'KANA' ? 'Kana' : def.league} league in the Daily challenge first` : def.unlock ? 'Finish the tutorial to get the Beta border' : `Unlocks at level ${def.level}`, 403);
+    if (u.role !== 'admin' && !borderUnlocked(b, levelOf(u.xp), u.unlocks)) throw new StudyError(def.league ? `Reach the ${def.league === 'KANA' ? 'Kana' : def.league} league in the Daily challenge first` /* (round 7) */ : def.unlock ? 'Finish the tutorial to get the Beta border' : `Unlocks at level ${def.level}`, 403);
     await this.store.update(u.id, { border: b });
     return this.profile((await this.store.findById(u.id)) ?? u);
   }

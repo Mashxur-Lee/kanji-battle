@@ -9196,3 +9196,17 @@ body.piece-dragging, body.piece-dragging * { cursor: grabbing !important; }
 .gpath-check-line { margin: 0; max-width: 52ch; }
 .gpath-check-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
 .gpath-check-btns .big { margin: 0; }
+
+/* 0.9.9.9.9.9 (round 7): the Daily boards show who moves up (7/10 or better) and who moves down (2/10 or less) — a line
+   where each group begins, and an arrow on each row */
+.daily-board li { grid-template-columns: 28px 1fr 16px auto auto; align-items: center; }
+.daily-board li.db-up { box-shadow: inset 3px 0 0 var(--good, #4fd18b); }
+.daily-board li.db-down { box-shadow: inset 3px 0 0 var(--bad, #ff6b6b); }
+.db-move { font-size: .78rem; text-align: center; }
+.db-up .db-move { color: var(--good, #4fd18b); }
+.db-down .db-move { color: var(--bad, #ff6b6b); }
+.daily-board li.db-zone { display: flex; align-items: center; gap: 8px; padding: 8px 4px 2px; background: none; border: 0; box-shadow: none; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.daily-board li.db-zone::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .35; }
+.daily-board li.db-zone-up { color: var(--good, #4fd18b); }
+.daily-board li.db-zone-down { color: var(--bad, #ff6b6b); }
+.daily-board li.db-zone:first-child { padding-top: 0; }

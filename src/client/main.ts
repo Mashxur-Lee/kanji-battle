@@ -275,6 +275,12 @@ let tutorialShown = false;
 let pendingJoin = '';
 const rematchSeen = new Set<string>(); // who already asked for a rematch this round (the card shows once each)
 let soloVsAi = false; // you are the only human in the room → Pause
+/**
+ * 0.9.9.9.9.9 (round 7, the owner: "if you leave a game from online match with an AI, it sends you to private lobby menu, instead
+ * it should send you to the queue"): the room came from the online queue (a match found, or a bot while you wait) — leaving it
+ * goes back to the queue, and its Leave button is Forfeit (results, match history)
+ */
+let fromQueue = false;
 let writeShape = ''; // the word being written with its kanji hidden: 必ず → □ず
 function applyProfile(p: Profile) {
   if (user) celebrateNew(user.id, p.unlocks); // new achievements: the celebration
@@ -476,6 +482,7 @@ function backToMenu() {
   overTimers = [];
   ui.setWatchers(0); // (0.9.9.9.9)
   inRoom = false;
+  fromQueue = false;
   you = '';
   code = '';
   players = [];
@@ -607,6 +614,7 @@ function onMessage(msg: ServerMessage) {
     case 'joined':
       createDone();
       resetQueue();
+      if (msg.code !== code) fromQueue = !!msg.queued || !!pendingAi; // (round 7: a new room — from the queue or not)
       you = msg.you;
       code = msg.code;
       mode = msg.mode;
@@ -617,7 +625,7 @@ function onMessage(msg: ServerMessage) {
     case 'left':
       if (afterLeft) { const go = afterLeft; afterLeft = null; backToMenu(); go(); break; } // (0.9.9.9.9.1: left to watch a replay)
       if (watching() === 'replay') break; // (a late one: it isn't the replay's to end)
-      backToMenu();
+      { const toQueue = fromQueue && !pendingJoin && !pendingChallenge; backToMenu(); if (toQueue) openQueue(); } // (round 7: back to the queue it came from)
       if (pendingJoin) { socket.send({ type: 'join', code: pendingJoin, levels: savedLevels() }); pendingJoin = ''; }
       if (pendingChallenge && !pendingChallenge.sent) { pendingChallenge.sent = true; socket.send({ type: 'create', mode: pendingChallenge.mode, levels: savedLevels() }); }
       break;
@@ -657,7 +665,7 @@ function onMessage(msg: ServerMessage) {
       ui.$('resultLobby').classList.remove('pulse');
       players = msg.players;
       // only you against the AI (or a solo Boss run): the game can be paused
-      soloVsAi = msg.players.filter((p) => !p.bot).length === 1;
+      soloVsAi = msg.players.filter((p) => !p.bot || p.ai).length === 1; // (round 7: an AI player from the queue is a player)
       forfeitLabels();
       setPaused(false);
       mode = msg.mode;
@@ -1426,18 +1434,20 @@ ui.$<HTMLInputElement>('answer').addEventListener('keydown', (e) => {
 function armForfeit(btnId: string) {
   let armed = 0;
   ui.$(btnId).onclick = () => {
-    const label = soloVsAi ? 'Leave' : 'Forfeit';
-    if (Date.now() - armed < 3000) { socket.send(soloVsAi ? { type: 'leave_game' } : { type: 'forfeit' }); return; }
+    const quiet = leaveOnly(), label = quiet ? 'Leave' : 'Forfeit';
+    if (Date.now() - armed < 3000) { socket.send(quiet ? { type: 'leave_game' } : { type: 'forfeit' }); return; }
     armed = Date.now();
-    ui.$(btnId).textContent = soloVsAi ? 'Tap again to leave' : 'Tap again to forfeit';
+    ui.$(btnId).textContent = quiet ? 'Tap again to leave' : 'Tap again to forfeit';
     setTimeout(() => (ui.$(btnId).textContent = label), 3000);
   };
 }
+/** (round 7) Leave, quietly back to the lobby: a private game against bots — one from the queue is forfeited, with results */
+const leaveOnly = () => soloVsAi && !fromQueue;
 function forfeitLabels() {
   for (const id of ['forfeit', 'dkForfeit']) {
     const b = ui.$(id);
-    b.textContent = soloVsAi ? 'Leave' : 'Forfeit';
-    b.classList.toggle('leave', soloVsAi);
+    b.textContent = leaveOnly() ? 'Leave' : 'Forfeit';
+    b.classList.toggle('leave', leaveOnly());
   }
 }
 armForfeit('forfeit');
@@ -1615,6 +1625,7 @@ ui.$('resultHistoryBack').onclick = () => void openHistory();
 ui.$('resultBack').onclick = () => {
   if (watching()) return stopWatching();
   if (!ui.$('historyBackRow').hidden) return void openHistory();
+  if (inRoom && fromQueue) return ui.$('leave').click(); // (round 7: a match from the queue: back to the queue)
   const lobby = ui.$('resultLobby');
   if (inRoom && lobby.getClientRects().length && !(lobby as HTMLButtonElement).disabled) return lobby.click();
   if (inRoom) return ui.$('leave').click();
