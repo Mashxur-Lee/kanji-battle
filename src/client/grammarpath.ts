@@ -29,6 +29,15 @@ const svg = (tag: string, attrs: Record<string, string | number>) => {
 };
 /** how far each node sits from the middle (-1 … 1): a slow meander, never twice the same */
 export const swayOf = (i: number) => Math.round(Math.sin(i * 0.95) * 100) / 100;
+/**
+ * 0.9.9.9.9.9 (round 7, the owner: "on pc the sidebars are not empty so how about you make the circles go from left to right
+ * instead of top to bottom"): on a wide screen the path runs across - lessons left to right in rows, the trail turning at the
+ * row's end and coming back along the next, as a path on a board does (so it never jumps across the page). The columns: as many
+ * as fit, 3 to 6. Row r, place c -> the grid's cell.
+ */
+export const WIDE_AT = 860;
+export const colsFor = (width: number) => Math.max(3, Math.min(6, Math.floor(Math.min(width, 1180) / 190)));
+export const cellOf = (i: number, cols: number) => { const r = Math.floor(i / cols), c = i % cols; return { row: r + 1, col: r % 2 ? cols - c : c + 1 }; };
 /** the ring of an ensō: a circle left open at the top right, as a brush leaves it */
 const RING_LEN = 2 * Math.PI * 30;
 
@@ -51,14 +60,35 @@ export function grammarPath(o: PathOpts): HTMLElement {
   const trail = svg('svg', { class: 'gpath-trail', 'aria-hidden': 'true' });
   box.append(trail);
   const stops: HTMLElement[] = [];
+  const rows: HTMLElement[] = [];
+  let gateRow: HTMLElement | null = null;
+  /** (round 7) across on a wide screen, down on a narrow one */
+  let wideCols = 0, watched: HTMLElement | null = null;
+  const layout = () => {
+    // (the room it has: its box's - the path itself is narrower while it runs down)
+    if (box.parentElement && box.parentElement !== watched) { watched = box.parentElement; ro.observe(watched); }
+    const avail = box.parentElement?.clientWidth ?? 0;
+    const cols = avail >= WIDE_AT ? colsFor(avail) : 0;
+    if (cols === wideCols) return;
+    wideCols = cols;
+    box.classList.toggle('wide', !!cols);
+    box.style.setProperty('--cols', String(cols || 1));
+    rows.forEach((r, i) => { const c = cols ? cellOf(i, cols) : null; r.style.gridRow = c ? String(c.row) : ''; r.style.gridColumn = c ? String(c.col) : ''; });
+    if (gateRow) { gateRow.style.gridRow = cols ? String(Math.ceil(rows.length / cols) + 1) : ''; gateRow.style.gridColumn = cols ? '1 / -1' : ''; }
+  };
   const draw = () => {
+    layout();
     const w = box.clientWidth, hh = box.clientHeight;
     if (!w || !hh) return;
     trail.setAttribute('viewBox', `0 0 ${w} ${hh}`);
     const pts = stops.map((e) => [e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2] as const);
     const curve = (upTo: number) => pts.slice(0, upTo + 1).map(([x, y], i) => {
       if (!i) return `M${x},${y}`;
-      const [px, py] = pts[i - 1], my = (y - py) / 2;
+      const [px, py] = pts[i - 1], my = (y - py) / 2, mx = (x - px) / 2;
+      // (round 7, across: along a row the trail leaves sideways; at a row's end it turns in a loop outside it)
+      if (wideCols && Math.abs(x - px) > 8) return `C${px + mx},${py} ${x - mx},${y} ${x},${y}`;
+      // (out past the column's labels: a curve reaches 3/4 of the way to its control points)
+      if (wideCols && i < rows.length) { const out = (x > w / 2 ? 1 : -1) * (rows[i].offsetWidth / 2 + 14) * 4 / 3; return `C${px + out},${py + my / 4} ${x + out},${y - my / 4} ${x},${y}`; }
       return `C${px},${py + my} ${x},${y - my} ${x},${y}`;
     }).join(' ');
     const paths: SVGElement[] = [];
@@ -70,7 +100,8 @@ export function grammarPath(o: PathOpts): HTMLElement {
     }
     trail.replaceChildren(...paths);
   };
-  new ResizeObserver(() => draw()).observe(box);
+  const ro = new ResizeObserver(() => draw());
+  ro.observe(box);
   o.lessons.forEach((l, i) => {
     const st = state[i];
     const row = document.createElement('div');
@@ -98,6 +129,7 @@ export function grammarPath(o: PathOpts): HTMLElement {
     label.onclick = () => o.open(l);
     row.append(node, label);
     box.append(row);
+    rows.push(row);
   });
   if (o.gate) {
     const g = o.gate;
@@ -114,6 +146,7 @@ export function grammarPath(o: PathOpts): HTMLElement {
     stops.push(gate.querySelector<HTMLElement>('.gpath-torii')!);
     row.append(gate);
     box.append(row);
+    gateRow = row;
   }
   return box;
 }

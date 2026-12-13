@@ -3,7 +3,7 @@
 // medal in the list, the preview from the cover only
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { APP_NEEDS, VERSION } from '../src/shared/version';
 
 const src = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -968,4 +968,28 @@ test('0.9.9.9.9.9 round 7 one window for the whole game: the same frame, a round
   assert.ok(w.includes("if (!d || !was || !d.open || !d.classList.contains('kw-win') || d.dataset.win === 'fixed' || !outside(d, e)) return;"), 'a press outside, not on a window that must be answered');
   assert.ok(src('src/client/account.ts').includes("d.dataset.win = 'fixed';"));
   assert.ok(css.includes('dialog.kw-win.kw-win { width: calc(100 * var(--vw) - 24px); max-width: none; box-sizing: border-box; }'), 'on a phone, all the same width');
+});
+
+test('0.9.9.9.9.9 round 7 the grammar path runs left to right on a wide screen, round at each row\'s end; down on a phone', async () => {
+  const { cellOf, colsFor, WIDE_AT } = await import('../src/client/grammarpath');
+  assert.equal(WIDE_AT, 860);
+  assert.equal(colsFor(1452), 6); assert.equal(colsFor(1084), 5); assert.equal(colsFor(870), 4); assert.equal(colsFor(500), 3);
+  // row 1 left to right, row 2 back from the right (under where row 1 ended), row 3 left to right again
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => cellOf(i, 3)), [{ row: 1, col: 1 }, { row: 1, col: 2 }, { row: 1, col: 3 }, { row: 2, col: 3 }, { row: 2, col: 2 }, { row: 2, col: 1 }]);
+  assert.deepEqual(cellOf(6, 3), { row: 3, col: 1 });
+  const g = src('src/client/grammarpath.ts'), css = src('public/style.css');
+  assert.ok(g.includes("box.classList.toggle('wide', !!cols);") && g.includes('ro.observe(watched);'), 'decided by the room it has, again when that changes');
+  assert.ok(css.includes('.gpath-path.wide { max-width: 1180px; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr));'));
+});
+
+test('0.9.9.9.9.9 round 7 the main menu plays the owner\'s track, slowed and looped seamlessly; the synthesised theme if it can\'t', () => {
+  const a = src('src/client/audio.ts');
+  assert.ok(a.includes("const MENU_FILE = { url: '/music/temple-of-still-waters.mp3', loopStart: 16.648, loopEnd: 148.198, gain: 0.31 };"));
+  assert.ok(a.includes('src.loop = true; src.loopStart = f.loopStart; src.loopEnd = f.loopEnd;'), 'the loop points, sample-exact');
+  assert.ok(a.includes('const menuTheme = makeFileTrack(MENU_FILE, () => menuBus, synthMenuTheme);'));
+  assert.ok(a.includes('if (wanted) fallback.fadeIn();') && a.includes('if (failed) { fallback.fadeIn(); return; }'), 'no file: the old theme');
+  assert.ok(a.includes('resumeAt = posNow();'), 'back from a battle: on where it was');
+  const size = statSync('public/music/temple-of-still-waters.mp3').size;
+  assert.ok(size > 3_000_000 && size < 4_000_000, `the file (${size})`);
+  assert.ok(src('CREDITS.md').includes('Temple of Still Waters') && src('public/index.html').includes('Main menu music:'));
 });

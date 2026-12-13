@@ -54,6 +54,8 @@ const PATCHES: Patch[] = [
       "Daily leaderboards: who moves up (7/10 or better) and who moves down (2/10 or less) - a line where each group starts and an arrow on each row.",
       "Every window looks the same now: one frame, the title at the top, a round X at the top right that stays in view while the window scrolls (the Close buttons at the bottom are gone). A press outside a window closes it - How to play, Feedback, About, What's new and the rest. On a phone every window is the full width of the screen.",
       "Kanji on your lock screen has its own button on the main menu, next to Messages (in the Android app), and a new settings window: what to show (the kanji of the day, or words from your decks), which decks - tick any of them, your own decks too - how many a day (5 to 30 words, or 1 to 10 kanji), and when it changes: every 10 minutes or each time the screen turns on. Today's words are shown under the settings.",
+      "Grammar on a computer: the lessons' path runs left to right across the screen, in rows - the trail loops round at the end of each row and comes back along the next - each lesson's name under its circle. On a phone it still runs down the screen.",
+      "New main menu music: Temple of Still Waters, a little slower than the original and looping without a seam - the opening plays once, then the music goes round from where it repeats itself. Back from a battle it carries on where it was.",
     ],
     ru: [
       "Кандзи на экране блокировки: теперь в настройках видно, где это работает. На компьютере и в браузере в строке написано «Только в приложении для Android» и есть кнопка «Скачать приложение»; в старом приложении для Android — что нужна новая версия, и кнопка «Обновить приложение». Установите новое приложение (0.9.9.9.9.9), затем откройте в настройках «Кандзи на экране блокировки».",
@@ -101,6 +103,8 @@ const PATCHES: Patch[] = [
       "Таблицы ежедневного вызова: видно, кто поднимается (7/10 и лучше) и кто опускается (2/10 и меньше) - линия, где начинается каждая группа, и стрелка у каждой строки.",
       "Все окна теперь одинаковые: одна рамка, заголовок сверху, круглый крестик в правом верхнем углу, который не уезжает при прокрутке (кнопки «Закрыть» внизу убраны). Нажатие мимо окна закрывает его - «Как играть?», «Отзыв», «Об игре», «Что нового» и другие. На телефоне все окна во всю ширину экрана.",
       "У «Кандзи на экране блокировки» своя кнопка в главном меню, рядом с сообщениями (в приложении для Android), и новое окно настроек: что показывать (кандзи дня или слова из ваших колод), из каких колод - отметьте любые, и свои тоже, - сколько в день (от 5 до 30 слов или от 1 до 10 кандзи) и когда меняется: каждые 10 минут или при каждом включении экрана. Под настройками - слова на сегодня.",
+      "Грамматика на компьютере: путь уроков идёт слева направо через весь экран, рядами - тропа в конце ряда делает петлю и возвращается вдоль следующего, название урока под его кругом. На телефоне путь по-прежнему идёт сверху вниз.",
+      "Новая музыка главного меню: Temple of Still Waters, чуть медленнее оригинала и закольцованная без швов - вступление звучит один раз, дальше музыка идёт по кругу с того места, где она повторяется. После боя она продолжается с того же места.",
     ],
   },
   {

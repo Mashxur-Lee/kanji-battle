@@ -813,6 +813,8 @@ const RU: Record<string, string> = {
   "Other songs": "Другие песни",
   "Songs:": "Песни:",
   "- Kanji Wizards' own songs.": "— собственные песни Kanji Wizards.",
+  "Main menu music:": "Музыка главного меню:", // (0.9.9.9.9.9 round 7)
+  "- Kanji Wizards' own, slowed and looped for the menu with": "— собственная музыка Kanji Wizards, замедленная и закольцованная для меню с помощью",
   // 0.9.9.9.9.7 (round 3): Song lyrics' replay, the grammar dictionary bar, Ranked one mode at a time, watching chess and Grammar Clash
   "Medium": "Средне",
   "Very hard": "Очень сложно",

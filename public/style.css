@@ -9353,3 +9353,12 @@ dialog.kw-win.lkw-dialog .dlg-actions > .lkw-go { flex: 1; min-height: 50px; fon
 :root[data-theme="light"] .lkw-chip:first-child { border-color: #e0a92e; color: #8a5a00; background: #fff8e6; }
 :root[data-theme="light"] .lkw-steps { color: #3a3170; }
 :root[data-theme="light"] .lkw-more > summary { color: #5a4c9a; }
+
+/* ── 0.9.9.9.9.9 (round 7, the owner: "on pc … make the circles go from left to right instead of top to bottom"): on a wide
+   screen the grammar path runs across - rows of lessons left to right, the trail looping round at each row's end and back
+   along the next; each lesson's name under its circle, the circles rising and falling a little (grammarpath.ts) ── */
+.gpath-path.wide { max-width: 1180px; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: 20px; row-gap: 22px; padding: 0 48px; box-sizing: border-box; }
+.gpath-path.wide > .gpath-row { display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 0; padding: calc(18px + var(--sway) * 16px) 0 0; }
+.gpath-path.wide > .gpath-row .gpath-label { align-items: center; text-align: center; max-width: 200px; }
+.gpath-path.wide > .gpath-row .gpath-label .gr-pats { justify-content: center; }
+.gpath-path.wide > .gpath-row.gpath-gaterow { display: grid; padding-top: 8px; }
