@@ -23,7 +23,7 @@ function dialog(cls: string, closable = true) {
   const f = el('form');
   d.append(f);
   d.addEventListener('close', () => d.remove());
-  if (!closable) d.addEventListener('cancel', (e) => e.preventDefault()); // (Esc can't skip it)
+  if (!closable) { d.addEventListener('cancel', (e) => e.preventDefault()); d.dataset.win = 'fixed'; } // (Esc can't skip it; 0.9.9.9.9.9 round 7: nor a ✕ or a press outside)
   document.body.append(d);
   return { d, f };
 }

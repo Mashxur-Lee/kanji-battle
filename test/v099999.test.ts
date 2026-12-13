@@ -444,7 +444,8 @@ test('0.9.9.9.9.9 round 4 lock screen: written quicker and smoother, the seal in
   // the game sends the levels and the choice
   const k = src('src/client/lockkanji.ts');
   assert.ok(k.includes("items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji(it.ch) }))") /* (round 5: ten a day when it changes with the screen) */ && k.includes('level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch)'));
-  assert.ok(k.includes("turn: p.turn === 'wake' ? 'wake' : ''") && k.includes("tr('A new kanji each time the screen turns on')"));
+  // (round 7: the window's own "When it changes" - Each time the screen turns on)
+  assert.ok(k.includes("turn: wake ? 'wake' : ''") && k.includes("choice('Each time the screen turns on', "));
   const ru = src('src/client/i18n.ts');
   for (const s of ['"A new kanji each time the screen turns on": "Новый кандзи при каждом включении экрана",', '"A new kanji each time your screen turns on - the kanji of the day first.":']) assert.ok(ru.includes(s), s);
 });
@@ -493,8 +494,7 @@ test('0.9.9.9.9.9 round 4 lock screen: "A new kanji each time the screen turns o
   // (an app made earlier with the same version number would ignore "wake", so the app says it can)
   assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes('public boolean lockKanjiTurns() { return true; }'));
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes("const turns = typeof bridge()?.lockKanjiTurns === 'function';") && k.includes('wakeBox.disabled = !turns;') && k.includes("const wake = turns && p.turn === 'wake';"));
-  assert.ok(src('public/style.css').includes('.lk-wake[hidden] { display: none !important; }'), '(.toggle-row is flex !important)');
+  assert.ok(k.includes("const turns = typeof bridge()?.lockKanjiTurns === 'function';") && k.includes('wakeB.disabled = !turns;') && k.includes("const wake = turns && p.turn === 'wake';"));
 });
 
 // ── round 5 ──
@@ -527,7 +527,9 @@ test('0.9.9.9.9.9 round 5 lock screen: ten kanji a day, the next each time the s
   assert.equal(seen.size, 1000, 'all of the thousand in 100 days');
   assert.deepEqual(kanjiOfDayTenR5(keys.slice(0, 4), 3).length, 4, '(fewer than ten known: each once)');
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes("(wake ? kanjiOfDayTen(keys, d) : [kanjiOfDay(keys, d)]).map((ch) => ({ ch, day: d }))") && k.includes('const WAKE_DAYS = 16;'));
+  // (round 7: as many a day as chosen - the kanji of the day, then the rest of that day's ten)
+  assert.ok(k.includes("const dayKanji = (keys: string[], d: number, count: number) => (count > 1 ? kanjiOfDayTen(keys, d).slice(0, count) : [kanjiOfDay(keys, d)]);"));
+  assert.ok(k.includes("days.flatMap((d) => dayKanji(keys, d, wake ? count : 1).map((ch) => ({ ch, day: d })))") && k.includes('const WAKE_DAYS = 16;'));
   assert.ok(k.includes('(p.v ?? 0) < PREF_V'), 'sent again once to an app that has the old days');
   const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
   assert.ok(j.includes('static java.util.List<Item> ofDay(Data d, long today) {') && j.includes('return day.get((int) Math.floorMod(wakes, (long) day.size()));'), "today's ten, in turn");
@@ -770,7 +772,7 @@ test('0.9.9.9.9.9 round 6 lock screen: a deck\'s words whole, in one seal drawn 
   assert.equal(shortMeaningR6('common; trite; ordinary'), 'common, trite', 'a short first sense: two');
   assert.equal(shortMeaningR6('application form; entry blank'), 'application form');
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes('if (wordsOn()) return { mode: \'deck\', lang: lang(), label, items: await wordItems(rows) };'), 'words only to an app that can draw them');
+  assert.ok(k.includes('if (wordsOn()) return { mode: \'deck\', lang: lang(), label, items: await wordItems(rows, count) };'), 'words only to an app that can draw them');
   assert.ok(k.includes("kind: 'word', ch: w.kanji, mean: shortMeaning(ruMeaning(w) ?? w.meaning), on: '', kun: '', wordRead: w.reading,"));
   assert.ok(k.includes('p.at !== today || !!p.words !== wordsOn()'), 'sent again once the app is updated');
   const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
@@ -933,4 +935,37 @@ test('0.9.9.9.9.9 round 7 the Daily boards: who moves up and who moves down', ()
   assert.ok(css.includes('.daily-board li.db-up { box-shadow: inset 3px 0 0 var(--good, #4fd18b); }'));
   const ru = src('src/client/i18n.ts');
   for (const s of ["'Moving up': 'Поднимаются'", "'Moving down': 'Опускаются'", "'Staying': 'Остаются'"]) assert.ok(ru.includes(s), s);
+});
+
+test('0.9.9.9.9.9 round 7 the lock screen has its own button on the main menu and its own window: what, which decks, how many a day, when it changes', () => {
+  const html = src('public/index.html'), k = src('src/client/lockkanji.ts'), css = src('public/style.css'), ru = src('src/client/i18n.ts');
+  assert.ok(html.indexOf('id="lockBtn"') > 0 && html.indexOf('id="lockBtn"') < html.indexOf('id="inboxBtn"'), 'beside Messages');
+  assert.ok(css.includes('body:not([data-screen="menu"]) .audio-ctl .lock-btn { display: none; }'), 'the main menu only');
+  assert.ok(k.includes('menuBtn.hidden = !onAndroid();') && k.includes('menuBtn.onclick = () => { if (lockKanjiAvailable()) openLockKanji(); else btn?.click(); };'), 'on Android; an older app is led to the update');
+  // every deck, ticked - the game's four and your own
+  assert.ok(k.includes("for (const id of ['all', 'struggling', 'custom', 'ono'] as const) deckList.append(deckRow(id, tr(DECK_LABEL[id])));"));
+  assert.ok(k.includes('deckList.append(deckRow(`set:${x.id}`, x.name))') && k.includes("if (!on.length) { c.checked = true; ui.toast(tr('Pick at least one deck')); return; }"));
+  assert.ok(k.includes('for (const l of lists) for (const w of l.words) if (!seen.has(w.kanji)) { seen.add(w.kanji); rows.push(w); }'), 'each word once');
+  // how many a day, and when it changes
+  assert.ok(k.includes('const DECK_COUNTS = [5, 10, 15, 20, 30], DAY_COUNTS = [1, 3, 5, 10];'));
+  assert.ok(k.includes("const dayAsDeck = (p: Pref) => p.mode === 'day' && p.turn !== 'wake' && countOf(p) > 1;"), 'several kanji of the day, ten minutes each');
+  assert.ok(k.includes('p.mode === \'deck\' ? await deckData(decksOf(p), n) : dayAsDeck(p) ? await todayData(n) : await dayData(wake, n)'));
+  assert.ok(k.includes("whenNote.textContent = one ? tr('One kanji all day - a new one at midnight.')"), 'one a day: nothing to choose');
+  assert.ok(k.includes("const daily = mode === 'deck' || dayAsDeck(q);"), 'today\'s few chosen again each day');
+  for (const s of ['Words from my decks', 'How many a day', 'Words a day', 'Kanji a day', 'When it changes', 'Every 10 minutes', 'Each time the screen turns on', 'Other ways', 'Pick at least one deck', 'Those decks have no words with kanji yet - add some words first.']) {
+    assert.ok(k.includes(`'${s}'`) && ru.includes(`'${s}': '`), s);
+  }
+  // (the old .lk- names are Customize's too)
+  assert.ok(!/['"` ]lk-(?!row|label)/.test(k.slice(k.indexOf('export function openLockKanji'))), 'its own class names');
+});
+
+test('0.9.9.9.9.9 round 7 one window for the whole game: the same frame, a round X at the top right, a press outside closes it', () => {
+  const w = src('src/client/windows.ts'), css = src('public/style.css'), m = src('src/client/main.ts');
+  assert.ok(m.includes("import { initWindows } from './windows';") && m.includes('initWindows();'));
+  assert.ok(w.includes('proto.showModal = function (this: HTMLDialogElement) { frameWindow(this);'), 'every window, made in the page or in code');
+  assert.ok(w.includes("x.type = 'button'; x.className = 'win-x';") && w.includes('d.prepend(x);'));
+  assert.ok(w.includes('if (own && !fixed) own.classList.add(\'win-closer\');') && css.includes('dialog.kw-win .win-closer { display: none !important; }'), 'its own Close goes');
+  assert.ok(w.includes("if (!d || !was || !d.open || !d.classList.contains('kw-win') || d.dataset.win === 'fixed' || !outside(d, e)) return;"), 'a press outside, not on a window that must be answered');
+  assert.ok(src('src/client/account.ts').includes("d.dataset.win = 'fixed';"));
+  assert.ok(css.includes('dialog.kw-win.kw-win { width: calc(100 * var(--vw) - 24px); max-width: none; box-sizing: border-box; }'), 'on a phone, all the same width');
 });

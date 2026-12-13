@@ -26,6 +26,8 @@ import { initTips } from './tips';
 initTips(); // 0.9.9.9.9.2: explanations fold behind an (i)
 import { initNav } from './nav';
 initNav(); // 0.9.9.9.9.3: the sidebar / the tab bar
+import { initWindows } from './windows';
+initWindows(); // 0.9.9.9.9.9 (round 7): one window for the whole game - its ✕ at the top right, a press outside closes it
 import { initPerf } from './perf';
 initPerf(); // 0.9.9.9.9.5: light effects on weaker phones
 import { writeTargets, writeTemplate } from '../shared/kana';

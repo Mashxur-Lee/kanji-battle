@@ -52,6 +52,8 @@ const PATCHES: Patch[] = [
       "Battle results: a forfeit says whose - You forfeited, or Your opponent forfeited.",
       "Daily leagues: a league's rewards are yours when you reach it, as before - moved up to N4, the N4 border and sword. Your first challenge brings the Kana league's. Moving down never takes them back, and rewards a move down took away before are yours again.",
       "Daily leaderboards: who moves up (7/10 or better) and who moves down (2/10 or less) - a line where each group starts and an arrow on each row.",
+      "Every window looks the same now: one frame, the title at the top, a round X at the top right that stays in view while the window scrolls (the Close buttons at the bottom are gone). A press outside a window closes it - How to play, Feedback, About, What's new and the rest. On a phone every window is the full width of the screen.",
+      "Kanji on your lock screen has its own button on the main menu, next to Messages (in the Android app), and a new settings window: what to show (the kanji of the day, or words from your decks), which decks - tick any of them, your own decks too - how many a day (5 to 30 words, or 1 to 10 kanji), and when it changes: every 10 minutes or each time the screen turns on. Today's words are shown under the settings.",
     ],
     ru: [
       "Кандзи на экране блокировки: теперь в настройках видно, где это работает. На компьютере и в браузере в строке написано «Только в приложении для Android» и есть кнопка «Скачать приложение»; в старом приложении для Android — что нужна новая версия, и кнопка «Обновить приложение». Установите новое приложение (0.9.9.9.9.9), затем откройте в настройках «Кандзи на экране блокировки».",
@@ -97,6 +99,8 @@ const PATCHES: Patch[] = [
       "Итоги боя: при сдаче видно, кто сдался - «Вы сдались» или «Соперник сдался».",
       "Ежедневные лиги: награды лиги снова ваши, когда вы до неё доходите - поднялись в N4, получаете рамку и меч N4. Первое испытание даёт награды лиги Кана. При понижении награды не отбираются, а отобранные раньше возвращаются.",
       "Таблицы ежедневного вызова: видно, кто поднимается (7/10 и лучше) и кто опускается (2/10 и меньше) - линия, где начинается каждая группа, и стрелка у каждой строки.",
+      "Все окна теперь одинаковые: одна рамка, заголовок сверху, круглый крестик в правом верхнем углу, который не уезжает при прокрутке (кнопки «Закрыть» внизу убраны). Нажатие мимо окна закрывает его - «Как играть?», «Отзыв», «Об игре», «Что нового» и другие. На телефоне все окна во всю ширину экрана.",
+      "У «Кандзи на экране блокировки» своя кнопка в главном меню, рядом с сообщениями (в приложении для Android), и новое окно настроек: что показывать (кандзи дня или слова из ваших колод), из каких колод - отметьте любые, и свои тоже, - сколько в день (от 5 до 30 слов или от 1 до 10 кандзи) и когда меняется: каждые 10 минут или при каждом включении экрана. Под настройками - слова на сегодня.",
     ],
   },
   {
