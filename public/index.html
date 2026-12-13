@@ -449,6 +449,12 @@
         <button type="button" role="tab" data-set="combo" aria-selected="false">Combinations</button>
       </div>
     </div>
+    <!-- 0.9.9.9.9.9 (round 7): a way to remember the kana you tap, and how kana work -->
+    <div id="kanaHook" class="kana-hook">
+      <span id="khCh" class="kh-ch" lang="ja" hidden></span>
+      <p id="khText" class="kh-text">Tap a kana to hear it and see a way to remember it.</p>
+      <button id="kanaRules" class="pill kh-rules" type="button">How kana work</button>
+    </div>
     <div id="kanaGrid" class="kana-grid" aria-live="polite"></div>
     <div class="kana-bar">
       <div class="kana-count"><span id="kanaCount">0 / 46</span><small id="kanaCountSub">mastered</small><i id="kanaBarFill" class="kb-fill"></i></div>
@@ -467,6 +473,7 @@
       <div id="kpStars" class="kp-stars" aria-label="Stars"></div>
       <div id="kpPrompt" class="kp-prompt" lang="ja"></div>
       <div id="kpHint" class="kp-hint"></div>
+      <p id="kpHook" class="kp-hook" hidden></p>
       <button id="kpSay" class="kp-say" type="button" aria-label="Hear it"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 9h4l5-4v14l-5-4H4z"/></svg></button>
     </div>
     <div id="kpAnswers" class="kp-answers"></div>
@@ -1365,6 +1372,12 @@
       <h3>Review - you struggled with <small>(ticked words go to your deck · tap a card to untick · 筆 = stroke order)</small></h3>
       <div id="missedSave" class="missed-save" hidden></div>
       <div id="struggled" class="grid small"></div>
+    </div>
+    <!-- 0.9.9.9.9.9 (round 7): every kanji you wrote wrong this match, your strokes beside its own -->
+    <div id="writeMissBox" class="write-miss-box" hidden>
+      <h3 class="rs-h"><span aria-hidden="true">筆</span> Your writing mistakes <span id="writeMissCount" class="wml-count"></span></h3>
+      <p class="sub wml-key">Green: right. Red and numbered: in the wrong place or drawn the wrong way. Dashed: left out. Orange: one too many.</p>
+      <div id="writeMissList" class="wml-list"></div>
     </div>
     <h3 class="rs-h"><span aria-hidden="true">語</span> Words</h3>
     <div id="wordTabs" class="word-tabs" role="tablist" aria-label="Whose words" hidden></div>

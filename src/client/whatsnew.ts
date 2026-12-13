@@ -57,6 +57,8 @@ const PATCHES: Patch[] = [
       "Grammar on a computer: the lessons' path runs left to right across the screen, in rows - the trail loops round at the end of each row and comes back along the next - each lesson's name under its circle. On a phone it still runs down the screen.",
       "New main menu music: Temple of Still Waters, a little slower than the original and looping without a seam - the opening plays once, then the music goes round from where it repeats itself. Back from a battle it carries on where it was.",
       "Kanji chess: the Dragon's portrait is its head from the front now - the 3D dragon, near-black scales and glowing green eyes - in the game, when you choose your opponent and in your chess history.",
+      "Kana: a way to remember every kana - a picture in its shape and a word with its sound (あ: an acrobat swinging round a pole). Tap a kana in the chart to see it; a new kana in practice shows it too, and so does a wrong answer. How kana work (the button over the chart): the two dots and the circle, small ゃゅょ and っ, long vowels, は/へ/を as particles, and more, with words to hear.",
+      "Kanji Writing: your mistakes stay longer. The last one waits under your health bar - your strokes beside the kanji's, what was off - until the next one (on a phone it is a small chip in the top left corner - tap it to open it). The results show every kanji you wrote wrong in the match, each with its stroke order a tap away.",
     ],
     ru: [
       "Кандзи на экране блокировки: теперь в настройках видно, где это работает. На компьютере и в браузере в строке написано «Только в приложении для Android» и есть кнопка «Скачать приложение»; в старом приложении для Android — что нужна новая версия, и кнопка «Обновить приложение». Установите новое приложение (0.9.9.9.9.9), затем откройте в настройках «Кандзи на экране блокировки».",
@@ -107,6 +109,8 @@ const PATCHES: Patch[] = [
       "Грамматика на компьютере: путь уроков идёт слева направо через весь экран, рядами - тропа в конце ряда делает петлю и возвращается вдоль следующего, название урока под его кругом. На телефоне путь по-прежнему идёт сверху вниз.",
       "Новая музыка главного меню: Temple of Still Waters, чуть медленнее оригинала и закольцованная без швов - вступление звучит один раз, дальше музыка идёт по кругу с того места, где она повторяется. После боя она продолжается с того же места.",
       "Кандзи-шахматы: портрет Дракона теперь - его голова анфас, тот самый 3D-дракон с почти чёрной чешуёй и горящими зелёными глазами - в игре, при выборе соперника и в истории шахматных партий.",
+      "Кана: способ запомнить каждую кану - картинка в её форме и слово с её звуком (あ: акробат крутится вокруг шеста). Нажмите на кану в таблице, чтобы увидеть его; он появляется и у новой каны в практике, и после неверного ответа. «Как устроена кана» (кнопка над таблицей): две точки и кружок, маленькие ゃゅょ и っ, долгие гласные, は/へ/を как частицы и другое - со словами, которые можно послушать.",
+      "Письмо кандзи: ваши ошибки видны дольше. Последняя ждёт под вашей полоской здоровья - ваши черты рядом с чертами кандзи и что было не так - до следующей (на телефоне это маленький значок в левом верхнем углу - нажмите, чтобы открыть). В результатах показаны все кандзи, написанные в матче с ошибкой, и порядок черт каждого - в одно нажатие.",
     ],
   },
   {

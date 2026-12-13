@@ -4,13 +4,14 @@
 // later) — the practice logic itself is in shared/kanachart.ts.
 import { api, today } from './api';
 import * as audio from './audio';
-import { tr } from './i18n';
+import { lang, tr } from './i18n';
 import { speak } from './voice';
 import * as ui from './ui';
 import {
   KANA_CHART, kanaCells, KanaPractice, masteredCount, STAR_TARGETS, isMasteredMark, kanaPercent,
   type KanaCell, type KanaProgress, type KanaQuestion, type KanaScript, type KanaSet, type PracticeMode, type StarTarget,
 } from '../shared/kanachart';
+import { hookParts, kanaHook, KANA_RULES } from '../shared/kanahooks';
 
 const $ = ui.$;
 const SET_NAME: Record<KanaSet, string> = { basic: 'Basic', voiced: 'Voiced', combo: 'Combinations' };
@@ -85,7 +86,7 @@ function renderChart() {
     }
     b.title = done ? tr('Mastered') : `${kanaPercent(p)}% · ${tr('a kana grows up to 3 stars a day - 10 stars masters it')}`;
     b.setAttribute('aria-label', `${c.ch} ${c.romaji}${done ? ` - ${tr('mastered')}` : ` - ${kanaPercent(p)}%`}`);
-    b.onclick = () => { void speak(c.ch); b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); };
+    b.onclick = () => { void speak(c.ch); b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); showHook(c); };
     return b;
   })));
   const cells = kanaCells(script, set);
@@ -95,8 +96,71 @@ function renderChart() {
   $('kanaCountSub').textContent = `${tr('mastered')} · ${tr(SET_NAME[set])}`;
 }
 
-for (const b of document.querySelectorAll<HTMLElement>('#kana [data-script]')) b.onclick = () => { script = b.dataset.script as KanaScript; renderChart(); };
-for (const b of document.querySelectorAll<HTMLElement>('#kana [data-set]')) b.onclick = () => { set = b.dataset.set as KanaSet; renderChart(); };
+for (const b of document.querySelectorAll<HTMLElement>('#kana [data-script]')) b.onclick = () => { script = b.dataset.script as KanaScript; renderChart(); showHook(null); };
+for (const b of document.querySelectorAll<HTMLElement>('#kana [data-set]')) b.onclick = () => { set = b.dataset.set as KanaSet; renderChart(); showHook(null); };
+
+// ── 0.9.9.9.9.9 (round 7): memory hooks (shared/kanahooks.ts) ────────────────────────────────────────────────────
+/** a kana's hook into `el`, its sound in bold; false when it has none */
+function hookInto(el: HTMLElement, ch: string): boolean {
+  const hook = kanaHook(ch, lang() === 'ru');
+  el.replaceChildren(...(hook ? hookParts(hook).map(([t, bold]) => (bold ? Object.assign(document.createElement('b'), { textContent: t }) : document.createTextNode(t))) : []));
+  return !!hook;
+}
+/** the strip over the chart: the tapped kana with its hook (null: the line that says to tap one) */
+function showHook(c: KanaCell | null) {
+  const ch = $('khCh'), text = $('khText');
+  $('kanaHook').classList.toggle('on', !!c);
+  ch.hidden = !c;
+  if (!c) { text.textContent = tr('Tap a kana to hear it and see a way to remember it.'); return; }
+  ch.textContent = c.ch;
+  const ro = Object.assign(document.createElement('b'), { className: 'kh-ro', textContent: c.romaji });
+  const line = document.createElement('span');
+  hookInto(line, c.ch);
+  text.replaceChildren(ro, line);
+  // (a new tap: the strip pops again)
+  $('kanaHook').classList.remove('pop'); void $('kanaHook').offsetWidth; $('kanaHook').classList.add('pop');
+}
+
+/** How kana work: two dots and a circle, small ゃゅょ and っ, long vowels, particles … */
+function openRules() {
+  const ru = lang() === 'ru';
+  const d = document.createElement('dialog');
+  d.className = 'friend-dialog kr-dialog';
+  const head = document.createElement('h3');
+  head.textContent = tr('How kana work');
+  const list = document.createElement('div');
+  list.className = 'kr-list';
+  for (const r of KANA_RULES) {
+    const card = document.createElement('section');
+    card.className = 'kr-card';
+    const t = document.createElement('h4'); t.textContent = r.title[ru ? 1 : 0];
+    const p = document.createElement('p'); p.textContent = r.text[ru ? 1 : 0];
+    const ex = document.createElement('div'); ex.className = 'kr-ex';
+    for (const [kana, romaji, meaning] of r.ex) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'kr-word'; b.title = tr('Hear it');
+      const k = document.createElement('span'); k.className = 'kr-k'; k.lang = 'ja'; k.textContent = kana;
+      const ro = document.createElement('span'); ro.className = 'kr-r'; ro.textContent = romaji;
+      const m = document.createElement('span'); m.className = 'kr-m'; m.textContent = meaning[ru ? 1 : 0];
+      b.append(k, ro, m);
+      b.onclick = () => void speak(kana.replace(/[「」。]/g, ''));
+      ex.append(b);
+    }
+    card.append(t, p, ex);
+    list.append(card);
+  }
+  const actions = document.createElement('div');
+  actions.className = 'dlg-actions';
+  const ok = document.createElement('button');
+  ok.type = 'button'; ok.className = 'pill'; ok.textContent = tr('Close');
+  ok.onclick = () => d.close();
+  actions.append(ok);
+  d.append(head, list, actions);
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
+}
+$('kanaRules').onclick = openRules;
 
 // ── the practice sheet ───────────────────────────────────────────────────────
 const rowKey = () => `${script}:${set}`;
@@ -217,6 +281,9 @@ function nextQuestion() {
   prompt.lang = q.intro || q.kind === 'read' ? 'ja' : 'en';
   prompt.textContent = q.intro || q.kind === 'read' ? q.cell.ch : q.cell.romaji;
   $('kpHint').textContent = q.intro ? q.cell.romaji : '';
+  // 0.9.9.9.9.9 (round 7): a new kana comes with a way to remember it (and a moment longer to read it)
+  const hooked = q.intro && hookInto($('kpHook'), q.cell.ch);
+  $('kpHook').hidden = !hooked;
   $('kpSay').hidden = !q.intro && q.kind === 'read';
   stars();
   const box = $('kpAnswers');
@@ -225,10 +292,10 @@ function nextQuestion() {
   if (q.intro) {
     const bar = document.createElement('div');
     bar.className = 'kp-auto';
-    bar.style.setProperty('--t', `${INTRO_MS}ms`);
+    bar.style.setProperty('--t', `${introMs(q)}ms`);
     bar.append(document.createElement('i'), Object.assign(document.createElement('span'), { textContent: tr('Tap to go on') }));
     box.replaceChildren(bar);
-    introTimer = window.setTimeout(() => meet(q), INTRO_MS);
+    introTimer = window.setTimeout(() => meet(q), introMs(q));
     locked = false;
     void speak(q.cell.ch);
     return;
@@ -249,11 +316,13 @@ function nextQuestion() {
 }
 
 const INTRO_MS = 2600;
+/** (0.9.9.9.9.9 round 7: with its hook to read, a new kana stays longer — a tap still goes on sooner) */
+const introMs = (q: KanaQuestion) => (kanaHook(q.cell.ch) ? 5200 : INTRO_MS);
 let introTimer = 0;
 // 0.9.9.9.9.5: away from the practice (Messages opened from it) — a new kana's card waits; it starts again on your return
 ui.onScreen((sc) => {
   clearTimeout(introTimer);
-  if (sc === 'kanaplay' && practice && question?.intro && !locked) { const q = question; introTimer = window.setTimeout(() => meet(q), INTRO_MS); }
+  if (sc === 'kanaplay' && practice && question?.intro && !locked) { const q = question; introTimer = window.setTimeout(() => meet(q), introMs(q)); }
 });
 /** a new kana has been met: on to its first question */
 function meet(q: NonNullable<typeof question>) {
@@ -287,10 +356,13 @@ function choose(o: string, btn: HTMLElement) {
   if (right) { streak++; audio.sfx.correct(Math.min(5, 1 + Math.floor(streak / 4))); }
   else { streak = 0; audio.sfx.wrong(); }
   if (right && q.kind === 'read') void speak(q.cell.ch);
+  // (0.9.9.9.9.9 round 7: a miss also shows the kana's hook — and waits a little longer, to read it)
+  const hooked = !right && hookInto($('kpHook'), q.cell.ch);
+  $('kpHook').hidden = !hooked;
   if (!right) { $('kpHint').textContent = `${q.cell.ch} = ${q.cell.romaji}`; void speak(q.cell.ch); }
   progressBar();
   scheduleSave();
-  setTimeout(nextQuestion, right ? 650 : 1500);
+  setTimeout(nextQuestion, right ? 650 : hooked ? 3400 : 1500);
 }
 
 function finish() {
@@ -302,6 +374,7 @@ function finish() {
   $('kpPrompt').textContent = '★';
   $('kpHint').textContent = `${tr('All done!')} ${p.total} ${tr('kana practised')}`;
   $('kpSay').hidden = true;
+  $('kpHook').hidden = true;
   const again = document.createElement('button');
   again.type = 'button'; again.className = 'kp-ans big'; again.textContent = tr('Practice again');
   again.onclick = () => openSheetFromPlay();

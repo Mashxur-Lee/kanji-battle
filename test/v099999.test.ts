@@ -1004,3 +1004,62 @@ test('0.9.9.9.9.9 round 7 the Dragon\'s chess portrait is its head from the fron
   // (in the offline shell: every picture in public/chess is)
   assert.ok(src('scripts/build-client.mjs').includes("...readdirSync(r('public/chess')).filter((f) => f.endsWith('.webp')).map((f) => `/chess/${f}`),"));
 });
+
+test('0.9.9.9.9.9 round 7 kana memory hooks: our own for every basic kana, in English and Russian; the rest made from their base', async () => {
+  const { KANA_HOOKS, kanaHook, hookParts, KANA_RULES } = await import('../src/shared/kanahooks');
+  const { kanaCells } = await import('../src/shared/kanachart');
+  const basic = [...kanaCells('hira', 'basic'), ...kanaCells('kata', 'basic')];
+  assert.equal(basic.length, 92);
+  for (const c of basic) {
+    const h = KANA_HOOKS[c.ch];
+    assert.ok(h, `a hook for ${c.ch}`);
+    for (const t of h) {
+      assert.ok(hookParts(t).some(([, bold]) => bold), `${c.ch}: the sound is marked: ${t}`);
+      assert.ok(!/\p{Extended_Pictographic}/u.test(t), `${c.ch}: no emoji`);
+      assert.ok(t.split('*').length % 2 === 1, `${c.ch}: the stars pair up`);
+    }
+    assert.ok(/[а-яё]/i.test(h[1]), `${c.ch}: the Russian one is Russian`);
+  }
+  assert.equal(Object.keys(KANA_HOOKS).length, 92, 'nothing extra');
+  // voiced and combinations: from the base kana
+  assert.equal(kanaHook('が'), 'か with two dots (゛): ka turns voiced - *ga*.');
+  assert.equal(kanaHook('パ', true), 'ハ с кружком (゜): ha превращается в *pa*.');
+  assert.equal(kanaHook('きゃ'), 'き + a small ゃ: ki and ya in one beat - *kya*.');
+  assert.ok(kanaHook('ぢ')!.includes('Said just like じ, and rare.'));
+  for (const c of [...kanaCells('hira'), ...kanaCells('kata')]) assert.ok(kanaHook(c.ch) && kanaHook(c.ch, true), `every kana of the chart: ${c.ch}`);
+  assert.equal(kanaHook('x'), null);
+  assert.deepEqual(hookParts('A *ka*rate chop'), [['A ', false], ['ka', true], ['rate chop', false]]);
+  // How kana work: each rule in both languages, its examples in kana
+  assert.ok(KANA_RULES.length >= 6);
+  for (const r of KANA_RULES) {
+    assert.ok(r.title[0] && r.title[1] && r.text[0] && r.text[1] && r.ex.length);
+    for (const [kana] of r.ex) assert.ok(/^[\u3040-\u30ff「」。ー]+$/.test(kana), kana);
+  }
+  // the screen: the strip over the chart, the hook under a new kana and after a miss (a moment longer to read it)
+  const html = src('public/index.html'), k = src('src/client/kanaui.ts');
+  assert.ok(html.includes('<p id="khText" class="kh-text">Tap a kana to hear it and see a way to remember it.</p>') && html.includes('<button id="kanaRules" class="pill kh-rules" type="button">How kana work</button>'));
+  assert.ok(html.includes('<p id="kpHook" class="kp-hook" hidden></p>'));
+  assert.ok(k.includes('showHook(c); };') && k.includes("const hooked = q.intro && hookInto($('kpHook'), q.cell.ch);") && k.includes("const hooked = !right && hookInto($('kpHook'), q.cell.ch);"));
+  assert.ok(k.includes('const introMs = (q: KanaQuestion) => (kanaHook(q.cell.ch) ? 5200 : INTRO_MS);') && k.includes('setTimeout(nextQuestion, right ? 650 : hooked ? 3400 : 1500);'));
+  const ru = src('src/client/i18n.ts');
+  assert.ok(ru.includes("'How kana work': 'Как устроена кана'") && ru.includes("'Tap a kana to hear it and see a way to remember it.':"));
+});
+
+test('0.9.9.9.9.9 round 7 writing mistakes stay: the last one under your health bar, all of them again in the results', () => {
+  const ui = src('src/client/ui.ts'), html = src('public/index.html'), css = src('public/style.css');
+  // each miss written on the pad is kept (Kanji Writing and Deck Duel), with its reading and meaning
+  assert.ok(ui.includes('keepWriteMiss({ word, ...about, ink });'));
+  assert.ok(ui.includes("showWrongStrokes(el, f.kanji, { reading: f.reading, meaning: f.meaning })"));
+  assert.ok(src('src/client/deckui.ts').includes('ui.showWrongStrokes(strokesBox, e.kanji, { reading: e.reading, meaning: e.meaning })'));
+  // a new match starts its own list; back in the room too
+  assert.ok(ui.includes('resetWriteMisses(); // (0.9.9.9.9.9 round 7: a new match - its own mistakes)'));
+  assert.ok(src('src/client/main.ts').includes('ui.resetWriteMisses(); // (0.9.9.9.9.9 round 7: back in the room'));
+  // the battle card: under your health bar; a phone: a chip that opens on a tap (and closes with a tap elsewhere)
+  assert.ok(ui.includes("const top = Math.round(phone ? r.top : r.bottom + 6);") && ui.includes('wmOpen = !phoneSized();'));
+  assert.ok(css.includes('body:not([data-screen="battle"]) .write-miss { display: none; }'));
+  // the results: every one, not for an old match from the history (its strokes were never kept)
+  assert.ok(html.includes('<div id="writeMissBox" class="write-miss-box" hidden>') && html.includes('Your writing mistakes <span id="writeMissCount"'));
+  assert.ok(ui.includes('fillWriteMisses(!opts.history);'));
+  const ru = src('src/client/i18n.ts');
+  for (const k of ["'Last mistake': 'Последняя ошибка'", "'Your writing mistakes': 'Ваши ошибки в написании'", "'All of them again in the results':"]) assert.ok(ru.includes(k), k);
+});

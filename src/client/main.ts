@@ -674,6 +674,7 @@ function onMessage(msg: ServerMessage) {
       minPlayers = msg.minPlayers;
       stopWriting();
       resetDeck();
+      ui.resetWriteMisses(); // (0.9.9.9.9.9 round 7: back in the room - the next match keeps its own)
       ui.lockLobbyMode(inTutorialBattle());
       // (0.9.9.9.9.6 round 5: a chess or Grammar Clash game just ended — its result stays on screen; Back to lobby goes there)
       if ((ui.currentScreen() === 'chess' || ui.currentScreen() === 'clash') && !roomLobbyNow) { pendingRoomLobby = msg; break; }

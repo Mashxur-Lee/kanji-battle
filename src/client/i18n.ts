@@ -772,6 +772,11 @@ const RU: Record<string, string> = {
   'Your first Daily challenge - the Kana league\'s rewards are yours. Score 7/10 or better to move up.': 'Ваш первый ежедневный вызов — награды лиги Кана ваши. Наберите 7/10 или больше, чтобы подняться выше.',
   'Moving up': 'Поднимаются', 'Moving down': 'Опускаются', 'Staying': 'Остаются', 'or less': 'или меньше',
   // (round 7: the lock screen's own window)
+  // 0.9.9.9.9.9 (round 7): kana memory hooks
+  'Your last writing mistake': 'Ваша последняя ошибка в написании', 'Last mistake': 'Последняя ошибка', 'Mistakes this match': 'Ошибок за матч', 'All of them again in the results': 'Все они - ещё раз в результатах',
+  'Your writing mistakes': 'Ваши ошибки в написании', 'Your strokes could not be compared': 'Ваши черты не удалось сравнить',
+  'Green: right. Red and numbered: in the wrong place or drawn the wrong way. Dashed: left out. Orange: one too many.': 'Зелёная - верно. Красная с номером - не на месте или в другую сторону. Пунктир - пропущена. Оранжевая - лишняя.',
+  'Tap a kana to hear it and see a way to remember it.': 'Нажмите на кану - услышите её и узнаете, как её запомнить.', 'How kana work': 'Как устроена кана',
   'Words from my decks': 'Слова из моих колод', 'The same kanji as everyone - a new one every day.': 'Тот же кандзи, что у всех, — каждый день новый.',
   'The words you are learning, written whole.': 'Слова, которые вы учите, — целиком.', 'Decks': 'Колоды', 'How many a day': 'Сколько в день',
   'Words a day': 'Слов в день', 'Kanji a day': 'Кандзи в день', 'When it changes': 'Когда меняется', 'Every 10 minutes': 'Каждые 10 минут',
