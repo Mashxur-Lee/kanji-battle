@@ -11,7 +11,7 @@ import { dayNumber, kanjiOfDay, kanjiOfDayTen } from '../shared/kanjiday';
 import { sameVersionBehind, updateApp } from './appshell';
 import { kun, loadKanji } from './kanjihelp';
 import { strokesOfAll } from './strokes';
-import { WORD_CELLS, fittedPoints, shortMeaning, wordShape } from '../shared/lockword';
+import { WORD_CELLS, fittedPoints, planDays, shortMeaning, wordShape, type DayPlan } from '../shared/lockword';
 import { lang, tr } from './i18n';
 import { api, type DeckRow } from './api';
 import { DECK_LABEL } from './decks';
@@ -22,7 +22,8 @@ const bridge = () => (window as { KWAndroid?: Bridge }).KWAndroid;
 /** an Android app with the wallpaper in it (older apps don't have it) */
 export const lockKanjiAvailable = () => typeof bridge()?.lockKanjiState === 'function';
 
-interface PhoneState { mode: '' | 'day' | 'deck'; until: number; today: number; home: boolean; lock: boolean; still: boolean; live: boolean; /** (0.9.9.9.9.9 round 2) */ widgets?: number; pin?: boolean }
+interface PhoneState { mode: '' | 'day' | 'deck'; until: number; today: number; home: boolean; lock: boolean; still: boolean; live: boolean; /** (0.9.9.9.9.9 round 2) */ widgets?: number; pin?: boolean;
+  /** (0.9.9.9.9.9 round 8) an app that keeps a deck's days ahead, each day its own words */ deckDays?: boolean }
 const phone = (): PhoneState | null => { try { return JSON.parse(bridge()?.lockKanjiState?.() ?? 'null') as PhoneState; } catch { return null; } };
 
 /** your choice, kept on this phone: the mode, the deck, the day the deck's ten were last chosen, the language they're in —
@@ -30,7 +31,9 @@ const phone = (): PhoneState | null => { try { return JSON.parse(bridge()?.lockK
 interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; turn?: '' | 'wake'; v?: number; /** (round 6) a deck's words sent whole */ words?: boolean;
   /** 0.9.9.9.9.9 (round 7, the owner: "you should be able to select from all your decks, how much it should select word daily, how
    *  should it show, 10 minutes each or everytime you turn off and on"): the decks the words come from, and how many a day */
-  decks?: string[]; count?: number }
+  decks?: string[]; count?: number;
+  /** 0.9.9.9.9.9 (round 8): the words each day has had and will have (src/shared/lockword.ts, planDays) */
+  dayPlan?: DayPlan }
 /** (0.9.9.9.9.9 round 5: what was sent is sent again once when this goes up - the kanji of the day as ten a day) */
 const PREF_V = 2;
 const PREF = 'kw:lockKanji';
@@ -52,6 +55,9 @@ const DAYS = 30;
 const WAKE_DAYS = 16;
 /** a deck's kanji, each shown for ten minutes */
 const DECK_KANJI = 10;
+/** (0.9.9.9.9.9 round 8) a deck's days sent at once to an app that keeps them: about as many words as the kanji of the day's
+ *  sixteen days of ten (a word is drawn from its kanji's strokes), never fewer than three days */
+const deckDaysOf = (count: number) => Math.max(3, Math.min(16, Math.floor(160 / Math.max(1, count))));
 
 interface Item { ch: string; mean: string; on: string; kun: string; word?: string; wordRead?: string; pts: number[][][]; day?: number; level?: string; kind?: 'word'; cells?: number; glyphs?: Array<[number, string, number]> }
 const HAN = /\p{Script=Han}/u;
@@ -151,28 +157,43 @@ async function deckRows(decks: string[]) {
   rows.sort((a, b) => learning(a) - learning(b) || (a.due || Infinity) - (b.due || Infinity));
   return { label: lists.map((l) => l.label).filter(Boolean).join(' · '), rows };
 }
-/** (round 7) the words a day that go on the phone, as they will be shown (for the window's "Today") */
-const shownWords = (rows: DeckRow[], count: number) => rows.filter((w) => HAN.test(w.kanji) && [...w.kanji].length <= WORD_CELLS).slice(0, count).map((w) => w.kanji);
+/** a word the phone can show: with a kanji in it, at most WORD_CELLS long */
+const onPhone = (w: DeckRow) => HAN.test(w.kanji) && [...w.kanji].length <= WORD_CELLS;
+/** (round 8) the deck's words for today and the days ahead: each day its own (see planDays); the plan is saved once sent */
+const deckPlan = (rows: DeckRow[], p: Pref, count: number, days: number) =>
+  planDays(rows.filter(onPhone), count, dayNumber(new Date()), days, JSON.stringify([decksOf(p), count]), p.dayPlan);
+/** (round 7) the words a day that go on the phone, as they will be shown (for the window's "Today"; round 8: today's own) */
+const shownWords = (rows: DeckRow[], p: Pref, count: number) => deckPlan(rows, p, count, 1).days[0][1].map((w) => w.kanji);
 
-/** a deck's ten: the words being learned first, then the ones due soonest (round 6: whole; before, the kanji of them) */
-async function deckData(decks: string[], count = DECK_KANJI) {
-  const { label, rows } = await deckRows(decks);
-  if (wordsOn()) return { mode: 'deck', lang: lang(), label, items: await wordItems(rows, count) };
+/** a deck's ten: the words being learned first, then the ones due soonest (round 6: whole; before, the kanji of them; round 8:
+ *  a new ten each day, and the days ahead to an app that keeps them) - and the plan to keep */
+async function deckData(p: Pref, count = DECK_KANJI): Promise<{ data: { mode: string; lang: string; label: string; items: Item[] }; keep: DayPlan }> {
+  const { label, rows } = await deckRows(decksOf(p));
+  const ahead = wordsOn() && !!phone()?.deckDays;
+  const { days, keep } = deckPlan(rows, p, count, ahead ? deckDaysOf(count) : 1);
+  const today = days[0][1];
+  if (wordsOn()) {
+    const all = days.flatMap(([day, ws]) => ws.map((w) => ({ w, day })));
+    const items = await wordItems(all.map((x) => x.w), all.length);
+    return { data: { mode: 'deck', lang: lang(), label, items: items.map((it, i) => ({ ...it, day: ahead ? all[i].day : 0 })) }, keep };
+  }
   const info = await loadKanji();
   const from = new Map<string, DeckRow>();
-  for (const w of rows) for (const c of w.kanji) if (HAN.test(c) && c !== '々' && info[c] && !from.has(c)) from.set(c, w);
+  for (const w of today) for (const c of w.kanji) if (HAN.test(c) && c !== '々' && info[c] && !from.has(c)) from.set(c, w);
   const chars = [...from.keys()].slice(0, count);
   const [items, lv] = await Promise.all([itemsFor(chars), levels()]);
-  return { mode: 'deck', lang: lang(), label, items: items.map((it) => { const w = from.get(it.ch)!; return { ...it, word: w.kanji === it.ch ? '' : w.kanji, wordRead: w.kanji === it.ch ? '' : w.reading, level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch) }; }) };
+  return { data: { mode: 'deck', lang: lang(), label, items: items.map((it) => { const w = from.get(it.ch)!; return { ...it, word: w.kanji === it.ch ? '' : w.kanji, wordRead: w.kanji === it.ch ? '' : w.reading, level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch) }; }) }, keep };
 }
 
 /** made and sent to the app; '' when it worked, else why not */
 async function send(p: Pref): Promise<string> {
   try {
     const n = countOf(p), wake = p.turn === 'wake';
-    const data = { ...(p.mode === 'deck' ? await deckData(decksOf(p), n) : dayAsDeck(p) ? await todayData(n) : await dayData(wake, n)), turn: wake ? 'wake' : '' };
+    const deck = p.mode === 'deck' ? await deckData(p, n) : null;
+    const data = { ...(deck ? deck.data : dayAsDeck(p) ? await todayData(n) : await dayData(wake, n)), turn: wake ? 'wake' : '' };
     if (!data.items.length) return tr('Those decks have no words with kanji yet - add some words first.');
     if (!bridge()?.lockKanjiSave?.(JSON.stringify(data))) return tr('The app could not save it.');
+    if (deck) p.dayPlan = deck.keep; // (the window's choice too: sent again from it, the same days)
     writePref({ ...p, at: dayNumber(new Date()), lang: lang(), v: PREF_V, words: wordsOn() });
     return '';
   } catch (e) { return (e as Error).message || tr('You\'re offline'); }
@@ -314,7 +335,7 @@ export function openLockKanji() {
     previewFor = key;
     chips.replaceChildren(h('span', 'hint', tr('Getting it ready…')));
     try {
-      const words = p.mode === 'deck' ? shownWords((await deckRows(decksOf(p))).rows, countOf(p)) : dayKanji(Object.keys(await loadKanji()), dayNumber(new Date()), countOf(p));
+      const words = p.mode === 'deck' ? shownWords((await deckRows(decksOf(p))).rows, p, countOf(p)) : dayKanji(Object.keys(await loadKanji()), dayNumber(new Date()), countOf(p));
       if (previewFor !== key) return;
       chips.replaceChildren(...(words.length ? words.map((w) => h('span', 'lkw-chip', w)) : [h('span', 'hint', tr('Those decks have no words with kanji yet - add some words first.'))]));
     } catch { if (previewFor === key) chips.replaceChildren(h('span', 'hint', tr('You\'re offline'))); }
@@ -423,7 +444,10 @@ export function initLockKanji() {
     return;
   }
   btn.onclick = () => openLockKanji();
-  // (once signed in and on the menu: the days ahead topped up, a deck's ten chosen again)
-  let done = false;
-  ui.onScreen((s) => { if (s !== 'menu' || done) return; done = true; setTimeout(() => void refresh(), 5000); });
+  // (once signed in and on the menu: the days ahead topped up, a deck's ten chosen again; round 8: once a day, not once a
+  // session - the app is often left open for days - and when it comes back to the front on another day)
+  let doneDay = -1;
+  const again = () => { const today = dayNumber(new Date()); if (doneDay === today) return; doneDay = today; setTimeout(() => void refresh(), 5000); };
+  ui.onScreen((s) => { if (s === 'menu') again(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && doneDay >= 0) again(); });
 }

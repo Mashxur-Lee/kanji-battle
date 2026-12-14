@@ -144,8 +144,19 @@ final class LockKanji {
     static Item current(Data d, long now) {
         int n = d.items.length;
         if (n == 0) return null;
-        if ("deck".equals(d.mode)) return d.items[(int) Math.floorMod(now / DECK_STEP_MS, (long) n)];
+        if ("deck".equals(d.mode)) { java.util.List<Item> day = deckToday(d, localDay(now)); return day.get((int) Math.floorMod(now / DECK_STEP_MS, (long) day.size())); }
         return ofDay(d, localDay(now)).get(0);
+    }
+
+    /**
+     * 0.9.9.9.9.9 (round 8, the owner: "i selected all spells on my lock screen, but the same 10 keep appearing for the 3rd day,
+     * it should show the new 10 from my deck the next day"): a deck's words for today. The game now sends the days ahead, each
+     * day its own words, so they change after midnight without the game being opened (and the days, run out, come round
+     * again - ofDay); an older game sent only today's, with no day: all of them.
+     */
+    static java.util.List<Item> deckToday(Data d, long today) {
+        for (Item it : d.items) if (it.day != 0) return ofDay(d, today);
+        return java.util.Arrays.asList(d.items);
     }
 
     /**
@@ -180,7 +191,7 @@ final class LockKanji {
         long today = localDay(now);
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long wakes = p.getLong("wakeDay", -1) == today ? p.getLong("wakes", 0) : 0;
-        if ("deck".equals(d.mode)) return d.items[(int) Math.floorMod(wakes, (long) n)];
+        if ("deck".equals(d.mode)) { java.util.List<Item> words = deckToday(d, today); return words.get((int) Math.floorMod(wakes, (long) words.size())); }
         java.util.List<Item> day = ofDay(d, today);
         if (day.size() == 1) {
             // (sent by a game from before the ten a day — one kanji a day: the days ahead in turn, from today's, as in round 4)
@@ -719,7 +730,9 @@ final class LockKanji {
                 .put("live", ctx.getPackageManager().hasSystemFeature("android.software.live_wallpaper"))
                 // (0.9.9.9.9.9 round 2: the widgets on the phone, and whether the game can ask to add one)
                 .put("widgets", KanjiWidget.count(ctx))
-                .put("pin", Build.VERSION.SDK_INT >= 26 && android.appwidget.AppWidgetManager.getInstance(ctx).isRequestPinAppWidgetSupported());
+                .put("pin", Build.VERSION.SDK_INT >= 26 && android.appwidget.AppWidgetManager.getInstance(ctx).isRequestPinAppWidgetSupported())
+                // (0.9.9.9.9.9 round 8: a deck's days ahead are kept, each day its own words - deckToday)
+                .put("deckDays", true);
         } catch (Exception ignored) { /* (the JSON can't fail) */ }
         return o.toString();
     }

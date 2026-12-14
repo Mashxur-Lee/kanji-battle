@@ -9439,3 +9439,208 @@ body:not([data-screen="battle"]) .write-miss { display: none; }
 .wml-head .so-btn { margin-left: auto; align-self: center; width: 30px; height: 30px; padding: 0; border-radius: 8px; font-family: var(--jp); font-size: .9rem; border: 1px solid var(--line); background: rgba(0, 0, 0, .2); color: var(--muted); box-shadow: none; cursor: pointer; }
 .wml-cmp .sc-wrap { justify-content: flex-start; }
 .wml-cmp .sc-note { text-align: left; margin-top: 6px; }
+
+/* ── 0.9.9.9.9.9 (round 8, the owner: "making all buttons look the same … be careful with UI design … make a throughout
+   design"): one set of buttons for the whole game - 906 buttons had 93 looks.
+   Two kinds of button, and you can tell them apart at a glance:
+   · an action (Study, Play, Send, Words, Back, ✕) is a raised tablet standing on a darker lip, and sinks into it when
+     pressed - the window's ✕ (round 7) was the first. Amethyst is the one thing a screen is for, night slate is
+     everything else, ember is for what can't be undone. Three sizes: small 34px, medium 44px (a window's buttons, a
+     card's row), large 52px (a screen's main action); icons are circles.
+   · a choice (tabs, filters, Off/On, White/Random/Black) lies flat - in a dark track, or as a row of chips - and the
+     chosen one fills with amethyst. Raised means "press", flat means "pick".
+   Round ends, weight 800, no capitals. Gold stays for rewards and levels, cyan for focus and "online": no button is
+   coloured with them any more. Cards, tiles, kana cells, list rows, the side rail and the grammar path's circles are
+   things to open, not buttons: they keep their look.
+   Every rule ends in :is(*, #kw#kw) - it matches anything and counts as two ids, so these beat the older per-screen
+   rules without !important. ── */
+:root {
+  --kb-pri-top: #a47cff; --kb-pri-bot: #8656f0; --kb-pri-edge: #7448e0; --kb-pri-lip: #482897;
+  --kb-sec-top: #2d2769; --kb-sec-bot: #211c52; --kb-sec-edge: rgba(182, 162, 255, .36); --kb-sec-lip: #0b0922;
+  --kb-dgr-top: #e0577a; --kb-dgr-bot: #b9365a; --kb-dgr-edge: #a42f50; --kb-dgr-lip: #57112a;
+  --kb-off: rgba(13, 11, 36, .72); --kb-off-edge: #3a3576; --kb-off-ink: #b3aed6;
+  --kb-dis: #262250; --kb-dis-ink: #8580b0;
+}
+
+/* — actions: the shape they share — */
+:where(button.big, button.primary, button.alt, button.danger, button.pill:not(:is(.set-switch, .sp-switch, .mg-f, .chip, .bg-times *, .cust-chars *)), label.pill,
+  .qz-go, .kana-go, .chess-go, .q-start, #authSubmit, #dictGo, .wb-play, .guest-save, a.btn-link,
+  .how-btn, .deck-open, .deck-pause, .fr-btn, .back, .an-back, .lobby-btn,
+  .win-x, .set-close, .mcc-arrow, .kp-x, .dlg-x, .ud-x, .ud-ren, .ud-del, .gr-say, .kp-say, .so-btn, .gif-x, .dr-hbtn, .q-help, .sp-ic):is(*, #kw#kw) {
+  --lip: 3px;
+  border-radius: 999px; font-family: var(--ui); font-weight: 800; letter-spacing: .01em; text-transform: none;
+  box-shadow: inset 0 1px 0 var(--kb-hi), 0 var(--lip) 0 var(--lip-c), 0 calc(var(--lip) + 3px) 10px rgba(6, 4, 24, .3);
+  transition: translate .07s ease-out, box-shadow .07s ease-out, background .15s, border-color .15s, color .15s, filter .15s;
+}
+/* (a flex or grid button keeps its words in the middle when it grows to its size) */
+:where(button.big, button.alt, button.pill, label.pill, .qz-go, .kana-go, .chess-go, .q-start, .how-btn, .deck-open, .deck-pause, .back, .lobby-btn):is(*, #kw#kw) { align-items: center; }
+
+/* primary: amethyst - the one thing a screen is for */
+:where(button.big:not(:is(.alt, .danger)), button.primary, .pill.primary, .qz-go, .kana-go, .chess-go, .q-start, #authSubmit, #dictGo, .wb-play, .guest-save, .sp-ic.sp-main, a.btn-link):is(*, #kw#kw) {
+  --kb-hi: rgba(255, 255, 255, .3); --lip-c: var(--kb-pri-lip);
+  background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)); border: 1px solid var(--kb-pri-edge); color: #fff;
+  text-shadow: 0 1px 0 rgba(40, 14, 110, .45);
+}
+:where(button.big:not(:is(.alt, .danger)), button.primary, .pill.primary, .qz-go, .kana-go, .chess-go, .q-start, #authSubmit, #dictGo, .wb-play, .guest-save, .sp-ic.sp-main, a.btn-link):is(*, #kw#kw):hover:not(:disabled) {
+  filter: brightness(1.08); color: #fff; border-color: var(--kb-pri-edge);
+}
+
+/* secondary: night slate - everything else, and every icon */
+:where(button.alt, button.pill:not(:is(.primary, .danger, .set-switch, .sp-switch, .mg-f, .chip, .bg-times *, .cust-chars *)), label.pill,
+  .how-btn, .deck-open, .deck-pause, .fr-btn, .back, .an-back, .lobby-btn,
+  .win-x, .set-close, .mcc-arrow, .kp-x, .dlg-x, .ud-x, .ud-ren, .ud-del, .gr-say, .kp-say, .so-btn, .gif-x, .dr-hbtn, .q-help, .sp-ic:not(.sp-main)):is(*, #kw#kw) {
+  --kb-hi: rgba(255, 255, 255, .1); --lip-c: var(--kb-sec-lip);
+  background: linear-gradient(180deg, var(--kb-sec-top), var(--kb-sec-bot)); border: 1px solid var(--kb-sec-edge); color: var(--text);
+  text-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+:where(button.alt, button.pill:not(:is(.primary, .danger, .set-switch, .sp-switch, .mg-f, .chip, .bg-times *, .cust-chars *)), label.pill,
+  .how-btn, .deck-open, .deck-pause, .fr-btn, .back, .an-back, .lobby-btn,
+  .win-x, .set-close, .mcc-arrow, .kp-x, .dlg-x, .ud-x, .ud-ren, .ud-del, .gr-say, .kp-say, .so-btn, .gif-x, .dr-hbtn, .q-help, .sp-ic:not(.sp-main)):is(*, #kw#kw):hover:not(:disabled) {
+  background: linear-gradient(180deg, #372f7e, #29225f); border-color: rgba(206, 190, 255, .68); color: #fff; filter: none;
+}
+/* (things you take away - a deck, a game - say it in ember on the slate; the window that asks first has the ember button) */
+:where(.ud-del, .chess-resign, .ud-x):is(*, #kw#kw) { color: #ff9aae; }
+:where(.ud-del, .chess-resign, .ud-x):is(*, #kw#kw):hover:not(:disabled) { color: #ffc2cf; border-color: rgba(255, 128, 156, .7); }
+
+/* danger: ember */
+:where(button.danger, .pill.danger):is(*, #kw#kw) {
+  --kb-hi: rgba(255, 255, 255, .26); --lip-c: var(--kb-dgr-lip);
+  background: linear-gradient(180deg, var(--kb-dgr-top), var(--kb-dgr-bot)); border: 1px solid var(--kb-dgr-edge); color: #fff;
+  text-shadow: 0 1px 0 rgba(90, 10, 35, .45);
+}
+:where(button.danger, .pill.danger):is(*, #kw#kw):hover:not(:disabled) { filter: brightness(1.08); color: #fff; border-color: var(--kb-dgr-edge); }
+
+/* the press: down into the lip */
+:where(button.big, button.primary, button.alt, button.danger, button.pill:not(:is(.set-switch, .sp-switch, .mg-f, .chip, .bg-times *, .cust-chars *)), label.pill,
+  .qz-go, .kana-go, .chess-go, .q-start, #authSubmit, #dictGo, .wb-play, .guest-save, a.btn-link,
+  .how-btn, .deck-open, .deck-pause, .fr-btn, .back, .an-back, .lobby-btn,
+  .win-x, .set-close, .kp-x, .dlg-x, .ud-x, .ud-ren, .ud-del, .gr-say, .kp-say, .so-btn, .gif-x, .dr-hbtn, .q-help, .sp-ic):is(*, #kw#kw):active:not(:disabled) {
+  transform: none; translate: 0 calc(var(--lip) - 1px);
+  box-shadow: inset 0 1px 0 var(--kb-hi), 0 1px 0 var(--lip-c), 0 2px 4px rgba(6, 4, 24, .25);
+}
+/* (the menu's arrows are placed with translate: they press with a little shrink instead) */
+.mcc-arrow:is(*, #kw#kw):active:not(:disabled) { scale: .94; box-shadow: inset 0 1px 0 var(--kb-hi), 0 1px 0 var(--lip-c); }
+
+/* can't press it now: flat and grey, no lip */
+:where(button.big, button.primary, button.alt, button.danger, button.pill:not(:is(.set-switch, .sp-switch, .mg-f, .chip, .bg-times *, .cust-chars *)),
+  .qz-go, .kana-go, .chess-go, .q-start, #authSubmit, #dictGo, .wb-play,
+  .how-btn, .deck-open, .deck-pause, .fr-btn, .back, .lobby-btn, .ud-ren, .ud-del, .gr-say, .kp-say, .sp-ic):is(*, #kw#kw):disabled {
+  background: var(--kb-dis); border-color: rgba(150, 140, 220, .16); color: var(--kb-dis-ink); text-shadow: none; box-shadow: none; filter: none; opacity: 1; cursor: default;
+}
+
+/* — sizes — */
+/* small: pills and the little buttons beside things */
+:where(button.pill, label.pill, .how-btn, .deck-pause, .guest-save):is(*, #kw#kw) {
+  --lip: 3px; min-height: 34px; padding-block: 4px; padding-inline: 16px; font-size: .86rem;
+}
+/* medium: a card's row of buttons, the page's Back, a window's buttons */
+:where(button.alt, .deck-open, .back, .lobby-btn, #authSubmit, #dictGo, a.btn-link,
+  .deck-btns .big, .dd-row .big, .ud-foot .big, .ud-row .big, .ud-body > .big, .invite-box .big, .ed-top .big, .ib-actions .big, .user-deck .deck-btns .big,
+  dialog :is(.fb-actions, .dlg-actions, .confirm-actions, .cf-btns, .ks-actions, .how-acts, .ssw-foot) > :is(button, a)):is(*, #kw#kw) {
+  --lip: 4px; min-height: 44px; padding-block: 6px; padding-inline: 20px; font-size: .95rem;
+}
+/* large: the main action of a screen */
+:where(button.big:not(:is(.deck-btns *, .dd-row *, .ud-foot *, .ud-row *, .ud-body *, .invite-box *, .ed-top *, .ib-actions *, dialog *)), .qz-go, .kana-go, .chess-go, .q-start):is(*, #kw#kw) {
+  --lip: 5px; min-height: 52px; padding-block: 8px; padding-inline: 28px; font-size: 1.06rem;
+}
+:where(.q-start):is(*, #kw#kw) { min-height: 58px; font-size: 1.18rem; }
+/* (a big button inside a window: medium, still its lip) */
+:where(dialog button.big, dialog .pill.primary.big):is(*, #kw#kw) { --lip: 4px; min-height: 44px; padding-block: 6px; padding-inline: 22px; font-size: 1rem; }
+/* icons: their own size, a smaller lip on the smallest */
+:where(.so-btn, .ud-x, .q-help):is(*, #kw#kw) { --lip: 2px; }
+:where(.win-x, .set-close, .mcc-arrow, .kp-x, .dlg-x, .ud-x, .ud-ren, .ud-del, .gr-say, .kp-say, .gif-x, .dr-hbtn, .q-help, .sp-ic, .wb-play, .pp-icon):is(*, #kw#kw) { border-radius: 50%; }
+/* (the quizzes' Start said "→" after it; no other button does) */
+.qz-go::after { content: none; }
+
+/* the friends rail's buttons are rows in a rail: slate, but they keep their own size */
+:where(.fr-btn):is(*, #kw#kw) { --lip: 2px; }
+/* the side menu's Back: a slate tablet at the top of the rail */
+:where(.app-nav .an-back):is(*, #kw#kw) { --lip: 3px; border-radius: 999px; }
+
+/* a battle's Cast when it's time: the same tablet, on fire */
+.cast-btn.go:is(*, #kw#kw) { --kb-hi: rgba(255, 255, 255, .3); --lip-c: #6e1a2c; background: linear-gradient(180deg, #ff8a63, #d4404f); border-color: #b8323f;
+  box-shadow: inset 0 1px 0 var(--kb-hi), 0 var(--lip) 0 var(--lip-c), 0 0 24px rgba(255, 106, 80, .45); animation: castPulse 1.2s ease-in-out infinite; }
+/* Get the app: amethyst among the slate ones beside it (it was cyan and glowing); an update waiting stays gold */
+#menu .app-btn:not([hidden]):not(.update):is(*, #kw#kw) { --kb-hi: rgba(255, 255, 255, .3); --lip-c: var(--kb-pri-lip);
+  background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)) !important; border: 1px solid var(--kb-pri-edge) !important; color: #fff; text-shadow: 0 1px 0 rgba(40, 14, 110, .45); animation: none; }
+/* (the player card's round icons had a cyan edge on hover - now the slate one's) */
+.pp-icon:is(*, #kw#kw):hover:not(:disabled) { border-color: rgba(206, 190, 255, .68) !important; color: #fff !important; }
+
+/* — choices: flat; the chosen one fills — */
+/* a track holds a few choices side by side */
+:where(.seg, .set-tabs, .tabs):is(*, #kw#kw) {
+  background: rgba(8, 7, 24, .72); border: 1px solid #34306b; border-radius: 999px; padding: 3px; gap: 3px; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .35);
+}
+:where(.seg > button, .set-tabs > .set-tab, .tabs > .tab):is(*, #kw#kw) {
+  margin: 0; min-height: 32px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--kb-off-ink);
+  box-shadow: none; text-shadow: none; font-family: var(--ui); font-weight: 800; text-transform: none; filter: none; transition: background .15s, color .15s;
+}
+/* chips: choices on their own */
+:where(.word-tab, .cust-tab, .dt-tab, .cs-opt, .mg-f, .kana-sets > button, .ks-seg > button, .ks-row, .set-switch, .sp-switch, label.chip:not(.q-tile), .bg-times .pill, .cust-chars .pill):is(*, #kw#kw) {
+  min-height: 34px; padding-inline: 14px; border-radius: 999px; border: 1px solid var(--kb-off-edge); background: var(--kb-off); color: var(--kb-off-ink);
+  box-shadow: none; text-shadow: none; font-family: var(--ui); font-weight: 800; font-size: .88rem; text-transform: none; letter-spacing: .01em; filter: none;
+  transition: background .15s, border-color .15s, color .15s;
+}
+:where(.seg > button, .set-tabs > .set-tab, .tabs > .tab, .word-tab, .cust-tab, .dt-tab, .cs-opt, .mg-f, .kana-sets > button, .ks-seg > button, .ks-row, .set-switch, .sp-switch, label.chip:not(.q-tile), .bg-times .pill, .cust-chars .pill):is(*, #kw#kw):hover:not(:disabled):not(.on):not([aria-selected="true"]):not([aria-pressed="true"]) {
+  color: #fff; border-color: rgba(182, 162, 255, .5); background: rgba(255, 255, 255, .06);
+}
+:where(.seg > button, .set-tabs > .set-tab, .tabs > .tab):is(*, #kw#kw):hover:not(:disabled):not(.on):not([aria-selected="true"]):not([aria-pressed="true"]) { border-color: transparent; }
+/* the chosen one */
+:where(.seg > button, .set-tabs > .set-tab, .tabs > .tab, .word-tab, .cust-tab, .dt-tab, .cs-opt, .mg-f, .kana-sets > button, .ks-seg > button, .ks-row, .set-switch, .sp-switch, label.chip:not(.q-tile), .bg-times .pill, .cust-chars .pill):is(.on, [aria-selected="true"], [aria-pressed="true"]):is(*, #kw#kw) {
+  background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)) !important; border-color: var(--kb-pri-edge) !important; color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26); text-shadow: 0 1px 0 rgba(40, 14, 110, .45);
+}
+/* (your own level among the Daily boards keeps its gold edge - gold is for levels) */
+:where(.dt-tab.mine:not(.on)):is(*, #kw#kw) { border-color: rgba(246, 196, 83, .6); color: #f6d48a; }
+/* a choice you can't make now: faded; the chosen one stays clear */
+:where(.word-tab, .cust-tab, .dt-tab, .cs-opt, .mg-f, .kana-sets > button, .ks-seg > button, .ks-row, .seg > button):is(*, #kw#kw):disabled:not(.on):not([aria-selected="true"]) { opacity: .45; cursor: default; }
+/* the two-line Hiragana / Katakana switch, the room's Open switch: amethyst when on, like every choice */
+.kana-script.seg:is(*, #kw#kw) { border-radius: 20px; padding: 4px; }
+.kana-script.seg > button:is(*, #kw#kw) { border-radius: 16px; }
+.open-switch.on:is(*, #kw#kw) { background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)); box-shadow: inset 0 2px 6px rgba(0, 0, 0, .2), 0 4px 14px rgba(120, 80, 240, .35); }
+/* (Pause on a deck is a switch: paused = chosen) */
+.deck-pause[aria-pressed="true"]:is(*, #kw#kw) { --kb-hi: rgba(255, 255, 255, .26); --lip-c: var(--kb-pri-lip);
+  background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)); border-color: var(--kb-pri-edge); color: #fff; }
+
+/* (low effects: the lip stays - it's a flat line, no blur) */
+body.lowfx :is(.pill, button.big):is(*, #kw#kw) { box-shadow: inset 0 1px 0 var(--kb-hi, transparent), 0 var(--lip, 3px) 0 var(--lip-c, transparent) !important; }
+body.lowfx :is(.pill, button.big):is(*, #kw#kw):active:not(:disabled) { box-shadow: 0 1px 0 var(--lip-c, transparent) !important; }
+/* (the songs' How scoring works: a slate pill at its own small size; the side menu's Home: the same amethyst as every
+   main button - it had its own violet) */
+:where(.ssl-how):is(*, #kw#kw) { --kb-hi: rgba(255, 255, 255, .1); --lip: 2px; --lip-c: var(--kb-sec-lip); background: linear-gradient(180deg, var(--kb-sec-top), var(--kb-sec-bot));
+  border: 1px solid var(--kb-sec-edge); color: var(--text); box-shadow: inset 0 1px 0 var(--kb-hi), 0 var(--lip) 0 var(--lip-c); }
+:where(.ssl-how):is(*, #kw#kw):hover { border-color: rgba(206, 190, 255, .68); color: #fff; }
+@media (min-width: 761px) { .app-nav .an-item[data-nav="home"]:is(*, #kw#kw) { background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)); border: 1px solid var(--kb-pri-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 3px 0 var(--kb-pri-lip); text-shadow: 0 1px 0 rgba(40, 14, 110, .45); } }
+/* (a phone's floating Dictionary and Friends buttons: slate tablets like the rest - they had a violet of their own; a
+   friend waiting keeps its red ring) */
+:where(.dict-fab, .rail-fab):is(*, #kw#kw) { --kb-hi: rgba(255, 255, 255, .12); --lip: 3px; --lip-c: var(--kb-sec-lip);
+  background: linear-gradient(180deg, #332c76, #241e5a); border: 1px solid rgba(182, 162, 255, .5); color: #fff;
+  box-shadow: inset 0 1px 0 var(--kb-hi), 0 var(--lip) 0 var(--lip-c), 0 8px 20px rgba(0, 0, 0, .45); }
+:where(.dict-fab, .rail-fab):is(*, #kw#kw):active { translate: 0 2px; box-shadow: inset 0 1px 0 var(--kb-hi), 0 1px 0 var(--lip-c), 0 4px 10px rgba(0, 0, 0, .4); }
+.rail-fab.alert:is(*, #kw#kw) { box-shadow: 0 0 0 3px var(--bad), 0 var(--lip) 0 var(--lip-c), 0 8px 20px rgba(0, 0, 0, .45); }
+/* (a grammar lesson's topics along the top: chips, the one you're on filled; a topic passed keeps its green tick) */
+.gr-steps li:is(*, #kw#kw) { min-height: 34px; box-sizing: border-box; border: 1px solid var(--kb-off-edge); background: var(--kb-off); color: var(--kb-off-ink); }
+.gr-steps li:is(*, #kw#kw):not(.on):hover { border-color: rgba(182, 162, 255, .5); color: #fff; background: rgba(255, 255, 255, .06); }
+.gr-steps li.on:is(*, #kw#kw) { background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)); border-color: var(--kb-pri-edge); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26); }
+.gr-steps li:has(.gr-stepbtn:focus-visible):is(*, #kw#kw) { outline: 3px solid var(--accent2); outline-offset: 2px; }
+/* (a remove on every row of a list - the deck's words: slate with an ember ✕; a whole column of red buttons shouted) */
+:where(.pill.danger.small):is(*, #kw#kw) { --kb-hi: rgba(255, 255, 255, .1); --lip: 2px; --lip-c: var(--kb-sec-lip); min-height: 30px; padding-inline: 10px;
+  background: linear-gradient(180deg, var(--kb-sec-top), var(--kb-sec-bot)); border: 1px solid var(--kb-sec-edge); color: #ff9aae; text-shadow: none; }
+:where(.pill.danger.small):is(*, #kw#kw):hover:not(:disabled) { filter: none; color: #ffc2cf; border-color: rgba(255, 128, 156, .7); background: linear-gradient(180deg, #372f7e, #29225f); }
+/* (a window with its ✕ in the corner and a head row - the deck's words: the row stops short of the ✕; its count sat under it) */
+dialog.kw-win.win-box > .dd-head { padding-right: 46px; }
+dialog.kw-win.win-box > .dd-head > .win-title { padding-right: 0; }
+/* (the app window's Download links: the amethyst button, words in the middle) */
+a.btn-link:not([hidden]):is(*, #kw#kw) { display: inline-flex; align-items: center; justify-content: center; }
+/* (a pill that switches something on - the drawing pad's Eraser, the chess voice: on = chosen, flat amethyst) */
+:where(button.pill:not(:is(.primary, .danger)):is(.on, [aria-pressed="true"]):not(:is(.audio-ctl *))):is(*, #kw#kw) {
+  --kb-hi: rgba(255, 255, 255, .26); background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)); border-color: var(--kb-pri-edge); color: #fff;
+  box-shadow: inset 0 1px 0 var(--kb-hi); text-shadow: 0 1px 0 rgba(40, 14, 110, .45);
+}
+/* (the lobby's Ready once you're ready, a match accepted: their green "done" look stays) */
+#readyBtn.is-ready:is(*, #kw#kw) { background: rgba(78, 230, 166, .1); color: var(--good); border: 2px solid var(--good); box-shadow: none; text-shadow: none; }
+.mf-accept:disabled:is(*, #kw#kw) { background: rgba(78, 230, 166, .16); color: var(--good); border-color: rgba(78, 230, 166, .5); }
+:where(button.pill:not(:is(.primary, .danger)):is(.on, [aria-pressed="true"]):not(:is(.audio-ctl *))):is(*, #kw#kw):hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)); border-color: var(--kb-pri-edge); color: #fff; filter: brightness(1.08);
+}

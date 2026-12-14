@@ -334,4 +334,16 @@ export const BUILD: Record<string, [number, string, string]> = {
   'n1-kirai-ga-aru': [0, 'Who, the habit (人の話を最後まで聞かない), and きらいがある at the end.', 'Кто, привычка (人の話を最後まで聞かない) и きらいがある в конце.'],
   'n1-no-itari': [2, 'What happens (お話しできるのは) first, then the feeling at its height: 光栄の至りです.', 'Сначала что происходит (お話しできるのは), затем чувство в высшей степени: 光栄の至りです.'],
   'n1-dani': [0, 'The thought (…なんて) first, then 考えるだに and the feeling (恐ろしい).', 'Сначала мысль (…なんて), затем 考えるだに и чувство (恐ろしい).'],
+  // (0.9.9.9.9.9 round 8: the points from Minna no Nihongo)
+  'n5-koko': [2, 'When first (明日も), then the place with へ (ここへ), and the request at the end.', 'Сначала когда (明日も), затем место с へ (ここへ) и в конце просьба.'],
+  'n5-ichi': [0, 'What first (ペンは), then where: 机 + の + 上 + に, and あります at the end.', 'Сначала что (ペンは), затем где: 机 + の + 上 + に, и в конце あります.'],
+  'n5-wa-ga': [0, 'Who (兄は), then which part (背が), then what it is like (高いです).', 'Кто (兄は), затем какая часть (背が), затем какая она (高いです).'],
+  'n5-josuushi': [0, 'What (切手を), then the number with its counter (三枚) right before the verb.', 'Что (切手を), затем число со счётным суффиксом (三枚) прямо перед глаголом.'],
+  'n4-n-desu': [2, 'What you are doing (日本語の本を探している) + んですが first, then the question.', 'Сначала что вы делаете (日本語の本を探している) + んですが, затем вопрос.'],
+  'n4-te-itadakemasenka': [0, 'What (写真を), the て-form (撮って), and いただけませんか at the end.', 'Что (写真を), て-форма (撮って) и в конце いただけませんか.'],
+  'n4-te-reason': [0, 'The cause in the て-form (ニュースを聞いて) first, then the feeling.', 'Сначала причина в て-форме (ニュースを聞いて), затем чувство.'],
+  'n4-rentai': [1, 'The describing part (昨日見た) goes right before its noun (映画は); what it was like comes last.', 'Описание (昨日見た) стоит прямо перед своим существительным (映画は); какой он был — в конце.'],
+  'n4-mieru-kikoeru': [0, 'From where (窓から), what (山が), and 見えます at the end.', 'Откуда (窓から), что (山が) и в конце 見えます.'],
+  'n4-adverb': [0, 'もう少し, then the adjective in its く-form (安く) + して, and ください.', 'もう少し, затем прилагательное в форме на く (安く) + して и ください.'],
+  'n4-jita': [0, 'First what you notice (暑いですね), then what you offer to do: 窓を + the を-verb 開けましょうか.', 'Сначала то, что заметили (暑いですね), затем что предлагаете: 窓を + глагол с を 開けましょうか.'],
 };

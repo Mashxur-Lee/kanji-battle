@@ -83,6 +83,8 @@ const PATTERN_NOTE_RU: Record<string, string> = {
   'past of adjectives': 'прошедшее прилагательных', 'whenever, if': 'всегда когда, если', can: 'мочь', 'looks like': 'выглядит как',
   'I hear': 'говорят', passive: 'страдательный залог', 'make / let': 'заставить / позволить', 'so that': 'чтобы',
   'embedded questions': 'вопрос внутри предложения', keigo: 'кэйго', without: 'без', 'command form': 'повелительная форма',
+  // (0.9.9.9.9.9 round 8: the points from Minna no Nihongo)
+  counting: 'счёт', 'a cause': 'причина', adverbs: 'наречия', 'verb pairs': 'пары глаголов', 'a verb before a noun': 'глагол перед существительным',
 };
 /** a pattern's name as shown: its note in Russian when the game is */
 export const patternName = (p: string) => (lang() === 'ru' ? p.replace(/\(([^)]*[A-Za-z][^)]*)\)/g, (m, x: string) => (PATTERN_NOTE_RU[x] ? `(${PATTERN_NOTE_RU[x]})` : m)).replace(/-adjectives\b/g, '-прилагательные') : p);

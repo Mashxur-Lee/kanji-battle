@@ -37,6 +37,8 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     ['Becoming, choosing, going to do', 'Становиться, выбирать, идти что-то сделать', ['naru', 'ni-suru', 'ni-iku']],
     ['When, already, not yet', 'Когда, уже, ещё не', ['toki', 'mou-mada']],
     ['Ending a sentence: でしょう, ね, よ', 'Конец фразы: でしょう, ね, よ', ['deshou', 'ne-yo']],
+    // (0.9.9.9.9.9 round 8: from Minna no Nihongo I)
+    ['Where things are, and counting', 'Где что находится, и счёт', ['koko', 'ichi', 'wa-ga', 'josuushi']],
   ],
   N4: [
     ['Experiences and examples', 'Опыт и примеры', ['ta-koto', 'tari']],
@@ -58,6 +60,9 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     ['Polite speech and orders', 'Вежливая речь и приказы', ['keigo', 'nasai', 'meireikei']],
     // (0.9.9.9.9.9 round 6)
     ['In case, you only need to, I wonder', 'В случае, достаточно, интересно', ['baai', 'ba-ii', 'kana']],
+    // (0.9.9.9.9.9 round 8: from Minna no Nihongo I and II)
+    ['Explaining, asking kindly, describing', 'Объясняем, вежливо просим, описываем', ['n-desu', 'te-itadakemasenka', 'te-reason', 'rentai']],
+    ['Seen and heard, how, and verb pairs', 'Видно и слышно, «как» и пары глаголов', ['mieru-kikoeru', 'adverb', 'jita']],
   ],
   N3: [
     ['わけ and はず: reasoning', 'わけ и はず: рассуждаем', ['wake-da', 'hazu', 'wake-ga-nai', 'wake-dewa-nai']],
@@ -213,7 +218,7 @@ export function tilesOf(markup: string, key: string): string[] | null {
 // way"): the sentence is the one grammarbuild.ts names for the point (one of its own question sentences), with why it goes
 // that way. A fixed phrase is never cut into pieces (や否|や, とは|いえ came out of the word splitter), and a long sentence
 // is brought down to 8 pieces by putting its shortest piece back on the one before it (a particle on its word).
-const GLUE = ['や否や', 'とはいえ', 'いえども', '違いない', 'ほかならない', '禁じ得ない', '早いか', '余儀なく', '皮切り', 'ならでは'];
+const GLUE = ['や否や', 'とはいえ', 'いえども', '違いない', 'ほかならない', '禁じ得ない', '早いか', '余儀なく', '皮切り', 'ならでは', 'いただけませんか']; // (0.9.9.9.9.9 round 8: not いた|だけ|ません|か)
 const MAX_TILES = 8;
 export function fitTiles(tiles: string[]): string[] {
   const t = [...tiles];

@@ -25,6 +25,8 @@ import { N2D } from './grammar-n2d';
 import { N3E } from './grammar-n3e';
 import { N2E } from './grammar-n2e';
 import { N1D } from './grammar-n1d';
+import { N5C } from './grammar-n5c'; // (0.9.9.9.9.9 round 8: from the owner's Minna no Nihongo books)
+import { N4D } from './grammar-n4d';
 
 export type GrammarLevel = 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
 export const GRAMMAR_LEVELS: GrammarLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
@@ -47,7 +49,8 @@ export interface GrammarPoint {
 // (0.9.9.9.9.9 round 4: and part three of N3, N2 and N1 - the kinds of 限り and other points the JLPT asks often)
 // (0.9.9.9.9.9 round 6: N4's part three, N3's and N2's part four - more of what the JLPT asks often: 〜ようがない, 〜ことだ, 〜反面, 〜を問わず…)
 // (0.9.9.9.9.9 round 7: N3's and N2's part five, N1's part four - from the owner's JLPT books: 〜際に, 〜ものか, 〜かたわら, 〜だに…)
-export const GRAMMAR: GrammarPoint[] = [...N5, ...N5B, ...N4, ...N4B, ...N4C, ...N3, ...N3B, ...N3C, ...N3D, ...N3E, ...N2, ...N2B, ...N2C, ...N2D, ...N2E, ...N1, ...N1B, ...N1C, ...N1D]; // (round 5: N3, N2 and N1 too)
+// (0.9.9.9.9.9 round 8: N5's part three and N4's part four - what Minna no Nihongo I and II teach that the game lacked: ここ・どこ, 〜んです…)
+export const GRAMMAR: GrammarPoint[] = [...N5, ...N5B, ...N5C, ...N4, ...N4B, ...N4C, ...N4D, ...N3, ...N3B, ...N3C, ...N3D, ...N3E, ...N2, ...N2B, ...N2C, ...N2D, ...N2E, ...N1, ...N1B, ...N1C, ...N1D]; // (round 5: N3, N2 and N1 too)
 export const grammarOf = (level: GrammarLevel) => GRAMMAR.filter((g) => g.level === level);
 export const grammarById = (id: string) => GRAMMAR.find((g) => g.id === id) ?? null;
 /** a lesson is passed with this many of its questions right (all but one) */
@@ -81,6 +84,9 @@ const PATTERN_WORDS: Record<string, string> = {
   // (0.9.9.9.9.9 round 7: the points from the owner's JLPT books)
   間: '{間|あいだ}', 際: '{際|さい}', 直す: '{直|なお}す', 除いて: '{除|のぞ}いて', 込めて: '{込|こ}めて', 押して: '{押|お}して', 至る: '{至|いた}る',
   至り: '{至|いた}り', 思いきや: '{思|おも}いきや',
+  // (0.9.9.9.9.9 round 8: the points from Minna no Nihongo)
+  の上: 'の{上|うえ}', の中: 'の{中|なか}', 人: '{人|にん}', 枚: '{枚|まい}', 母: '{母|はは}', 作る: '{作|つく}る', 料理: '{料理|りょうり}',
+  見える: '{見|み}える', 聞こえる: '{聞|き}こえる', 開く: '{開|あ}く', 開ける: '{開|あ}ける',
 };
 const PATTERN_RE = new RegExp(Object.keys(PATTERN_WORDS).sort((a, b) => b.length - a.length).join('|'), 'g');
 export const patternFurigana = (pattern: string) => pattern.replace(PATTERN_RE, (w) => PATTERN_WORDS[w]);
