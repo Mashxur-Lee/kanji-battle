@@ -9,6 +9,18 @@ const PATCHES: Patch[] = [
   {
     v: '0.9.9.9.9.9', date: '2026-12',
     en: [
+      // 0.9.9.9.9.9 (round 11)
+      "Main menu: Customize, Progress, History and Settings are four simple line icons - a wizard's hat, a peak with its flag, an hourglass, sliders - each with one touch of colour. On a computer a brush stroke sweeps under the one you point at.",
+      "Main menu on a phone: the kanji of the day fills the space under the cards, written with the same brush as the lock screen (on a computer too). How to play, Feedback, About and What's new fit on one line, and for admins Admin is a small button at the top right, beside the messages.",
+      "Kanji on your lock screen: every character is now written from real stroke data, so a word no longer mixes brush strokes with a typed font - katakana, ー, 々 and the voicing marks included - and small kana (ゃ ゅ ょ っ) are written small and low, as in print.",
+      "Kanji on your lock screen: the sky lanterns rise up into the sky and fade away, so you can see them float. Install the new app (build 6) for it.",
+      "Choosing several things - levels, kana rows, decks, the lock screen's words, the words to add after a battle - looks the same everywhere: a box that fills and ticks, and the chosen item edged in purple.",
+      "The + on a word: the decks it is already in come ticked, and tapping a ticked one tells you it is there instead of adding it twice.",
+      "Grammar Clash looks like a real game show: the players come out one by one at the start; during a question a bar shows the question, the rounds left, your score and place, and who has answered; between questions the board moves players past each other as their points count up and says who took the lead or who overtook whom; the end has a podium with spotlights, a crown and confetti, and your place, points, right answers and best combo.",
+      "Grammar Clash: on a computer the chat is much larger during the game. While the game is on, the button at the top left is Leave (Forfeit in a ranked game, where leaving puts you last). At the end there is no second Lobby button: Back to lobby and Leave the room, the same size, stay within reach at the bottom.",
+      "Customize opens at once after the first time: the game keeps its 3D scene and a picture of your wizard, and shows the picture until the 3D view is ready instead of the flat one. The game's pictures, models and fonts stay on your device after the first download.",
+      "Battles in 3D: a new start - the camera comes down from high above the arena, turning, your eyes close, and they open as the match begins, during the 3-2-1.",
+      "Combo poses: Levitation lifts you in the first-person view too, hovering gently. With Channel your left hand comes up from below and takes the staff instead of appearing on it.",
       // 0.9.9.9.9.9 (round 10)
       'Starting the game: a new opening - a gold ring draws itself, 漢字 is written stroke by stroke with a brush pen, and the menu settles in after it. A window that opens by itself at the start (like adding your email) ends it at once.',
       'Kanji on your lock screen: written as a brush pen (筆ペン) writes - each stroke presses in, sweeps away to a point, flicks up at a hook, a dot swells to its end - on the phone and in the preview in Settings. Install the new app (build 5) for it on your lock screen.',
@@ -87,6 +99,18 @@ const PATCHES: Patch[] = [
       "The lock screen: words from your decks are a new set every day. Before, it was always the first ones in the deck, so with All spells the same ten came back every day. Now each day takes the next words you haven't had yet, and once every word has had its day it starts again. With the new app the coming days are kept on the phone, so the words change after midnight even if you don't open the game.",
     ],
     ru: [
+      // 0.9.9.9.9.9 (round 11)
+      "Главное меню: «Кастомизация», «Прогресс», «История» и «Настройки» - четыре простые линейные иконки (шляпа волшебника, вершина с флагом, песочные часы, ползунки), у каждой одна цветная деталь. На компьютере под той, на которую наведён курсор, проводится мазок кисти.",
+      "Главное меню на телефоне: кандзи дня занимает место под карточками и пишется той же кистью, что и на экране блокировки (на компьютере тоже). «Как играть?», «Отзыв», «Об игре» и «Что нового» умещаются в одну строку, а у администраторов кнопка «Админ» - маленькая, справа вверху, рядом с сообщениями.",
+      "Кандзи на экране блокировки: каждый знак теперь пишется по настоящим данным о чертах, поэтому в слове больше не смешиваются мазки кисти и печатный шрифт - включая катакану, ー, 々 и знаки озвончения, - а маленькие каны (ゃ ゅ ょ っ) пишутся маленькими и ниже, как в печати.",
+      "Кандзи на экране блокировки: небесные фонарики поднимаются в небо и тают, так что видно, как они летят. Для этого установите новое приложение (сборка 6).",
+      "Выбор нескольких вариантов - уровни, ряды каны, колоды, слова экрана блокировки, слова для добавления после боя - выглядит везде одинаково: квадратик, который заполняется и получает галочку, а выбранный пункт обведён фиолетовым.",
+      "Кнопка + у слова: колоды, в которых оно уже есть, отмечены сразу, а нажатие на отмеченную говорит, что слово уже там, а не добавляет его второй раз.",
+      "Грамматическая битва выглядит как настоящее игровое шоу: в начале игроки выходят по одному; во время вопроса полоса показывает номер вопроса, сколько осталось, ваш счёт и место и кто уже ответил; между вопросами в таблице игроки обгоняют друг друга, пока растут очки, и видно, кто вышел вперёд и кто кого обогнал; в конце - пьедестал с прожекторами, корона и конфетти, а также ваше место, очки, верные ответы и лучшее комбо.",
+      "Грамматическая битва: на компьютере чат во время игры намного больше. Пока идёт игра, кнопка слева вверху - «Выйти» («Сдаться» в рейтинговой игре, где выход ставит вас на последнее место). В конце больше нет второй кнопки лобби: «Назад в лобби» и «Покинуть комнату», одного размера, всегда под рукой внизу.",
+      "Кастомизация после первого раза открывается сразу: игра сохраняет 3D-сцену и картинку вашего волшебника и показывает картинку, пока 3D не готово, а не плоский вид. Картинки, модели и шрифты игры после первой загрузки хранятся на устройстве.",
+      "Бои в 3D: новое начало - камера спускается с высоты над ареной, вращаясь, ваши глаза закрываются и открываются, когда начинается матч, во время отсчёта 3-2-1.",
+      "Позы комбо: «Левитация» поднимает вас и при виде от первого лица, вы мягко парите. В «Концентрации» левая рука поднимается снизу и берёт посох, а не появляется на нём.",
       // 0.9.9.9.9.9 (round 10)
       'Запуск игры: новая заставка - золотое кольцо рисует само себя, 漢字 пишется черта за чертой кистевой ручкой, а после неё мягко появляется меню. Окно, которое открывается само при запуске (например, добавить почту), сразу её завершает.',
       'Кандзи на экране блокировки: пишутся как кистевой ручкой (筆ペン) - черта начинается с нажима, сходит на нет в откидке, взлетает в крючке, точка утолщается к концу - на телефоне и в превью в настройках. Для экрана блокировки установите новое приложение (сборка 5).',

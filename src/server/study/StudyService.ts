@@ -479,6 +479,18 @@ export class StudyService {
   }
 
   /** Study → open a deck: every word in it, newest first. */
+  /** 0.9.9.9.9.9 (round 11, the owner: "if that word is already in any deck, it should be pre ticked"): the decks a word is in -
+   *  the game's (all, struggling…) and your own ('set:<id>') - for the + menu */
+  async decksWith(u: UserRecord, word: string): Promise<string[]> {
+    const w = word.trim();
+    if (!w) return [];
+    const custom = await this.words(u.id);
+    const out = new Set<string>();
+    for (const c of await this.store.cards(u.id)) if (this.info(c.vocabId, custom)?.kanji === w) out.add(deckOf(c));
+    for (const d of await this.decks.list(u.id)) if (d.words.some((id) => this.info(id, custom)?.kanji === w)) out.add(`set:${d.id}`);
+    return [...out];
+  }
+
   async deckList(u: UserRecord, deck: unknown): Promise<DeckRow[]> {
     if (!isDeck(deck)) throw new StudyError('Unknown deck');
     if (deck === 'ono') await this.fillOno(u.id);

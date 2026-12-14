@@ -30,6 +30,8 @@ serves the web game, the Android app (a WebView shell) and the Windows app (Elec
   start, install the newest release APK, open, tap, Back, screenshots — for what only the real app does.
 - `npx tsx scripts/boot-ink.mts` (0.9.9.9.9.9 round 10) writes the opening's 漢字 into `public/index.html` as brush-pen shapes
   (`src/shared/brush.ts`; the lock screen draws the same with `mobile/…/Brush.java`, step for step): run it after changing the brush.
+- `npx tsx scripts/kanjivg-strokes.mts <kanjivg-*.xml>` (0.9.9.9.9.9 round 11) turns KanjiVG's release file (`gh release download -R KanjiVG/kanjivg`)
+  into `data/kanji-strokes.br`: every character's strokes, which the server gives the lock screen (`/api/strokes`) before the recogniser's.
 - `npx tsx scripts/check-words.ts` looks up every furigana word of the chess lines and grammar sentences the way a tap
   does; run it after adding lines (a word it can't find goes in `EXTRA_WORDS`, `src/shared/wordlookup.ts`).
 - `npx tsx scripts/voices.mts` (with the VOICEVOX engine running) records any new chess or grammar line.

@@ -236,7 +236,8 @@ test('0.9.9.9.9.6 HP drain, one-step Back, the profile\'s friend buttons, the sw
   const pv = src('src/client/playerview.ts');
   assert.ok(pv.includes("await ui.confirmBox('Block this player?'") && !pv.includes('!confirm('));
   const a3 = src('src/client/arena3d.ts');
-  assert.ok(a3.includes('fpLeft.position.y = swordMe ? -0.115 : 0.26;') && a3.includes('if (swordMe && now - thrustAt < SWING_MS) fpLeft.visible = false;'));
+  // (0.9.9.9.9.9 round 11: below the right hand on a staff, coming up from below - a sword's still under the right hand)
+  assert.ok(a3.includes('fpLeft.position.set(-0.16 * away, (swordMe ? -0.115 : -0.34) - 1.15 * away, 0.12 * away);') && a3.includes('if (swordMe && now - thrustAt < SWING_MS) fpLeft.visible = false;'));
   assert.ok(a3.includes('if (document.body.dataset.watch) { mouse.set(0, 0); return; }'));
 });
 

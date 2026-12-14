@@ -204,12 +204,11 @@ export function tickCards(cards: Array<{ card: HTMLElement; id: string }>, onTog
     card.setAttribute('role', 'checkbox');
     card.setAttribute('aria-checked', 'true');
     card.title = tr('Ticked: goes to your deck. Tap to keep it out.');
-    const tick = el('span', 'mc-tick', '✓', { 'aria-hidden': 'true' });
+    const tick = el('span', 'mc-tick', '', { 'aria-hidden': 'true' }); // (round 11: the box every choice has - its tick drawn by style.css)
     card.prepend(tick);
     const show = (on: boolean) => {
       card.classList.toggle('on', on);
       card.setAttribute('aria-checked', String(on));
-      tick.textContent = on ? '✓' : '';
     };
     setters.set(id, show);
     const flip = () => {
@@ -369,7 +368,7 @@ function drawQuizLevels() {
   const box = $('quizLevels');
   const on = quizLevels();
   box.replaceChildren(...QUIZ_LEVEL_CHOICES.map((l) => {
-    const b = el('button', 'p-lv' + (on.includes(l) ? ' on' : '') + (l === 'KANA' ? ' kana' : ''), (on.includes(l) ? '✓ ' : '') + tr(levelLabel(l)), { type: 'button', 'aria-pressed': String(on.includes(l)) });
+    const b = el('button', 'p-lv' + (on.includes(l) ? ' on' : '') + (l === 'KANA' ? ' kana' : ''), tr(levelLabel(l)) /* (round 11: the tick is the box every choice has, style.css) */, { type: 'button', 'aria-pressed': String(on.includes(l)) });
     b.onclick = () => {
       const next = on.includes(l) ? on.filter((x) => x !== l) : [...on, l];
       if (!next.length) { ui.toast(tr('Keep at least one level')); return; }
@@ -726,15 +725,22 @@ function openAddMenu(b: HTMLButtonElement, word: string, id?: string) {
   closeAddMenu();
   const menu = el('div', 'kp-addmenu', undefined, { role: 'menu', 'aria-label': tr('Add to a deck') });
   menu.append(el('div', 'kp-am-h', tr('Add to a deck')));
+  // 0.9.9.9.9.9 (round 11, the owner: "after pressing + icon again you can see that you can add it again, so if that word is
+  // already in any deck, it should be pre ticked"): the decks it is in come ticked
+  let have: Set<string> | null = null;
+  const mark = (it: HTMLElement) => { const on = !!have?.has(it.dataset.deck ?? ''); it.classList.toggle('done', on); it.setAttribute('aria-checked', String(on)); };
   const item = (deck: string, name: string) => {
-    const it = el('button', 'kp-am-it', undefined, { type: 'button', role: 'menuitem' }) as HTMLButtonElement;
+    const it = el('button', 'kp-am-it', undefined, { type: 'button', role: 'menuitemcheckbox', 'aria-checked': 'false' }) as HTMLButtonElement;
+    it.dataset.deck = deck;
     it.append(el('span', 'kp-am-n', name), el('span', 'kp-am-ok', '', { 'aria-hidden': 'true' }));
+    mark(it);
     it.onclick = async (e) => {
       e.stopPropagation();
+      if (it.classList.contains('done')) { ui.toast(`${word}: ${tr('already in')} ${name}`); return; }
       it.disabled = true; it.classList.add('busy');
       try {
         const r = await addWordTo(deck, name, word, id);
-        it.classList.add('done');
+        it.classList.add('done'); it.setAttribute('aria-checked', 'true'); have?.add(deck);
         ui.toast(r.text);
         b.innerHTML = TICK; b.classList.add('added');
         setTimeout(() => { b.innerHTML = PLUS; b.classList.remove('added'); }, 1800);
@@ -746,6 +752,7 @@ function openAddMenu(b: HTMLButtonElement, word: string, id?: string) {
   };
   for (const d of ['struggling', 'all'] as const) menu.append(item(d, tr(DECK_LABEL[d])));
   void api.userDecks().then((r) => { if (menu.isConnected) for (const d of r.decks) menu.append(item(`set:${d.id}`, d.name)); place(); }).catch(() => { /* offline: the game's decks */ });
+  void api.decksWith(word).then((r) => { have = new Set(r.decks); menu.querySelectorAll<HTMLElement>('.kp-am-it').forEach(mark); }).catch(() => { /* offline: none ticked */ });
   document.body.append(menu);
   b.setAttribute('aria-expanded', 'true');
   // under the +, its right edge with the button's (above it when there's no room below)
@@ -918,7 +925,7 @@ const storyWord = (w: PWord) => passageDeck === 'ono'
   const draw = () => {
     const on = pickedLevels();
     box.replaceChildren(...WORD_LEVELS.map((l) => {
-      const b = el('button', 'p-lv' + (on.includes(l) ? ' on' : ''), (on.includes(l) ? '✓ ' : '') + l, { type: 'button', 'aria-pressed': String(on.includes(l)) });
+      const b = el('button', 'p-lv' + (on.includes(l) ? ' on' : ''), l, /* (round 11: the box) */ { type: 'button', 'aria-pressed': String(on.includes(l)) });
       b.onclick = () => {
         const next = on.includes(l) ? on.filter((x) => x !== l) : [...on, l];
         if (!next.length) { ui.toast(tr('Keep at least one level')); return; }

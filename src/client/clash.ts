@@ -85,7 +85,9 @@ export function clashReconnected() {
 }
 
 async function leaveGame() {
-  if (!(await ui.confirmBox('Leave the game?', room?.ranked ? 'You finish last in this ranked game.' : 'Your score stays on the board, but you can\'t come back to this game.', 'Leave', 'Stay'))) return;
+  // (round 11: Forfeit, said the same way all through, in a ranked game)
+  const ranked = !!room?.ranked;
+  if (!(await ui.confirmBox(ranked ? 'Forfeit this game?' : 'Leave the game?', ranked ? 'You finish last in this ranked game.' : 'Your score stays on the board, but you can\'t come back to this game.', ranked ? 'Forfeit' : 'Leave', 'Stay'))) return;
   room = null; stopTick(); send({ type: 'leave' });
 }
 
@@ -99,6 +101,7 @@ export function onClashRoom(r: ClashView) {
   if (r.status === 'lobby') return;
   // (round 7) the sides: the chat while the game is on; the grammar of your last mistake, until the next question
   const playing = r.status !== 'over';
+  corner(r);
   $('clashChatSide').hidden = !playing;
   if (playing) chat($('clashChat'), r);
   if (r.status === 'question' || r.status === 'starting' || !playing) { $('clashWhySide').hidden = true; $('clashWhySide').replaceChildren(); }
@@ -106,6 +109,22 @@ export function onClashRoom(r: ClashView) {
   if (r.status === 'question' || r.status === 'reveal') { drawPlay(r, changed); startTick(); return; }
   if (r.status === 'board') { drawBoard(r); startTick(); return; }
   stopTick(); drawOver(r, changed);
+}
+/**
+ * 0.9.9.9.9.9 (round 11, the owner: "remove the top left back to lobby, it stays even in mid-game … add either forfeit or
+ * leave"): the corner button is Leave while the game is on (Forfeit in a ranked game, where leaving finishes you last), and
+ * there is none at the end: the results have Back to lobby and Leave the room. A watcher keeps ← Games, and at the end Stop watching
+ */
+const DOOR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14"/><path d="M9.5 16.5 5 12l4.5-4.5M5 12h10.5"/></svg>';
+const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 21V4"/><path d="M5.5 4.5h11.5l-2.4 3.7 2.4 3.8H5.5"/></svg>';
+function corner(r: ClashView) {
+  const b = $('clashBack'), over = r.status === 'over';
+  b.hidden = over;
+  b.classList.toggle('gc-quit', !spectating);
+  if (spectating) b.textContent = tr('← Games');
+  else { b.innerHTML = r.ranked ? FLAG : DOOR; b.append(h('span', '', tr(r.ranked ? 'Forfeit' : 'Leave'))); }
+  $('clashAgain').querySelector('span')!.textContent = tr(spectating ? 'Stop watching' : 'Back to lobby');
+  $('clashExit').hidden = !!spectating;
 }
 const left = () => Math.max(0, (room?.endsAt ?? 0) - (Date.now() + skew));
 function startTick() {
@@ -150,25 +169,62 @@ function chat(list: HTMLElement, r: ClashView) {
 }
 function drawStarting(r: ClashView) {
   $('clashPlay').hidden = false;
-  $('clashTop').replaceChildren(h('b', '', tr(r.ranked ? 'Ranked' : r.quick ? 'Quick match' : 'Grammar Clash')), h('span', 'hint', tr(`${r.total} questions`)));
+  // (0.9.9.9.9.9 round 11: the players come out one by one, big, round the 3-2-1)
+  const title = h('div', 'gc-title');
+  title.append(h('b', '', tr(r.ranked ? 'Ranked' : r.quick ? 'Quick match' : 'Grammar Clash')), h('span', 'gc-title-sub', `${tr(clashLevelText(r.level))} · ${tr(`${r.total} questions`)}`));
+  $('clashTop').replaceChildren(title);
+  $('clashTop').className = 'gc-top gc-top-start';
   $('clashQ').replaceChildren(h('div', 'gc-count', undefined, { id: 'clashCount3' }));
+  $('clashQ').className = 'gc-qbox gc-qbox-start';
   $('clashCount3').textContent = String(Math.ceil(left() / 1000));
-  $('clashOpts').replaceChildren(...r.players.map((p) => { const s = h('div', 'gc-chip'); s.append(avatarBox(p, 'gc-av sm'), h('b', '', p.name)); return s; }));
-  $('clashOpts').className = 'gc-chips';
+  $('clashOpts').replaceChildren(...r.players.map((p, i) => {
+    const s = h('div', `gc-card${p.id === seat() ? ' me' : ''}`);
+    s.style.animationDelay = `${i * 120}ms`;
+    s.append(avatarBox(p, 'gc-av'), h('b', '', p.name));
+    return s;
+  }));
+  $('clashOpts').className = 'gc-roster';
   $('clashFeedback').textContent = tr('Get ready…');
   $('clashTimerRow').hidden = true;
+}
+/**
+ * 0.9.9.9.9.9 (round 11, the owner: "can you work on the grammar clash UI, it is okay but it is very simple … the design makes
+ * it look like a small casual game"): the head of a question - the questions as pips (the ×2 ones marked, the ones gone
+ * filled, right or wrong for you), this one's number and seal, your score and your place; under it everyone, lit once they
+ * have answered
+ */
+function hud(r: ClashView) {
+  const me = r.players.find((p) => p.id === seat());
+  const order = ranking(r), place = order.findIndex((p) => p.id === seat()) + 1;
+  const head = h('div', 'gc-hud');
+  const pips = h('div', 'gc-pips', undefined, { 'aria-label': `${r.n} / ${r.total}` });
+  for (let i = 1; i <= r.total; i++) pips.append(h('i', i < r.n || (i === r.n && r.status !== 'question') ? 'done' : i === r.n ? 'now' : ''));
+  const num = h('div', 'gc-qnum');
+  num.append(h('span', 'gc-qnum-k', `第${r.n}問`, { lang: 'ja' }), h('b', '', `${r.n} / ${r.total}`));
+  if (r.q?.double) num.append(h('span', 'gc-double', '×2'));
+  const mine = h('div', 'gc-me');
+  const pts = h('b', 'gc-myscore', String(me?.score ?? 0));
+  mine.append(h('span', 'gc-me-l', tr('Score')), pts);
+  if (place > 0 && r.players.length > 1) mine.append(h('span', `gc-place-chip${place === 1 ? ' first' : ''}`, `#${place}`));
+  const left = h('div', 'gc-hud-l'); left.append(num, pips);
+  head.append(left, mine);
+  const strip = h('div', 'gc-strip');
+  for (const p of order) {
+    const c = h('div', `gc-pl${p.id === seat() ? ' me' : ''}${p.left ? ' gone' : ''}${r.status === 'question' && p.answered ? ' in' : ''}${r.status === 'reveal' && p.last ? (p.last.right ? ' ok' : ' no') : ''}`);
+    c.append(avatarBox(p, 'gc-av xs'), h('span', 'gc-pl-n', p.name), h('b', 'gc-pl-s', String(p.score)));
+    strip.append(c);
+  }
+  return [head, strip];
 }
 function drawPlay(r: ClashView, changed: boolean) {
   $('clashPlay').hidden = false;
   const q = r.q!;
   const me = r.players.find((p) => p.id === seat());
   const answered = r.players.filter((p) => p.answered || p.last).length, live = r.players.filter((p) => !p.left).length;
-  const top: HTMLElement[] = [h('b', '', `${r.n} / ${r.total}`)];
-  if (q.double) top.push(h('span', 'gc-double', '×2'));
-  if (r.status === 'question') top.push(h('span', 'hint', tr(`${r.players.filter((p) => p.answered).length} of ${live} answered`)));
-  top.push(h('span', 'gc-myscore', `${me?.score ?? 0}`));
-  $('clashTop').replaceChildren(...top);
-  void answered;
+  void answered; void live;
+  $('clashTop').replaceChildren(...hud(r));
+  $('clashTop').className = 'gc-top';
+  $('clashQ').className = `gc-qbox${q.double ? ' double' : ''}`;
   $('clashTimerRow').hidden = r.status !== 'question';
   if (changed) {
     $('clashQ').replaceChildren(jpLine(r.status === 'question' ? keepBlanks(q.jp) : revealed(q), q.star && r.status === 'question' ? 'gc-q gc-q-star' : 'gc-q'));
@@ -178,7 +234,7 @@ function drawPlay(r: ClashView, changed: boolean) {
   opts.className = `gc-opts${q.star ? ' gc-star' : ''}`;
   opts.replaceChildren(...q.options.map((o, k) => {
     const [mark, el] = MARKS[k];
-    const b = h('button', `gc-opt gc-${el}`, undefined, { type: 'button' }) as HTMLButtonElement;
+    const b = h('button', `gc-opt gc-${el}`, undefined, { type: 'button', 'data-mark': mark }) as HTMLButtonElement; // (round 11: the element large behind it)
     b.append(h('span', 'gc-mark', mark), ruby(h('span', 'gc-text'), o));
     b.querySelector('.gc-mark')!.setAttribute('lang', 'ja'); b.querySelector('.gc-text')!.setAttribute('lang', 'ja');
     if (r.status === 'question') {
@@ -224,33 +280,129 @@ function drawPlay(r: ClashView, changed: boolean) {
   }
 }
 function ranking(r: ClashView) { return [...r.players].sort((a, b) => Number(a.left) - Number(b.left) || b.score - a.score || b.right - a.right); }
+/** (round 11) the score before the last question */
+const before = (p: ClashView['players'][number]) => p.score - (p.last?.right ? p.last.points : 0);
+let boardDrawn = '';
+/**
+ * 0.9.9.9.9.9 (round 11, the owner: "between the round during the results, you can show who overtakes who with animations"):
+ * the board opens as it stood before the question, then the points come in - counted up - and the rows move to their new
+ * places; whoever climbed gets ▲ and a glow, the leader a crown, and a banner says the moment (you took the lead, you passed
+ * someone, someone passed you)
+ */
 function drawBoard(r: ClashView) {
   $('clashBoard').hidden = false;
   $('clashBoardTitle').textContent = tr(`After question ${r.n} of ${r.total}`);
+  const key = `${r.id}:${r.n}`;
+  if (boardDrawn === key) return; // (the same board again - a chat line came: no second show)
+  boardDrawn = key;
   const list = ranking(r);
-  const top = list[0]?.score || 1;
-  $('clashBoardList').replaceChildren(...list.map((p, i) => {
-    const row = h('div', `gc-row${p.id === seat() ? ' me' : ''}${p.left ? ' gone' : ''}`);
-    const bar = h('span', 'gc-bar'); const fill = h('i'); fill.style.width = `${Math.max(4, (p.score / top) * 100)}%`; bar.append(fill);
-    row.append(h('span', 'gc-place', String(i + 1)), avatarBox(p, 'gc-av sm'), h('b', 'gc-name', p.name), bar, h('span', 'gc-pts', String(p.score)));
+  const was = [...r.players].sort((a, b) => Number(a.left) - Number(b.left) || before(b) - before(a) || b.right - a.right);
+  const wasAt = new Map(was.map((p, i) => [p.id, i]));
+  const top = Math.max(1, list[0]?.score ?? 1);
+  const rows = list.map((p, i) => {
+    const moved = (wasAt.get(p.id) ?? i) - i;
+    const row = h('div', `gc-row${p.id === seat() ? ' me' : ''}${p.left ? ' gone' : ''}${moved > 0 ? ' up' : ''}${(wasAt.get(p.id) ?? i) === 0 ? ' lead' : ''}`);
+    const bar = h('span', 'gc-bar'); const fill = h('i'); fill.style.width = `${Math.max(4, (before(p) / top) * 100)}%`; bar.append(fill);
+    const pts = h('span', 'gc-pts', String(before(p)));
+    // (its place and the crown as they were; both change as the rows move)
+    const place = h('span', 'gc-place', String((wasAt.get(p.id) ?? i) + 1));
+    if ((wasAt.get(p.id) ?? i) === 0) place.append(h('span', 'gc-crown', '', { 'aria-hidden': 'true' }));
+    row.append(place, avatarBox(p, 'gc-av sm'), h('b', 'gc-name', p.name), bar, pts);
     // (0.9.9.9.9.7 round 6, the owner: the +score messed the table up): every row has every cell, empty or not, in columns
     // of a fixed width — the numbers stay in line whoever just scored
-    row.append(h('span', 'gc-gain', p.last?.right && p.last.points ? `+${p.last.points}` : ''), h('span', 'gc-combo', p.streak >= 2 ? `×${p.streak}` : ''));
+    row.append(h('span', 'gc-gain', p.last?.right && p.last.points ? `+${p.last.points}` : ''), h('span', `gc-move${moved > 0 ? ' up' : moved < 0 ? ' down' : ''}`, moved > 0 ? `▲${moved}` : moved < 0 ? `▼${-moved}` : ''), h('span', 'gc-combo', p.streak >= 2 ? `×${p.streak}` : ''));
     row.style.animationDelay = `${i * 70}ms`;
-    return row;
-  }));
+    return { row, p, moved, fill, pts, place, i };
+  });
+  const listEl = $('clashBoardList');
+  listEl.replaceChildren(...rows.map((x) => x.row));
+  // the old order first: each row put back where it was, then let go
+  const step = (rows[0]?.row.offsetHeight ?? 52) + 6;
+  for (const x of rows) { x.row.style.transition = 'none'; x.row.style.transform = `translateY(${x.moved * step}px)`; }
+  void listEl.offsetHeight;
+  const banner = boardBanner(r, list, was);
+  $('clashBoardTitle').after(banner);
+  setTimeout(() => {
+    for (const x of rows) {
+      x.row.style.transition = 'transform .75s cubic-bezier(.3, 1.25, .5, 1)';
+      x.row.style.transform = '';
+      x.fill.style.width = `${Math.max(4, (x.p.score / top) * 100)}%`;
+      countUp(x.pts, before(x.p), x.p.score, 700);
+      x.place.textContent = String(x.i + 1);
+      x.row.classList.toggle('lead', x.i === 0);
+      if (x.i === 0) x.place.append(h('span', 'gc-crown pop', '', { 'aria-hidden': 'true' }));
+    }
+    listEl.classList.add('moved');
+    if (banner.textContent) { banner.classList.add('on'); if (rows.some((x) => x.moved > 0 && x.p.id === seat())) audio.sfx.correct(3); }
+  }, 650);
 }
+function countUp(el: HTMLElement, from: number, to: number, ms: number) {
+  if (from === to) return;
+  const t0 = performance.now();
+  const go = (now: number) => { const k = Math.min(1, (now - t0) / ms); el.textContent = String(Math.round(from + (to - from) * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(go); };
+  requestAnimationFrame(go);
+}
+/** (round 11) the moment of this board, in one line: the lead taken, someone passed (you, or by you) */
+function boardBanner(r: ClashView, now: ClashView['players'], was: ClashView['players']) {
+  const b = h('div', 'gc-banner');
+  document.querySelector('#clashBoard .gc-banner')?.remove();
+  const nowAt = new Map(now.map((p, i) => [p.id, i])), wasAt = new Map(was.map((p, i) => [p.id, i]));
+  const me = spectating ? '' : seat(); // (watching: whose moment it is, not "you")
+  const passed = (a: string) => was.filter((o) => o.id !== a && (wasAt.get(o.id)! < wasAt.get(a)!) && (nowAt.get(o.id)! > nowAt.get(a)!));
+  const names = (ps: ClashView['players']) => ps.map((p) => p.name).join(', ');
+  let text = '', kind = '';
+  if (r.n > 1 && now[0] && was[0] && now[0].id !== was[0].id) {
+    text = now[0].id === me ? tr('You took the lead!') : tr('{name} takes the lead!').replace('{name}', now[0].name); kind = now[0].id === me ? 'good' : 'lead';
+  } else if (passed(me).length) { text = tr('You overtook {names}!').replace('{names}', names(passed(me))); kind = 'good'; }
+  else {
+    const by = now.find((p) => p.id !== me && passed(p.id).some((o) => o.id === me));
+    if (by) { text = tr('{name} overtook you!').replace('{name}', by.name); kind = 'bad'; }
+    else {
+      const hot = [...now].sort((a, c) => c.streak - a.streak)[0];
+      if (hot && hot.streak >= 3) { text = (hot.id === me ? tr('You are on fire: {n} in a row') : tr('{name} is on fire: {n} in a row').replace('{name}', hot.name)).replace('{n}', String(hot.streak)); kind = 'fire'; }
+    }
+  }
+  b.textContent = text;
+  if (kind) b.classList.add(kind);
+  return b;
+}
+let overDrawn = '';
 function drawOver(r: ClashView, changed: boolean) {
   $('clashOver').hidden = false;
+  // (round 11: drawn again only when something on it changed - a chat line doesn't start the show over)
+  const key = `${r.id}:${Object.keys(r.ratings ?? {}).length}:${(r.order ?? []).join(',')}`;
+  if (overDrawn === key) { chat($('clashOverChat'), r); return; }
+  const first = !overDrawn.startsWith(`${r.id}:`);
+  overDrawn = key;
   const list = (r.order ?? ranking(r).map((p) => p.id)).map((id) => r.players.find((p) => p.id === id)!).filter(Boolean);
   const pod = $('clashPodium');
+  // (round 11: a stage - the spotlights, the winner crowned, the steps rising one after another, confetti)
   pod.replaceChildren(...[1, 0, 2].filter((i) => list[i]).map((i) => {
     const p = list[i];
     const c = h('div', `gc-pod p${i + 1}${p.id === seat() ? ' me' : ''}`);
-    c.append(avatarBox(p, 'gc-av lg'), h('b', '', p.name), h('span', 'gc-pts', String(p.score)), h('span', 'gc-step', String(i + 1)));
+    if (i === 0) c.append(h('span', 'gc-crown big', '', { 'aria-hidden': 'true' }));
+    const pts = h('span', 'gc-pts', '0');
+    c.append(avatarBox(p, 'gc-av lg'), h('b', '', p.name), pts, h('span', 'gc-step', String(i + 1)));
+    if (first) setTimeout(() => countUp(pts, 0, p.score, 900), 500 + (2 - i) * 250); else pts.textContent = String(p.score);
     return c;
   }));
+  pod.classList.toggle('still', !first);
+  if (first) {
+    const fx = h('div', 'gc-confetti', undefined, { 'aria-hidden': 'true' });
+    const cols = ['#ffd479', '#e8563f', '#2f7fe0', '#2fa55a', '#b993ff', '#fff'];
+    for (let k = 0; k < 36; k++) { const c = h('i'); c.style.cssText = `--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 1.2).toFixed(2)}s;--t:${(2.2 + Math.random() * 1.6).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;background:${cols[k % cols.length]}`; fx.append(c); }
+    pod.append(fx);
+  }
   const mine = list.findIndex((p) => p.id === seat());
+  // (round 11) your game in numbers
+  const meP = list[mine];
+  document.querySelector('#clashOver .gc-stats')?.remove();
+  if (meP) {
+    const stats = h('div', 'gc-stats');
+    const card = (n: string, l: string) => { const c = h('div', 'gc-stat'); c.append(h('b', '', n), h('span', '', tr(l))); return c; };
+    stats.append(card(`${mine + 1} / ${list.length}`, 'Place'), card(String(meP.score), 'Points'), card(`${meP.right} / ${r.total}`, 'Right answers'), card(`×${meP.best}`, 'Best combo'));
+    pod.after(stats);
+  }
   $('clashOverTitle').textContent = spectating ? tr('{name} won!').replace('{name}', list[0]?.name ?? '') : tr(mine === 0 ? 'You won!' : `You finished ${mine + 1} of ${list.length}`);
   $('clashOverList').replaceChildren(...list.map((p, i) => {
     const row = h('div', `gc-row${p.id === seat() ? ' me' : ''}`);

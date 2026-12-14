@@ -1613,10 +1613,12 @@ test("0.9.9.9.9.8 (round 18) the kanji of the day: one for everyone on a day, no
   assert.equal(dayNumber(new Date(2026, 11, 5, 0, 1)) - dayNumber(new Date(2026, 11, 4, 23, 59)), 1);
   assert.ok(src('public/index.html').includes('<div id="kanjiDay" class="kanji-day" hidden></div>'));
   const css = src('public/style.css');
-  assert.ok(css.includes('@media (max-width: 900px) { .kanji-day { display: none; } }'), 'a computer only');
+  // (0.9.9.9.9.9 round 11: on a phone too, under the cards; written with the brush, its strokes revealed one by one)
+  assert.ok(!css.includes('@media (max-width: 900px) { .kanji-day { display: none; } }'), 'a phone too');
+  void css;
   const k = src('src/client/kanjiday.ts');
-  assert.ok(k.includes('box.hidden = room < NEED;'), 'only where there is room under the cards');
-  assert.ok(k.includes("svg('path', { d, pathLength: 1, style: `animation-delay:${FIRST_MS + i * STEP_MS}ms;"), 'written stroke by stroke, in order');
+  assert.ok(k.includes('box.hidden = room < (phone() ? NEED_PHONE : NEED);'), 'only where there is room under the cards');
+  assert.ok(k.includes("pathLength: 1, style: `animation-delay:${FIRST_MS + i * STEP_MS}ms;"), 'written stroke by stroke, in order');
   assert.ok(k.includes('sealBtn.onclick = open;') && k.includes('const open = () => void showKanji(ch);'), 'a tap opens its card');
   assert.ok(src('src/client/main.ts').includes('initKanjiDay();'));
   const ru = src('src/client/i18n.ts');

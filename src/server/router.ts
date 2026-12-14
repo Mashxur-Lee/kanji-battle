@@ -374,7 +374,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         const strokes = (raw.strokes as Array<Array<[number, number]>>).map((s) => (s.length <= 64 ? s : Array.from({ length: 64 }, (_, i) => s[Math.round((i * (s.length - 1)) / 63)])));
         return res(200, { chars: recognize(strokes).slice(0, 12) });
       } else if (r.method === 'GET' && url === '/api/strokes') {
-        // stroke order for up to 8 characters (public data: reference strokes from the recogniser)
+        // stroke order for up to 8 characters (public data: KanjiVG's strokes - 0.9.9.9.9.9 round 11 - or the recogniser's)
         const chars = [...(query.get('k') ?? '')].slice(0, 8);
         return res(200, { strokes: Object.fromEntries(chars.map((c) => [c, strokes?.(c) ?? null])) });
       } else if (daily && r.method === 'GET' && url === '/api/daily') {
@@ -607,6 +607,10 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         const now = Date.now();
         // (round 2: counted by the cards there are — like the other decks: new, learning, to review)
         return res(200, { decks: decks.map((d) => { const mine = new Set(d.words); const cards = rows.filter((w) => mine.has(w.vocabId)); return { id: d.id, name: d.name, count: cards.length, due: cards.filter((c) => c.state === 'review' && c.due <= now).length, learning: cards.filter((c) => c.state === 'learning' || c.state === 'relearning').length, fresh: cards.filter((c) => c.state === 'new').length }; }), max: USER_DECKS_MAX });
+      } else if (r.method === 'GET' && url === '/api/decks/has') {
+        // 0.9.9.9.9.9 (round 11): which of your decks a word is in already (the + menu ticks them)
+        const u = await auth.authenticate(r.token);
+        return res(200, { decks: await study.decksWith(u, String(query.get('w') ?? '').slice(0, 32)) });
       } else if (r.method === 'POST' && url === '/api/decks') {
         const u = await auth.authenticate(r.token);
         return res(200, { deck: await deckCall(async () => study.decks.create(u.id, (await r.json()).name)) });

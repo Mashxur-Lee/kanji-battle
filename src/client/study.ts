@@ -5,7 +5,7 @@ import { hideKanji, kanjiTappable, wordsTappable } from './kanjihelp';
 import { locale } from './i18n';
 import { LEVEL_LABEL, LEVELS, ONO_TYPES, type Level } from '../shared/protocol';
 import { BACKGROUNDS, beta, BORDERS, CHARACTER_DEFS, characterOf, characterUnlocked, type CharacterId, borderUnlocked, flameColor, flameUnlocked, levelOf, staffOf, staffUnlocked, type StaffDef, type BackgroundId, FLAMES, STAFFS, POSE_DEFS, poseOf, poseUnlocked } from '../shared/progress';
-import { arenaPreview, staffPreview } from './arena';
+import { arenaPreview, arenaQuality, staffPreview } from './arena';
 import type { ArenaApi } from './arena3d';
 import { artUrl } from './backgrounds';
 import type { StaffPreview } from './staffpreview';
@@ -438,6 +438,7 @@ let heavyOk = false;
 export function openCustomize(profile: Profile, isAdmin = false, onTimeChange: () => void = () => {}) {
   cust = { profile, isAdmin, onTimeChange };
   heavyOk = false;
+  if (!arena3) void loadSnap(snapKey(profile)).then((u) => { if (u && !arena3 && !$('customize').hidden && $('custStage').dataset.tab === 'idle') renderCustomize(); });
   orbitIdle = true;
   renderCustomize();
   ui.show('customize');
@@ -881,14 +882,19 @@ function renderIdle() {
   $('poseInsetLbl').hidden = true;
   if (heavyOk && !arena3Tried) void ensureArena3();
   if (arena3) {
-    $('arenaPreview').hidden = false; stage2.hidden = true;
+    $('arenaPreview').hidden = false;
+    // (round 11: last visit's picture, still over it, fades as the live view takes over)
+    const snap = stage2.querySelector('.cust-snap');
+    if (snap) { stage2.hidden = false; snap.classList.add('gone'); setTimeout(() => { if (stage2.contains(snap)) { snap.remove(); stage2.hidden = true; } }, 450); } else stage2.hidden = true;
     showArena3('character', characterOf(profile.unlocks), profile);
     arena3.spin(false);
     arena3.orbit?.(true);
+    keepSnap(snapKey(profile));
   } else {
     $('arenaPreview').hidden = true; stage2.hidden = false;
-    const big = el('div', 'char-tile big'); big.innerHTML = avatarSvg(characterOf(profile.unlocks), 'me', profile.staff);
-    stage2.replaceChildren(big);
+    // (round 11: the 3D view as it was last time, at once, until the 3D is ready - else the 2D picture)
+    if (snapNow && snapNow.key === snapKey(profile)) stage2.replaceChildren(Object.assign(document.createElement('img'), { className: 'cust-snap', src: snapNow.url, alt: '' }));
+    else { const big = el('div', 'char-tile big'); big.innerHTML = avatarSvg(characterOf(profile.unlocks), 'me', profile.staff); stage2.replaceChildren(big); }
   }
   $('custInfo').replaceChildren(el('h3', '', ui.myName() || 'Your hero'), el('p', 'sub', 'Pick a slot on either side to change it - tap it again to close it.'));
 }
@@ -939,6 +945,40 @@ function showArena3(tab: 'arena' | 'omni' | 'pose' | 'character', id: string, p:
   $('poseInsetLbl').hidden = tab !== 'pose';
   arena3.onfire('opp', tab === 'omni' || tab === 'pose', color);
   arena3.onfire('me', tab === 'omni' || tab === 'pose', color); // and the first-person fire along the bottom, as you see it in a battle
+}
+/**
+ * 0.9.9.9.9.9 (round 11, the owner: "when you open a customization, it takes a while to load, and untill then it shows the
+ * 2d version … lags the first time but downloads the required stuff on browser or app cache, and from that point onwards
+ * it shows instantly"): the 3D (the code, the arena's pictures and models) is kept by the service worker after the first
+ * time; what is left - starting the 3D, building you - takes a moment on each start of the game. So Customize keeps a
+ * picture of its 3D view (you, in your arena) and shows it the moment it opens; the live view takes over when it is ready.
+ * Kept per look (character, staff, arena, time of day): a change shows the 2D one until the new picture is taken.
+ */
+const SNAP_CACHE = 'kw-snap', SNAP_URL = '/__snap/customize';
+let snapNow: { key: string; url: string } | null = null;
+let snapTaken = '';
+const snapKey = (p: Profile) => `${characterOf(p.unlocks)}|${p.staff}|${p.background}|${resolveTime(getTimePref())}|${arenaQuality()}`;
+async function loadSnap(key: string): Promise<string | null> {
+  if (snapNow?.key === key) return snapNow.url;
+  try {
+    const r = await (await caches.open(SNAP_CACHE)).match(SNAP_URL);
+    if (!r || r.headers.get('x-kw-look') !== encodeURIComponent(key)) return null;
+    const url = URL.createObjectURL(await r.blob());
+    if (snapNow) URL.revokeObjectURL(snapNow.url);
+    snapNow = { key, url };
+    return url;
+  } catch { return null; } // (no Cache Storage here: the 2D picture, as before)
+}
+/** a picture of the live view, a few seconds in (you built, the camera on its way round), once per look and visit */
+function keepSnap(key: string) {
+  if (snapTaken === key || !arena3?.snapshot) return;
+  snapTaken = key;
+  setTimeout(async () => {
+    if (!arena3?.snapshot || $('customize').hidden || $('custStage').dataset.tab !== 'idle' || snapKey(cust!.profile) !== key) { snapTaken = ''; return; }
+    const b = await arena3.snapshot();
+    if (!b || b.size < 2000) { snapTaken = ''; return; }
+    try { await (await caches.open(SNAP_CACHE)).put(SNAP_URL, new Response(b, { headers: { 'Content-Type': b.type || 'image/webp', 'x-kw-look': encodeURIComponent(key) } })); } catch { /* no room: next time */ }
+  }, 2600);
 }
 /** leaving Customize: the preview stops drawing */
 export function customizeHidden() { arena3?.setActive(false); }

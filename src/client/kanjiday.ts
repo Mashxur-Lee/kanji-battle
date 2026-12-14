@@ -7,7 +7,9 @@
 
 import { dayNumber, kanjiOfDay } from '../shared/kanjiday';
 import { kun, loadKanji, showKanji } from './kanjihelp';
-import { fittedPaths, strokesOf } from './strokes';
+import { strokesOf } from './strokes';
+import { fittedPoints } from '../shared/lockword';
+import { brushOutline, brushTip, centrePath, outlinePath } from '../shared/brush';
 import { lang, tr } from './i18n';
 import * as ui from './ui';
 import { zrect } from './zoom';
@@ -15,10 +17,14 @@ import { zrect } from './zoom';
 const NS = 'http://www.w3.org/2000/svg';
 /** one stroke's turn, and how long before the first one starts (the cards come in first) */
 const STEP_MS = 380, FIRST_MS = 450;
-/** the room it needs under the cards, in the page's own pixels */
-const NEED = 250;
+/** the room it needs under the cards, in the page's own pixels (0.9.9.9.9.9 round 11: a phone's band is smaller - the owner:
+ *  "there is an empty space now between the cards and the buttons ... put the daily kanji like on pc on that spot") */
+const NEED = 250, NEED_PHONE = 132;
+const phone = () => innerWidth < 901;
+/** the brush's width (the lock screen's, LockKanji.BRUSH) */
+const BRUSH = 4.8;
 
-let today: { day: number; ch: string; info: Awaited<ReturnType<typeof loadKanji>>[string]; paths: string[] } | null = null;
+let today: { day: number; ch: string; info: Awaited<ReturnType<typeof loadKanji>>[string]; pts: number[][][] } | null = null;
 let asked = -1;
 
 const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}) => {
@@ -34,8 +40,9 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: strin
   return e;
 };
 
-/** the seal: two thin rings with ticks between them, the kanji's faint shape, and its strokes written in light, in order */
-function seal(paths: string[], ch: string): SVGSVGElement {
+/** the seal: two thin rings with ticks between them, the kanji's faint shape, and its strokes written in light, in order -
+ *  (round 11) with the brush pen, as the lock screen writes them: each stroke's shape uncovered along its line */
+function seal(pts: number[][][], ch: string): SVGSVGElement {
   const s = svg('svg', { viewBox: '0 0 120 120', class: 'kd-svg', 'aria-hidden': 'true' });
   const rings = svg('g', { class: 'kd-rings' });
   rings.append(svg('circle', { cx: 60, cy: 60, r: 57 }), svg('circle', { cx: 60, cy: 60, r: 51.5, class: 'kd-in' }));
@@ -45,32 +52,37 @@ function seal(paths: string[], ch: string): SVGSVGElement {
   }
   s.append(rings);
   const g = svg('g', { transform: 'translate(10 10)' });
-  if (!paths.length) {
+  if (!pts.length) {
     const t = svg('text', { x: 50, y: 53, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'kd-glyph' });
     t.textContent = ch;
     g.append(t);
   } else {
-    const ghost = svg('g', { class: 'kd-ghost' }), ink = svg('g', { class: 'kd-ink' });
-    paths.forEach((d, i) => {
-      ghost.append(svg('path', { d }));
-      ink.append(svg('path', { d, pathLength: 1, style: `animation-delay:${FIRST_MS + i * STEP_MS}ms;animation-duration:${Math.round(STEP_MS * 0.9)}ms` }));
+    const ghost = svg('g', { class: 'kd-ghost' }), ink = svg('g', { class: 'kd-ink' }), defs = svg('defs');
+    const id = `kd${Math.random().toString(36).slice(2, 7)}`;
+    pts.forEach((p, i) => {
+      const shape = outlinePath(brushOutline(p, BRUSH)), tip = brushTip(p, BRUSH);
+      ghost.append(svg('path', { d: shape }));
+      const m = svg('mask', { id: `${id}${i}`, maskUnits: 'userSpaceOnUse', x: -10, y: -10, width: 120, height: 120 });
+      m.append(svg('path', { class: 'kd-m', d: centrePath(p) + (tip ? ` L${tip[0].toFixed(1)} ${tip[1].toFixed(1)}` : ''), pathLength: 1, style: `animation-delay:${FIRST_MS + i * STEP_MS}ms;animation-duration:${Math.round(STEP_MS * 0.9)}ms` }));
+      defs.append(m);
+      ink.append(svg('path', { d: shape, mask: `url(#${id}${i})` }));
     });
-    g.append(ghost, ink);
+    g.append(defs, ghost, ink);
   }
   s.append(g);
   // (once written: a slow breath of light through the whole kanji)
-  s.style.setProperty('--kd-done', `${FIRST_MS + paths.length * STEP_MS}ms`);
+  s.style.setProperty('--kd-done', `${FIRST_MS + pts.length * STEP_MS}ms`);
   return s;
 }
 
 function render() {
   const box = document.getElementById('kanjiDay');
   if (!box || !today) return;
-  const { ch, info, paths } = today;
+  const { ch, info, pts } = today;
   const ru = lang() === 'ru';
   const [en, rus, on, kn, , sen, sru] = info;
   const sealBtn = h('button', 'kd-seal', undefined, { type: 'button', title: tr('Learn it'), 'aria-label': `${tr('Kanji of the day')}: ${ch}` });
-  sealBtn.append(seal(paths, ch));
+  sealBtn.append(seal(pts, ch));
   const open = () => void showKanji(ch);
   sealBtn.onclick = open;
   const text = h('div', 'kd-text');
@@ -95,12 +107,13 @@ function fit() {
   if (!box) return;
   const menu = document.getElementById('menu');
   const deck = menu?.querySelector('.mc-deck') ?? menu?.querySelector('.mc-cards'), foot = menu?.querySelector('.menu-foot');
-  if (!today || !menu || menu.hidden || !deck || !foot || innerWidth < 901) { box.hidden = true; return; }
+  if (!today || !menu || menu.hidden || !deck || !foot) { box.hidden = true; return; }
   box.hidden = true;
   const room = zrect(foot).top - zrect(deck).bottom;
-  box.hidden = room < NEED;
-  // (its size from the room it has: the seal about three fifths of the band, 172 to 250 pixels — the words with it)
-  box.style.setProperty('--kd', `${Math.round(Math.max(172, Math.min(250, room * 0.58)))}px`);
+  box.hidden = room < (phone() ? NEED_PHONE : NEED);
+  // (its size from the room it has: the seal about three fifths of the band, 172 to 250 pixels — the words with it; on a
+  //  phone 96 to 150, beside its words)
+  box.style.setProperty('--kd', `${Math.round(phone() ? Math.max(96, Math.min(150, room * 0.72)) : Math.max(172, Math.min(250, room * 0.58)))}px`);
 }
 
 /** the day's kanji, its details and strokes (the details file is fetched once, after the menu has settled) */
@@ -112,11 +125,11 @@ async function prepare() {
   const ch = kanjiOfDay(Object.keys(all), day);
   if (!ch || !all[ch]) return;
   const strokes = await strokesOf(ch).catch(() => null);
-  today = { day, ch, info: all[ch], paths: strokes ? fittedPaths(strokes, 68) : [] };
+  today = { day, ch, info: all[ch], pts: strokes ? fittedPoints(strokes, 68) : [] };
 }
 
 async function showToday() {
-  if (innerWidth < 901 || ui.currentScreen() !== 'menu') return;
+  if (ui.currentScreen() !== 'menu') return;
   await prepare();
   if (ui.currentScreen() !== 'menu') return;
   render(); // (made again: its strokes are written again)
