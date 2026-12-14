@@ -29,8 +29,10 @@ export const passwordChangedAt = (u: { unlocks?: string[] }) => Number((u.unlock
 /** 0.9.9.9.6.9: a guest — playing without an account (no email, no password of their own) until they save it */
 export const GUEST_MARK = 'guest';
 export const isGuest = (u: { unlocks?: string[] }) => (u.unlocks ?? []).includes(GUEST_MARK);
-/** a guest who hasn't been seen for this long is removed (their progress was never saved to an account) */
-export const GUEST_TTL_MS = 30 * 86_400_000;
+/** a guest who hasn't been seen for this long is removed (their progress was never saved to an account)
+ *  (0.9.9.9.9.9 round 10, the owner: "can you delete the guest accounts that are away for more than a week?": a week, not 30 days) */
+export const GUEST_TTL_DAYS = 7;
+export const GUEST_TTL_MS = GUEST_TTL_DAYS * 86_400_000;
 
 /** The seeded admin account (index.ts): it can never lose its admin role. */
 export const OWNER = 'admin';
@@ -155,7 +157,7 @@ export class AuthService {
     }
   }
 
-  /** 0.9.9.9.6.9: guests not seen for a month are removed; returns how many */
+  /** 0.9.9.9.6.9: guests not seen for a while (round 10: a week) are removed; returns how many */
   async sweepGuests(now = Date.now()): Promise<number> {
     let n = 0;
     for (const u of await this.store.list()) {

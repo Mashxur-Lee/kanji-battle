@@ -3,7 +3,11 @@
 // by stroke, and its meaning and readings under it - laid out as the wallpaper lays it out (LockKanji.java: draw(), sealAt(),
 // words()), so what you see here is what your phone shows. One SVG, 360 × 780 units (a phone's shape).
 
+import { brushOutline, brushTip, outlinePath, type Pt } from '../shared/brush';
+
 const NS = 'http://www.w3.org/2000/svg';
+/** the brush's width in a kanji's 100 box (LockKanji.BRUSH) - its line was 4.2 wide */
+const BRUSH = 4.8;
 const W = 360, H = 780;
 /** a word's characters' distance apart (LockKanji.PITCH) */
 const PITCH = 76;
@@ -122,15 +126,23 @@ export function lockPreview(it: PreviewItem, label: string, o: { ru?: boolean; n
   // shows as text once the strokes before it are written
   const step = o.stepMs ?? Math.max(70, Math.min(170, 1600 / Math.max(1, it.pts.length))) * 2.2;
   const sw = 4.2 * u;
-  const ghost = el('g', { fill: 'none', stroke: '#fff', 'stroke-opacity': 0.1, 'stroke-width': f(sw), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  // (0.9.9.9.9.9 round 10, the owner: "make them look like they were written with the special pen japanese use"): each stroke a
+  // brush-pen shape (shared/brush.ts, LockKanji.Brush on the phone), uncovered along its centre line as it is written; the
+  // halo still follows the line
+  const at = (p: Pt): Pt => [cx + (p[0] - 50) * u, cy + (p[1] - 50) * u];
+  const ghost = el('g', { fill: '#fff', 'fill-opacity': 0.1 });
   const halo = el('g', { fill: 'none', stroke: '#a98bff', 'stroke-opacity': 0.75, 'stroke-width': f(sw * 2.2), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', filter: `url(#${id}g)` });
-  const ink = el('g', { fill: 'none', stroke: '#f6f1ff', 'stroke-width': f(sw), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  const ink = el('g', { fill: '#f6f1ff' });
   it.pts.forEach((s, i) => {
-    const d = strokePath(s, cx, cy, u);
-    ghost.append(el('path', { d }));
+    const d = strokePath(s, cx, cy, u), shape = outlinePath(brushOutline(s, BRUSH), at);
+    ghost.append(el('path', { d: shape }));
     const timing = `animation-delay:${Math.round(400 + i * step)}ms;animation-duration:${Math.round(step * 0.92)}ms`;
     halo.append(el('path', { d, pathLength: 1, class: 'lkp-stroke', style: timing }));
-    ink.append(el('path', { d, pathLength: 1, class: 'lkp-stroke', style: timing }));
+    const tip = brushTip(s, BRUSH), end = tip ? at(tip) : null;
+    const mask = el('mask', { id: `${id}m${i}`, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: W, height: H });
+    mask.append(el('path', { d: end ? `${d} L${f(end[0])} ${f(end[1])}` : d, pathLength: 1, class: 'lkp-mask', style: timing, fill: 'none', stroke: '#fff', 'stroke-width': f(BRUSH * 2.3 * u), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    defs.append(mask);
+    ink.append(el('path', { d: shape, mask: `url(#${id}m${i})` }));
   });
   seal.append(ghost, halo, ink);
   const glyph = (x: number, c: string, lit: boolean, at: number) => el('text', { x: f(x), y: f(cy + 22 * u), 'text-anchor': 'middle', 'font-size': f(62 * u), fill: lit ? '#f6f1ff' : '#fff', 'fill-opacity': lit ? 1 : 0.1, class: lit ? 'lkp-glyph' : '', style: lit ? `animation-delay:${Math.round(400 + at * step)}ms` : '', lang: 'ja' }, c);

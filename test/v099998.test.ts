@@ -775,7 +775,7 @@ test('0.9.9.9.9.8 (round 9) the chess chat as the lobby\'s: times, @mentions, em
 
 test('0.9.9.9.9.8 (round 9) the first seconds: the loading screen until smooth; the study phase builds the real battle; no frame waits on a shader; AI players\' and bots\' pictures', () => {
   const ui = src('src/client/ui.ts'), a = src('src/client/arena3d.ts'), ar = src('src/client/arena.ts'), ai = src('src/server/AiPlayers.ts');
-  assert.ok(ui.includes('void whenSmooth(4500).then(out, out);') && ui.includes('good = d < 34 ? good + 1 : 0;'), 'six smooth frames, or 4.5 s at most');
+  assert.ok(ui.includes('void Promise.all([whenSmooth(4500), played]).then(out, out);') && ui.includes('good = d < 34 ? good + 1 : 0;'), 'six smooth frames, or 4.5 s at most');
   assert.ok(src('src/client/main.ts').includes('ui.hideBootScreen(true);'), 'the waking-up screen still takes over at once');
   assert.ok(ar.includes('if (primedKey !== null && primedKey === setupKey(s)) { primedKey = null; pending = null;'), 'the battle no longer builds the arena a second time');
   assert.ok(a.includes('await Promise.race([Promise.all([...[...new Set(kinds)].map((k) => loadModel(k)), loadEnvShapes()]), new Promise((r) => setTimeout(r, 6000))]);'), 'the fighters\' models before the build (round 11: and the scanned rocks)');

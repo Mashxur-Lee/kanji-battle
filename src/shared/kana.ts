@@ -236,3 +236,23 @@ export function toRomaji(kana: string): string {
   }
   return out;
 }
+
+/**
+ * 0.9.9.9.9.9 (round 10, the owner: "when i search on romaji on my filter of my deck, it doesnt show anything even tho i have
+ * that word, that filter should work as dictionary search"): does a reading hold what was typed - in hiragana, katakana or
+ * romaji, the whole word or the start of it (nikumu and nikum find にくむ; shimbun, shinbun, sinbun; toukyou, tokyo, tōkyō)
+ */
+export function readingHas(reading: string, typed: string): boolean {
+  const q = typed.normalize('NFKC').trim().toLowerCase();
+  if (!q) return true;
+  const r = katakanaToHiragana(reading);
+  if (r.includes(katakanaToHiragana(q))) return true;
+  const plain = q.normalize('NFD').replace(/[̀-ͯ]/g, ''); // (macrons: tōkyō → tokyo)
+  if (!isRomajiInput(plain)) return false;
+  // every way the romaji reads as kana (an n before a vowel, an m before b or p) ...
+  if (answerVariants(q).some((v) => v && !/[a-z]/.test(v) && r.includes(v))) return true;
+  // ... and as romaji, long sounds folded (kouhii, koohii and kohi are コーヒー), so a word half typed is found too
+  const fold = (s: string) => s.replace(/[\s'-]/g, '').replace(/ou/g, 'o').replace(/([aeiou])\1+/g, '$1');
+  const want = fold(plain);
+  return !!want && fold(toRomaji(r)).includes(want);
+}

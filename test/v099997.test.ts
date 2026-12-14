@@ -350,7 +350,7 @@ test('0.9.9.9.9.7 round 4: your character says the words you cast — its record
   assert.ok(csp.includes(`media-src 'self' data: blob: ${WORD_VOICE_ORIGIN}`) && csp.includes(`connect-src 'self' https://api.github.com ${WORD_VOICE_ORIGIN}`), 'the page may load them');
   const main = src('src/client/main.ts');
   assert.ok(main.includes('void voice.speakWord(kana)') && main.includes('prefetchWords(msg.pool)') && main.includes('setWordCharacter(characterOf(p.unlocks))'));
-  assert.ok(src('src/client/voice.ts').includes('if (await playWord(kana, prefs.vol)) return;\n  return speak(kana);'), 'the device\'s voice when the clip isn\'t there');
+  assert.ok(src('src/client/voice.ts').includes('if (await playWord(kana, prefs.vol)) return;\n    return await speak(kana);'), 'the device\'s voice when the clip isn\'t there');
   assert.ok(existsSync(join('scripts', 'wordvoices.mts')));
 });
 

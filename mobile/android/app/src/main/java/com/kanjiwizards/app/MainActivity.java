@@ -428,7 +428,7 @@ public class MainActivity extends Activity {
          *  this version the app is — one made earlier with the same version number has none (0), and the game offers
          *  "Update the app" while it's under APP_BUILD_NEEDS (src/shared/version.ts). Raise both with a change to the app's code. */
         @JavascriptInterface
-        public int appBuild() { return 4; } // (0.9.9.9.9.9 round 6: 3 - the moving painting, a deck's words whole; round 8: 4 - a deck's days ahead)
+        public int appBuild() { return 5; } // (0.9.9.9.9.9 round 6: 3 - the moving painting, a deck's words whole; round 8: 4 - a deck's days ahead; round 10: 5 - the brush)
 
         /** {"mode", "until", "today", "home", "lock", "still", "live"} */
         @JavascriptInterface

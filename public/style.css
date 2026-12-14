@@ -2867,18 +2867,57 @@ button.dw-phrase:hover { border-color: var(--accent); filter: none; }
 .league-note { font-weight: 700; color: var(--muted); }
 .league-note.up { color: var(--gold); }
 .daily-league { margin: -6px 0 8px; font-weight: 700; }
-/* 0.9.9.7.3: the loading screen (shown before anything else, gone when the first screen is up) */
-.boot-screen { position: fixed; inset: 0; z-index: 250; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #1d1347, #0b0a1c 70%); transition: opacity .4s; }
+/* 0.9.9.7.3: the loading screen (shown before anything else, gone when the first screen is up)
+   0.9.9.9.9.9 (round 10): a short piece of motion (index.html). From the page's first frame: at 0.15 s the ring draws itself
+   with a point of light at its tip; at 0.55 s 漢字 is written stroke by stroke (19 strokes, 0.07 s apart); at 1.45 s WIZARDS
+   rises letter by letter; at 1.9 s a thin light runs under it while the game loads. Ready (.out, ui.ts): the ring opens out
+   and fades, and the screen behind settles into place (body.boot-reveal). No prefers-reduced-motion rule (the owner's) */
+.boot-screen { position: fixed; inset: 0; z-index: 250; display: grid; place-content: center; justify-items: center; overflow: hidden;
+  background: radial-gradient(ellipse 85% 62% at 50% 42%, #1e1550 0%, #120d33 46%, #0a0919 82%); transition: opacity .6s ease .12s; }
+.boot-screen::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 42%, rgba(150, 112, 255, .17), transparent 40%); animation: bootBreath 4.2s ease-in-out infinite; }
 .boot-screen.out { opacity: 0; pointer-events: none; }
-.boot-card { display: grid; justify-items: center; gap: 18px; }
-.boot-title { margin: 0; font-size: clamp(2.2rem, 9vw, 3.4rem); color: #f1effb; letter-spacing: .02em; }
-.boot-hint { margin: 0; color: #a4a0c8; font-size: .95rem; }
-.boot-orb { position: relative; width: 64px; height: 64px; }
-.boot-orb i { position: absolute; inset: 0; border-radius: 50%; border: 3px solid transparent; border-top-color: #b993ff; animation: bootSpin 1.1s linear infinite; }
-.boot-orb i:nth-child(2) { inset: 9px; border-top-color: #6ee7ff; animation-duration: .8s; animation-direction: reverse; }
-.boot-orb i:nth-child(3) { inset: 22px; border: 0; background: radial-gradient(circle, #e8dcff, #b993ff 60%, transparent 70%); animation: bootPulse 1.2s ease-in-out infinite alternate; }
-@keyframes bootSpin { to { transform: rotate(360deg); } }
-@keyframes bootPulse { from { transform: scale(.7); opacity: .6; } to { transform: scale(1.05); opacity: 1; } }
+.boot-stage { position: relative; width: min(62vw, 280px); aspect-ratio: 1; display: grid; place-items: center; transition: transform .75s cubic-bezier(.4, 0, .2, 1), opacity .5s ease .05s; }
+.boot-screen.out .boot-stage { transform: scale(1.4) rotate(8deg); opacity: 0; }
+.boot-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 5px rgba(160, 125, 255, .8)); }
+.boot-ring circle { fill: none; }
+.br-line, .br-glow { stroke-dasharray: 1 1.1; stroke-dashoffset: 1.05; transform: rotate(-90deg); transform-origin: 120px 120px; animation: bootDraw .95s cubic-bezier(.65, 0, .35, 1) .15s forwards; }
+.br-line { stroke: #e2d6ff; stroke-width: 1.5; stroke-linecap: round; }
+.br-glow { stroke: #a88bff; stroke-width: 7; stroke-opacity: .14; }
+.br-dash { stroke: rgba(205, 188, 255, .42); stroke-width: .8; stroke-dasharray: 1.2 6; opacity: 0; transform-origin: 120px 120px; animation: bootFade .9s ease .75s forwards, bootTurn 50s linear infinite; }
+.br-head { transform-origin: 120px 120px; opacity: 0; animation: bootHead .95s cubic-bezier(.65, 0, .35, 1) .15s forwards; }
+.br-head circle { fill: #fff; }
+.boot-halo { position: absolute; inset: 20%; border-radius: 50%; background: radial-gradient(circle, rgba(175, 145, 255, .3), transparent 66%); opacity: 0; animation: bootFade 1s ease 1.5s forwards, bootBreath 3.4s ease-in-out 2.6s infinite; pointer-events: none; }
+.boot-ink { position: relative; width: 72%; overflow: visible; filter: drop-shadow(0 0 4px rgba(175, 145, 255, .9)); }
+/* (round 10, the owner: "make them look like they were written with the special pen japanese use"): each stroke a brush-pen
+   shape (scripts/boot-ink.mts), uncovered along its centre line by its mask - written as a brush writes it */
+.boot-ink .bk-s { fill: #f7f3ff; }
+.boot-ink .bk-m { fill: none; stroke: #fff; stroke-width: 17; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1.1; stroke-dashoffset: 1.05;
+  animation: bootDraw .28s cubic-bezier(.3, 0, .25, 1) forwards; animation-delay: calc(.55s + var(--i) * .07s); }
+.boot-name { position: relative; margin: 26px 0 0; display: flex; justify-content: center; font-family: var(--brand); font-size: clamp(1rem, 4.4vw, 1.3rem); letter-spacing: .6em; padding-left: .6em;
+  color: #ece6ff; text-shadow: 0 0 18px rgba(150, 112, 255, .7); transition: opacity .35s ease, transform .5s ease; }
+.boot-name i { font-style: normal; opacity: 0; transform: translateY(12px); animation: bootRise .7s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(1.45s + var(--i) * .055s); }
+.boot-line { position: relative; width: 112px; height: 2px; margin: 18px auto 0; border-radius: 2px; background: rgba(185, 160, 255, .14); overflow: hidden; opacity: 0;
+  animation: bootFade .5s ease 1.9s forwards; transition: opacity .3s ease; }
+.boot-line i { position: absolute; inset: 0 auto 0 0; width: 45%; background: linear-gradient(90deg, transparent, #d4c4ff, transparent); transform: translateX(-100%); animation: bootRun 1.25s cubic-bezier(.45, 0, .55, 1) 1.9s infinite; }
+.boot-screen.out .boot-name { opacity: 0; transform: translateY(-8px); }
+.boot-screen.out .boot-line { animation: bootOut .3s ease forwards; } /* (its fade-in holds its opacity: only another animation can take it) */
+@keyframes bootOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes bootDraw { to { stroke-dashoffset: 0; } }
+@keyframes bootFade { to { opacity: 1; } }
+@keyframes bootTurn { to { transform: rotate(360deg); } }
+@keyframes bootRise { to { opacity: 1; transform: none; } }
+@keyframes bootBreath { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+@keyframes bootHead { 0% { opacity: 0; transform: rotate(0); } 10%, 82% { opacity: 1; } 100% { opacity: 0; transform: rotate(360deg); } }
+@keyframes bootRun { to { transform: translateX(240%); } }
+/* (round 10) the first screen, as the intro opens out: its parts settle into place one after another - moved, never faded
+   (a fade over the menu's see-through cards flickered on phones, motion.ts) */
+body.boot-reveal .screen:not([hidden]) > :not(.mc-cards), body.boot-reveal #menu:not([hidden]) .mc-cards > * { animation: bootSettle 1s cubic-bezier(.16, 1, .3, 1) both; }
+body.boot-reveal .screen:not([hidden]) > :nth-child(2), body.boot-reveal #menu .mc-cards > :nth-child(2) { animation-delay: .05s; }
+body.boot-reveal .screen:not([hidden]) > :nth-child(3), body.boot-reveal #menu .mc-cards > :nth-child(3) { animation-delay: .1s; }
+body.boot-reveal .screen:not([hidden]) > :nth-child(4), body.boot-reveal #menu .mc-cards > :nth-child(4) { animation-delay: .15s; }
+body.boot-reveal .screen:not([hidden]) > :nth-child(5), body.boot-reveal #menu .mc-cards > :nth-child(5) { animation-delay: .2s; }
+body.boot-reveal .screen:not([hidden]) > :nth-child(n+6), body.boot-reveal #menu .mc-cards > :nth-child(n+6) { animation-delay: .25s; }
+@keyframes bootSettle { from { transform: translateY(26px) scale(.965); } }
 .cust-chars { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 8px 0 10px; }
 .cust-chars .pill.on { background: linear-gradient(135deg, #8b5cf6, #b993ff); color: #fff; border-color: transparent; }
 .bg-thumb-img { width: 100%; height: 100%; display: block; object-fit: cover; }
@@ -9687,6 +9726,8 @@ a.btn-link:not([hidden]):is(*, #kw#kw) { display: inline-flex; align-items: cent
 /* the strokes written in light, one after another; a katakana letter lights up when its turn comes */
 .lkp-stroke { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: lkpWrite .3s ease-in-out both; }
 @keyframes lkpWrite { to { stroke-dashoffset: 0; } }
+/* (round 10) what uncovers a brush stroke as it is written: no dot of it before its turn */
+.lkp-mask { stroke-dasharray: 1 1.1; stroke-dashoffset: 1.05; animation: lkpWrite .3s ease-in-out both; }
 .lkp-glyph { opacity: 0; animation: lkpLight .35s ease-out both; }
 @keyframes lkpLight { to { opacity: 1; } }
 .lkp-count { margin: 2px 0 0 !important; text-align: center; font-size: .8rem; font-variant-numeric: tabular-nums; }
@@ -9873,3 +9914,74 @@ dialog.kw-dialog { width: min(440px, calc(100vw - 24px)); padding: 18px 18px 14p
 :root[data-theme="light"] .kw-pic { background: radial-gradient(circle at 50% 35%, #fff, #ece8f4 75%); border-color: rgba(107, 63, 214, .18); }
 :root[data-theme="light"] .kw-pic.has-art .kw-strokes { background: rgba(255, 255, 255, .8); }
 :root[data-theme="light"] .kw-hook { background: rgba(200, 60, 120, .06); border-left-color: #c0306f; }
+
+/* ── 0.9.9.9.9.9 (round 10) ───────────────────────────────────────────────────────────────────────────────────────── */
+/* the owner: "on mobile, if you scroll all the way down, there is a free space … it would also be great if you could fit the
+   cards in the main menu in 1 screen, i mean without need to scroll, you can make the games card a bit shorter": a phone's
+   menu on one screen, even with the phone's text set larger. Games is one band (its name with who's online, then Play);
+   the four small cards have their glyph beside the name and no line under it (Master Fumi's tour explains each); under the
+   links only the room the 辞 and Friends buttons need (64 px of margin and 92 of padding before) */
+@media (max-width: 700px) {
+  #menu.menu-cards { padding-bottom: calc(54px + env(safe-area-inset-bottom)); gap: 10px; }
+  #menu > .copyright { margin: 2px 0 0; }
+  #menu .menu-foot { margin-top: 2px; gap: 6px; }
+  #menu .mc-games { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; padding: 12px 14px; }
+  #menu .mc-games .mc-glyph { font-size: 2.9rem; }
+  #menu .mc-games .mc-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px; }
+  #menu .mc-games .mc-name { grid-column: 1; grid-row: 1; }
+  #menu .mc-games .online-pill { grid-column: 2; grid-row: 1; margin: 0; }
+  #menu .mc-games .mc-info { grid-column: 1 / -1; }
+  #menu .mc-games .mc-go { grid-column: 1 / -1; margin-top: 5px; padding: 7px 0; }
+  #menu .mc-cards > :is(#kanaBtn, #dailyBtn, #studyBtn, #quizzesBtn) { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 12px; min-height: 68px; text-align: left; }
+  #menu .mc-cards > :is(#kanaBtn, #dailyBtn, #studyBtn, #quizzesBtn) .mc-glyph { font-size: 2.3rem; flex: none; }
+  #menu .mc-cards > :is(#kanaBtn, #dailyBtn, #studyBtn, #quizzesBtn) .mc-body { min-width: 0; gap: 2px; }
+  #menu .mc-cards > :is(#kanaBtn, #dailyBtn, #studyBtn, #quizzesBtn) .mc-info { display: none; }
+  #menu .mc-cards > :is(#kanaBtn, #dailyBtn, #studyBtn, #quizzesBtn) .mc-name { font-size: 1rem; line-height: 1.2; }
+  #menu .mc-prog { margin-top: 2px; padding: 1px 8px; font-size: .7rem; }
+  #menu .mc-grammar { padding: 10px 14px; }
+  #menu .mc-grammar .mc-glyph { font-size: 2.3rem; }
+}
+
+/* the owner: "in tutorial match, its quite hard to see the text in yellow": the answer under the word sits on a dark glass
+   (it was a see-through yellow, lost on the sunset arena's pale floor); the line under the box is light too */
+.tut-hint { background: rgba(14, 10, 36, .84); border: 1.5px solid rgba(255, 210, 80, .85); box-shadow: 0 6px 22px rgba(0, 0, 0, .45);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 7px 18px; }
+.tut-hint .th-lbl, .tut-hint .th-romaji { color: #ffd34d; text-shadow: 0 1px 2px #000; }
+.tut-hint .th-or, .tut-hint .th-m { opacity: 1; color: #e4defa; }
+body.has-3d .challenge .under-input .hint { color: #f1edff; }
+
+/* the owner: "after you added a gif to your gifs, you cant delete it later": a ✕ on each of your GIFs in the panel */
+.gif-keep { position: relative; flex: none; }
+:where(.gif-del):is(*, #kw#kw) { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center;
+  border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); background: rgba(10, 8, 28, .82); color: #fff; font-size: .7rem; line-height: 1; box-shadow: none; cursor: pointer; }
+:where(.gif-del):is(*, #kw#kw):hover { background: #b9365a; border-color: #e0577a; }
+@media (hover: hover) { .gif-keep :where(.gif-del):is(*, #kw#kw) { opacity: 0; transition: opacity .15s; } .gif-keep:hover :where(.gif-del):is(*, #kw#kw), .gif-keep :where(.gif-del):is(*, #kw#kw):focus-visible { opacity: 1; } }
+.gif-h .gif-n { font-weight: 700; opacity: .7; letter-spacing: 0; }
+
+/* the owner: "when someone starts playing as guest, mention them, in a maximum noticable way": a guest's menu says it every time */
+.guest-warn { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; border-radius: 16px; color: #fff3d6;
+  background: linear-gradient(100deg, rgba(120, 62, 8, .92), rgba(84, 28, 40, .92)); border: 1.5px solid rgba(255, 196, 84, .85);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .4), 0 0 0 0 rgba(255, 196, 84, .5); animation: guestWarn 2.8s ease-in-out infinite; }
+.guest-warn[hidden] { display: none; }
+.guest-warn .gw-ic { flex: none; color: #ffc454; }
+.guest-warn .gw-t { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.3; }
+.guest-warn .gw-t b { font-weight: 900; font-size: .95rem; }
+.guest-warn .gw-t span { font-size: .82rem; color: #ffe3b0; }
+:where(.gw-save):is(*, #kw#kw) { flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 0; font-weight: 900; font-size: .85rem; color: #2a1600;
+  background: linear-gradient(180deg, #ffd36b, #ffab2e); box-shadow: 0 3px 0 #a5640a; cursor: pointer; }
+:where(.gw-save):is(*, #kw#kw):active { transform: translateY(2px); box-shadow: 0 1px 0 #a5640a; }
+@keyframes guestWarn { 0%, 100% { box-shadow: 0 10px 26px rgba(0, 0, 0, .4), 0 0 0 0 rgba(255, 196, 84, .45); } 50% { box-shadow: 0 10px 26px rgba(0, 0, 0, .4), 0 0 0 5px rgba(255, 196, 84, 0); } }
+#menu .guest-warn { align-self: center; width: min(720px, 100%); box-sizing: border-box; }
+/* (round 10: on the menu the banner has the button, so the top bar's one steps aside - it squeezed the name to "gues" in Russian) */
+body:has(#menu:not([hidden]) #guestWarn:not([hidden])) .topbar #guestSave:is(*, #kw#kw) { display: none; }
+@media (max-width: 700px) { .guest-warn { padding: 8px 10px; gap: 10px; } .guest-warn .gw-t b { font-size: .85rem; } .guest-warn .gw-t span { font-size: .75rem; } }
+.guest-ttl { margin: 2px 0 0; max-width: 360px; padding: 8px 12px; border-radius: 12px; text-align: center; font-size: .85rem; font-weight: 700; line-height: 1.35;
+  color: #ffe3b0; background: rgba(120, 62, 8, .45); border: 1px solid rgba(255, 196, 84, .6); }
+:root[data-theme="light"] .guest-ttl { color: #6b3a00; background: rgba(255, 196, 84, .2); }
+.tut-guest h2 { color: #ffd34d; }
+
+/* the owner: "you should be able to multi select the words, like should they be new, learning, learned or mastered" */
+.lkw-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lkw-kind .lkw-deck-n { flex: 1; }
+.lkw-kind-n { flex: none; min-width: 1.6em; padding: 1px 7px; border-radius: 999px; text-align: center; font-size: .75rem; font-weight: 800; color: var(--muted); background: rgba(255, 255, 255, .07); font-variant-numeric: tabular-nums; }
+.lkw-kind-n:empty { display: none; }

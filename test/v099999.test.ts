@@ -1226,8 +1226,8 @@ test("0.9.9.9.9.9 round 8 lock screen: a deck's words, a new ten each day - and 
   const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
   assert.ok(j.includes('static java.util.List<Item> deckToday(Data d, long today) {') && j.includes('.put("deckDays", true);'));
   assert.ok(!/"deck"\.equals\(d\.mode\)\) return d\.items\[/.test(j), "a deck's word is today's, not any of what was sent");
-  assert.equal(APP_BUILD_NEEDS_R5, 4);
-  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes('public int appBuild() { return 4; }'));
+  assert.ok(APP_BUILD_NEEDS_R5 >= 4); // (round 10: 5 - the brush)
+  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes(`public int appBuild() { return ${APP_BUILD_NEEDS_R5}; }`));
 });
 
 // ── 0.9.9.9.9.9 round 9 ──
@@ -1367,4 +1367,114 @@ test('0.9.9.9.9.9 round 9 round icons in the middle; no menu effects in Settings
   const wn = src('src/client/whatsnew.ts');
   for (const k of ['about 182,000 more words', 'opens in a window of its own', 'the League shield', 'Settings shows a preview of your phone', 'Onomatopoeia and your own', 'a round + that opens your decks', 'icons in the middle again', 'Magic circle and Floating kanji are gone']) assert.ok(wn.includes(k), k);
   for (const k of ['ещё около 182 000 слов', 'в отдельном окне', 'Щит лиги', 'превью телефона', 'Ономатопея и ваши', 'круглая кнопка +', 'снова по центру', '«Магический круг»']) assert.ok(wn.includes(k), k);
+});
+
+// 0.9.9.9.9.9 (round 10): the deck filter by romaji, GIFs you can take out (24 at most), a week for guests and a banner
+// that says so, Fumi after the first battle, each account its own grammar, the music stepping back for voices, the staff's
+// sound when the spell lands, the lock screen's kinds of words, the phone menu on one screen, the new opening
+test('0.9.9.9.9.9 round 10 a deck\'s filter finds romaji like the dictionary', async () => {
+  const { readingHas } = await import('../src/shared/kana');
+  for (const [r, q] of [['にくむ', 'nikumu'], ['にくむ', 'NIKUMU'], ['にくむ', 'nikum'], ['しんぶん', 'shimbun'], ['しんぶん', 'sinbun'], ['とうきょう', 'tokyo'], ['とうきょう', 'tōkyō'], ['とうきょう', 'toukyou'], ['コーヒー', 'kouhii'], ['きって', 'kitte'], ['しんよう', 'shinyou'], ['にくむ', 'くむ'], ['にくむ', '']] as const)
+    assert.ok(readingHas(r, q), `${r} / ${q}`);
+  assert.ok(!readingHas('にくむ', 'taberu'));
+  assert.ok(src('src/client/decks.ts').includes('readingHas(r.reading, f)'));
+});
+
+test('0.9.9.9.9.9 round 10 GIFs: a ✕ on each of yours, 24 at most', () => {
+  const g = src('src/client/gifpicker.ts');
+  assert.ok(g.includes('export const MAX_GIFS = 24;'));
+  assert.ok(g.includes("if (m.saved.length >= MAX_GIFS) { ui.toast(tr('Your GIFs are full - remove one first (its ✕ in the GIF panel)'), 4500); return false; }"));
+  assert.ok(g.includes("const del = h('button', 'gif-del');") && g.includes("tr('Remove from my GIFs')"), 'each saved GIF has its ✕');
+});
+
+test('0.9.9.9.9.9 round 10 guests: gone after a week away, and told so where they can\'t miss it', async () => {
+  const { GUEST_TTL_DAYS, GUEST_TTL_MS } = await import('../src/server/auth/AuthService');
+  assert.equal(GUEST_TTL_DAYS, 7); assert.equal(GUEST_TTL_MS, 7 * 86_400_000);
+  const html = src('public/index.html');
+  assert.ok(html.includes('<div id="guestWarn" class="guest-warn" hidden>') && html.includes('<b>You are a guest</b><span>Unsaved progress is deleted after 7 days away.</span>'));
+  assert.ok(html.indexOf('id="guestWarn"') < html.indexOf('id="studyLock"'), 'at the top of the menu');
+  assert.ok(src('src/client/ui.ts').includes("$('guestWarn').hidden = !user?.guest;") && src('src/client/main.ts').includes("ui.$('guestWarnSave').onclick = () => saveGuest();"));
+  assert.ok(src('src/client/tutorial.ts').includes('function guestNudge()'), 'and Fumi says it once more after the tour');
+});
+
+test('0.9.9.9.9.9 round 10 grammar is each account\'s own (a guest had the admin\'s N2)', () => {
+  const g = src('src/client/grammarui.ts');
+  assert.ok(g.includes('const KEY = () => `kb:grammar:${who}`;') && g.includes('const PLACED_KEY = () => `kb:grammarPlaced:${who}`;'));
+  assert.ok(g.includes('export function setGrammarUser(id: string)'));
+  assert.ok(src('src/client/main.ts').includes('setGrammarUser(u.id);'));
+});
+
+test('0.9.9.9.9.9 round 10 the music steps back while words are spoken; the staff sounds when the spell lands', () => {
+  const a = src('src/client/audio.ts'), v = src('src/client/voice.ts'), m = src('src/client/main.ts');
+  assert.ok(a.includes('export function duckMusic(on: boolean)') && a.includes('export function setMusicCalm(on: boolean)') && a.includes('const DUCKED = 0.25, CALM = 0.55;'));
+  const sw = v.slice(v.indexOf('export async function speakWord'), v.indexOf('export async function speakWord') + 600);
+  assert.ok(sw.includes('duckMusic(true);') && sw.includes('} finally { duckMusic(false); }'));
+  assert.ok(m.includes("audio.setMusicCalm(s === 'grammar' || s === 'clash');"));
+  const cs = m.slice(m.indexOf('async function castSoundAfter'), m.indexOf('async function castSoundAfter') + 600);
+  assert.ok(cs.includes('await said;') && cs.includes('await Promise.race([myLanding.done, wait(2000)]);'), 'after the word and the landing (2 s at most)');
+  assert.ok(m.includes("if (caster === 'me') myLanding = { at: performance.now(), done: landed.catch(() => {}) };"));
+});
+
+test('0.9.9.9.9.9 round 10 Fumi after the first battle: the results, then the menu, then (a guest) saving', () => {
+  const t = src('src/client/tutorial.ts');
+  for (const k of ['const RESULTS_TOUR: Step[] = [', 'const AFTER_TOUR: Step[] = [', 'function afterBattle()', 'function menuTour()']) assert.ok(t.includes(k), k);
+  const after = t.slice(t.indexOf('const AFTER_TOUR'), t.indexOf('function afterBattle'));
+  for (const id of ['#dailyBtn', '#studyBtn', '#grammarBtn', '#quizzesBtn', '#kanaBtn', '#progressBtn', '#guestWarn:not([hidden])', '#gamesBtn']) assert.ok(after.includes(id), id);
+  assert.ok(src('test/v099996.test.ts').includes("el('button', 'pill', 'Skip the battle')") && t.includes("el('button', 'pill', 'Skip the battle')"));
+});
+
+test('0.9.9.9.9.9 round 10 the lock screen: New, Learning, Learned, Mastered - any mix, the day\'s ten at random', async () => {
+  const { WORD_KINDS, wordKind, seededOrder } = await import('../src/shared/lockword');
+  assert.deepEqual([...WORD_KINDS], ['new', 'learning', 'learned', 'mastered']);
+  assert.equal(wordKind({ state: 'new' }), 'new'); assert.equal(wordKind({ state: 'relearning' }), 'learning');
+  assert.equal(wordKind({ state: 'review', intervalDays: 5 }), 'learned'); assert.equal(wordKind({ state: 'review', intervalDays: 21 }), 'mastered');
+  const words = Array.from({ length: 40 }, (_, i) => ({ kanji: `語${i}` }));
+  const a = seededOrder(words, 7), b = seededOrder(words, 7), c = seededOrder(words, 8);
+  assert.deepEqual(a, b, 'the same seed, the same order'); assert.notDeepEqual(a, c); assert.equal(new Set(a).size, 40);
+  assert.notDeepEqual(a.slice(0, 10), words.slice(0, 10), 'not the first ten');
+  const k = src('src/client/lockkanji.ts');
+  assert.ok(k.includes("'Those decks have no words of the kinds ticked.'") && k.includes("'Pick at least one'"));
+});
+
+test('0.9.9.9.9.9 round 10 the opening and the phone menu', () => {
+  const html = src('public/index.html'), css = src('public/style.css'), ui = src('src/client/ui.ts');
+  const boot = html.slice(html.indexOf('id="bootScreen"'), html.indexOf('id="wakeScreen"'));
+  assert.equal(boot.split('<path class="bk-m" pathLength="1" style="--i:').length - 1, 19, '漢字 written in its 19 strokes');
+  assert.equal(boot.split('<path class="bk-s" mask="url(#bk').length - 1, 19, 'each a brush shape, uncovered by its mask');
+  assert.ok(ui.includes("const bootWatch = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { if (document.querySelector('dialog[open]')) hideBootScreen(true); });"), 'a window at the start ends the opening');
+  assert.ok(css.includes('#menu .mc-cards > :is(#kanaBtn, #dailyBtn, #studyBtn, #quizzesBtn)'), 'the small cards in a row each');
+  assert.ok(!/@media[^{]*prefers-reduced-motion\s*:\s*reduce/.test(css), 'the opening runs with Windows animation effects off');
+  assert.ok(!html.includes('☰') && !html.includes('⎋') && !html.includes('Cast ✦'), 'no decorations on buttons');
+  assert.ok(src('scripts/check-ru.mts').includes('<(?!input\\b)([a-z]+)'), 'the Russian check no longer skips the page after a Japanese input');
+  const wn = src('src/client/whatsnew.ts');
+  for (const k of ['a new opening', 'You can keep up to 24', 'Master Fumi explains the results', 'any mix', 'fits on one screen', 'written as a brush pen (筆ペン) writes']) assert.ok(wn.includes(k), k);
+  for (const k of ['новая заставка', 'Сохранить можно до 24', 'Мастер Фуми объясняет итоги', 'в любом сочетании', 'помещается на один экран', 'пишутся как кистевой ручкой']) assert.ok(wn.includes(k), k);
+});
+
+test('0.9.9.9.9.9 round 10 the kanji written with a brush pen: the opening, the lock screen and its preview', async () => {
+  const { brushOutline, centreLine, ending, brushWidth, brushTip } = await import('../src/shared/brush');
+  const { Recognizer } = await import('../src/server/handwriting/recognizer');
+  const { fittedPoints } = await import('../src/shared/lockword');
+  const rec = Recognizer.fromFile();
+  const kinds = (ch: string) => fittedPoints(rec.strokes(ch)!, 84).map((p) => ending(centreLine(p, 7 * 0.35), 7).kind);
+  assert.deepEqual(kinds('人'), ['sweep', 'wave'], '人: a sweep down-left, then one that swells and sweeps');
+  assert.equal(kinds('水')[0], 'hook', '水 starts with a hook');
+  assert.deepEqual(kinds('漢').slice(0, 3), ['dot', 'dot', 'rise'], '氵: two dots and a rising stroke');
+  // a shape, not a line: wider where it lands than where a sweep ends, and every point within reach of the line
+  const s = fittedPoints(rec.strokes('人')!, 84)[0];
+  const poly = brushOutline(s, 7);
+  assert.ok(poly.length > 20 && poly.every((p) => p.every(Number.isFinite)));
+  const e = ending(centreLine(s, 7 * 0.35), 7);
+  assert.ok(brushWidth(8, 60, 7, e) > 1 && brushWidth(60, 60, 7, e) < 0.2, 'presses in, sweeps away');
+  assert.ok(brushOutline(s, 7, 0.3).length < poly.length, 'part of it while it is written');
+  assert.ok(brushTip(fittedPoints(rec.strokes('水')!, 84)[0], 7), 'a hook flicks on past its last point');
+  // the phone draws the same (Brush.java, step for step - checked point for point when it was written)
+  const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/Brush.java'), lk = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
+  assert.ok(j.includes('TIP_A = 1.15, TIP_B = 0.85') && j.includes('STEP = 0.35') && src('src/shared/brush.ts').includes('TIP_A = 1.15, TIP_B = 0.85'));
+  assert.ok(lk.includes('static final float BRUSH = 4.8f;') && src('src/client/lockpreview.ts').includes('const BRUSH = 4.8;'));
+  assert.ok(lk.includes('c.drawPath(Brush.path(Brush.outline(pts, BRUSH, part), cx, cy, u), ink);') && lk.includes('c.drawPath(Brush.path(Brush.outline(st, BRUSH, 1), cx, cy, u), ghost);'));
+  assert.ok(src('src/client/lockpreview.ts').includes("ink.append(el('path', { d: shape, mask: `url(#${id}m${i})` }));"));
+  assert.ok(src('public/style.css').includes('.lkp-mask { stroke-dasharray: 1 1.1; stroke-dashoffset: 1.05;'), 'no dot of a stroke before its turn');
+  const { APP_BUILD_NEEDS } = await import('../src/shared/version');
+  assert.equal(APP_BUILD_NEEDS, 5, 'the phone needs the new app for it');
 });

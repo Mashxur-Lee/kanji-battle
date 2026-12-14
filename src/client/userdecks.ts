@@ -61,7 +61,7 @@ export async function renderUserDecks() {
     const study = h('button', 'big', 'Study', { type: 'button' }) as HTMLButtonElement;
     study.disabled = d.fresh + d.learning + d.due === 0;
     study.onclick = () => startSession({ id: d.id, name: d.name });
-    const words = h('button', 'deck-open', undefined, { type: 'button' }); words.innerHTML = '<span aria-hidden="true">☰</span> '; words.append(tr('Words'));
+    const words = h('button', 'deck-open', undefined, { type: 'button' }); words.append(tr('Words')); // (0.9.9.9.9.9 round 10: no ☰ before it)
     words.onclick = () => openUserDeck({ id: d.id, name: d.name }, () => { forgetDeckIndex(); void renderUserDecks(); changed(); });
     const imp = h('button', 'deck-open ud-imp', 'Import', { type: 'button', title: tr('Anki (.apkg), Quizlet, a list') });
     imp.onclick = () => void importInto(d);

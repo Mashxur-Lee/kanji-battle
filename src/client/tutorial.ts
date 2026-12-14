@@ -42,9 +42,11 @@ export const lockText = (mode: GameMode) => beginnerLocked(mode)
 // cast your first spell — 山, with the answer written out big; then a tour of the menu, a light on each part with a
 // line on what it is and why), then a short battle against a beginner AI: the answer is shown under every word,
 // the battle screen is explained (paused while it is), and the AI casts only once for every two of your spells.
-type Stage = 'off' | 'cards' | 'tour' | 'battle';
+// (0.9.9.9.9.9 round 10: 'after' - the first battle is over or skipped, Master Fumi shows round the rest)
+type Stage = 'off' | 'cards' | 'tour' | 'battle' | 'after';
 let stage: Stage = 'off';
-let hooks: { firstBattle: () => void; kana: (mastered: boolean) => Promise<void>; pause?: (on: boolean) => void; /** 0.9.9.9.9.6 (round 4): out of the first battle */ skipBattle?: () => void };
+let hooks: { firstBattle: () => void; kana: (mastered: boolean) => Promise<void>; pause?: (on: boolean) => void; /** 0.9.9.9.9.6 (round 4): out of the first battle */ skipBattle?: () => void;
+  /** (round 10) from the results to the menu; a guest? saving a guest's progress */ toMenu?: () => void; guest?: () => boolean; saveGuest?: () => void };
 export function initTutorial(h: typeof hooks) { hooks = h; }
 export const inTutorialBattle = () => stage === 'battle';
 /** the battle screen's tour is on: the game is paused, quietly (no pause screen) */
@@ -172,7 +174,7 @@ const MENU_TOUR: Step[] = [
   { sel: '#whoBtn', title: 'You', text: 'Your name and level. Tap it for your stats, your picture and today’s streak tasks.' },
   // (0.9.9.9.9.8 round 18: the flame by your name — the banner went)
   { sel: '#streakTopBtn:not([hidden])', title: 'Daily streak', text: 'Your streak flame. Tap it for today’s three small tasks - they keep it alight, and it grows the longer it lasts.' },
-  { sel: '.mc-cards', title: 'Play and learn', text: 'Battles online or with friends, Study spells (flashcards), Quizzes, the Daily challenge and Kana - every card is one of them.' },
+  // (0.9.9.9.9.9 round 10: the cards one by one after the battle - AFTER_TOUR)
   { sel: '.mc-nav', title: 'Your wizard', text: 'Customize your hero, see your Progress and past matches, and Settings (language, sound, theme).' },
   { sel: '#railFab:not([hidden]), #friendRail:not([hidden])', title: 'Friends', text: 'Who is online, invites to your room, and their profiles.' },
   { sel: '#inboxBtn', title: 'Messages', text: 'Chat with friends - and write to the team: bugs, ideas, questions. We answer here.' },
@@ -293,7 +295,7 @@ async function startTour() {
   const go = el('button', 'big', 'Start the battle') as HTMLButtonElement;
   const later = el('button', 'pill', 'Skip the battle') as HTMLButtonElement;
   go.onclick = () => { stage = 'battle'; box.hidden = true; void api.event('tutorial_battle'); hooks.firstBattle(); };
-  later.onclick = () => { void api.event('tutorial_skip_battle'); finish(); ui.toast(tr('A battle waits on the Games page whenever you like.'), 4000); };
+  later.onclick = () => { void api.event('tutorial_skip_battle'); box.hidden = true; stage = 'after'; menuTour(); }; // (round 10: the cards, one by one)
   actions.append(later, go);
   const guide = guideEl('big');
   const said = el('p', 'tut-said');
@@ -339,11 +341,86 @@ export function tutorialChallenge() {
 export function tutorialScreen(screen: string) {
   if (pageTouring) tourAbort?.(); // (a page's tour ends when you leave the page)
   pageTour(screen);
+  if (stage === 'after') {
+    if (screen === 'menu') menuTour();
+    else if (screen !== 'results') finish(); // (off somewhere else - a rematch: the tour can wait for the page tours)
+    return;
+  }
   if (stage !== 'battle') return;
   if (screen === 'prep') coach('These are the words of the battle - a quick look (no need to learn them now: the answers will be shown). Press Ready when you like.');
   else if (screen === 'battle') coach(null);
-  else if (screen === 'results') { void api.event('tutorial_done'); coach('Well cast - that was your first battle! Words you missed go to Struggling spells to review. Every mode is open now: have fun.'); setTimeout(finish, 12_000); }
-  else if (screen === 'menu') finish();
+  else if (screen === 'results') { void api.event('tutorial_done'); coach(null); afterBattle(); }
+  else if (screen === 'menu') { stage = 'after'; menuTour(); }
+}
+
+// ── 0.9.9.9.9.9 (round 10, the owner: "after battle, i didnt see the master fumi explaining me the progress, daily challange and
+// any other menus"): the first battle was the end of it - a tip on the results, and the tutorial was over. Now Master Fumi goes
+// on: what the results say (the experience, the words to review), then back on the menu card by card - the Daily challenge,
+// Study spells, Grammar, Quizzes, Kana, Progress - and, for a guest, that their progress is lost unless they save it. The same
+// when the battle is skipped. (The tour before the battle no longer passes over all the cards in one step.) ──
+const RESULTS_TOUR: Step[] = [
+  { sel: '#resultTitle', title: 'Your first battle!', text: 'Well cast, apprentice. Win or lose, every battle teaches you something.' },
+  { sel: '#xpLine:not([hidden])', title: 'Experience', text: 'Every battle gives experience - more for a win and a long combo. New levels open staffs, characters and arenas in Customize.' },
+  { sel: '#struggledBox:not([hidden])', title: 'Words to review', text: 'The words you missed go to Struggling spells, and Study spells brings them back until they stick. Tap a card to leave it out.' },
+  { sel: '#leave', title: 'And now', text: 'Back to the menu - let me show you the rest of the school.' },
+];
+const AFTER_TOUR: Step[] = [
+  { sel: '#dailyBtn', title: 'Daily challenge', text: 'Ten words a day, the same for everyone. Do well and you climb the leagues - from Kana up to N1.' },
+  { sel: '#studyBtn', title: 'Study spells', text: 'Your words as flashcards. A few minutes a day: each word comes back just before you would forget it.' },
+  { sel: '#grammarBtn', title: 'Grammar', text: 'Lessons from N5 to N1 - I explain each one, then test you. A short level check finds where you start.' },
+  { sel: '#quizzesBtn', title: 'Quizzes', text: 'Questions like the real JLPT, sound words like ドキドキ, and short stories to read.' },
+  { sel: '#kanaBtn', title: 'Kana', text: 'Hiragana and katakana, each with a picture to remember it by.' },
+  { sel: '#progressBtn', title: 'Progress', text: 'Your level, the days you studied, your achievements, and how well you know every word.' },
+  { sel: '#guestWarn:not([hidden])', title: 'Save your progress', text: 'You are playing as a guest. Save your progress here - or after 7 days away, everything you did is deleted.' },
+  { sel: '#gamesBtn', title: 'Games', text: 'And battles whenever you like - online, with friends, or with bots. Good luck, apprentice!' },
+];
+let afterStarted = false;
+/** the results of the first battle: what they say, then on to the menu */
+function afterBattle() {
+  stage = 'after';
+  void api.tutorialDone().catch(() => {}); // (the tutorial is done - the tour is a bonus, not shown again if left)
+  setTimeout(() => {
+    if (stage !== 'after' || ui.currentScreen() !== 'results') return;
+    void spotlight(RESULTS_TOUR, { finalLabel: 'Show me' }).then((how) => {
+      if (stage !== 'after') return;
+      if (how === 'skip') { finish(); guestNudge(); return; }
+      if (ui.currentScreen() === 'results') hooks.toMenu?.(); else menuTour();
+    });
+  }, 900);
+}
+/** the menu, card by card (once), then a guest is asked to save */
+function menuTour() {
+  if (stage !== 'after' || afterStarted) return;
+  afterStarted = true;
+  setTimeout(() => {
+    if (stage !== 'after') return;
+    if (ui.currentScreen() !== 'menu') { finish(); return; }
+    void spotlight(AFTER_TOUR, { finalLabel: 'Got it' }).then(() => { if (stage === 'after') { finish(); guestNudge(); } });
+  }, 600);
+}
+/** 0.9.9.9.9.9 (round 10, the owner: "when someone starts playing as guest, mention them, in a maximum noticable way, that if they
+ *  dont save the progress … their account progress will be deleted"): Master Fumi's last word to a guest, in his own window */
+function guestNudge() {
+  if (!hooks.guest?.()) return;
+  const box = $('tutorial');
+  const card = el('div', 'tut-card tut-guest');
+  const guide = guideEl('big');
+  const said = el('p', 'tut-said');
+  const actions = el('div', 'tut-actions');
+  const later = el('button', 'pill', 'Later') as HTMLButtonElement;
+  const save = el('button', 'big', 'Save progress') as HTMLButtonElement;
+  later.onclick = () => { box.hidden = true; };
+  save.onclick = () => { box.hidden = true; hooks.saveGuest?.(); };
+  actions.append(later, save);
+  const main = el('div', 'tut-main');
+  main.append(el('h2', '', 'Keep what you learn'), said, actions);
+  card.append(guide, main);
+  card.classList.add('tut-guided');
+  queueMicrotask(() => typeText(said, tr('One more thing, apprentice: you are playing as a guest. Save your progress - a login, a password and your email. If you don’t, after 7 days away everything you did here is deleted for good.'), guide));
+  setTimeout(() => guideMood(guide, 'think'), 200);
+  box.replaceChildren(card);
+  box.hidden = false;
+  save.focus();
 }
 
 function coach(text: string | null) {
@@ -368,7 +445,11 @@ function coach(text: string | null) {
 export function skipTutorialBattle() {
   if (stage !== 'battle') return;
   void api.event('tutorial_skip_battle');
+  // (0.9.9.9.9.9 round 10: then the rest of the school, as after the battle)
+  stage = 'after';
+  void api.tutorialDone().catch(() => {});
+  coach(null);
+  if (touring) { touring = false; hooks.pause?.(false); }
   hooks.skipBattle?.();
-  finish();
-  ui.toast(tr('A battle waits on the Games page whenever you like.'), 4000);
+  setTimeout(() => { if (stage === 'after' && !afterStarted) { if (ui.currentScreen() !== 'menu') ui.show('menu'); menuTour(); } }, 1500);
 }

@@ -75,7 +75,7 @@
         <button id="picRemove" class="pill">Remove picture</button>
         <button id="emailChange" class="pill" type="button">Email</button>
         <button id="pwChange" class="pill" type="button">Change password</button>
-        <button id="logout" class="pill danger">⎋ Log out</button>
+        <button id="logout" class="pill danger">Log out</button>
         <button id="accDelete" class="link acc-delete" type="button">Delete my account</button>
       </div>
     </div>
@@ -129,8 +129,7 @@
     </section>
     <section class="set-sec" data-sec="language" hidden>
       <label class="toggle-row">Language <select id="langSel" aria-label="Language" data-no-i18n><option value="en">English</option><option value="ru">Русский</option></select></label>
-      <p class="hint">The game's text. Japanese words always stay Japanese.</p>
-    </section>
+          </section>
     <section class="set-sec" data-sec="other" hidden>
       <h4 class="set-h">Notifications</h4>
       <div class="toggle-row">Daily reminders <button id="notifyBtn" class="pill notify-btn set-switch" type="button" aria-pressed="false" aria-label="Daily reminders">Off</button></div>
@@ -198,8 +197,7 @@
   <div class="app-opt">
     <img src="/icons/icon-192.png" alt="" width="44" height="44">
     <div><b>Phone or PC - from this browser</b>
-      <p class="hint">No store needed: it installs like an app, with its own icon.</p>
-      <button id="appInstall" class="big" hidden>Install Kanji Wizards</button>
+            <button id="appInstall" class="big" hidden>Install Kanji Wizards</button>
       <p id="appIos" class="hint" hidden>On iPhone / iPad (Safari): tap <b>Share</b> <span aria-hidden="true">⎙</span> → <b>Add to Home Screen</b>.</p>
       <p id="appManual" class="hint">In Chrome or Edge: open the browser menu <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</p>
     </div>
@@ -261,7 +259,7 @@
   <div class="dd-list"><table class="deck-table"><thead><tr><th></th><th class="sortable star-th" data-sort="star" title="Starred - reading passages use these first">★</th><th class="sortable" data-sort="kanji">Spell</th><th class="sortable" data-sort="reading">Reading</th><th class="sortable" data-sort="meaning">Meaning</th><th class="sortable" data-sort="level">Level</th><th class="sortable" data-sort="added">Added</th><th class="sortable" data-sort="state">Status</th><th></th></tr></thead><tbody id="deckRows"></tbody></table></div>
 </dialog>
 <dialog id="rewardDialog" class="friend-dialog reward-dialog" aria-label="New unlock">
-  <div class="rw-ribbon">✦ Unlocked ✦</div>
+  <div class="rw-ribbon">Unlocked</div>
   <h3 id="rewardName" class="rw-name"></h3>
   <p id="rewardWhy" class="hint center"></p>
   <div id="rewardPreview" class="rw-stage"></div>
@@ -316,7 +314,9 @@
       <!-- 0.9.9.9.6.9: no account needed to start -->
       <div class="guest-start">
         <button id="guestPlay" type="button" class="big guest-play">Play now</button>
-        <p class="hint">No account needed - save your progress whenever you like.</p>
+        <p class="hint">No account needed.</p>
+        <!-- 0.9.9.9.9.9 (round 10): what happens to a guest who never saves -->
+        <p class="guest-ttl">Save your progress to keep it - a guest's progress is deleted after 7 days away.</p>
         <p class="hint legal-line">By playing you agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms</a> and the <a href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a>.</p>
       </div>
       <div class="or-line"><span>or</span></div>
@@ -381,6 +381,13 @@
         <button id="menuSettingsBtn" class="mc-nav-btn mn-set" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M19.78 10.13 L22.51 10.59 L22.51 13.41 L19.78 13.87 L18.82 16.18 L20.43 18.43 L18.43 20.43 L16.18 18.82 L13.87 19.78 L13.41 22.51 L10.59 22.51 L10.13 19.78 L7.82 18.82 L5.57 20.43 L3.57 18.43 L5.18 16.18 L4.22 13.87 L1.49 13.41 L1.49 10.59 L4.22 10.13 L5.18 7.82 L3.57 5.57 L5.57 3.57 L7.82 5.18 L10.13 4.22 L10.59 1.49 L13.41 1.49 L13.87 4.22 L16.18 5.18 L18.43 3.57 L20.43 5.57 L18.82 7.82ZM15.60 12a3.6 3.6 0 1 0-7.2 0a3.6 3.6 0 1 0 7.2 0Z"/></svg></span><span class="mn-txt"><b>Settings</b><small>Graphics, sound, language</small></span></button>
       </nav>
     </div>
+    <!-- 0.9.9.9.9.9 (round 10, the owner: "mention them, in a maximum noticable way, that if they dont save the progress … their
+         account progress will be deleted"): a guest sees it on the menu every time, with the button that saves it -->
+    <div id="guestWarn" class="guest-warn" hidden>
+      <svg class="gw-ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></svg>
+      <span class="gw-t"><b>You are a guest</b><span>Unsaved progress is deleted after 7 days away.</span></span>
+      <button id="guestWarnSave" class="gw-save" type="button">Save progress</button>
+    </div>
     <div id="studyLock" class="study-lock" hidden>
       <span><b id="studyLockText"></b></span>
       <button id="studyLockBtn" class="big">Study struggling spells</button>
@@ -390,7 +397,7 @@
            Kanji chess, song lyrics). The queue's and private game's own buttons stay (the navigation uses them). -->
       <button id="gamesBtn" class="mc-card mc-online mc-games" type="button">
         <span class="mc-glyph" lang="ja" aria-hidden="true">遊</span>
-        <span class="mc-body"><b class="mc-name">Games</b><span class="mc-info">Battle players online, friends or bots - and more games to come</span><span id="onlineCount" class="online-pill" hidden></span><span class="mc-go">Play</span></span>
+        <span class="mc-body"><b class="mc-name">Games</b><span class="mc-info">Battle players online, friends or bots</span><span id="onlineCount" class="online-pill" hidden></span><span class="mc-go">Play</span></span>
       </button>
       <button id="queueBtn" class="mc-card mc-online" type="button" hidden aria-hidden="true" tabindex="-1"></button>
       <button id="privateBtn" class="mc-card mc-private" type="button" hidden aria-hidden="true" tabindex="-1"></button>
@@ -720,7 +727,7 @@
         <p id="dailyTotal" class="daily-total" hidden></p>
         <div id="planApply" class="plan-apply" role="group" hidden><span id="planApplyText"></span><button id="planCancelBtn" type="button" class="pill">Cancel</button><button id="planApplyBtn" type="button" class="pill plan-ok">Apply</button></div>
         <div id="countsAll" class="counts"></div>
-        <div class="deck-btns"><button id="studyAll" class="big">Study</button><button class="deck-open" data-deck="all"><span aria-hidden="true">☰</span> Words</button></div>
+        <div class="deck-btns"><button id="studyAll" class="big">Study</button><button class="deck-open" data-deck="all">Words</button></div>
       </div>
       <div class="deck-card ono">
         <div class="deck-head"><h3>Onomatopoeia</h3><button type="button" class="deck-pause" data-deck-pause="ono" aria-pressed="false"></button></div>
@@ -729,21 +736,21 @@
         <div class="level-plan ono-plan"><div class="lp-row" id="onoPlanRow"><span class="lp-name">New a day</span><div class="lp-step"><button type="button" class="lp-btn" id="onoMinus" aria-label="New a day −1">−</button><input id="onoDaily" type="text" inputmode="numeric" maxlength="3" value="0" aria-label="New onomatopoeia a day"><button type="button" class="lp-btn" id="onoPlus" aria-label="New a day +1">+</button></div></div></div>
         <div id="onoApply" class="plan-apply" role="group" hidden><span id="onoApplyText"></span><button id="onoCancelBtn" type="button" class="pill">Cancel</button><button id="onoApplyBtn" type="button" class="pill plan-ok">Apply</button></div>
         <div id="countsOno" class="counts"></div>
-        <div class="deck-btns"><button id="studyOno" class="big">Study</button><button class="deck-open" data-deck="ono"><span aria-hidden="true">☰</span> Words</button></div>
+        <div class="deck-btns"><button id="studyOno" class="big">Study</button><button class="deck-open" data-deck="ono">Words</button></div>
       </div>
       <div class="deck-card struggle">
         <div class="deck-head"><h3>Struggling spells</h3><button type="button" class="deck-pause" data-deck-pause="struggling" aria-pressed="false"></button></div>
         <p class="deck-paused-note" hidden></p>
         <p class="hint">Words you missed in games - you choose on the results screen.</p>
         <div id="countsStruggle" class="counts"></div>
-        <div class="deck-btns"><button id="studyStruggle" class="big">Study</button><button class="deck-open" data-deck="struggling"><span aria-hidden="true">☰</span> Words</button></div>
+        <div class="deck-btns"><button id="studyStruggle" class="big">Study</button><button class="deck-open" data-deck="struggling">Words</button></div>
       </div>
       <!-- (0.9.9.9.9.6 round 2: Custom spells became decks of your own — see #userDecks; kept for its counts code) -->
       <div class="deck-card custom" hidden>
         <h3>Custom spells</h3>
         <p class="hint">Your own words: from the dictionary, or any word you type in.</p>
         <div id="countsCustom" class="counts"></div>
-        <div class="deck-btns"><button id="studyCustom" class="big">Study</button><button class="deck-open" data-deck="custom"><span aria-hidden="true">☰</span> Words</button><button id="customAdd" class="deck-open">+ Add words</button></div>
+        <div class="deck-btns"><button id="studyCustom" class="big">Study</button><button class="deck-open" data-deck="custom">Words</button><button id="customAdd" class="deck-open">+ Add words</button></div>
       </div>
     </div>
   </section>
@@ -959,7 +966,7 @@
 
   <!-- STUDY: JLPT-style quiz -->
   <section id="quiz" class="screen quiz" hidden>
-    <div class="page-head"><button id="quizBack" class="back">← Quizzes</button><span id="quizProgress" class="tag"></span><span id="quizScore" class="tag"></span><label class="p-from q-from">Words from <select id="quizDeck" aria-label="Words from"></select></label><button id="quizList" class="pill deck-open-btn q-from" type="button"><span aria-hidden="true">☰</span> Words</button></div>
+    <div class="page-head"><button id="quizBack" class="back">← Quizzes</button><span id="quizProgress" class="tag"></span><span id="quizScore" class="tag"></span><label class="p-from q-from">Words from <select id="quizDeck" aria-label="Words from"></select></label><button id="quizList" class="pill deck-open-btn q-from" type="button">Words</button></div>
     <div id="quizSettings" class="p-settings q-settings">
       <div class="p-set-row"><span class="p-set-lbl">Your words from</span><span id="quizLevels" class="p-levels" role="group" aria-label="Your words from levels"></span><span id="quizSetTip" class="hint p-set-tip">Your own words always count</span></div>
     </div>
@@ -981,10 +988,10 @@
 
   <!-- READING PASSAGE (0.9.9.4.4: its own screen, like the quiz) -->
   <section id="passage" class="screen passage" hidden>
-    <div class="page-head"><button id="passageBack" class="back">← Quizzes</button><label class="p-from">Words from <select id="passageDeck" aria-label="Words from"></select></label><button id="passageList" class="pill deck-open-btn" type="button"><span aria-hidden="true">☰</span> Words</button><span class="p-new"><button id="passageNew" class="pill">New passage</button><span id="passageQuota" class="p-quota" hidden></span></span></div>
+    <div class="page-head"><button id="passageBack" class="back">← Quizzes</button><label class="p-from">Words from <select id="passageDeck" aria-label="Words from"></select></label><button id="passageList" class="pill deck-open-btn" type="button">Words</button><span class="p-new"><button id="passageNew" class="pill">New passage</button><span id="passageQuota" class="p-quota" hidden></span></span></div>
     <div class="passage-card">
       <h2 class="passage-title">Reading passage</h2>
-      <p class="hint">A short story with your words left out. Tap a blank, then the word that fits - the story around it is the clue. Tap any word for its meaning, and a kanji in it for its parts.</p>
+      <p class="hint">Tap a blank, then the word that fits.</p>
       <div id="passageIntro" class="passage-intro" hidden>
         <h4>How reading passages work</h4>
         <ul>
@@ -1147,7 +1154,7 @@
       <button class="mode-card deck" data-mode="deck">
         <span class="mode-icon jp">札</span>
         <span class="mode-name">Deck Duel</span>
-        <span class="mode-desc">Pick a hero, draft 10 face-down spell cards from both players' All spells, then cast them turn by turn: read the meaning, look at the kanji, write it from memory. Mana, heals and your hero's Omnipotence.</span>
+        <span class="mode-desc">Draft 10 spell cards, then cast them turn by turn: read the meaning, write the kanji from memory.</span>
       </button>
     </div>
   </section>
@@ -1335,9 +1342,9 @@
     <div class="pad-tools">
       <button id="padUndo" class="pill">↶ Undo</button>
       <button id="padErase" class="pill" aria-pressed="false" title="Eraser: rub over a stroke to remove it (E)">⌫ Eraser</button>
-      <button id="padClear" class="pill">✕ Clear</button>
+      <button id="padClear" class="pill">Clear</button>
       <button id="padSkip" class="pill">Skip</button>
-      <button id="padNext" class="pill primary">Cast ✦</button>
+      <button id="padNext" class="pill primary">Cast</button>
     </div>
     <div class="ime-row">
       <span id="imePre" class="ime-kana" lang="ja" hidden></span>
@@ -1444,12 +1451,19 @@
   </form>
 </dialog>
 <!-- 0.9.9.7.3: the loading screen — part of the page, so it covers everything from the very first moment -->
+<!-- 0.9.9.9.9.9 (round 10, the owner: "a good loading animation when someone launches an app, like a high quality one,
+     minimalistic, but with motion graphics … then it will transition to main menu very smoothly"): a ring of light draws
+     itself, 漢字 is written inside it stroke by stroke (the game's own stroke data, as the lock screen writes it), the name
+     rises under it, a thin light runs while it loads; when the game is ready the ring opens out and the first screen settles
+     into place (style.css, ui.ts hideBootScreen). Plain SVG and CSS: it moves from the first frame, before app.js has loaded. -->
 <div id="bootScreen" class="boot-screen" role="status" aria-label="Loading">
-  <div class="boot-card">
-    <h1 class="boot-title"><span class="jp">漢字</span> Wizards</h1>
-    <div class="boot-orb" aria-hidden="true"><i></i><i></i><i></i></div>
-    <p class="boot-hint">Loading…</p>
+  <div class="boot-stage" aria-hidden="true">
+    <svg class="boot-ring" viewBox="0 0 240 240"><circle class="br-glow" cx="120" cy="120" r="104" pathLength="1"/><circle class="br-line" cx="120" cy="120" r="104" pathLength="1"/><circle class="br-dash" cx="120" cy="120" r="93"/><g class="br-head"><circle cx="120" cy="16" r="3.2"/></g></svg>
+    <div class="boot-halo"></div>
+    <svg class="boot-ink" viewBox="0 0 200 100"><defs><mask id="bk0" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:0" d="M15 12.2 Q19 16.2 20.9 17.9 Q22.9 19.6 24.9 21 Q26.9 22.4 28.4 24.1 L30 25.8"/></mask><mask id="bk1" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:1" d="M12.8 37.6 Q17.9 41.5 19.3 43 Q20.7 44.4 22.6 46 L24.6 47.7"/></mask><mask id="bk2" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:2" d="M13.9 81.9 Q17.9 76.8 19.5 74.8 Q21.2 72.8 22.4 70.3 L23.5 67.8"/></mask><mask id="bk3" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:3" d="M36.8 17.9 Q43 17.9 46.1 17.9 Q49.2 17.9 51.7 17.9 Q54.2 17.9 57 17.9 Q59.9 17.9 62.7 17.6 Q65.5 17.3 68.3 17 Q71.1 16.7 73.5 16.4 Q75.9 16.2 78.5 15.9 Q81 15.6 83.8 15.6 L86.6 15.6"/></mask><mask id="bk4" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:4" d="M49.2 9.1 Q49.7 14.5 50.5 17.1 L51.4 19.6"/></mask><mask id="bk5" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:5" d="M71.1 8 Q68.9 12.8 68.1 15.3 Q67.2 17.9 66.7 19.9 L66.1 21.8"/></mask><mask id="bk6" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:6" d="M42.4 29.7 Q42.4 35.9 42.4 38.7 L42.4 41.5"/></mask><mask id="bk7" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:7" d="M43 28.6 Q49.7 28.6 52.3 28.6 Q54.8 28.6 57.6 28.6 Q60.4 28.6 63.3 28.6 Q66.1 28.6 69 28.6 Q72 28.6 74.3 28.3 Q76.5 28 77 30.6 Q77.6 33.1 77.3 35.9 Q77.1 38.7 77.1 40.7 L77.1 42.7 L77.1 51.1"/></mask><mask id="bk8" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:8" d="M44.1 43.8 Q50.8 43.8 53.3 43.8 Q55.9 43.8 58.8 43.8 Q61.6 43.8 64.7 43.5 Q67.8 43.2 70.2 43.2 L72.6 43.2"/></mask><mask id="bk9" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:9" d="M41.8 53.1 Q48 53.1 50.9 53.1 Q53.7 53.1 56.5 53.1 Q59.3 53.1 62.1 53.1 Q64.9 53.1 67.8 53.1 Q70.6 53.1 73.3 53.1 L75.9 53.1"/></mask><mask id="bk10" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:10" d="M35.6 65.5 Q41.8 65.5 44.6 65.5 Q47.5 65.5 50.3 65.8 Q53.1 66.1 55.7 66.3 Q58.2 66.6 61 66.6 Q63.8 66.6 66.6 66.6 Q69.4 66.6 71.8 66.3 Q74.2 66.1 77.1 66.1 Q79.9 66.1 82.7 66.1 L85.5 66.1"/></mask><mask id="bk11" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:11" d="M60.4 29.7 Q60.4 36.5 60.1 38.8 Q59.9 41 59.9 44.1 Q59.9 47.2 59.6 49.6 Q59.3 52 59 54.8 Q58.7 57.6 58.5 60.2 Q58.2 62.7 57.6 65.5 Q57 68.3 56.2 70.8 Q55.4 73.4 54.3 75.3 Q53.1 77.3 52 79.6 Q50.8 81.9 48.8 83.6 Q46.9 85.2 45.2 86.9 Q43.5 88.6 41.3 89.4 Q39 90.3 37.3 91.2 L35.6 92 L33.1 93.2"/></mask><mask id="bk12" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:12" d="M56.5 66.6 Q61.6 70 63.5 71.7 Q65.5 73.4 67.8 74.6 Q70 75.7 71.8 77.1 Q73.7 78.5 76.3 80.2 Q78.8 81.9 81 83 Q83.3 84.1 85.3 85.3 L87.2 86.4"/></mask><mask id="bk13" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:13" d="M47.7 8 L47.7 14"/></mask><mask id="bk14" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:14" d="M17.4 21.3 Q17.4 27.3 17.1 29.5 L16.8 31.6"/></mask><mask id="bk15" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:15" d="M19.1 20.8 Q24.7 20.8 27.7 20.8 Q30.7 20.8 33.7 20.8 Q36.7 20.8 39.4 20.5 Q42.1 20.2 44.9 20.2 Q47.7 20.2 50.4 20.2 Q53.1 20.2 55.8 20 Q58.5 19.9 61.8 19.9 Q65 19.9 67.5 19.9 Q69.9 19.9 72.7 19.9 Q75.5 19.9 78.2 19.9 Q80.9 19.9 80.9 22.4 L80.9 25 L80.9 33.2"/></mask><mask id="bk16" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:16" d="M31.8 32.1 Q38.6 32.1 41.3 32.1 Q44 32.1 46.5 32.1 Q48.9 32.1 51.8 32.1 Q54.8 32.1 57.8 32.1 Q60.8 32.1 59.6 34.5 Q58.5 36.9 56.6 38.8 Q54.8 40.6 52.4 42.2 Q50 43.8 48.5 45.2 L46.9 46.6 L44.9 48.3"/></mask><mask id="bk17" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:17" d="M46.9 46.6 Q46.9 52.3 46.9 55.3 Q46.9 58.2 46.9 61.2 Q46.9 64.2 46.9 67.2 Q46.9 70.1 46.6 72.5 Q46.3 75 46.3 78.1 Q46.3 81.2 46.3 83.6 Q46.3 86 46.3 89 Q46.3 92 44.9 91.5 L43.5 90.9"/></mask><mask id="bk18" maskUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120"><path class="bk-m" pathLength="1" style="--i:18" d="M13.1 58.8 Q19.6 58.2 22.1 58 Q24.5 57.7 27.3 57.7 Q30.1 57.7 32.8 57.4 Q35.5 57.1 38.5 57.1 Q41.5 57.1 44.5 57.1 Q47.4 57.1 50.3 57.1 Q53.1 57.1 55.8 57.1 Q58.5 57.1 61.2 57.1 Q63.9 57.1 67.2 57.1 Q70.4 57.1 72.7 57.1 Q75 57.1 78 57.1 Q80.9 57.1 83.9 57.1 L86.9 57.1"/></mask></defs><g transform="translate(0 0)"><path class="bk-s" mask="url(#bk0)" d="M15.2 15.1Q17 17.5 18.8 19.6Q20.7 21.7 22.5 23.4Q24.3 25.2 25.5 26.9Q26.8 28.6 27.6 29.3Q28.5 30 29.5 30.4Q30.4 30.7 31.4 30.8Q32.3 30.8 33.1 30.4Q33.9 30 34.4 29.4Q34.8 28.7 34.9 27.8Q35 26.9 34.8 25.9Q34.5 24.9 33.9 24Q33.2 23 30.9 21.1Q28.6 19.2 22 14.9Q15.4 10.6 15.1 10.5Q14.7 10.4 14.4 10.4Q14.1 10.4 13.8 10.6Q13.5 10.7 13.4 11Q13.2 11.3 13.2 11.6Q13.2 11.9 13.3 12.3Q13.4 12.6 15.2 15.1Z"/><path class="bk-s" mask="url(#bk1)" d="M16.6 44.4Q22.1 51.1 23 51.7Q23.9 52.3 24.9 52.5Q25.9 52.8 26.8 52.6Q27.7 52.4 28.3 51.9Q29 51.4 29.3 50.6Q29.6 49.8 29.5 48.8Q29.5 47.9 29 46.9Q28.6 45.9 27.9 45.1Q27.1 44.3 22.8 41.4Q18.4 38.6 15.7 37.3Q12.9 35.9 12.6 35.8Q12.2 35.8 11.9 35.9Q11.6 35.9 11.4 36.1Q11.2 36.3 11.1 36.6Q11 36.9 11 37.3Q11.1 37.6 16.6 44.4Z"/><path class="bk-s" mask="url(#bk2)" d="M19.2 80.4Q23.4 77.1 24.3 76.1Q25.2 75.1 26.7 73Q28.2 70.9 28.4 70.1Q28.6 69.2 28.3 68.2Q28.1 67.2 27.6 66.3Q27 65.3 26.2 64.6Q25.3 63.8 24.4 63.4Q23.4 62.9 22.4 62.9Q21.5 62.8 20.7 63.1Q19.8 63.4 19.3 64Q18.8 64.7 18.1 67Q17.5 69.3 15.4 73.7Q13.3 78.1 12.7 79.6Q12.1 81.1 12.1 81.4Q12.1 81.8 12.5 82.4Q13 83.1 13.3 83.3Q13.6 83.5 14 83.6Q14.3 83.7 14.6 83.7Q15 83.6 19.2 80.4Z"/><path class="bk-s" mask="url(#bk3)" d="M38.6 21.1Q40.7 21.7 42.1 21.9Q43.6 22.2 45 22.3Q46.4 22.4 64.4 21.1Q82.5 19.7 85.2 19.9Q87.9 20 88.6 19.8Q89.4 19.6 89.9 19.2Q90.5 18.7 90.7 18Q90.9 17.3 90.9 16.4Q90.8 15.6 90.4 14.8Q90 13.9 89.3 13.2Q88.6 12.5 87.8 12Q87 11.6 86.2 11.4Q85.3 11.2 82.5 11.4Q79.7 11.6 70 12.8Q60.4 13.9 57.7 14Q55.1 14 49.4 13.7Q43.8 13.4 42.4 13.5Q41.1 13.6 39.8 13.9Q38.5 14.1 36.7 14.7Q35 15.3 34.6 15.6Q34.3 15.9 34.1 16.4Q34 16.8 34 17.4Q34.1 17.9 34.4 18.4Q34.6 19 35 19.4Q35.5 19.9 36 20.2Q36.5 20.5 38.6 21.1Z"/><path class="bk-s" mask="url(#bk4)" d="M47 9.7Q46.6 11.3 46.5 12.7Q46.3 14.1 46.3 15.6Q46.3 17 46.5 18.4Q46.6 19.8 47.1 20.8Q47.6 21.7 48.4 22.5Q49.2 23.3 50.2 23.8Q51.1 24.3 52.1 24.5Q53.1 24.7 53.9 24.4Q54.8 24.2 55.4 23.6Q56 23 56.2 22.2Q56.4 21.3 56.3 20.4Q56.2 19.4 54.8 17.1Q53.5 14.8 52.2 11.8Q50.8 8.7 50.3 8.2Q49.7 7.6 49.4 7.4Q49 7.3 48.7 7.3Q48.3 7.3 48.1 7.5Q47.8 7.6 47.6 7.8Q47.5 8.1 47 9.7Z"/><path class="bk-s" mask="url(#bk5)" d="M68.7 7.5Q67.7 8.7 66.2 10.7Q64.7 12.7 63 15.9Q61.2 19.2 61.1 20.1Q61.1 21 61.4 22Q61.8 23 62.4 23.9Q63.1 24.8 64 25.5Q64.9 26.1 65.9 26.5Q66.8 26.8 67.8 26.8Q68.7 26.7 69.4 26.3Q70.2 25.9 70.6 25.1Q71 24.4 72 16.4Q72.9 8.5 72.8 8.1Q72.8 7.8 72.3 7.2Q71.7 6.6 71.4 6.4Q71 6.2 70.7 6.2Q70.4 6.2 70.1 6.3Q69.8 6.4 68.7 7.5Z"/><path class="bk-s" mask="url(#bk6)" d="M39 34.3Q37.3 40 37.5 41Q37.7 42 38.3 42.9Q38.8 43.9 39.6 44.6Q40.5 45.4 41.4 45.9Q42.4 46.3 43.4 46.4Q44.3 46.5 45.2 46.2Q46 46 46.5 45.3Q47.1 44.7 47.3 43.9Q47.5 43 46.3 37.9Q45.1 32.9 44.6 31.2Q44.1 29.5 43.6 28.9Q43.1 28.3 42.7 28.1Q42.4 28 42.1 27.9Q41.7 27.9 41.4 28Q41.1 28.1 40.9 28.3Q40.7 28.5 39 34.3Z"/><path class="bk-s" mask="url(#bk7)" d="M44.8 31.8Q46.9 32.4 48.4 32.6Q49.9 32.9 51.3 33Q52.7 33.1 61 32.7Q69.3 32.4 70.8 32.4Q72.2 32.5 73.4 33Q74.6 33.5 75.6 42.4Q76.6 51.4 77 51.5Q77.3 51.7 77.5 51.5Q77.7 51.3 78.4 45.9Q79.1 40.5 79.7 37.8Q80.3 35.2 80.5 33.5Q80.6 31.9 79.7 29Q78.7 26.1 75.7 25.2Q72.8 24.2 69.9 24.5Q67 24.8 58.5 24.5Q50.1 24.1 48.7 24.2Q47.3 24.3 46 24.6Q44.7 24.8 42.9 25.4Q41.2 26 40.8 26.3Q40.5 26.6 40.3 27.1Q40.2 27.5 40.2 28.1Q40.3 28.6 40.6 29.1Q40.8 29.7 41.2 30.1Q41.7 30.6 42.2 30.9Q42.7 31.2 44.8 31.8Z"/><path class="bk-s" mask="url(#bk8)" d="M47.2 47.3Q50.6 48.1 51.9 48.3Q53.2 48.4 58.5 48.2Q63.7 47.9 66.3 47.7Q68.9 47.5 71.4 47.5Q73.9 47.6 74.6 47.4Q75.4 47.2 75.9 46.8Q76.5 46.3 76.7 45.6Q76.9 44.9 76.9 44Q76.8 43.2 76.4 42.4Q76 41.5 75.3 40.8Q74.6 40.1 73.8 39.6Q73 39.2 72.2 39Q71.3 38.8 66.1 39.2Q60.8 39.5 55.7 39.3Q50.5 39.2 49.3 39.3Q48 39.5 46.8 39.8Q45.6 40.1 43.9 40.6Q42.3 41.2 41.9 41.5Q41.6 41.8 41.4 42.3Q41.3 42.7 41.3 43.3Q41.4 43.8 41.7 44.3Q41.9 44.9 42.3 45.3Q42.8 45.8 43.3 46.1Q43.8 46.4 47.2 47.3Z"/><path class="bk-s" mask="url(#bk9)" d="M44.9 56.6Q48.3 57.5 49.7 57.6Q51 57.7 60.1 57.5Q69.2 57.2 73.2 57.3Q77.2 57.5 77.9 57.3Q78.7 57.1 79.2 56.7Q79.8 56.2 80 55.5Q80.2 54.8 80.2 53.9Q80.1 53.1 79.7 52.3Q79.3 51.4 78.6 50.7Q77.9 50 77.1 49.5Q76.3 49.1 75.5 48.9Q74.6 48.7 68.1 48.9Q61.6 49 54.9 48.7Q48.3 48.5 47 48.6Q45.8 48.7 44.5 49Q43.3 49.3 41.7 49.9Q40 50.5 39.6 50.8Q39.3 51.1 39.1 51.6Q39 52 39 52.6Q39.1 53.1 39.4 53.6Q39.6 54.2 40 54.6Q40.5 55.1 41 55.4Q41.5 55.7 44.9 56.6Z"/><path class="bk-s" mask="url(#bk10)" d="M37.4 68.7Q39.5 69.3 40.9 69.5Q42.4 69.8 43.8 69.9Q45.2 70 57.7 70.2Q70.1 70.4 74.2 70.2Q78.4 70 82.6 70.2Q86.8 70.5 87.5 70.3Q88.3 70.1 88.8 69.7Q89.4 69.2 89.6 68.5Q89.8 67.8 89.8 66.9Q89.7 66.1 89.3 65.3Q88.9 64.4 88.2 63.7Q87.5 63 86.7 62.5Q85.9 62.1 85.1 61.9Q84.2 61.7 74.6 62.3Q65 62.8 60.9 62.8Q56.9 62.8 51.2 62Q45.6 61.2 44.1 61.1Q42.6 61 41.3 61.1Q39.9 61.2 38.6 61.5Q37.3 61.7 35.5 62.3Q33.8 62.9 33.4 63.2Q33.1 63.5 32.9 64Q32.8 64.4 32.8 65Q32.9 65.5 33.2 66Q33.4 66.6 33.8 67Q34.3 67.5 34.8 67.8Q35.3 68.1 37.4 68.7Z"/><path class="bk-s" mask="url(#bk11)" d="M57.2 29.6Q56.6 31.3 56.3 32.6Q56 33.9 55.8 35.1Q55.7 36.4 55.7 42Q55.7 47.6 55 54.5Q54.4 61.3 53.5 65.2Q52.7 69 52.3 70.2Q51.9 71.5 50.3 75.2Q48.7 78.9 48 79.9Q47.3 81 44.6 84Q41.9 86.9 37.3 90Q32.7 93.1 33 93.3Q33.4 93.6 38.9 91.8Q44.4 90.1 45.6 89.3Q46.9 88.5 49.2 86.8Q51.5 85.1 52.6 84Q53.7 82.9 56 79.3Q58.4 75.7 59 74.4Q59.6 73 60.4 70.2Q61.3 67.4 62.6 57.6Q63.9 47.7 64.3 43.7Q64.7 39.6 64.7 38.1Q64.7 36.6 64.4 35.1Q64.2 33.6 63.6 31.5Q63 29.4 62.7 28.9Q62.4 28.4 62 28Q61.5 27.5 61 27.3Q60.4 27 59.9 26.9Q59.3 26.9 58.9 27Q58.4 27.2 58.1 27.5Q57.8 27.9 57.2 29.6Z"/><path class="bk-s" mask="url(#bk12)" d="M59.3 70.9Q63.7 75.1 66.9 77.4Q70.2 79.7 73.4 82.3Q76.7 84.9 81.2 87.7Q85.7 90.6 86.7 91Q87.7 91.4 88.6 91.4Q89.6 91.4 90.3 91Q91.1 90.6 91.6 89.9Q92 89.2 92.1 88.3Q92.2 87.4 92 86.4Q91.7 85.5 91 84.5Q90.4 83.6 89.6 82.9Q88.7 82.2 83 79.5Q77.3 76.7 73.9 74.7Q70.5 72.6 68.3 71.6Q66.2 70.5 62.8 68.4Q59.5 66.4 58 65.6Q56.5 64.9 56.1 64.8Q55.8 64.8 55.5 64.9Q55.2 65 55 65.2Q54.8 65.5 54.7 65.8Q54.7 66.1 54.8 66.4Q54.8 66.8 59.3 70.9Z"/></g><g transform="translate(100 0)"><path class="bk-s" mask="url(#bk13)" d="M45.9 7.2Q45.9 7.5 44.3 10Q42.6 12.5 42.8 13.5Q43 14.5 43.6 15.4Q44.1 16.4 44.9 17.1Q45.8 17.9 46.7 18.4Q47.7 18.8 48.7 18.9Q49.6 19 50.5 18.7Q51.3 18.5 51.8 17.8Q52.4 17.2 52.6 16.4Q52.8 15.5 51.1 12Q49.5 8.5 49.5 8.2Q49.4 7.8 48.9 7.2Q48.4 6.6 48 6.4Q47.7 6.3 47.4 6.2Q47 6.2 46.7 6.3Q46.4 6.4 46.2 6.6Q46 6.8 45.9 7.2Z"/><path class="bk-s" mask="url(#bk14)" d="M13.8 24.8Q11.8 29.5 11.9 30.5Q11.9 31.5 12.4 32.4Q12.8 33.4 13.6 34.2Q14.3 35.1 15.2 35.6Q16.2 36.2 17.2 36.4Q18.1 36.7 19 36.5Q19.9 36.3 20.5 35.8Q21.2 35.3 21.5 34.5Q21.8 33.7 21.4 30.7Q21 27.7 20.6 26.2Q20.3 24.8 19.7 23Q19.1 21.1 18.6 20.5Q18.1 19.9 17.8 19.7Q17.4 19.6 17.1 19.5Q16.7 19.5 16.4 19.6Q16.1 19.7 15.9 19.9Q15.7 20.1 13.8 24.8Z"/><path class="bk-s" mask="url(#bk15)" d="M20.9 24Q23 24.6 24.4 24.8Q25.9 25.1 27.3 25.2Q28.7 25.3 34.2 24.9Q39.8 24.5 42.4 24.3Q45 24 58.7 23.9Q72.4 23.7 75.4 24Q78.5 24.3 79.5 28.9Q80.5 33.5 80.8 33.7Q81.2 33.8 81.4 33.6Q81.5 33.4 82.8 27.8Q84 22.3 82.4 19.3Q80.7 16.4 78.2 16Q75.7 15.7 72.9 15.9Q70.1 16.1 52.2 16.4Q34.3 16.7 30.1 16.5Q26 16.3 24.7 16.4Q23.3 16.5 22 16.8Q20.7 17 19 17.6Q17.3 18.2 16.9 18.5Q16.6 18.8 16.4 19.3Q16.3 19.7 16.3 20.3Q16.4 20.8 16.7 21.3Q16.9 21.9 17.3 22.3Q17.8 22.8 18.3 23.1Q18.8 23.4 20.9 24Z"/><path class="bk-s" mask="url(#bk16)" d="M33.5 35.3Q35.5 35.8 37 36.1Q38.4 36.4 39.7 36.5Q41.1 36.6 47.9 36.2Q54.7 35.9 53.9 36.9Q53.2 37.9 50.5 40.8Q47.8 43.7 46.1 45.9Q44.5 48.2 44.8 48.4Q45.2 48.6 48.7 46.7Q52.3 44.8 54.8 43.5Q57.3 42.2 58.5 41.4Q59.7 40.6 60.8 39.5Q61.9 38.5 62.9 36.5Q63.8 34.5 61.3 31.5Q58.7 28.5 48.6 28Q38.4 27.6 37.2 27.7Q35.9 27.8 34.6 28.1Q33.4 28.4 31.7 28.9Q30 29.5 29.6 29.8Q29.3 30.1 29.1 30.6Q29 31 29 31.6Q29.1 32.1 29.4 32.6Q29.6 33.2 30 33.6Q30.5 34.1 31 34.4Q31.5 34.7 33.5 35.3Z"/><path class="bk-s" mask="url(#bk17)" d="M43.7 46.5Q43.1 48.3 42.8 49.6Q42.5 50.9 42.4 52.2Q42.3 53.6 42.5 60.6Q42.8 67.5 42.5 71.7Q42.3 75.9 42.3 80.1Q42.2 84.3 42.4 85.4Q42.5 86.5 41.7 86.7Q40.9 86.8 40.4 87.2Q39.8 87.6 39.5 88.3Q39.2 89 39.2 89.8Q39.3 90.6 39.6 91.5Q40 92.3 40.6 93.1Q41.2 93.8 42 94.3Q42.8 94.8 43.7 95Q44.5 95.3 46.9 94.9Q49.4 94.6 49.9 92.2Q50.5 89.8 50.5 82.8Q50.5 75.8 51 66.1Q51.5 56.3 51.4 54.9Q51.3 53.5 51 52Q50.7 50.5 50.1 48.4Q49.5 46.3 49.2 45.8Q48.9 45.3 48.4 44.8Q48 44.4 47.4 44.2Q46.9 43.9 46.4 43.8Q45.8 43.8 45.4 43.9Q44.9 44.1 44.6 44.4Q44.3 44.8 43.7 46.5Z"/><path class="bk-s" mask="url(#bk18)" d="M15.2 61.9Q17.2 62.3 18.7 62.4Q20.2 62.6 21.6 62.6Q23 62.5 29.6 61.8Q36.3 61 58.1 61Q79.9 61.1 84 61.3Q88.2 61.5 88.9 61.3Q89.7 61.1 90.2 60.7Q90.8 60.2 91 59.5Q91.2 58.8 91.2 57.9Q91.1 57.1 90.7 56.3Q90.3 55.4 89.6 54.7Q88.9 54 88.1 53.5Q87.3 53.1 86.5 52.9Q85.6 52.7 56.9 53.1Q28.1 53.6 25.3 53.5Q22.5 53.4 21 53.5Q19.6 53.5 18.3 53.8Q16.9 54 15.7 54.4Q14.4 54.8 12.8 55.5Q11.1 56.3 10.8 56.6Q10.5 57 10.4 57.5Q10.3 57.9 10.4 58.5Q10.5 59 10.8 59.6Q11.1 60.1 11.5 60.5Q12 61 12.5 61.2Q13.1 61.5 15.2 61.9Z"/></g></svg>
   </div>
+  <p class="boot-name" aria-hidden="true" data-no-i18n><i style="--i:0">W</i><i style="--i:1">I</i><i style="--i:2">Z</i><i style="--i:3">A</i><i style="--i:4">R</i><i style="--i:5">D</i><i style="--i:6">S</i></p>
+  <div class="boot-line" aria-hidden="true"><i></i></div>
 </div>
 <!-- 0.9.9.5.1: the server is waking up (free hosting sleeps after a while with nobody playing) -->
 <div id="wakeScreen" class="wake-screen" hidden role="status" aria-live="polite">

@@ -2,7 +2,7 @@ import { characterOf } from '../shared/progress';
 import { prefetchWords, setWordCharacter } from './wordvoice';
 import { knowPlayer, setMentionSelf } from './mentions';
 import { initSongs, openSongs, setSongsAdmin, songsLeft, setSongLink, watchSong, songLive, unwatchSong, songWatching, getSongVolume, setSongVolume } from './songs';
-import { openGrammar, takeGrammarReturn } from './grammarui';
+import { openGrammar, setGrammarUser, takeGrammarReturn } from './grammarui';
 import { showClashHistory, clashReconnected, clashSpectate, initClash, onClashError, onClashInvite, onClashQueue, onClashRoom, setClashUser } from './clash';
 import { chessLeft, chessReconnected, chessSpectate, initChess, onChessError, onChessInvite, onChessRoom, chessTyping, openChess, setChessUser, showChessHistory } from './chess';
 import { setGifUser } from './gifpicker';
@@ -207,6 +207,7 @@ let lastScreen = '';
 ui.onScreen((s) => {
   // (0.9.9.9.9.7 round 6, the owner: the game's own music kept playing over Song lyrics' song)
   audio.setScene(s === 'songs' ? 'silent' : GAME_SCREENS.has(s) ? 'game' : 'menu');
+  audio.setMusicCalm(s === 'grammar' || s === 'clash'); // (0.9.9.9.9.9 round 10: lower where sentences are read out)
   arenaScreen(s); // the 3D arena on battle screens
   if (s !== 'customize') customizeHidden(); // its little 3D preview stops drawing
   // the mode's name at the very top while playing
@@ -439,6 +440,7 @@ function signedIn(u: PublicUser) {
   setRailUser(true);
   setDictRailUser(true);
   setGifUser(u.id); // (0.9.9.9.9.6: their own saved GIFs on this device)
+  setGrammarUser(u.id); // (0.9.9.9.9.9 round 10: and their own grammar - a guest had the last account's level)
   socket.start(getToken());
   if (!inRoom) ui.show('menu');
   if (!profile) void refreshProfile();
@@ -746,7 +748,7 @@ function onMessage(msg: ServerMessage) {
         // (0.9.9.9.8: the sound of your staff — each has its own; 0.9.9.9.9.1: the enemy's HP decides how fierce)
         lastCombo = msg.combo;
         // (0.9.9.9.9.7 round 4: in your character's own voice — its recording — when there is one)
-        if (!isSwordId(myStaff())) void voice.speakWord(kana).then(() => audio.sfx.cast(myStaff(), msg.combo));
+        if (!isSwordId(myStaff())) void castSoundAfter(voice.speakWord(kana), msg.combo);
         else void voice.speakWord(kana); // (the sword's slash plays with the swing)
         if (mode !== 'deck') comboMilestone(msg.combo, profile?.unlocks); // "On Fire" / "Inferno" / "Unstoppable" right away
       } else { audio.sfx.wrong(); arena()?.fizzle('me'); }
@@ -826,6 +828,23 @@ function onMessage(msg: ServerMessage) {
   }
 }
 
+/**
+ * 0.9.9.9.9.9 (round 10, the owner: "the hit sound of the staff should play the moment the branches under the arena pop up,
+ * when i played the audio played a bit early"): your staff's sound came as soon as the word had been said, and a short word
+ * ("byu") is said before the spell has flown across - the sound came before the vines burst out of the ground. Now it waits
+ * for both: the word said, and the spell landed (whichever is later), so it is never over the word and never early. The
+ * answer and the hit come in either order (Rapid sends the hit first); a hit that never comes doesn't hold it for long.
+ */
+let myLanding: { at: number; done: Promise<void> } = { at: -1e9, done: Promise.resolve() };
+async function castSoundAfter(said: Promise<void>, combo: number) {
+  const since = performance.now();
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  await said;
+  for (let i = 0; i < 6 && myLanding.at < since - 500; i++) await wait(50); // (its hit, if it hasn't come yet)
+  if (myLanding.at >= since - 500) await Promise.race([myLanding.done, wait(2000)]);
+  if (!quiet) audio.sfx.cast(myStaff(), combo);
+}
+
 function onBattleEvent(msg: Extract<ServerMessage, { type: 'battle_update' }>) {
   const e = msg.event;
   const render = () => ui.renderFighters(players, you, msg.boss);
@@ -836,11 +855,12 @@ function onBattleEvent(msg: Extract<ServerMessage, { type: 'battle_update' }>) {
       const friendly = caster !== 'opp';
       // 0.9.9.9.9.5: a sword's slash is heard as it swings (a staff's cast sound follows the word being said)
       if (caster === 'me' && !quiet && isSwordId(myStaff())) audio.sfx.cast(myStaff(), lastCombo);
-      void ui.castSpell(caster, target, e.kanji, e.damage, friendly, !!e.crit).then(() => {
+      const landed = ui.castSpell(caster, target, e.kanji, e.damage, friendly, !!e.crit).then(() => {
         render(); // HP bars update when the spell lands
         if (target === 'me') audio.sfx.hurt();
         else if (caster === 'me') audio.sfx.impact();
       });
+      if (caster === 'me') myLanding = { at: performance.now(), done: landed.catch(() => {}) }; // (round 10: castSoundAfter)
       if (e.playerId !== you) ui.logLine(`${nameOf(e.playerId)} cast for ${e.damage}${e.crit ? ' (CRIT!)' : ''}${e.combo >= 2 ? ` (×${e.combo})` : ''}:`, e.kanji);
       // 0.9.9.9.5.3: a 30× combo (Godlike) — the arena trembles, and everyone in it feels it
       if (e.combo === 30) {
@@ -1075,6 +1095,7 @@ function saveGuest(why?: string) {
   claimDialog({ why, onDone: (_t, u) => { user = u; ui.setUser(u); setMentionSelf(u.id, u.username, u.name); emailLabel(); ui.toast(tr('Saved - this is your account now'), 3500); } });
 }
 ui.$('guestSave').onclick = () => saveGuest();
+ui.$('guestWarnSave').onclick = () => saveGuest(); // (0.9.9.9.9.9 round 10: the menu's guest warning)
 // messages and friends need an account: a guest is offered to save it first
 ui.$('inboxBtn').addEventListener('click', (e) => {
   if (!user?.guest) return;
@@ -1300,7 +1321,10 @@ initTutorial({
   },
   pause: (on) => socket.send({ type: 'pause', on }), // 0.9.9.9.6: the battle screen's tour
   skipBattle: () => { socket.send({ type: 'leave' }); }, // 0.9.9.9.9.6 (round 4): Skip the battle
-
+  // 0.9.9.9.9.9 (round 10): after the first battle Master Fumi goes on round the menu, and asks a guest to save
+  toMenu: () => ui.$('leave').click(),
+  guest: () => !!user?.guest,
+  saveGuest: () => saveGuest(),
 });
 ui.$('modesBack').onclick = () => ui.show('private');
 const join = () => {

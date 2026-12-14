@@ -7,7 +7,18 @@
 // down. We speak the kana reading, so the voice can't pick a wrong reading for the kanji.
 
 import { playWord } from './wordvoice';
+import { duckFor, duckMusic } from './audio';
 const KEY = 'kb:voice';
+/** 0.9.9.9.9.9 (round 10): the music ducks while it speaks - until the device says it has finished (or about as long as it takes) */
+function ducked(u: SpeechSynthesisUtterance, text: string) {
+  duckMusic(true);
+  let over = false;
+  const end = () => { if (!over) { over = true; duckMusic(false); } };
+  u.addEventListener('end', end); u.addEventListener('error', end);
+  setTimeout(end, 2000 + [...text].length * 250); // (some browsers never say)
+}
+/** the Android app's voice says nothing when it's done: about as long as the words take */
+const androidDuck = (text: string) => duckFor(Math.min(12_000, 700 + [...text].length * 170));
 type Prefs = { on: boolean; vol: number };
 const prefs: Prefs = (() => { try { return { on: true, vol: 0.9, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { on: true, vol: 0.9 }; } })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* private mode */ } };
@@ -50,7 +61,7 @@ export function setVoiceVolume(v: number) { prefs.vol = Math.max(0, Math.min(1, 
 
 /** Say a word (kana reading). Kana-only or romaji strings: pass the kana. */
 export function say(kana: string) {
-  if (android && prefs.on && prefs.vol > 0) { androidSay(kana); return; }
+  if (android && prefs.on && prefs.vol > 0) { if (androidSay(kana)) androidDuck(kana); return; }
   if (!synth || !prefs.on || prefs.vol <= 0 || document.visibilityState !== 'visible') return;
   if (!voice) pick();
   if (!voice && !synth.getVoices().length) return; // no Japanese voice on this device
@@ -61,6 +72,7 @@ export function say(kana: string) {
   u.pitch = male ? 1 : 0.6; // no male voice installed: lower the default one
   u.volume = prefs.vol;
   synth.cancel();
+  ducked(u, kana);
   synth.speak(u);
 }
 
@@ -71,6 +83,7 @@ export function say(kana: string) {
 export function speak(kana: string): Promise<void> {
   if (android && prefs.on && prefs.vol > 0 && document.visibilityState === 'visible') {
     if (!androidSay(kana)) return Promise.resolve();
+    androidDuck(kana);
     return new Promise((done) => setTimeout(done, Math.min(2600, 500 + [...kana].length * 220)));
   }
   if (!synth || !prefs.on || prefs.vol <= 0 || document.visibilityState !== 'visible') return Promise.resolve();
@@ -88,6 +101,7 @@ export function speak(kana: string): Promise<void> {
     u.onend = end; u.onerror = end;
     setTimeout(end, Math.min(2600, 500 + [...kana].length * 220)); // some browsers never fire onend
     synth.cancel();
+    ducked(u, kana);
     synth.speak(u);
   });
 }
@@ -98,8 +112,11 @@ export function speak(kana: string): Promise<void> {
  */
 export async function speakWord(kana: string): Promise<void> {
   if (!prefs.on || prefs.vol <= 0 || document.visibilityState !== 'visible') return;
-  if (await playWord(kana, prefs.vol)) return;
-  return speak(kana);
+  duckMusic(true); // (round 10: the music steps back while the word is said)
+  try {
+    if (await playWord(kana, prefs.vol)) return;
+    return await speak(kana);
+  } finally { duckMusic(false); }
 }
 
 /** 0.9.9.9.9.6 (round 4): a chess wizard says its line in its own voice (its rate and pitch); kana, so the reading is right */
@@ -113,18 +130,19 @@ export function playClip(url: string, fallback: () => void): Promise<void> {
   const a = new Audio(url);
   a.volume = Math.max(0, Math.min(1, prefs.vol));
   clip = a;
-  return new Promise((done) => {
+  duckMusic(true); // (round 10: a lesson's sentence, Master Fumi, a chess wizard - over the music, not under it)
+  return new Promise<void>((done) => {
     let fell = false;
     const fall = () => { if (fell || clip !== a) return done(); fell = true; fallback(); setTimeout(done, 1500); };
     a.onerror = fall;
     a.onended = () => done();
     a.onpause = () => { if (!a.ended) done(); }; // (another clip took over)
     void a.play().catch(fall);
-  });
+  }).finally(() => duckMusic(false));
 }
 export function speakAs(kana: string, rate: number, pitch: number) {
   if (!prefs.on || prefs.vol <= 0 || document.visibilityState !== 'visible') return;
-  if (android) { try { if (android.canSpeak()) android.speak(kana, rate, pitch); } catch { /* no voice */ } return; }
+  if (android) { try { if (android.canSpeak() && android.speak(kana, rate, pitch)) androidDuck(kana); } catch { /* no voice */ } return; }
   if (!synth) return;
   if (!voice) pick();
   if (!voice && !synth.getVoices().length) return;
@@ -135,5 +153,6 @@ export function speakAs(kana: string, rate: number, pitch: number) {
   u.pitch = Math.max(0, Math.min(2, pitch * (male ? 1 : 0.85)));
   u.volume = prefs.vol;
   synth.cancel();
+  ducked(u, kana);
   synth.speak(u);
 }

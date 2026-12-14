@@ -11,7 +11,7 @@ import { dayNumber, kanjiOfDay, kanjiOfDayTen } from '../shared/kanjiday';
 import { sameVersionBehind, updateApp } from './appshell';
 import { kun, loadKanji } from './kanjihelp';
 import { strokesOfAll } from './strokes';
-import { WORD_CELLS, fittedPoints, newWordsToday, phoneWords, planDays, shortMeaning, wordShape, type DayPlan } from '../shared/lockword';
+import { WORD_CELLS, WORD_KINDS, fittedPoints, newWordsToday, phoneWords, planDays, seededOrder, shortMeaning, wordKind, wordShape, type DayPlan, type WordKind } from '../shared/lockword';
 import { fitPreviewText, lockPreview } from './lockpreview';
 import { lang, tr } from './i18n';
 import { api, type DeckRow } from './api';
@@ -34,7 +34,9 @@ interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; t
    *  should it show, 10 minutes each or everytime you turn off and on"): the decks the words come from, and how many a day */
   decks?: string[]; count?: number;
   /** 0.9.9.9.9.9 (round 8): the words each day has had and will have (src/shared/lockword.ts, planDays) */
-  dayPlan?: DayPlan }
+  dayPlan?: DayPlan;
+  /** 0.9.9.9.9.9 (round 10): which words - new, learning, learned, mastered (all when not set) - and the seed of their random order */
+  kinds?: WordKind[]; seed?: number }
 /** (0.9.9.9.9.9 round 5: what was sent is sent again once when this goes up - the kanji of the day as ten a day) */
 const PREF_V = 2;
 const PREF = 'kw:lockKanji';
@@ -147,8 +149,20 @@ async function wordItems(rows: DeckRow[], count = DECK_KANJI): Promise<Item[]> {
   }));
 }
 
-/** a deck's words in order: the ones being learned first, then the ones due soonest (round 7: from every deck chosen, each word once) */
-async function deckRows(decks: string[]) {
+/** (round 10) the kinds of words chosen (all of them until some are unticked) */
+const kindsOf = (p: Pref): WordKind[] => { const k = (p.kinds ?? []).filter((x) => (WORD_KINDS as readonly string[]).includes(x)); return k.length ? k : [...WORD_KINDS]; };
+/** (round 10) the seed of the decks' random order - made once, and kept with the choice */
+const seedOf = (p: Pref) => (p.seed ??= Math.floor(Math.random() * 2 ** 31));
+/** nothing to show: why (round 10: the kinds ticked may have none) */
+const noWords = (p: Pref) => tr(p.mode === 'deck' && kindsOf(p).length < WORD_KINDS.length ? 'Those decks have no words of the kinds ticked.'
+  : p.mode === 'deck' && wordsOn() ? 'Those decks have no words yet - add some words first.' : 'Those decks have no words with kanji yet - add some words first.');
+/** what a deck's days are planned for: another choice plans them again */
+const planKey = (p: Pref, count: number) => JSON.stringify([decksOf(p), count, kindsOf(p)]);
+
+/** a deck's words (round 7: from every deck chosen, each word once) - round 10: of the kinds chosen, in a random order of their own
+ *  (it was the ones being learned first, then the ones due soonest: words never studied have no due day, so in a big deck they
+ *  came round in the same order, all new ones) */
+async function deckRows(decks: string[], p: Pref) {
   const lists = await Promise.all(decks.map(async (deck) => {
     const set = deck.startsWith('set:');
     const r: { name?: string; words: DeckRow[] } = set ? await api.userDeckWords(deck.slice(4)) : await api.deckWords(deck as keyof typeof DECK_LABEL);
@@ -157,22 +171,23 @@ async function deckRows(decks: string[]) {
   const seen = new Set<string>(), rows: DeckRow[] = [];
   // (0.9.9.9.9.9 round 9: each deck's words with kanji - or, in a deck with none (Onomatopoeia), its kana words)
   for (const l of lists) for (const w of phoneWords(l.words)) if (!seen.has(w.kanji)) { seen.add(w.kanji); rows.push(w); }
-  const learning = (w: DeckRow) => (w.state === 'learning' || w.state === 'relearning' ? 0 : 1);
-  rows.sort((a, b) => learning(a) - learning(b) || (a.due || Infinity) - (b.due || Infinity));
-  return { label: lists.map((l) => l.label).filter(Boolean).join(' · '), rows };
+  const kinds = new Set<WordKind>(kindsOf(p));
+  const counts: Record<WordKind, number> = { new: 0, learning: 0, learned: 0, mastered: 0 };
+  for (const w of rows) counts[wordKind(w)]++;
+  return { label: lists.map((l) => l.label).filter(Boolean).join(' · '), rows: seededOrder(rows.filter((w) => kinds.has(wordKind(w))), seedOf(p)), counts };
 }
 /** a word the phone can show: at most WORD_CELLS long (round 9: which ones a deck gives is phoneWords') */
 const onPhone = (w: DeckRow) => !!w.kanji && [...w.kanji].length <= WORD_CELLS;
 /** (round 8) the deck's words for today and the days ahead: each day its own (see planDays); the plan is saved once sent */
 const deckPlan = (rows: DeckRow[], p: Pref, count: number, days: number) =>
-  planDays(rows.filter(onPhone), count, dayNumber(new Date()), days, JSON.stringify([decksOf(p), count]), p.dayPlan);
+  planDays(rows.filter(onPhone), count, dayNumber(new Date()), days, planKey(p, count), p.dayPlan);
 /** (round 7) the words a day that go on the phone, as they will be shown (for the window's "Today"; round 8: today's own) */
 const shownWords = (rows: DeckRow[], p: Pref, count: number) => deckPlan(rows, p, count, 1).days[0][1].map((w) => w.kanji);
 
-/** a deck's ten: the words being learned first, then the ones due soonest (round 6: whole; before, the kanji of them; round 8:
+/** a deck's ten (round 6: whole; before, the kanji of them; round 8:
  *  a new ten each day, and the days ahead to an app that keeps them) - and the plan to keep */
 async function deckData(p: Pref, count = DECK_KANJI): Promise<{ data: { mode: string; lang: string; label: string; items: Item[] }; keep: DayPlan }> {
-  const { label, rows } = await deckRows(decksOf(p));
+  const { label, rows } = await deckRows(decksOf(p), p);
   const ahead = wordsOn() && !!phone()?.deckDays;
   const { days, keep } = deckPlan(rows, p, count, ahead ? deckDaysOf(count) : 1);
   const today = days[0][1];
@@ -195,7 +210,7 @@ async function send(p: Pref): Promise<string> {
     const n = countOf(p), wake = p.turn === 'wake';
     const deck = p.mode === 'deck' ? await deckData(p, n) : null;
     const data = { ...(deck ? deck.data : dayAsDeck(p) ? await todayData(n) : await dayData(wake, n)), turn: wake ? 'wake' : '' };
-    if (!data.items.length) return tr(deck && wordsOn() ? 'Those decks have no words yet - add some words first.' : 'Those decks have no words with kanji yet - add some words first.');
+    if (!data.items.length) return deck ? noWords(p) : tr('Those decks have no words with kanji yet - add some words first.');
     if (!bridge()?.lockKanjiSave?.(JSON.stringify(data))) return tr('The app could not save it.');
     if (deck) p.dayPlan = deck.keep; // (the window's choice too: sent again from it, the same days)
     writePref({ ...p, at: dayNumber(new Date()), lang: lang(), v: PREF_V, words: wordsOn() });
@@ -286,7 +301,27 @@ export function openLockKanji() {
   };
   for (const id of ['all', 'struggling', 'custom', 'ono'] as const) deckList.append(deckRow(id, tr(DECK_LABEL[id])));
   void api.userDecks().then((r) => { for (const x of r.decks) deckList.append(deckRow(`set:${x.id}`, x.name)); }).catch(() => { /* offline: the game's decks */ });
-  const decksSec = sec('Decks', deckList, h('p', 'hint lkw-note', tr('Words from every deck ticked - the ones you are learning first.')));
+  const decksSec = sec('Decks', deckList);
+  // 2b. 0.9.9.9.9.9 (round 10): which words - new, learning, learned, mastered (any of them; each with how many the decks have)
+  const kindList = h('div', 'lkw-decks lkw-kinds', undefined, { role: 'group', 'aria-label': tr('Which words') });
+  const KIND_LABEL: Record<WordKind, string> = { new: 'New', learning: 'Learning', learned: 'Learned', mastered: 'Mastered' };
+  const kindN = new Map<WordKind, HTMLElement>();
+  for (const k of WORD_KINDS) {
+    const l = h('label', 'lkw-deck lkw-kind');
+    l.dataset.kind = k;
+    const c = h('input', '', undefined, { type: 'checkbox', value: k }) as HTMLInputElement;
+    c.checked = kindsOf(p).includes(k);
+    c.onchange = () => {
+      const on = [...kindList.querySelectorAll<HTMLInputElement>('input:checked')].map((x) => x.value as WordKind);
+      if (!on.length) { c.checked = true; ui.toast(tr('Pick at least one')); return; }
+      p.kinds = on.length === WORD_KINDS.length ? undefined : on; draw();
+    };
+    const n = h('span', 'lkw-kind-n');
+    kindN.set(k, n);
+    l.append(c, h('span', 'lkw-deck-box', undefined, { 'aria-hidden': 'true' }), h('span', 'lkw-deck-n', tr(KIND_LABEL[k])), n);
+    kindList.append(l);
+  }
+  const kindsSec = sec('Which words', kindList);
   // 3. how many a day
   const countSeg = h('div', 'seg lkw-count', undefined, { role: 'radiogroup', 'aria-label': tr('How many a day') });
   const countSec = sec('How many a day', countSeg);
@@ -344,7 +379,7 @@ export function openLockKanji() {
   const off = h('button', 'pill danger', tr('Turn it off'), { type: 'button' }) as HTMLButtonElement;
   offBox.append(h('p', 'hint', tr('Take the kanji off your phone - choose another wallpaper.')), off);
   more.append(stillBox, widgetBox, offBox);
-  d.append(head, status, todaySec, sec('What to show', whatBox), decksSec, countSec, whenSec, oldApp, steps, acts, more);
+  d.append(head, status, todaySec, sec('What to show', whatBox), decksSec, kindsSec, countSec, whenSec, oldApp, steps, acts, more);
 
   // (round 9) the words shown today, the one in the preview, and what the preview needs to draw each
   let previewFor = '', pvList: string[] = [], pvAt = 0, pvLabel = '', pvTotal = 0;
@@ -380,7 +415,7 @@ export function openLockKanji() {
   phoneBox.onclick = () => void showAt(pvAt); // (written again)
   phoneBox.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void showAt(pvAt); } };
   const preview = async () => {
-    const key = JSON.stringify([p.mode, decksOf(p), countOf(p), p.turn, p.dayPlan?.seen.length ?? 0, p.dayPlan?.plan[0]?.[1][0] ?? '']);
+    const key = JSON.stringify([p.mode, decksOf(p), countOf(p), p.turn, kindsOf(p), p.dayPlan?.seen.length ?? 0, p.dayPlan?.plan[0]?.[1][0] ?? '']);
     if (key === previewFor) return;
     previewFor = key;
     const was = pvList[pvAt];
@@ -388,7 +423,8 @@ export function openLockKanji() {
     try {
       let words: string[];
       if (p.mode === 'deck') {
-        const { label, rows } = await deckRows(decksOf(p));
+        const { label, rows, counts } = await deckRows(decksOf(p), p);
+        for (const [k, n] of kindN) n.textContent = String(counts[k]); // (round 10: how many of each the decks have)
         pvRows = new Map(rows.map((r) => [r.kanji, r]));
         pvLabel = label || tr('From your deck');
         pvTotal = rows.filter(onPhone).length;
@@ -403,7 +439,7 @@ export function openLockKanji() {
         const c = h('button', 'lkw-chip', w, { type: 'button', 'aria-pressed': 'false' }) as HTMLButtonElement;
         c.onclick = () => void showAt(i);
         return c;
-      }) : [h('span', 'hint', tr(p.mode === 'deck' && wordsOn() ? 'Those decks have no words yet - add some words first.' : 'Those decks have no words with kanji yet - add some words first.'))]));
+      }) : [h('span', 'hint', noWords(p))]));
       // (New words: a deck's, while it has more than a day's)
       newB.hidden = p.mode !== 'deck' || !words.length;
       newB.disabled = pvTotal <= words.length;
@@ -416,7 +452,7 @@ export function openLockKanji() {
     if (newB.disabled) return;
     newB.disabled = true; newB.classList.add('spin');
     try {
-      p.dayPlan = newWordsToday(p.dayPlan, dayNumber(new Date()), pvList, JSON.stringify([decksOf(p), countOf(p)]));
+      p.dayPlan = newWordsToday(p.dayPlan, dayNumber(new Date()), pvList, planKey(p, countOf(p)));
       pvAt = 0; pvList = [];
       await preview();
       const s = phone();
@@ -431,6 +467,7 @@ export function openLockKanji() {
     const deck = p.mode === 'deck';
     for (const [b, on] of [[dayB, !deck], [deckB, deck]] as const) { b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); }
     decksSec.hidden = !deck;
+    kindsSec.hidden = !deck; // (round 10)
     // how many: a deck's words, or the kanji of the day (one, or the first of that day's ten)
     const counts = deck ? DECK_COUNTS : DAY_COUNTS;
     if (!counts.includes(countOf(p))) p.count = deck ? DECK_KANJI : 1;
