@@ -1341,6 +1341,19 @@ test('0.9.9.9.9.9 round 9 kana: a tapped kana opens its own window - big, its so
   assert.ok(k.includes("void showStrokeOrder(strokes, k.ch, { kana: true, stepMs: 640 });") && k.includes('kanaArt(key, art,'));
   assert.ok(src('src/client/strokes.ts').includes("`↻ ${tr('Replay')}`"), 'Replay in Russian too');
   assert.ok(src('public/style.css').includes('dialog.kw-dialog {'));
+  // the pictures: every kana drawn as vector art (scripts/kana-art.mts), one for the English hook and one for the Russian -
+  // small, whole SVG files, no attribute written twice in a tag (that breaks the picture), shown before the painter is asked
+  const { KANA_HOOKS } = await import('../src/shared/kanahooks');
+  let files = 0;
+  for (const ch of Object.keys(KANA_HOOKS)) for (const ru of [false, true]) {
+    const f = `public/kana/${kanaPicFile(kanaPicKey(ch, ru)!)}`;
+    const svg = src(f); files++;
+    assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">') && svg.endsWith('</svg>') && svg.length < 8000, f);
+    for (const tag of svg.match(/<[^>]+>/g)!) { const names = [...tag.matchAll(/\s([\w:-]+)=/g)].map((m) => m[1]); assert.equal(new Set(names).size, names.length, `${f}: ${tag.slice(0, 60)}`); }
+  }
+  assert.equal(files, 184);
+  assert.ok(k.includes("if (file) img.src = `/kana/${file}`;") && k.includes('img.onerror = () => void aiPicture(key, art, shown);'), 'the drawing first, the painter after');
+  assert.ok(src('public/style.css').includes('.kw-pic.has-art :where(.kw-swap):is(*, #kw#kw) { display: inline-flex;'), 'Stroke order shows beside a picture');
 });
 
 test('0.9.9.9.9.9 round 9 round icons in the middle; no menu effects in Settings on a phone; the kanji window with a + for decks', () => {

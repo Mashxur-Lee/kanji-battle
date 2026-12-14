@@ -10,7 +10,7 @@ const PATCHES: Patch[] = [
     v: '0.9.9.9.9.9', date: '2026-12',
     en: [
       'Dictionary: about 182,000 more words - all of JMdict, not only its common words. Type 夢見 and you get 夢見, 夢見る, 夢見心地, 夢見がち and more, where before only words sharing a kanji came up. They come from the server a moment after you stop typing (with internet; offline you have the common words as before).',
-      'Kana: tap a kana and it opens in a window of its own - big, with its sound, Listen, its memory hook and the kana written stroke by stroke - and the arrows (or a swipe) take you to the next one.',
+      'Kana: tap a kana and it opens in a window of its own - big, with its sound, Listen and its memory hook, and a picture of the hook: all 92 kana, hiragana and katakana, drawn for the game, the kana itself making the picture (あ is an acrobat swinging round a pole, ハ an octopus); Stroke order shows it written stroke by stroke instead. The arrows (or a swipe) take you to the next one.',
       'Daily challenge leagues: the League shield. Move up a league and you get one; a day of 2/10 or less that would move you down breaks the shield instead, and you stay in your league. One at a time - each move up gives you a whole one again. It shows beside your league on the Daily page; tap it to see how it works.',
       'Kanji on your lock screen: Settings shows a preview of your phone with today\'s words written on it as the phone writes them, the painting behind them by the time of day; the arrows go through the words. New words gives you the next words from your decks any time.',
       'Kanji on your lock screen: decks of words written in kana (Onomatopoeia and your own) work - it used to say the deck had no kanji.',
@@ -75,7 +75,7 @@ const PATCHES: Patch[] = [
     ],
     ru: [
       'Словарь: ещё около 182 000 слов - весь JMdict, а не только его частые слова. Наберите 夢見 - и будут 夢見, 夢見る, 夢見心地, 夢見がち и другие, а раньше находились только слова с теми же кандзи. Они приходят с сервера через мгновение после того, как вы перестали печатать (с интернетом; без него - частые слова, как раньше).',
-      'Кана: нажмите на кану - она откроется в отдельном окне: крупно, со звуком, кнопкой «Слушать», подсказкой для запоминания и порядком черт, а стрелки (или свайп) ведут к следующей.',
+      'Кана: нажмите на кану - она откроется в отдельном окне: крупно, со звуком, кнопкой «Слушать», подсказкой для запоминания и картинкой к ней: все 92 каны, хирагана и катакана, нарисованы для игры, и сама кана становится картинкой (あ - акробат на шесте, ハ - осьминог); «Порядок черт» показывает, как она пишется. Стрелки (или свайп) ведут к следующей.',
       'Лиги ежедневного вызова: Щит лиги. Перешли в лигу выше - получаете щит; если день на 2/10 или меньше опустил бы вас ниже, вместо этого ломается щит, и вы остаётесь в своей лиге. Щит только один - каждый переход выше даёт новый, целый. Он виден рядом с вашей лигой на странице вызова; нажмите на него, чтобы узнать, как он работает.',
       'Кандзи на экране блокировки: в настройках - превью телефона, на котором сегодняшние слова пишутся так же, как на телефоне, а за ними картина по времени суток; стрелки листают слова. Кнопка «Новые слова» в любой момент даёт следующие слова из ваших колод.',
       'Кандзи на экране блокировки: колоды слов, написанных каной (Ономатопея и ваши), работают - раньше говорилось, что в колоде нет кандзи.',

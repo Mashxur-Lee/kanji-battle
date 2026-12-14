@@ -9845,13 +9845,14 @@ dialog.kw-dialog { width: min(440px, calc(100vw - 24px)); padding: 18px 18px 14p
 .kw-art:not(.has-ai) { position: absolute; inset: auto 0 6px; z-index: 2; text-align: center; pointer-events: none; }
 .kw-art:empty { display: none; }
 .kw-art .kp-painting { margin: 0; }
-.kw-pic.has-art { display: block; min-height: 0; }
+.kw-pic.has-art { display: block; min-height: 0; place-items: normal; }
+.kw-pic.has-art .kw-art { width: 100%; } /* (the frame's centring had shrunk the picture to its file's own 300 px) */
 .kw-pic.has-art .kw-art img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; animation: kpAiIn .5s ease-out both; }
 .kw-pic.has-art .kw-strokes, .kw-pic.has-art.strokes .kw-art { display: none; }
-.kw-pic.has-art.strokes { display: grid; min-height: 200px; }
+.kw-pic.has-art.strokes { display: grid; min-height: 200px; aspect-ratio: 1; place-content: center; } /* (as tall as the picture, so the window doesn't jump) */
 .kw-pic.has-art.strokes .kw-strokes { display: block; padding-bottom: 52px; }
 :where(.kw-swap):is(*, #kw#kw) { display: none; position: absolute; right: 10px; bottom: 10px; z-index: 3; min-height: 34px; padding-inline: 14px; font-size: .8rem; }
-.kw-pic.has-art .kw-swap { display: inline-flex; align-items: center; }
+.kw-pic.has-art :where(.kw-swap):is(*, #kw#kw) { display: inline-flex; align-items: center; }
 .kw-hook { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; font-size: 1rem; line-height: 1.5; color: var(--text);
   background: rgba(255, 158, 199, .07); border-left: 3px solid #ff9ec7; }
 .kw-hook b { color: #ff9ec7; font-weight: 900; }
