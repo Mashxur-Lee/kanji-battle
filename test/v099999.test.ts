@@ -1115,3 +1115,41 @@ test("0.9.9.9.9.9 round 7 grammar: 36 topics from the owner's JLPT books, four t
   const wn = src('src/client/whatsnew.ts');
   assert.ok(wn.includes('"Grammar: 36 new topics in 9 new lessons') && wn.includes('"Грамматика: 36 новых тем в 9 новых уроках'));
 });
+
+test('0.9.9.9.9.9 round 8 one set of buttons: actions raised on a lip, choices flat, the chosen one amethyst', () => {
+  const css = src('public/style.css');
+  const at = css.indexOf('(round 8, the owner: "making all buttons look the same');
+  assert.ok(at > 0, 'the round 8 block');
+  const b = css.slice(at);
+  // the tokens: one amethyst, one slate, one ember
+  for (const t of ['--kb-pri-top', '--kb-pri-bot', '--kb-pri-lip', '--kb-sec-top', '--kb-sec-lip', '--kb-dgr-top', '--kb-dgr-lip', '--kb-off', '--kb-dis']) assert.ok(b.includes(`${t}:`), t);
+  // every rule beats the older per-screen ones by the same means, never by !important on the shared look
+  assert.ok((b.match(/:is\(\*, #kw#kw\)/g) ?? []).length > 40);
+  const rule = (head: string) => { const i = b.indexOf(head); assert.ok(i >= 0, head); return b.slice(i, b.indexOf('{', i)); };
+  // primary: the main thing on a screen, wherever it was its own colour (green Practice, per-card quiz colours, cyan Get the app)
+  const pri = rule(':where(button.big:not(:is(.alt, .danger)), button.primary');
+  for (const c of ['.pill.primary', '.qz-go', '.kana-go', '.chess-go', '.q-start', '#authSubmit', 'a.btn-link']) assert.ok(pri.includes(c), `primary ${c}`);
+  // secondary: everything else, and every icon (the old cyan Words and Back included)
+  const sec = rule(':where(button.alt, button.pill:not(:is(.primary, .danger');
+  for (const c of ['.deck-open', '.back', '.an-back', '.how-btn', '.win-x', '.set-close', '.mcc-arrow', '.gr-say']) assert.ok(sec.includes(c), `secondary ${c}`);
+  // one chosen look for every tab, filter and switch (gold, pink, green and gradients before)
+  const chosen = b.slice(b.indexOf('/* the chosen one */'));
+  const ch = chosen.slice(0, chosen.indexOf('{'));
+  for (const c of ['.seg > button', '.set-tabs > .set-tab', '.tabs > .tab', '.word-tab', '.cust-tab', '.dt-tab', '.cs-opt', '.mg-f', '.kana-sets > button', '.ks-seg > button', '.ks-row', '.set-switch', 'label.chip:not(.q-tile)'])
+    assert.ok(ch.includes(c), `chosen ${c}`);
+  assert.ok(ch.includes('[aria-selected="true"]') && ch.includes('[aria-pressed="true"]') && ch.includes('.on'));
+  // the press sinks into the lip; a button you can't press is flat
+  assert.match(b, /:active:not\(:disabled\) \{\n  transform: none; translate: 0 calc\(var\(--lip\) - 1px\);/);
+  assert.match(b, /:disabled \{\n  background: var\(--kb-dis\);[^}]*box-shadow: none;/);
+  // three sizes
+  for (const h of ['min-height: 34px', 'min-height: 44px', 'min-height: 52px']) assert.ok(b.includes(h), h);
+  // content isn't a button: the queue's mode tiles keep their own look
+  assert.ok(!/label\.chip\)/.test(b));
+  // no arrow tacked on one kind of button
+  assert.ok(b.includes('.qz-go::after { content: none; }'));
+  // the phone's tab bar Home stays a tab: the rail's Home is amethyst on a computer only
+  assert.match(b, /@media \(min-width: 761px\) \{ \.app-nav \.an-item\[data-nav="home"\]/);
+  assert.ok(!/prefers-reduced-motion/.test(b));
+  const wn = src('src/client/whatsnew.ts');
+  assert.ok(wn.includes('Every button looks the same now, in two kinds') && wn.includes('Все кнопки теперь одинаковые, двух видов'));
+});
