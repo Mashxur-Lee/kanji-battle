@@ -1063,3 +1063,17 @@ test('0.9.9.9.9.9 round 7 writing mistakes stay: the last one under your health 
   const ru = src('src/client/i18n.ts');
   for (const k of ["'Last mistake': 'Последняя ошибка'", "'Your writing mistakes': 'Ваши ошибки в написании'", "'All of them again in the results':"]) assert.ok(ru.includes(k), k);
 });
+
+test("0.9.9.9.9.9 round 7 the database can sleep: the AI players only live while a person has the game on screen", () => {
+  // (Neon's email: 80 of the free plan's 100 compute hours by the 14th - the AI players asked the database something every
+  // minute, so it never had the 5 quiet minutes it needs to suspend)
+  const idx = src('src/server/index.ts');
+  assert.ok(idx.includes('setInterval(() => { if (hub.hereCount > 0) void aiPlayers.tick(); }, 60_000).unref();'));
+  assert.ok(!idx.includes('setInterval(() => void aiPlayers.tick(), 60_000)'), 'not every minute regardless');
+  assert.ok(src('src/server/Session.ts').includes('get hereCount() { let n = 0; for (const s of this.byUser.values()) if (!s.away) n++; return n; }'));
+  // a hidden page closes its connection within seconds (so a tab in the background doesn't count as someone here)
+  assert.ok(src('src/client/net.ts').includes("parkTimer = window.setTimeout(() => { if (document.visibilityState === 'hidden') this.park(); }, 4000);"));
+  // the keep-awake ping keeps Render up, not the database: the online count is in memory
+  assert.ok(src('src/server/router.ts').includes("return res(200, { online: (onlineCount?.() ?? 0) + (extras.aiOnline?.() ?? 0) });"));
+  for (const f of ['Matchmaker', 'SongHub', 'GrammarHub']) assert.ok(!src(`src/server/${f}.ts`).includes('store'), `${f}'s timer: no database`);
+});

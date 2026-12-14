@@ -393,7 +393,12 @@ store.init().then(() => auth.seed([
   server.listen(port, () => {
     console.log(`Kanji Battle running on http://localhost:${port}`);
     void aiPlayers.ensure().then(() => console.log(`AI players: ${aiPlayers.ids.length}`)).catch((e) => console.error('[ai players]', e));
-    setInterval(() => void aiPlayers.tick(), 60_000).unref();
+    // 0.9.9.9.9.9 (round 7, the owner: Neon's email - 80 of the free plan's 100 compute hours used by the 14th): the AI
+    // players' minute asked the database something every minute, day and night (their friend requests, "last seen"), so
+    // Neon's database never had the 5 quiet minutes it needs to go to sleep - awake all month is 0.25 × 744 = 186 compute
+    // hours. Now they only live while a person has the game on screen: nobody sees them otherwise, and the database sleeps
+    // when the game is empty (a friend request to one is answered once someone is back).
+    setInterval(() => { if (hub.hereCount > 0) void aiPlayers.tick(); }, 60_000).unref();
     console.log(`Kanji Wizards v${VERSION}`);
     console.log(`Email (password resets): ${mailer.how}`);
     if (dailySeed) console.log('Daily challenge words: picked with DAILY_SECRET');
