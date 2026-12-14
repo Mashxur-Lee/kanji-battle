@@ -20,6 +20,8 @@ import { playerDay } from './study/ProgressService';
 import { now as clockNow } from './now';
 import { isStoryLevel, StoryService } from './study/StoryService';
 import type { DictService } from './study/DictService';
+import type { DictRaw } from '../shared/dict';
+import { isKanaPicKey } from '../shared/kanahooks';
 import { Strikes } from './strikes';
 import { isAiId } from './AiPlayers';
 
@@ -82,6 +84,8 @@ export interface ApiExtras {
   onError?: (where: string, e: unknown) => void;
   /** 0.9.9.7: the dictionary (online only — the offline engine has none) */
   dict?: DictService;
+  /** 0.9.9.9.9.9 (round 9): the rest of JMdict, the words that aren't common (study/DictMore.ts) */
+  dictMore?: { search(q: unknown, limit?: number): Promise<{ words: DictRaw[]; tags: Record<string, string> }> };
   /** 0.9.9.9.5.1: whether push to the Android app is set up (FIREBASE_SERVICE_ACCOUNT) — shown to admins */
   pushOn?: () => boolean;
   /** 0.9.9.9.9: the ranked ladder and replays */
@@ -100,7 +104,7 @@ export interface ApiExtras {
 
 /** Routes one /api/* call; null for any other path. */
 export function createApiRouter(auth: AuthService, study: StudyService, extras: ApiExtras = {}) {
-  const { presence, daily, social, strokes, insights, onlineCount, onError, stories, dict, inviteDecline, pushOn, messages, ranked, recognize, readApkg, gifs, mnemonics } = extras;
+  const { presence, daily, social, strokes, insights, onlineCount, onError, stories, dict, dictMore, inviteDecline, pushOn, messages, ranked, recognize, readApkg, gifs, mnemonics } = extras;
   const limiter = new RateLimiter(extras.testLimits ? 100_000 : 20, 60_000);
   const errorLimiter = new RateLimiter(30, 60_000); // browser error reports per IP
   const signupLimiter = new RateLimiter(extras.testLimits ? 100_000 : 10, 3600_000);
@@ -500,10 +504,11 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         const u = await auth.authenticate(r.token);
         const body = await r.json();
         return res(200, await study.undo(u, body.vocabId, body.deck));
-      } else if (/^\/api\/kanji-pic\/[^/]{1,12}$/.test(url) && (r.method === 'GET' || r.method === 'POST')) {
+      } else if (/^\/api\/kanji-pic\/[^/]{1,24}$/.test(url) && (r.method === 'GET' || r.method === 'POST')) {
         // 0.9.9.9.9.6: a kanji's AI memory picture — GET it (404: none yet), POST to have it painted (the first time)
         const ch = decodeURIComponent(url.split('/')[3]);
-        if (![...ch].length || [...ch].length !== 1 || !/\p{Script=Han}/u.test(ch)) return res(400, { error: 'One kanji' });
+        // (0.9.9.9.9.9 round 9: or a kana's hook - あ, あ.ru: shared/kanahooks.ts)
+        if (!isKanaPicKey(ch) && ([...ch].length !== 1 || !/\p{Script=Han}/u.test(ch))) return res(400, { error: 'One kanji' });
         if (!mnemonics) return res(404, { error: 'No picture', can: false });
         if (r.method === 'GET') { const p = await mnemonics.picture(ch); return p ? { status: 200, raw: { mime: p.mime, data: p.data, headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } } } as ApiResponse : res(404, { error: 'No picture yet', can: true }); }
         const u = await auth.authenticate(r.token);
@@ -652,6 +657,10 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         await auth.authenticate(r.token);
         if (!dict) return res(503, { error: 'The dictionary needs internet' });
         return res(200, { words: dict.search(query.get('q')), tags: query.get('tags') ? dict.tagNames() : undefined });
+      } else if (r.method === 'GET' && url === '/api/dict/more') {
+        // 0.9.9.9.9.9 (round 9): the words the app's dictionary doesn't have (夢見, 夢見心地 …) - it adds them to its own
+        await auth.authenticate(r.token);
+        return res(200, dictMore ? await dictMore.search(query.get('q')) : { words: [], tags: {} });
       } else if (r.method === 'GET' && /^\/api\/dict\/\d+$/.test(url)) {
         await auth.authenticate(r.token);
         if (!dict) return res(503, { error: 'The dictionary needs internet' });

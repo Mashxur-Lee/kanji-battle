@@ -83,18 +83,20 @@ function gridLines() {
  * Show the stroke order of a word in `box` (kana are shown as they are). Returns once drawn; the
  * animation plays by itself, and the Replay button restarts it.
  */
-export async function showStrokeOrder(box: HTMLElement, word: string, o: { stepMs?: number; caption?: string } = {}) {
+export async function showStrokeOrder(box: HTMLElement, word: string, o: { stepMs?: number; caption?: string; kana?: boolean } = {}) {
   const chars = [...word];
+  // (0.9.9.9.9.9 round 9: `kana` - its kana drawn too, in the kana's own window; the recogniser has their strokes)
+  const drawn = (c: string) => (o.kana ? /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々]/u : /[\p{Script=Han}々]/u).test(c);
   const stepMs = o.stepMs ?? 520;
   box.classList.add('stroke-order');
   box.replaceChildren(Object.assign(document.createElement('div'), { className: 'so-loading', textContent: '…' }));
-  await load(chars.filter((c) => /[\p{Script=Han}々]/u.test(c)));
+  await load(chars.filter(drawn));
   const build = () => {
     const row = document.createElement('div');
     row.className = 'so-row';
     let delay = 0;
     for (const ch of chars) {
-      const strokes = /[\p{Script=Han}々]/u.test(ch) ? cache.get(ch) ?? null : null;
+      const strokes = drawn(ch) ? cache.get(ch) ?? null : null;
       const cell = document.createElement('div');
       cell.className = 'so-cell';
       cell.append(diagram(ch, strokes, stepMs, delay));
@@ -106,8 +108,8 @@ export async function showStrokeOrder(box: HTMLElement, word: string, o: { stepM
   let row = build();
   const foot = document.createElement('div');
   foot.className = 'so-foot';
-  if (o.caption) foot.append(Object.assign(document.createElement('span'), { textContent: o.caption }));
-  const replay = Object.assign(document.createElement('button'), { className: 'pill so-replay', type: 'button', textContent: '↻ Replay' });
+  if (o.caption) foot.append(Object.assign(document.createElement('span'), { textContent: tr(o.caption) }));
+  const replay = Object.assign(document.createElement('button'), { className: 'pill so-replay', type: 'button', textContent: `↻ ${tr('Replay')}` }); // (round 9: in Russian too)
   replay.onclick = () => {
     // a fresh copy of the diagrams starts the animation over (0.9.9.3.3: restarting the CSS animations in place
     // didn't work — SVG elements have no offsetWidth to force the reflow)

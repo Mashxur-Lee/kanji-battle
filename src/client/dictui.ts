@@ -79,6 +79,34 @@ export function dictionary(): Promise<Dictionary> {
 }
 function build(data: DictData, vocab: readonly VocabEntry[]) { const d = new Dictionary(data, vocab); tags = d.tags; return d; }
 
+// 0.9.9.9.9.9 (round 9, the owner: "i wrote 夢見, but i got no results, whereas when i write in takoboto i get a ton of
+// results"): the app keeps JMdict's common words; the other ~182,000 (夢見, 夢見る, 夢見心地 …) are on the server. A
+// moment after you stop typing it is asked too, and what it finds joins the dictionary here (searched, opened and listed
+// like the rest) - with internet; offline the common words are all there is.
+const asked = new WeakMap<Dictionary, Map<string, Promise<number> | 'done'>>();
+/** ask the server for the words this dictionary doesn't have; how many were added (0 offline, on a failure, or when
+ *  they were added before - a search has them then) */
+export function moreWords(d: Dictionary, q: string): Promise<number> {
+  const key = q.normalize('NFKC').trim().toLowerCase();
+  if (!key || (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々]/u.test(key) && key.length < 2) || !navigator.onLine) return Promise.resolve(0);
+  let mine = asked.get(d);
+  if (!mine) asked.set(d, mine = new Map());
+  const was = mine.get(key);
+  if (was === 'done') return Promise.resolve(0);
+  if (was) return was;
+  const p = api.dictMore(key).then((r) => { mine.set(key, 'done'); return d.add(r.words ?? [], r.tags); }, () => { mine.delete(key); return 0; });
+  mine.set(key, p);
+  if (mine.size > 400) mine.delete(mine.keys().next().value!);
+  return p;
+}
+/** after a search: wait for the typing to stop, ask the server, then `again` (when it found words and you're still there) */
+export function thenMore(q: string, still: () => boolean, again: () => void) {
+  window.setTimeout(() => {
+    if (!still()) return;
+    void dictionary().then((d) => moreWords(d, q)).then((n) => { if (n && still()) again(); }).catch(() => { /* the app's own words stay */ });
+  }, 280);
+}
+
 /** 0.9.9.9.2: the words that are exactly what you typed (the gold ones) come first, the rest keep their order */
 export function exactFirst(hits: DictEntry[], q: string): DictEntry[] {
   const yes: DictEntry[] = [], no: DictEntry[] = [];
@@ -175,7 +203,7 @@ export const ruOf = (w: DictEntry) => (lang() === 'ru' && w.ru.length ? w.ru : n
 async function search(q: string) {
   q = q.trim();
   const body = $('dictBody');
-  if (!q) { drawHome(); return; }
+  if (!q) { busy++; drawHome(); return; }
   const n = ++busy;
   // 0.9.9.8: while you type, the last results stay up until the new ones are ready (no flicker after every letter)
   if (!lastHits.length) body.replaceChildren(h('p', 'hint center', tr('Searching…')));
@@ -184,6 +212,8 @@ async function search(q: string) {
     if (n !== busy) return;
     lastQ = q; lastHits = exactFirst(d.search(q, 120), q); shown = 30;
     drawList();
+    // 0.9.9.9.9.9 (round 9): and the words the server has besides (the list again, unless you've moved on)
+    thenMore(q, () => n === busy, () => { lastHits = exactFirst(d.search(q, 120), q); drawList(); });
   } catch {
     if (n === busy) body.replaceChildren(h('p', 'hint center', tr('The dictionary couldn’t load - open it once with internet, then it works offline too.')));
   }
@@ -236,6 +266,7 @@ let shownWord = -1;
 async function openWord(i: number, from = -1) {
   if (from >= 0) wordTrail.push(from); else if (from === -1) wordTrail = [];
   shownWord = i;
+  busy++; // (round 9: a search still on its way doesn't cover the word)
   const body = $('dictBody');
   body.replaceChildren(h('p', 'hint center', tr('Loading…')));
   const d = await dictionary().catch(() => null);

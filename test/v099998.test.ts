@@ -1702,10 +1702,11 @@ test('0.9.9.9.9.8 (round 19) the main menu: the magic circle and the floating ka
 test("0.9.9.9.9.8 (round 19) a kanji's card (the kanji of the day's too) has + Add to…", () => {
   const k = src('src/client/kanjihelp.ts');
   const at = k.indexOf('export async function showKanji'), end = k.indexOf('\n}\n', at);
-  assert.ok(at >= 0 && k.slice(at, end).includes('if (wordHooks.addTo) meta.append(wordHooks.addTo(ch));'), 'in the card');
+  // (0.9.9.9.9.9 round 9: a round + beside the ✕ that opens your decks, in place of the dropdown)
+  assert.ok(at >= 0 && k.slice(at, end).includes('tools(wordHooks.addTo ? wordHooks.addTo(ch) : null, back)'), 'in the card');
   const d = src('src/client/decks.ts');
-  assert.ok(d.includes('wordHooks.addTo = (w, id) => addToDeck(w, id);'));
-  assert.ok(d.includes("shown = hit?.kanji ?? word;") && d.includes('`${shown} → ${tr(DECK_LABEL[deck])}`'), 'the toast names the word that went in');
+  assert.ok(d.includes('wordHooks.addTo = (w, id) => addButton(w, id);'));
+  assert.ok(d.includes("shown = hit?.kanji ?? word;") && d.includes('`${shown} → ${label}`'), 'the toast names the word that went in');
 });
 
 test('0.9.9.9.9.8 (round 19) the kanji on the lock screen: a live wallpaper (the day or ten of a deck), a still picture where the lock screen keeps its own; nothing dangerous asked for', () => {

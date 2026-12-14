@@ -1,5 +1,6 @@
 import type { QuizStats } from '../shared/quizstats';
 import type { GrammarLevel } from '../shared/grammar'; // 0.9.9.9.9.9 (round 6)
+import type { DictRaw } from '../shared/dict'; // 0.9.9.9.9.9 (round 9)
 /** 0.9.9.9.9.7 (round 8): one play of a song (server/songstore.ts) */
 export interface SongPlay { at: number; mode: 'easy' | 'hard' | 'pick'; score: number; right: number; total: number; typos: number; waited: number }
 import type { DmView, PlayerStatus } from '../shared/protocol';
@@ -44,8 +45,8 @@ export interface DayActivity { day: string; login: boolean; reviews: number; gam
 export interface DictEntry { i: number; kanji: string[]; kana: string[]; romaji: string; senses: Array<[string[], string, string[], string]>; ru: string[]; common: boolean; vocabId?: string; level?: Level }
 export interface ProgressPage { /** 0.9.9.9.6.6 */ forecast?: number[]; activity: DayActivity[]; mastery: Record<Level, Array<[kanji: string, mastery: number, progress: number]>>; month: MonthProgress; achCounts?: Partial<Record<string, number>> }
 export interface DailyWord { index: number; total: number; kanji: string; level: Level; timeLimitMs: number }
-export interface DailyDone { correct: number; ms: number; rank: number; players: number; xp: number; league?: string; promoted?: string | null; /** 0.9.9.9.6.4 */ passed?: string | null; /** 0.9.9.9.9.7 round 6 */ demoted?: string | null; /** 0.9.9.9.9.9 round 7: the leagues reached for the first time (their rewards) */ reached?: string[] }
-export interface DailyOverview { /** 0.9.9.9.6.6: the friend you race today (null: none of your friends played yet) */ ghost?: { name: string; correct: number; ms: number; marks: string } | null; league?: string; nextLeague?: string; promoteAt?: number; /** 0.9.9.9.9.7 round 6 */ demoteAt?: number; /** 0.9.9.9.6.4: the leagues you've passed (their rewards are yours) — round 7: reached */ passed?: string[]; day: string; total: number; wordMs: number; mine: { correct: number; ms: number } | null; rank: number | null; inProgress: boolean;
+export interface DailyDone { correct: number; ms: number; rank: number; players: number; xp: number; league?: string; promoted?: string | null; /** 0.9.9.9.6.4 */ passed?: string | null; /** 0.9.9.9.9.7 round 6 */ demoted?: string | null; /** 0.9.9.9.9.9 round 7: the leagues reached for the first time (their rewards) */ reached?: string[]; /** round 9: a move down your shield stopped (the league you kept), and whether you hold a shield now */ shielded?: string | null; shield?: boolean }
+export interface DailyOverview { /** 0.9.9.9.6.6: the friend you race today (null: none of your friends played yet) */ ghost?: { name: string; correct: number; ms: number; marks: string } | null; league?: string; nextLeague?: string; promoteAt?: number; /** 0.9.9.9.9.7 round 6 */ demoteAt?: number; /** 0.9.9.9.6.4: the leagues you've passed (their rewards are yours) — round 7: reached */ passed?: string[]; /** 0.9.9.9.9.9 round 9: your League shield (the league it was earned in), null: none */ shield?: string | null; day: string; total: number; wordMs: number; mine: { correct: number; ms: number } | null; rank: number | null; inProgress: boolean;
   board: Array<{ id: string; name: string; correct: number; ms: number; ai?: boolean }>;
   /** 0.9.9.8.2: every league's board */
   boards?: Record<string, Array<{ id: string; name: string; correct: number; ms: number; ai?: boolean }>>; words: Array<{ id?: string; kanji: string; reading: string; meaning: string; level: Level; ok: boolean | null }> | null }
@@ -178,6 +179,8 @@ export const api = {
   deckRemove: (deck: DeckId, ids: string[]) => call<{ removed: number }>('POST', '/api/study/deck/remove', { deck, ids }),
   deckAdd: (deck: DeckId, ids: string[]) => call<{ added: string[] }>('POST', '/api/study/deck/add', { deck, ids }),
   dict: (q: string, tags = false) => call<{ words: DictEntry[]; tags?: Record<string, string> }>('GET', `/api/dict?q=${encodeURIComponent(q)}${tags ? '&tags=1' : ''}`),
+  /** 0.9.9.9.9.9 (round 9): the words the app's dictionary doesn't have (the rest of JMdict, on the server) */
+  dictMore: (q: string) => call<{ words: DictRaw[]; tags?: Record<string, string> }>('GET', `/api/dict/more?q=${encodeURIComponent(q)}`),
   dictWord: (i: number) => call<{ word: DictEntry; withKanji: Record<string, DictEntry[]> }>('GET', `/api/dict/${i}`),
   searchWords: (q: string) => call<{ words: WordHit[] }>('GET', `/api/study/search?q=${encodeURIComponent(q)}`),
   // the app names a new custom word itself (0.9.9.4), so one added offline keeps its id on the server

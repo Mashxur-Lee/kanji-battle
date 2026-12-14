@@ -91,3 +91,29 @@ export function planDays<W extends { kanji: string }>(words: readonly W[], count
   }
   return { days: out, keep: { seen: [...seen], plan: out.map(([d, ws]) => [d, ws.map((w) => w.kanji)]), key } };
 }
+
+/**
+ * 0.9.9.9.9.9 (round 9, the owner: "in todays words in lock screen settings menu, there should be an update button if you want
+ * 10 new words, you should be able to update them any time"): New words - today's count as had, and today and the days after
+ * it are planned again, so the next words in the deck's order take today's place (the days gone by stay as they were). Give
+ * what comes back to planDays as `kept`.
+ */
+export function newWordsToday(kept: Partial<DayPlan> | undefined, today: number, todays: readonly string[], key: string): DayPlan {
+  const seen = new Set(kept?.seen ?? []);
+  for (const w of todays) seen.add(w);
+  return { seen: [...seen], plan: (kept?.plan ?? []).filter(([d]) => d < today), key };
+}
+
+/**
+ * 0.9.9.9.9.9 (round 9, the owner: "if i pick onomatopoeia in lock screen, it says this deck has no kanji, which is weird"): which
+ * of a deck's words go on the phone. A deck with kanji words gives those (it is "Kanji on your lock screen"); a deck with none
+ * - Onomatopoeia, all kana, or a deck of your own kana words - gives its kana words, written the same way (hiragana stroke by
+ * stroke, katakana as letters of light).
+ */
+const HAN_W = /\p{Script=Han}/u;
+const JA_ONLY = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆ヶ]+$/u;
+export function phoneWords<W extends { kanji: string }>(words: readonly W[]): W[] {
+  const fits = words.filter((w) => !!w.kanji && [...w.kanji].length <= WORD_CELLS);
+  const han = fits.filter((w) => HAN_W.test(w.kanji));
+  return han.length ? han : fits.filter((w) => JA_ONLY.test(w.kanji));
+}

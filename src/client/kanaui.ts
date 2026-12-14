@@ -11,7 +11,9 @@ import {
   KANA_CHART, kanaCells, KanaPractice, masteredCount, STAR_TARGETS, isMasteredMark, kanaPercent,
   type KanaCell, type KanaProgress, type KanaQuestion, type KanaScript, type KanaSet, type PracticeMode, type StarTarget,
 } from '../shared/kanachart';
-import { hookParts, kanaHook, KANA_RULES } from '../shared/kanahooks';
+import { hookParts, kanaHook, kanaPicFile, kanaPicKey, KANA_RULES } from '../shared/kanahooks';
+import { showStrokeOrder } from './strokes';
+import { aiPicture } from './kanjihelp';
 
 const $ = ui.$;
 const SET_NAME: Record<KanaSet, string> = { basic: 'Basic', voiced: 'Voiced', combo: 'Combinations' };
@@ -86,7 +88,7 @@ function renderChart() {
     }
     b.title = done ? tr('Mastered') : `${kanaPercent(p)}% · ${tr('a kana grows up to 3 stars a day - 10 stars masters it')}`;
     b.setAttribute('aria-label', `${c.ch} ${c.romaji}${done ? ` - ${tr('mastered')}` : ` - ${kanaPercent(p)}%`}`);
-    b.onclick = () => { void speak(c.ch); b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); showHook(c); };
+    b.onclick = () => { void speak(c.ch); b.classList.remove('ping'); void b.offsetWidth; b.classList.add('ping'); showHook(c); openKanaWindow(c); }; // (round 9: and its own window)
     return b;
   })));
   const cells = kanaCells(script, set);
@@ -119,6 +121,98 @@ function showHook(c: KanaCell | null) {
   text.replaceChildren(ro, line);
   // (a new tap: the strip pops again)
   $('kanaHook').classList.remove('pop'); void $('kanaHook').offsetWidth; $('kanaHook').classList.add('pop');
+}
+
+// ── 0.9.9.9.9.9 (round 9, the owner: "i see that you added text for kana that are like mneumonics, but they appear at the
+// top only, so when you press a kana, make the text appear in window, and can you generate an image for that text?") ──
+// A tapped kana opens its own window: the kana big with its sound, its picture, the hook under it, and ‹ › through the
+// chart. The picture: the one painted for its hook (server/mnemonics.ts - one for everyone, painted the first time it is
+// opened, when the server has pictures switched on; or shipped with the game, public/kana/), with a button for the kana
+// written stroke by stroke instead (the owner: "it should show the mneumonic image instead"); without a picture, the
+// strokes fill the frame.
+const SPEAKER = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+function openKanaWindow(c: KanaCell) {
+  const ru = lang() === 'ru';
+  const cells = KANA_CHART[c.script].filter((r) => r.set === c.set).flatMap((r) => r.cells.filter((x): x is KanaCell => !!x));
+  let at = Math.max(0, cells.findIndex((x) => x.ch === c.ch));
+  document.querySelector('dialog.kw-dialog')?.remove();
+  const d = document.createElement('dialog');
+  d.className = 'friend-dialog kw-dialog';
+  const x = Object.assign(document.createElement('button'), { type: 'button', className: 'pill dlg-x', textContent: '✕' });
+  x.setAttribute('aria-label', tr('Close'));
+  x.onclick = () => d.close();
+  const body = document.createElement('div'); body.className = 'kw-body';
+  const nav = document.createElement('div'); nav.className = 'kw-nav';
+  const arrow = (label: string, path: string) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pill kw-arrow' });
+    b.setAttribute('aria-label', tr(label)); b.title = tr(label);
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+    return b;
+  };
+  const prev = arrow('Previous', 'M15 5l-7 7 7 7'), next = arrow('Next', 'M9 5l7 7-7 7');
+  const count = document.createElement('span'); count.className = 'kw-count';
+  nav.append(prev, count, next);
+  const draw = () => {
+    const k = cells[at];
+    const head = document.createElement('div'); head.className = 'kw-head';
+    const tile = Object.assign(document.createElement('button'), { type: 'button', className: `kw-tile${[...k.ch].length > 1 ? ' two' : ''}`, textContent: k.ch, lang: 'ja', title: tr('Hear it') });
+    tile.onclick = () => void speak(k.ch);
+    const info = document.createElement('div'); info.className = 'kw-info';
+    const ro = Object.assign(document.createElement('b'), { className: 'kw-ro', textContent: k.romaji });
+    const what = Object.assign(document.createElement('span'), { className: 'kw-what', textContent: `${tr(k.script === 'hira' ? 'Hiragana' : 'Katakana')} · ${tr(SET_NAME[k.set])}` });
+    const p = progress[k.ch];
+    const done = isMasteredMark(p);
+    const pct = Object.assign(document.createElement('span'), { className: `kw-pct${done ? ' done' : ''}`, textContent: done ? tr('Mastered') : `${kanaPercent(p)}%` });
+    const say = Object.assign(document.createElement('button'), { type: 'button', className: 'pill kw-say', textContent: tr('Listen') });
+    say.insertAdjacentHTML('afterbegin', SPEAKER);
+    say.onclick = () => void speak(k.ch);
+    const row = document.createElement('div'); row.className = 'kw-row';
+    row.append(pct, say);
+    info.append(ro, what, row);
+    head.append(tile, info);
+    // the picture: the painted one when there is one, the kana written stroke by stroke beside it (or in its place)
+    const pic = document.createElement('div'); pic.className = 'kw-pic';
+    const art = document.createElement('div'); art.className = 'kw-art';
+    const strokes = document.createElement('div'); strokes.className = 'kw-strokes';
+    const swap = Object.assign(document.createElement('button'), { type: 'button', className: 'pill kw-swap', textContent: tr('Stroke order') });
+    swap.onclick = () => { const on = pic.classList.toggle('strokes'); swap.textContent = tr(on ? 'Picture' : 'Stroke order'); };
+    pic.append(art, strokes, swap);
+    void showStrokeOrder(strokes, k.ch, { kana: true, stepMs: 640 });
+    const key = kanaPicKey(k.ch, ru);
+    if (key) kanaArt(key, art, () => pic.classList.add('has-art'));
+    const hook = document.createElement('p'); hook.className = 'kw-hook';
+    if (!hookInto(hook, k.ch)) hook.hidden = true;
+    body.replaceChildren(head, pic, hook);
+    count.textContent = `${at + 1} / ${cells.length}`;
+    prev.disabled = at === 0; next.disabled = at === cells.length - 1;
+  };
+  const go = (step: number) => { const to = at + step; if (to < 0 || to >= cells.length) return; at = to; draw(); void speak(cells[at].ch); };
+  prev.onclick = () => go(-1);
+  next.onclick = () => go(1);
+  d.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); } });
+  // a swipe on a phone goes to the next or the one before
+  let sx = 0, sy = 0;
+  body.addEventListener('pointerdown', (e) => { sx = e.clientX; sy = e.clientY; });
+  body.addEventListener('pointerup', (e) => { const dx = e.clientX - sx; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - sy) * 1.5) go(dx < 0 ? 1 : -1); });
+  d.addEventListener('click', (e) => { // (a tap outside closes it)
+    const r = d.getBoundingClientRect();
+    if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+  });
+  d.append(x, body, nav);
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  draw();
+  d.showModal();
+  x.focus();
+}
+
+/** a kana's picture into `art`: the one shipped with the game, else the one painted on the server (asked for there) */
+function kanaArt(key: string, art: HTMLElement, shown: () => void) {
+  const file = kanaPicFile(key);
+  const img = Object.assign(new Image(), { className: 'kw-img', alt: '', decoding: 'async' });
+  img.onload = () => { art.replaceChildren(img); art.classList.add('has-ai'); shown(); };
+  img.onerror = () => void aiPicture(key, art, shown);
+  if (file) img.src = `/kana/${file}`; else img.onerror(new Event('error'));
 }
 
 /** How kana work: two dots and a circle, small ゃゅょ and っ, long vowels, particles … */

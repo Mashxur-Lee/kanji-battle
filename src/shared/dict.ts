@@ -114,6 +114,25 @@ export class Dictionary {
   }
   get(i: number): DictEntry | null { return Number.isInteger(i) && i >= 0 && i < this.words.length ? this.entry(i) : null; }
 
+  /**
+   * 0.9.9.9.9.9 (round 9, the owner: "i wrote 夢見, but i got no results"): words from the rest of JMdict, found by the
+   * server (study/DictMore.ts), joined to this dictionary - searched, opened and listed like its own from then on.
+   * A word it already has is left out; `names` are the names of their tags (the ones it lacks). How many were new.
+   */
+  private keys: Set<string> | null = null;
+  add(more: readonly DictRaw[], names: Record<string, string> = {}): number {
+    for (const [t, name] of Object.entries(names)) if (typeof name === 'string' && !(t in this.tags)) this.tags[t] = name;
+    const key = (w: DictRaw) => `${w.k.join(',')}|${w.r.join(',')}`;
+    this.keys ??= new Set(this.words.map(key));
+    let n = 0;
+    for (const w of more) {
+      if (!w || !Array.isArray(w.k) || !Array.isArray(w.r) || !Array.isArray(w.s) || !w.s.length || this.keys.has(key(w))) continue;
+      this.keys.add(key(w)); this.words.push(w); this.kanas.push(w.r.map(katakanaToHiragana)); n++;
+    }
+    if (n) { this.byK = this.byR = null; this.shortK = null; }
+    return n;
+  }
+
   search(raw: unknown, limit = 60): DictEntry[] {
     const q = String(raw ?? '').normalize('NFKC').trim().toLowerCase().slice(0, 40);
     if (!q) return [];

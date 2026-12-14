@@ -11,7 +11,8 @@ import { dayNumber, kanjiOfDay, kanjiOfDayTen } from '../shared/kanjiday';
 import { sameVersionBehind, updateApp } from './appshell';
 import { kun, loadKanji } from './kanjihelp';
 import { strokesOfAll } from './strokes';
-import { WORD_CELLS, fittedPoints, planDays, shortMeaning, wordShape, type DayPlan } from '../shared/lockword';
+import { WORD_CELLS, fittedPoints, newWordsToday, phoneWords, planDays, shortMeaning, wordShape, type DayPlan } from '../shared/lockword';
+import { fitPreviewText, lockPreview } from './lockpreview';
 import { lang, tr } from './i18n';
 import { api, type DeckRow } from './api';
 import { DECK_LABEL } from './decks';
@@ -126,7 +127,8 @@ async function todayData(count: number) {
 
 /** a deck's words with a kanji in them, at most WORD_CELLS long, as the app writes them */
 async function wordItems(rows: DeckRow[], count = DECK_KANJI): Promise<Item[]> {
-  const pick = rows.filter((w) => HAN.test(w.kanji) && [...w.kanji].length <= WORD_CELLS).slice(0, count);
+  // (0.9.9.9.9.9 round 9: a kana word too - the Onomatopoeia deck's; deckRows chose them)
+  const pick = rows.filter(onPhone).slice(0, count);
   const [strokes, lv] = await Promise.all([strokesOfAll(pick.flatMap((w) => [...w.kanji])), levels()]);
   // (in Russian: the dictionary's meaning, where it has one)
   let ruMeaning: (w: DeckRow) => string | null = () => null;
@@ -134,11 +136,12 @@ async function wordItems(rows: DeckRow[], count = DECK_KANJI): Promise<Item[]> {
     try {
       const { dictionary, ruOf } = await import('./dictui');
       const d = await dictionary();
-      ruMeaning = (w) => { const hit = d.search(w.kanji, 8).find((x) => x.kanji.includes(w.kanji)); return hit ? ruOf(hit)?.[0] ?? null : null; };
+      ruMeaning = (w) => { const hit = d.search(w.kanji, 8).find((x) => x.kanji.includes(w.kanji) || (!x.kanji.length && x.kana.includes(w.kanji))); return hit ? ruOf(hit)?.[0] ?? null : null; };
     } catch { /* (the English one) */ }
   }
   return pick.map((w) => ({
-    kind: 'word', ch: w.kanji, mean: shortMeaning(ruMeaning(w) ?? w.meaning), on: '', kun: '', wordRead: w.reading,
+    // (a kana word is its own reading - and the Onomatopoeia deck keeps it in romaji: not under it)
+    kind: 'word', ch: w.kanji, mean: shortMeaning(ruMeaning(w) ?? w.meaning), on: '', kun: '', wordRead: HAN.test(w.kanji) ? w.reading : '',
     level: lv.ofWord(w.vocabId) || (JLPT.includes(w.level) ? w.level : ''),
     ...wordShape([...w.kanji], (c) => strokes.get(c)),
   }));
@@ -152,13 +155,14 @@ async function deckRows(decks: string[]) {
     return { label: set ? r.name ?? '' : tr(DECK_LABEL[deck as keyof typeof DECK_LABEL] ?? 'All spells'), words: r.words };
   }));
   const seen = new Set<string>(), rows: DeckRow[] = [];
-  for (const l of lists) for (const w of l.words) if (!seen.has(w.kanji)) { seen.add(w.kanji); rows.push(w); }
+  // (0.9.9.9.9.9 round 9: each deck's words with kanji - or, in a deck with none (Onomatopoeia), its kana words)
+  for (const l of lists) for (const w of phoneWords(l.words)) if (!seen.has(w.kanji)) { seen.add(w.kanji); rows.push(w); }
   const learning = (w: DeckRow) => (w.state === 'learning' || w.state === 'relearning' ? 0 : 1);
   rows.sort((a, b) => learning(a) - learning(b) || (a.due || Infinity) - (b.due || Infinity));
   return { label: lists.map((l) => l.label).filter(Boolean).join(' · '), rows };
 }
-/** a word the phone can show: with a kanji in it, at most WORD_CELLS long */
-const onPhone = (w: DeckRow) => HAN.test(w.kanji) && [...w.kanji].length <= WORD_CELLS;
+/** a word the phone can show: at most WORD_CELLS long (round 9: which ones a deck gives is phoneWords') */
+const onPhone = (w: DeckRow) => !!w.kanji && [...w.kanji].length <= WORD_CELLS;
 /** (round 8) the deck's words for today and the days ahead: each day its own (see planDays); the plan is saved once sent */
 const deckPlan = (rows: DeckRow[], p: Pref, count: number, days: number) =>
   planDays(rows.filter(onPhone), count, dayNumber(new Date()), days, JSON.stringify([decksOf(p), count]), p.dayPlan);
@@ -191,7 +195,7 @@ async function send(p: Pref): Promise<string> {
     const n = countOf(p), wake = p.turn === 'wake';
     const deck = p.mode === 'deck' ? await deckData(p, n) : null;
     const data = { ...(deck ? deck.data : dayAsDeck(p) ? await todayData(n) : await dayData(wake, n)), turn: wake ? 'wake' : '' };
-    if (!data.items.length) return tr('Those decks have no words with kanji yet - add some words first.');
+    if (!data.items.length) return tr(deck && wordsOn() ? 'Those decks have no words yet - add some words first.' : 'Those decks have no words with kanji yet - add some words first.');
     if (!bridge()?.lockKanjiSave?.(JSON.stringify(data))) return tr('The app could not save it.');
     if (deck) p.dayPlan = deck.keep; // (the window's choice too: sent again from it, the same days)
     writePref({ ...p, at: dayNumber(new Date()), lang: lang(), v: PREF_V, words: wordsOn() });
@@ -293,10 +297,24 @@ export function openLockKanji() {
   whenBox.append(tenB, wakeB);
   const whenNote = h('p', 'hint lkw-note');
   const whenSec = sec('When it changes', whenBox, whenNote);
-  // today's
-  const chips = h('div', 'lkw-chips', undefined, { lang: 'ja' });
-  const todaySec = sec('Today', chips);
-  todaySec.classList.add('lkw-today');
+  // today's - 0.9.9.9.9.9 (round 9, the owner: "show a preview"; "there should be an update button if you want 10 new words"): at
+  // the top, your phone's lock screen as it will look, with today's words under it - tap one to see it there - and New words
+  const chips = h('div', 'lkw-chips', undefined, { lang: 'ja', role: 'group', 'aria-label': tr('Today') });
+  const REFRESH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20.5V16h-4.5"/></svg>';
+  const newB = h('button', 'pill lkw-new', undefined, { type: 'button' }) as HTMLButtonElement;
+  newB.innerHTML = REFRESH; newB.append(h('span', '', tr('New words')));
+  const CHEV = (d: string) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const prevB = h('button', 'pill lkp-nav', undefined, { type: 'button', 'aria-label': tr('Previous'), title: tr('Previous') }) as HTMLButtonElement;
+  const nextB = h('button', 'pill lkp-nav', undefined, { type: 'button', 'aria-label': tr('Next'), title: tr('Next') }) as HTMLButtonElement;
+  prevB.innerHTML = CHEV('M15 5l-7 7 7 7'); nextB.innerHTML = CHEV('M9 5l7 7-7 7');
+  const phoneBox = h('div', 'lkp-phone', undefined, { role: 'button', tabindex: '0', title: tr('Tap to write it again') });
+  const stage = h('div', 'lkp-stage');
+  stage.append(prevB, phoneBox, nextB);
+  const counter = h('p', 'lkp-count hint');
+  const todayHead = h('div', 'lkw-today-head');
+  todayHead.append(h('h4', 'lkw-h', tr('Today')), newB);
+  const todaySec = h('section', 'lkw-sec lkw-today');
+  todaySec.append(todayHead, stage, counter, chips);
   // (round 4: an app from before the screen-on choice can't; round 5: one from before the ten a day is told to update)
   const turns = typeof bridge()?.lockKanjiTurns === 'function';
   const oldApp = h('div', 'lkw-old');
@@ -326,19 +344,87 @@ export function openLockKanji() {
   const off = h('button', 'pill danger', tr('Turn it off'), { type: 'button' }) as HTMLButtonElement;
   offBox.append(h('p', 'hint', tr('Take the kanji off your phone - choose another wallpaper.')), off);
   more.append(stillBox, widgetBox, offBox);
-  d.append(head, status, sec('What to show', whatBox), decksSec, countSec, whenSec, todaySec, oldApp, steps, acts, more);
+  d.append(head, status, todaySec, sec('What to show', whatBox), decksSec, countSec, whenSec, oldApp, steps, acts, more);
 
-  let previewFor = '';
+  // (round 9) the words shown today, the one in the preview, and what the preview needs to draw each
+  let previewFor = '', pvList: string[] = [], pvAt = 0, pvLabel = '', pvTotal = 0;
+  let pvRows = new Map<string, DeckRow>();
+  const pvItems = new Map<string, Promise<Item | null>>();
+  const itemOf = (w: string): Promise<Item | null> => {
+    const k = `${p.mode}|${w}|${lang()}`;
+    let got = pvItems.get(k);
+    if (!got) {
+      const row = pvRows.get(w);
+      got = (p.mode === 'deck' ? (row ? wordItems([row], 1).then((x) => x[0] ?? null) : Promise.resolve(null))
+        : Promise.all([itemsFor([w]), levels()]).then(([x, lv]) => (x[0] ? { ...x[0], level: lv.ofKanji(w) } : null))).catch(() => null);
+      pvItems.set(k, got);
+    }
+    return got;
+  };
+  const showAt = async (i: number) => {
+    if (!pvList.length) { phoneBox.replaceChildren(); stage.hidden = true; counter.textContent = ''; return; }
+    stage.hidden = false;
+    pvAt = (i + pvList.length) % pvList.length;
+    chips.querySelectorAll('.lkw-chip').forEach((c, k) => { c.classList.toggle('on', k === pvAt); c.setAttribute('aria-pressed', String(k === pvAt)); });
+    counter.textContent = `${pvAt + 1} / ${pvList.length}`;
+    for (const b of [prevB, nextB]) b.style.visibility = pvList.length < 2 ? 'hidden' : ''; // (the phone stays in the middle)
+    const w = pvList[pvAt], it = await itemOf(w);
+    if (pvList[pvAt] !== w) return;
+    if (!it) { phoneBox.replaceChildren(h('span', 'hint', tr('You\'re offline'))); return; }
+    const svg = lockPreview(it, pvLabel, { ru: lang() === 'ru' });
+    phoneBox.replaceChildren(svg);
+    fitPreviewText(svg);
+  };
+  prevB.onclick = () => void showAt(pvAt - 1);
+  nextB.onclick = () => void showAt(pvAt + 1);
+  phoneBox.onclick = () => void showAt(pvAt); // (written again)
+  phoneBox.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void showAt(pvAt); } };
   const preview = async () => {
-    const key = JSON.stringify([p.mode, decksOf(p), countOf(p), p.turn]);
+    const key = JSON.stringify([p.mode, decksOf(p), countOf(p), p.turn, p.dayPlan?.seen.length ?? 0, p.dayPlan?.plan[0]?.[1][0] ?? '']);
     if (key === previewFor) return;
     previewFor = key;
+    const was = pvList[pvAt];
     chips.replaceChildren(h('span', 'hint', tr('Getting it ready…')));
     try {
-      const words = p.mode === 'deck' ? shownWords((await deckRows(decksOf(p))).rows, p, countOf(p)) : dayKanji(Object.keys(await loadKanji()), dayNumber(new Date()), countOf(p));
+      let words: string[];
+      if (p.mode === 'deck') {
+        const { label, rows } = await deckRows(decksOf(p));
+        pvRows = new Map(rows.map((r) => [r.kanji, r]));
+        pvLabel = label || tr('From your deck');
+        pvTotal = rows.filter(onPhone).length;
+        words = shownWords(rows, p, countOf(p));
+      } else {
+        pvLabel = tr('Kanji of the day');
+        words = dayKanji(Object.keys(await loadKanji()), dayNumber(new Date()), countOf(p));
+      }
       if (previewFor !== key) return;
-      chips.replaceChildren(...(words.length ? words.map((w) => h('span', 'lkw-chip', w)) : [h('span', 'hint', tr('Those decks have no words with kanji yet - add some words first.'))]));
-    } catch { if (previewFor === key) chips.replaceChildren(h('span', 'hint', tr('You\'re offline'))); }
+      pvList = words;
+      chips.replaceChildren(...(words.length ? words.map((w, i) => {
+        const c = h('button', 'lkw-chip', w, { type: 'button', 'aria-pressed': 'false' }) as HTMLButtonElement;
+        c.onclick = () => void showAt(i);
+        return c;
+      }) : [h('span', 'hint', tr(p.mode === 'deck' && wordsOn() ? 'Those decks have no words yet - add some words first.' : 'Those decks have no words with kanji yet - add some words first.'))]));
+      // (New words: a deck's, while it has more than a day's)
+      newB.hidden = p.mode !== 'deck' || !words.length;
+      newB.disabled = pvTotal <= words.length;
+      newB.title = tr(newB.disabled ? 'These decks have no other words yet' : 'Today\'s words have had their turn - the next ones in your decks');
+      void showAt(Math.max(0, words.indexOf(was)));
+    } catch { if (previewFor === key) { pvList = []; void showAt(0); chips.replaceChildren(h('span', 'hint', tr('You\'re offline'))); } }
+  };
+  // New words: today's count as had - the next ones in the decks' order, on the phone at once when it shows them
+  newB.onclick = async () => {
+    if (newB.disabled) return;
+    newB.disabled = true; newB.classList.add('spin');
+    try {
+      p.dayPlan = newWordsToday(p.dayPlan, dayNumber(new Date()), pvList, JSON.stringify([decksOf(p), countOf(p)]));
+      pvAt = 0; pvList = [];
+      await preview();
+      const s = phone();
+      if (s?.mode === 'deck' && (s.home || s.still || !!s.widgets)) {
+        const err = await send(p);
+        ui.toast(err || tr('New words on your lock screen.'), err ? 5000 : 3000);
+      } else writePref({ ...readPref(), dayPlan: p.dayPlan }); // (kept for when it goes on the phone)
+    } finally { newB.classList.remove('spin'); newB.disabled = pvTotal <= pvList.length; }
   };
   const draw = () => {
     const s = phone();

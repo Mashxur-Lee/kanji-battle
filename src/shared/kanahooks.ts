@@ -131,6 +131,23 @@ export function kanaHook(ch: string, ru = false): string | null {
   return rare ? `${s} Said just like ${twin}, and rare.` : s;
 }
 
+/**
+ * 0.9.9.9.9.9 (round 9): the kana whose own hook a kana uses (が → か, きゃ → き; null: none), and the key of its painted
+ * picture (server/mnemonics.ts): one a hook - the English and the Russian are other words, so other pictures (あ, あ.ru).
+ */
+export function hookBase(ch: string): string | null {
+  if (KANA_HOOKS[ch]) return ch;
+  const cell = KANA_BY_CHAR.get(ch);
+  if (!cell) return null;
+  const base = cell.set === 'combo' ? [...ch][0] : ch.normalize('NFD')[0];
+  return KANA_HOOKS[base] ? base : cell.set === 'combo' ? hookBase(base) : null; // (ぎゃ → ぎ → き)
+}
+export const kanaPicKey = (ch: string, ru = false): string | null => { const b = hookBase(ch); return b ? `${b}${ru ? '.ru' : ''}` : null; };
+/** the file a kana's picture is shipped as, in public/kana/ (あ → hira-a.svg, あ.ru → hira-a-ru.svg: drawn for the game, scripts/kana-art.mts) */
+export const kanaPicFile = (key: string): string | null => { const m = /^(.)(\.ru)?$/u.exec(key); const c = m ? KANA_BY_CHAR.get(m[1]) : undefined; return m && c ? `${c.script}-${c.romaji}${m[2] ? '-ru' : ''}.svg` : null; };
+/** is this the key of a kana's picture (あ, あ.ru)? */
+export const isKanaPicKey = (key: string): boolean => { const m = /^(.)(\.ru)?$/u.exec(key); return !!m && !!KANA_HOOKS[m[1]]; };
+
 /** A hook split for showing: [text, bold?] pairs (the *sound* parts bold). */
 export const hookParts = (hook: string): Array<[string, boolean]> => hook.split('*').map((t, i) => [t, i % 2 === 1] as [string, boolean]).filter(([t]) => t);
 

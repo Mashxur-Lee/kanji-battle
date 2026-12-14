@@ -1795,7 +1795,22 @@ const RU: Record<string, string> = {
   // 0.9.9.9.9.9 (round 3): Build the sentence — a piece can go between two placed ones, and why it goes that way
   "Hold a piece and drag it anywhere in the line - or out of it.": "Зажмите часть и перетащите её в любое место строки - или из неё.", // 0.9.9.9.9.9 (round 6)
   "Tap the pieces, or drag them here": "Нажимайте на части или перетаскивайте их сюда",
-  // 0.9.9.9.9.9 (round 6): the grammar path and the level check
+  // 0.9.9.9.9.9 (round 9): the League shield
+  'League shield': 'Щит лиги', 'League shield - what it does': 'Щит лиги - что он даёт', 'Shield ready': 'Щит есть', 'No shield': 'Щита нет',
+  'Saves you once from moving down': 'Один раз спасёт от вылета', 'Move up a league to earn one': 'Перейдите в лигу выше, чтобы получить его',
+  'Move up a league: you get a League shield.': 'Переход в лигу выше - и у вас Щит лиги.',
+  'A day of 2/10 or less would move you down: the shield breaks instead, and you stay in your league.': 'День на 2/10 или меньше опустил бы вас ниже - вместо этого ломается щит, и вы остаётесь в своей лиге.',
+  'One shield at a time - each move up gives you a whole one again.': 'Щит только один - каждый переход выше даёт вам новый, целый.',
+  "You have one: your next bad day won't move you down.": 'Он у вас есть: следующий плохой день не опустит вас ниже.', 'You have none yet.': 'Щита пока нет.',
+  'Your shield held': 'Щит выдержал', 'Your shield held!': 'Щит выдержал!', 'you stay in your league': 'вы остаётесь в своей лиге',
+  'Move up a league to earn a new one.': 'Перейдите в лигу выше, чтобы получить новый.',
+  // 0.9.9.9.9.9 (round 9): the lock screen's preview and New words
+  'New words': 'Новые слова', 'Tap to write it again': 'Нажмите, чтобы написать ещё раз', 'From your deck': 'Из вашей колоды',
+  'New words on your lock screen.': 'На экране блокировки новые слова.', 'These decks have no other words yet': 'В этих колодах пока нет других слов',
+  "Today's words have had their turn - the next ones in your decks": 'Сегодняшние слова своё отработали - следующие из ваших колод',
+  'Those decks have no words yet - add some words first.': 'В этих колодах пока нет слов - сначала добавьте слова.',
+  // 0.9.9.9.9.9 (round 9): the kana's own window
+  'Picture': 'Картинка',
   "Next level": "Следующий уровень", "Level check": "Проверка уровня", "Stop the check": "Прервать проверку",
   "Take it again": "Пройти ещё раз", "Take the level check": "Пройти проверку уровня", "Level check again": "Проверить уровень заново",
   "Start from N5": "Начать с N5", "Find your level first": "Сначала узнайте свой уровень",
@@ -2031,6 +2046,8 @@ const plural = (n: number, one: string, few: string, many: string) => {
 };
 /** Texts with numbers / names in them. */
 const PATTERNS: Array<[RegExp, Rep]> = [
+  // 0.9.9.9.9.9 (round 9): the League shield saved you
+  [/^A score that low would have moved you down - the shield broke instead, and you stay in the (.+) league\.$/, (_, l) => `С таким счётом вы бы опустились ниже - вместо этого сломался щит, и вы остаётесь в лиге ${l === 'Kana' ? 'каны' : l}.`],
   // 0.9.9.9.9.6 (round 2)
   [/^“(.+)” and its words go, with their study progress\.$/, "«$1» удалится вместе со словами и их прогрессом."],
   // 0.9.9.9.9.6

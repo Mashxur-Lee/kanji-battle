@@ -9644,3 +9644,232 @@ a.btn-link:not([hidden]):is(*, #kw#kw) { display: inline-flex; align-items: cent
 :where(button.pill:not(:is(.primary, .danger)):is(.on, [aria-pressed="true"]):not(:is(.audio-ctl *))):is(*, #kw#kw):hover:not(:disabled) {
   background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)); border-color: var(--kb-pri-edge); color: #fff; filter: brightness(1.08);
 }
+
+/* ── 0.9.9.9.9.9 (round 9, the owner: "the notification icon in messages is bugged, check for these kind of bugs"): round 8's
+   buttons give every pill 16px of padding at each side, and that beat these round icon buttons' own "padding: 0" - a 38px
+   circle kept a 4px middle, so the bell sat 5px to the right, the message box's emoji, paperclip and Send 3-4px off, and
+   GIF spilled over the paperclip beside it. Found by measuring every button's content against its middle on each
+   screen (a phone and a computer): these were all of them that hold an icon in a box of a fixed size ── */
+:where(.msg-mute, .msg-emoji-btn, .msg-attach-btn, .msg-gif-btn, #msgSend, .set-close, .wb-icon, .kp-top .kp-back, .ud-dialog .dlg-x):is(*, #kw#kw) {
+  padding-inline: 0; display: grid; place-items: center;
+}
+:where(.msg-gif-btn b):is(*, #kw#kw) { padding: 2px 3px; font-size: .68rem; }
+
+/* 0.9.9.9.9.9 (round 9, the owner: "on mobile in settings there is a function for magic circle and floating kanji, but turning
+   them on and off doesnt do anything … remove that from mobile"): on a phone or tablet the menu's veil stands still or is
+   left out for speed (and the cards cover the circle), so the two switches had nothing to show - gone there, and the
+   two effects with them */
+@media (pointer: coarse) {
+  .toggle-row.decor-row { display: none; }
+  .menu-veil :is(.mv-circle, .mv-glyphs) { display: none !important; }
+}
+
+/* ── 0.9.9.9.9.9 (round 9, the owner: "in kanji for lock screen window, show a preview"; "there should be an update button if you
+   want 10 new words"): at the top of the window, the phone's lock screen as it will look (lockpreview.ts) between ‹ ›, today's
+   words under it - the one shown filled - and New words beside Today ── */
+.lkw-dialog .lkw-today { margin-top: 14px; padding: 12px 12px 14px; border-style: solid; background: radial-gradient(120% 70% at 50% 30%, rgba(120, 90, 255, .16), rgba(0, 0, 0, .22) 70%); }
+.lkw-today-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; }
+.lkw-new:is(*, #kw#kw) { display: inline-flex; align-items: center; gap: 6px; padding-inline: 12px 14px; min-height: 34px; font-size: .84rem; }
+.lkw-new[hidden] { display: none !important; }
+.lkw-new.spin svg { animation: lkwSpin .8s linear infinite; }
+@keyframes lkwSpin { to { rotate: 360deg; } }
+.lkp-stage { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 2px; }
+.lkp-stage[hidden] { display: none; }
+.lkp-nav:is(*, #kw#kw) { flex: none; width: 40px; height: 40px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+/* the phone: a dark rim round the screen, rounded like a phone's, a camera dot at the top */
+.lkp-phone { position: relative; flex: none; width: min(236px, 56vw); aspect-ratio: 360 / 780; border-radius: 30px; padding: 5px; box-sizing: border-box; cursor: pointer;
+  background: linear-gradient(160deg, #3a3466, #15122e 40%, #0b0918); box-shadow: 0 0 0 1px rgba(190, 170, 255, .28), 0 14px 34px rgba(4, 2, 20, .6), inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.lkp-phone::after { content: ''; position: absolute; top: 12px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: #05040c; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .08); }
+.lkp-phone:focus-visible { outline: 3px solid var(--accent2); outline-offset: 3px; }
+.lkp-phone > .hint { display: grid; place-items: center; height: 100%; text-align: center; padding: 12px; }
+.lkp-svg { display: block; width: 100%; height: 100%; border-radius: 25px; font-family: var(--ui, system-ui, sans-serif); }
+.lkp-svg [lang="ja"] { font-family: var(--jp, serif); }
+/* the strokes written in light, one after another; a katakana letter lights up when its turn comes */
+.lkp-stroke { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: lkpWrite .3s ease-in-out both; }
+@keyframes lkpWrite { to { stroke-dashoffset: 0; } }
+.lkp-glyph { opacity: 0; animation: lkpLight .35s ease-out both; }
+@keyframes lkpLight { to { opacity: 1; } }
+.lkp-count { margin: 2px 0 0 !important; text-align: center; font-size: .8rem; font-variant-numeric: tabular-nums; }
+/* today's words: each one a button - the one in the preview filled */
+.lkw-dialog .lkw-chip { margin: 0; min-height: 40px; cursor: pointer; font-family: var(--jp, serif); box-shadow: none; transition: background .15s, border-color .15s, color .15s; }
+.lkw-dialog .lkw-chip:hover { border-color: rgba(185, 160, 255, .55); background: rgba(255, 255, 255, .1); }
+.lkw-dialog .lkw-chip.on, .lkw-dialog .lkw-chip.on:first-child { background: linear-gradient(180deg, var(--kb-pri-top), var(--kb-pri-bot)); border-color: var(--kb-pri-edge); color: #fff; }
+.lkw-dialog .lkw-chip:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+:root[data-theme="light"] .lkw-dialog .lkw-today { background: radial-gradient(120% 70% at 50% 30%, rgba(107, 63, 214, .1), #f7f4ff 70%); }
+:root[data-theme="light"] .lkw-dialog .lkw-chip.on { color: #fff; }
+
+/* ── 0.9.9.9.9.9 (round 9, the owner: "the kanji description window with add button is weird, can you sort the things out more
+   accurately, put a + icon instead of add to and overall work on the UI and UX"): the kanji box (and the word box) in four
+   clear rows - its two buttons, + (into a deck) and ✕, together in the corner; the kanji big on a tile with its meaning and
+   readings beside it as one block; its parts under a line; what you can open (the memory picture, the stroke order) at the
+   bottom. The + opens your decks as a small list under it ── */
+.kanji-pop:is(*, #kw#kw) { padding: 14px 14px 14px 16px; }
+.kp-tools { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; }
+.kp-tools:has(.kp-back) { position: static; margin: -2px -2px 10px 0; justify-content: flex-end; }
+.kp-tools .kp-back:is(*, #kw#kw) { margin: 0 auto 0 0; min-height: 34px; padding-inline: 12px 14px; font-size: .84rem; }
+.kanji-pop :is(.kp-x, .kp-add):is(*, #kw#kw) { position: static; width: 38px; height: 38px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50%; font-size: 1rem; }
+.kanji-pop .kp-add.added:is(*, #kw#kw) { background: linear-gradient(180deg, #3fcf8e, #1d9a6c); border-color: #23a674; color: #fff; --lip-c: #0c4e36; }
+.kanji-pop .kp-head:is(*, #kw#kw) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 4px 14px; padding-right: 0; }
+.kanji-pop .kp-head:not(.kp-word) > .kp-char { width: 78px; height: 78px; display: grid; place-items: center; border-radius: 20px; font-size: 3.1rem; line-height: 1;
+  color: #e9e1ff; background: radial-gradient(circle at 50% 32%, rgba(169, 139, 255, .26), rgba(255, 255, 255, .03) 72%); border: 1px solid rgba(169, 139, 255, .34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 6px 16px rgba(0, 0, 0, .25); }
+.kanji-pop .kp-meta { gap: 8px; padding-top: 2px; }
+/* the meaning beside the corner's two buttons (they sit over its line's end) */
+.kanji-pop .kp-mean { min-height: 38px; display: flex; align-items: center; padding-right: 88px; font-size: 1.06rem; line-height: 1.3; }
+.kanji-pop:has(.kp-tools .kp-back) .kp-mean { padding-right: 0; min-height: 0; }
+/* the readings: their names as small tags, the readings in a column beside them */
+.kanji-pop .kp-reads { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: baseline; font-size: 1rem; }
+.kanji-pop .kp-r { display: contents; }
+.kanji-pop .kp-r b { min-width: 0; padding: 2px 7px; border-radius: 6px; font-size: .66rem; font-weight: 900; letter-spacing: .08em; text-align: center;
+  color: #c9bbff; background: rgba(169, 139, 255, .14); border: 1px solid rgba(169, 139, 255, .25); }
+.kanji-pop .kp-r span { line-height: 1.45; overflow-wrap: anywhere; }
+.kanji-pop .kp-parts { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(190, 170, 255, .12); }
+.kanji-pop .kp-head + .kp-parts.kp-kanji { margin-top: 14px; }
+.kp-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.kp-foot :is(.kp-pic, .kp-so):is(*, #kw#kw) { display: inline-flex; align-items: center; gap: 7px; padding-inline: 12px 15px; min-height: 36px; font-size: .86rem; }
+.kanji-pop .kp-story { margin-top: 12px; padding: 12px; border-radius: 14px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(190, 170, 255, .12); }
+.kanji-pop .kp-story[hidden] { display: none; }
+/* the word box: the word itself (no tile - it can be long), its reading over its meaning */
+.kanji-pop .kp-word > .kp-char { padding-right: 0; font-size: 2.4rem; line-height: 1.15; color: #e9e1ff; }
+.kanji-pop .kp-word { grid-template-columns: minmax(0, 1fr); }
+.kanji-pop .kp-word .kp-meta { padding-top: 0; }
+.kanji-pop .kp-word > .kp-char, .kanji-pop .kp-wrs { padding-right: 88px; }
+.kp-wrs { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.kanji-pop .kp-word .kp-mean { padding-right: 0; min-height: 0; }
+@media (max-width: 480px) {
+  .kanji-pop .kp-head:not(.kp-word) > .kp-char { width: 66px; height: 66px; font-size: 2.6rem; border-radius: 17px; }
+  .kanji-pop .kp-word > .kp-char { font-size: 2rem; }
+}
+/* the + 's list of decks */
+.kp-addmenu { position: fixed; z-index: 2147483000; min-width: 210px; max-width: min(300px, calc(100vw - 16px)); max-height: min(55vh, 360px); overflow: auto; padding: 6px;
+  box-sizing: border-box; border-radius: 16px; background: #231d52; border: 1px solid rgba(182, 162, 255, .38); box-shadow: 0 16px 38px rgba(0, 0, 0, .55); color: var(--text);
+  animation: kpAm .14s ease-out; }
+@keyframes kpAm { from { opacity: 0; translate: 0 -4px; } }
+.kp-am-h { padding: 6px 10px 6px; font-size: .7rem; font-weight: 900; letter-spacing: .09em; text-transform: uppercase; color: #a99fd8; }
+.kp-addmenu .kp-am-it { width: 100%; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding: 8px 10px 8px 12px; box-sizing: border-box;
+  border: 0; border-radius: 11px; background: transparent; color: var(--text); font: 700 .95rem/1.25 var(--ui); text-align: left; box-shadow: none; cursor: pointer; }
+.kp-addmenu .kp-am-it:hover, .kp-addmenu .kp-am-it:focus-visible { background: rgba(169, 139, 255, .16); outline: none; }
+.kp-am-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kp-am-ok { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 2px solid rgba(185, 160, 255, .35); box-sizing: border-box; }
+.kp-am-it.busy { opacity: .6; }
+.kp-am-it.busy .kp-am-ok { border-color: #b993ff transparent; animation: lkwSpin .7s linear infinite; }
+.kp-am-it.done .kp-am-ok { border-color: #3fcf8e; background: #2fb37c; }
+.kp-am-it.done .kp-am-ok::after { content: ''; width: 8px; height: 4px; margin-top: -2px; border: solid #fff; border-width: 0 0 2.2px 2.2px; rotate: -45deg; }
+:root[data-theme="light"] .kanji-pop .kp-head:not(.kp-word) > .kp-char { color: #4a2bb0; background: radial-gradient(circle at 50% 32%, rgba(107, 63, 214, .14), #fff 72%); border-color: rgba(107, 63, 214, .28); }
+:root[data-theme="light"] .kanji-pop .kp-word > .kp-char { color: #4a2bb0; }
+:root[data-theme="light"] .kanji-pop .kp-r b { color: #4a2bb0; background: rgba(107, 63, 214, .1); border-color: rgba(107, 63, 214, .22); }
+:root[data-theme="light"] .kanji-pop :is(.kp-story, .kp-parts) { border-color: rgba(107, 63, 214, .16); }
+:root[data-theme="light"] .kanji-pop .kp-story { background: #fff; }
+:root[data-theme="light"] .kp-addmenu { background: #fff; border-color: rgba(107, 63, 214, .3); --text: #1d1838; color: #1d1838; box-shadow: 0 16px 38px rgba(40, 20, 90, .25); }
+:root[data-theme="light"] .kp-am-h { color: #555078; }
+:root[data-theme="light"] .kp-addmenu .kp-am-it:hover { background: rgba(107, 63, 214, .1); }
+
+/* ── 0.9.9.9.9.9 (round 9): the League shield (leagueup.ts) - beside your league on the Daily page: held, it glows with a gold
+   rim; not held, a dashed outline that says how to earn one. Tap it for the rules ── */
+.lg-mine-head:has(.lg-shield) { flex-wrap: wrap; }
+.lg-shield { margin: 0 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 14px 6px 8px; border-radius: 16px; cursor: pointer; text-align: left;
+  font: inherit; color: var(--text); background: rgba(255, 255, 255, .03); border: 1.5px dashed rgba(200, 190, 255, .28); box-shadow: none; transition: border-color .15s, background .15s; }
+.lg-shield:hover { border-color: rgba(200, 190, 255, .55); background: rgba(255, 255, 255, .06); }
+.lg-shield.on { border: 1.5px solid rgba(242, 179, 61, .55); background: linear-gradient(135deg, rgba(120, 76, 236, .34), rgba(46, 22, 118, .3));
+  box-shadow: 0 0 0 1px rgba(255, 220, 140, .08), 0 6px 18px rgba(110, 70, 230, .3); }
+.lg-shield.on:hover { border-color: rgba(255, 214, 120, .85); }
+.lg-shield:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
+.lg-shield-t { display: grid; gap: 1px; min-width: 0; }
+.lg-shield-t b { font-size: .92rem; font-weight: 900; line-height: 1.2; }
+.lg-shield.on .lg-shield-t b { color: #ffe3a1; }
+.lg-shield-t small { font-size: .74rem; font-weight: 700; line-height: 1.3; color: var(--muted); }
+.lg-shield-ic { flex: none; display: block; width: 40px; height: 40px; }
+.lg-shield-ic svg { display: block; overflow: visible; }
+.lg-shield-ic .sh-k { font-family: var(--jp, serif); }
+.lg-shield-ic.on { filter: drop-shadow(0 0 7px rgba(180, 140, 255, .75)); animation: shGlow 2.8s ease-in-out infinite alternate; }
+@keyframes shGlow { from { filter: drop-shadow(0 0 4px rgba(180, 140, 255, .5)); } to { filter: drop-shadow(0 0 11px rgba(200, 160, 255, .95)); } }
+.lg-shield-ic .sh-crack { display: none; }
+.lg-shield-ic.off .sh-body { fill: rgba(255, 255, 255, .04); stroke: rgba(200, 190, 255, .5); stroke-dasharray: 5 4; stroke-width: 2.4; }
+.lg-shield-ic.off .sh-shine { display: none; }
+.lg-shield-ic.off .sh-k { fill: rgba(220, 210, 255, .4); }
+/* the day it saved you: it shakes, the crack runs down it, it greys */
+.lg-shield-ic.broken { animation: shHit .5s .35s ease-out both; }
+.lg-shield-ic.broken .sh-crack { display: inline; stroke-dasharray: 80; stroke-dashoffset: 80; animation: shCrack .45s .55s ease-in forwards; }
+.lg-shield-ic.broken .sh-body, .lg-shield-ic.broken .sh-k { animation: shGrey .6s 1s ease-out forwards; }
+@keyframes shHit { 0% { rotate: 0deg; } 25% { rotate: -7deg; scale: 1.06; } 55% { rotate: 5deg; } 100% { rotate: 0deg; scale: 1; } }
+@keyframes shCrack { to { stroke-dashoffset: 0; } }
+@keyframes shGrey { to { filter: grayscale(.85) brightness(.8); } }
+.lg-shield-ic.big { width: 112px; height: 112px; margin: 4px auto 2px; }
+@media (max-width: 560px) { .lg-shield { flex: 1 1 100%; margin: 4px 0 0; } }
+.league-note.held { color: #d4c2ff; }
+/* its rules */
+dialog.lg-shield-dlg { width: min(420px, calc(100vw - 24px)); text-align: center; padding: 20px 20px 18px; }
+.lg-shield-dlg h3 { margin: 6px 0 4px; }
+.lg-sh-now { margin: 0 0 12px; color: var(--muted); font-weight: 700; }
+.lg-sh-steps { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 10px; text-align: left; }
+.lg-sh-steps li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; line-height: 1.4; }
+.lg-sh-n { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; font-style: normal; font-weight: 900; font-family: var(--jp, serif);
+  color: #ffe3a1; background: linear-gradient(135deg, rgba(120, 76, 236, .45), rgba(46, 22, 118, .45)); border: 1px solid rgba(242, 179, 61, .45); }
+.lg-shield-dlg > button.big { width: 100%; }
+/* on the league-up screen, among the rewards */
+.lu-card.lu-shield { cursor: pointer; }
+.lu-card .lu-sh { width: 88px; height: 88px; margin: 4px 0 6px; }
+.lu-sh-t { color: var(--muted); font-weight: 700; font-size: .8rem; text-align: center; line-height: 1.3; }
+.lg-shield-saved .lg-sh-next { margin: 0 0 14px; }
+:root[data-theme="light"] .lg-shield { background: #fff; border-color: rgba(107, 63, 214, .3); }
+:root[data-theme="light"] .lg-shield.on { background: linear-gradient(135deg, #f1e9ff, #fff7e3); border-color: #e0a92e; }
+:root[data-theme="light"] .lg-shield.on .lg-shield-t b { color: #7a4c00; }
+:root[data-theme="light"] .lg-shield-ic.off .sh-body { stroke: rgba(107, 63, 214, .45); fill: rgba(107, 63, 214, .04); }
+:root[data-theme="light"] .lg-shield-ic.off .sh-k { fill: rgba(107, 63, 214, .4); }
+:root[data-theme="light"] .league-note.held { color: #5b34c4; }
+
+/* ── 0.9.9.9.9.9 (round 9): a kana's own window - the kana big with its sound, its picture, the hook, ‹ › through the chart ── */
+dialog.kw-dialog { width: min(440px, calc(100vw - 24px)); padding: 18px 18px 14px; position: relative; }
+.kw-dialog .dlg-x { position: absolute; top: 12px; right: 12px; z-index: 3; width: 36px; height: 36px; margin: 0; }
+.kw-head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; padding-right: 44px; }
+:where(.kw-tile):is(*, #kw#kw) { width: 92px; height: 92px; padding: 0; display: grid; place-items: center; border-radius: 22px; font-family: var(--jp); font-size: 3.6rem;
+  font-weight: 700; line-height: 1; color: #ffe1ee; cursor: pointer; border: 1px solid rgba(255, 158, 199, .5);
+  background: radial-gradient(circle at 30% 22%, rgba(255, 158, 199, .32), rgba(70, 26, 76, .92) 68%);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .28), 0 8px 22px rgba(255, 110, 175, .16); transition: transform .12s; }
+:where(.kw-tile.two):is(*, #kw#kw) { font-size: 2.5rem; }
+.kw-tile:active { transform: translateY(2px); }
+.kw-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.kw-ro { font-size: 1.75rem; font-weight: 900; line-height: 1.05; color: #ff9ec7; letter-spacing: .03em; }
+.kw-what { color: var(--muted); font-size: .84rem; font-weight: 700; }
+.kw-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.kw-pct { padding: 3px 10px; border-radius: 999px; font-size: .78rem; font-weight: 800; color: #ffd6e8; background: rgba(255, 158, 199, .14); border: 1px solid rgba(255, 158, 199, .3); }
+.kw-pct.done { color: #b6f5cf; background: rgba(46, 204, 113, .14); border-color: rgba(46, 204, 113, .4); }
+:where(.kw-say):is(*, #kw#kw) { display: inline-flex; align-items: center; gap: 6px; }
+/* the picture: the kana written stroke by stroke fills it; with a painted picture, the strokes sit small in its corner */
+.kw-pic { position: relative; margin: 14px 0 10px; border-radius: 18px; overflow: hidden; min-height: 200px; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 158, 199, .1), rgba(10, 8, 30, .55) 70%); border: 1px solid rgba(160, 140, 255, .22); }
+.kw-strokes { padding: 14px 10px 8px; }
+.kw-strokes .so-cell { width: min(168px, 40vw); }
+.kw-strokes .so-row:has(.so-cell + .so-cell) .so-cell { width: min(128px, 32vw); }
+.kw-strokes .so-foot { justify-content: center; margin-top: 8px; }
+.kw-art:not(.has-ai) { position: absolute; inset: auto 0 6px; z-index: 2; text-align: center; pointer-events: none; }
+.kw-art:empty { display: none; }
+.kw-art .kp-painting { margin: 0; }
+.kw-pic.has-art { display: block; min-height: 0; place-items: normal; }
+.kw-pic.has-art .kw-art { width: 100%; } /* (the frame's centring had shrunk the picture to its file's own 300 px) */
+.kw-pic.has-art .kw-art img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; animation: kpAiIn .5s ease-out both; }
+.kw-pic.has-art .kw-strokes, .kw-pic.has-art.strokes .kw-art { display: none; }
+.kw-pic.has-art.strokes { display: grid; min-height: 200px; aspect-ratio: 1; place-content: center; } /* (as tall as the picture, so the window doesn't jump) */
+.kw-pic.has-art.strokes .kw-strokes { display: block; padding-bottom: 52px; }
+:where(.kw-swap):is(*, #kw#kw) { display: none; position: absolute; right: 10px; bottom: 10px; z-index: 3; min-height: 34px; padding-inline: 14px; font-size: .8rem; }
+.kw-pic.has-art :where(.kw-swap):is(*, #kw#kw) { display: inline-flex; align-items: center; }
+.kw-hook { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; font-size: 1rem; line-height: 1.5; color: var(--text);
+  background: rgba(255, 158, 199, .07); border-left: 3px solid #ff9ec7; }
+.kw-hook b { color: #ff9ec7; font-weight: 900; }
+.kw-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+:where(.kw-arrow):is(*, #kw#kw) { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.kw-count { color: var(--muted); font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  dialog.kw-dialog { padding: 14px 14px 12px; }
+  :where(.kw-tile):is(*, #kw#kw) { width: 78px; height: 78px; font-size: 3rem; border-radius: 18px; }
+  :where(.kw-tile.two):is(*, #kw#kw) { font-size: 2.1rem; }
+  .kw-ro { font-size: 1.5rem; }
+  .kw-hook { font-size: .95rem; }
+}
+:root[data-theme="light"] :where(.kw-tile):is(*, #kw#kw) { color: #8a1f55; background: radial-gradient(circle at 30% 22%, #fff, #ffd9ea 75%); border-color: rgba(200, 60, 120, .35); box-shadow: inset 0 -4px 0 rgba(200, 60, 120, .12), 0 6px 16px rgba(200, 60, 120, .12); }
+:root[data-theme="light"] .kw-ro, :root[data-theme="light"] .kw-hook b { color: #c0306f; }
+:root[data-theme="light"] .kw-pct { color: #8a1f55; background: rgba(200, 60, 120, .08); border-color: rgba(200, 60, 120, .25); }
+:root[data-theme="light"] .kw-pct.done { color: #0b7349; background: rgba(11, 115, 73, .08); border-color: rgba(11, 115, 73, .3); }
+:root[data-theme="light"] .kw-pic { background: radial-gradient(circle at 50% 35%, #fff, #ece8f4 75%); border-color: rgba(107, 63, 214, .18); }
+:root[data-theme="light"] .kw-pic.has-art .kw-strokes { background: rgba(255, 255, 255, .8); }
+:root[data-theme="light"] .kw-hook { background: rgba(200, 60, 120, .06); border-left-color: #c0306f; }
