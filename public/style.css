@@ -8902,9 +8902,10 @@ body[data-screen="menu"] .audio-ctl .inbox-btn.settings-btn > svg { width: 22px;
 .kd-rings .kd-in { stroke-width: .45; }
 .kd-rings line { stroke-width: .6; }
 .kd-seal:hover .kd-rings { opacity: .95; }
-.kd-ghost path, .kd-ink path { fill: none; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
-.kd-ghost path { stroke: rgba(226, 216, 255, .1); }
-.kd-ink path { stroke: #f8f3ff; stroke-dasharray: 1; stroke-dashoffset: 1; animation-name: kdWrite; animation-timing-function: cubic-bezier(.5, .05, .3, 1); animation-fill-mode: forwards; }
+/* (0.9.9.9.9.9 round 11) brush-pen shapes, each uncovered along its line by its mask (.kd-m) - as the lock screen writes them */
+.kd-ghost path { fill: rgba(226, 216, 255, .1); }
+.kd-ink path { fill: #f8f3ff; }
+.kd-m { fill: none; stroke: #fff; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1.1; stroke-dashoffset: 1.05; animation-name: kdWrite; animation-timing-function: cubic-bezier(.5, .05, .3, 1); animation-fill-mode: forwards; }
 @keyframes kdWrite { to { stroke-dashoffset: 0; } }
 .kd-ink { animation: kdBreath 5.5s ease-in-out var(--kd-done, 3s) infinite; }
 @keyframes kdBreath { 50% { opacity: .78; } }
@@ -8919,7 +8920,7 @@ body[data-screen="menu"] .audio-ctl .inbox-btn.settings-btn > svg { width: 22px;
 .kd-story { margin: .5em 0 .8em; font-size: .9em; line-height: 1.45; color: #cfc9f3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kd-learn { font-size: .85em; border-color: rgba(180, 155, 255, .45); }
 .kd-learn:hover { border-color: #b49bff; }
-@media (max-width: 900px) { .kanji-day { display: none; } }
+/* (round 11: on a phone too, in the band between the cards and the links - kanjiday.ts sizes it) */
 
 /* 0.9.9.9.9.8 (round 19, the owner: "try turning off the big circle behind the cards in main menu, and the floating kanjis, dont
    remove them, just turn off, you can put it in settings"): off unless Settings → Graphics turns them on (menuveil.ts) */
@@ -9985,3 +9986,309 @@ body:has(#menu:not([hidden]) #guestWarn:not([hidden])) .topbar #guestSave:is(*, 
 .lkw-kind .lkw-deck-n { flex: 1; }
 .lkw-kind-n { flex: none; min-width: 1.6em; padding: 1px 7px; border-radius: 999px; text-align: center; font-size: .75rem; font-weight: 800; color: var(--muted); background: rgba(255, 255, 255, .07); font-variant-numeric: tabular-nums; }
 .lkw-kind-n:empty { display: none; }
+
+/* ── 0.9.9.9.9.9 (round 11, the owner: "there is an empty space now between the cards and the buttons on the bottom center ... put
+   the daily kanji like on pc on that spot, just make the 5 buttons on the bottom smaller and put it on one line ... make admin a top
+   right small button near the kanji lock screen button") ── */
+body:not([data-screen="menu"]) .audio-ctl .admin-top-btn:is(*, #kw#kw) { display: none; }
+.audio-ctl .admin-top-btn:is(*, #kw#kw) { position: relative; display: inline-grid; place-items: center; }
+.audio-ctl .admin-top-btn[hidden]:is(*, #kw#kw) { display: none; }
+body[data-screen="menu"] .audio-ctl .admin-top-btn.settings-btn { width: 50px; height: 44px; }
+body[data-screen="menu"] .audio-ctl .admin-top-btn.settings-btn > svg { width: 22px; height: 22px; }
+.admin-top-btn .badge { position: absolute; top: -6px; right: -7px; min-width: 18px; height: 18px; padding: 0 5px; margin: 0; border-radius: 999px; display: grid; place-items: center;
+  font-size: .68rem; font-weight: 900; line-height: 1; color: #fff; background: #ff4d6d; box-shadow: 0 0 0 2px #15112f; }
+.admin-top-btn .badge[hidden] { display: none; }
+@media (max-width: 640px) {
+  body[data-screen="menu"] .audio-ctl .admin-top-btn.settings-btn { width: 44px; height: 38px; }
+  body[data-screen="menu"] .audio-ctl .admin-top-btn.settings-btn > svg { width: 20px; height: 20px; }
+}
+@media (max-width: 700px) {
+  /* the links in one line, smaller; Get the app as its icon (Update the app keeps its words) */
+  #menu .menu-foot:is(*, #kw) { flex-wrap: nowrap; gap: 6px; } /* (its margin-top stays auto: at the bottom, the kanji of the day in the band above) */
+  #menu .menu-foot .how-btn:is(*, #kw#kw) { min-height: 32px; padding: 5px 11px; font-size: .74rem; white-space: nowrap; }
+  #menu .app-btn:not(.update) .app-btn-t { display: none; }
+  /* the kanji of the day beside its words, in the band between the cards and the links */
+  .kanji-day { margin: auto; padding: 4px 4px 0; gap: 14px; max-width: 100%; }
+  .kanji-day .kd-text { font-size: 13px; max-width: none; }
+  .kanji-day .kd-mean { font-size: 1.6em; }
+  .kanji-day .kd-story { -webkit-line-clamp: 2; margin: .35em 0 .5em; }
+  .kanji-day .kd-learn { min-height: 30px; padding: 4px 12px; }
+}
+/* 0.9.9.9.9.9 (round 11): every choice of several looks the same everywhere - a box at the start that fills and
+   ticks (the checkbox's look: levels, kana rows, the lock screen's decks and words, the + menu, the missed cards),
+   the chosen one edged and lightly tinted. (A choice of one - tabs, segments, a radio chip - keeps the full amethyst.)
+   Before, some turned all purple, some got a tick badge on the corner, some a ✓ in the text, some went green or red */
+:root { --kw-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3l2.3 2.3 4.5-4.9' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+:where(.p-lv, .gq-levels > button, .ks-row):is(*, #kw#kw#kw) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+:where(.p-lv, .gq-levels > button, .ks-row)::before, .mc-tick:is(*, #kw), .kp-am-ok:is(*, #kw), .lkw-deck-box:is(*, #kw) {
+  content: ""; flex: none; box-sizing: border-box; width: 18px; height: 18px; border-radius: 5px; display: block;
+  border: 2px solid rgba(169, 139, 255, .65); background: rgba(16, 14, 44, .6); box-shadow: none; transition: background .15s, border-color .15s, box-shadow .15s;
+}
+:where(.p-lv.on, .gq-levels > button.on, .ks-row[aria-pressed="true"])::before, .miss-card.on .mc-tick:is(*, #kw), .kp-am-it.done .kp-am-ok:is(*, #kw), .lkw-deck input:checked + .lkw-deck-box:is(*, #kw) {
+  border-color: transparent; background: var(--kw-tick) center / 12px no-repeat, linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 0 10px rgba(169, 139, 255, .45);
+}
+/* (the lock screen's deck box drew its tick with ::after; the + menu's was a green circle) */
+.lkw-deck input:checked + .lkw-deck-box:is(*, #kw)::after, .kp-am-it.done .kp-am-ok:is(*, #kw)::after { content: none; }
+.kp-am-it.busy .kp-am-ok:is(*, #kw) { border-radius: 50%; border-color: var(--accent) transparent; background: transparent; }
+.mc-tick:is(*, #kw) { position: absolute; top: 6px; right: 6px; }
+/* the chosen one: an edge and a tint, the same for all of them */
+:where(.p-lv.on, .gq-levels > button.on, .ks-row[aria-pressed="true"], label.chip.on:has(> input[type="checkbox"])):is(*, #kw#kw#kw) {
+  border-color: var(--accent) !important; background: rgba(169, 139, 255, .16) !important; color: var(--text) !important; box-shadow: none; text-shadow: none; transform: none;
+}
+/* a chip of several shows its box (it was hidden, and a ✓ badge sat on the corner); a chip of one has no tick */
+label.chip > input[type="checkbox"]:is(*, #kw#kw) { display: inline-grid; width: 18px; height: 18px; border-radius: 5px; }
+label.chip.on::before { content: none; display: none; }
+:root[data-theme="light"] :where(.p-lv, .gq-levels > button, .ks-row)::before, :root[data-theme="light"] :is(.mc-tick, .kp-am-ok, .lkw-deck-box):is(*, #kw) { border-color: rgba(107, 63, 214, .5); background-color: rgba(231, 231, 234, .82); }
+:root[data-theme="light"] :where(.p-lv.on, .gq-levels > button.on, .ks-row[aria-pressed="true"])::before, :root[data-theme="light"] .miss-card.on .mc-tick:is(*, #kw), :root[data-theme="light"] .kp-am-it.done .kp-am-ok:is(*, #kw), :root[data-theme="light"] .lkw-deck input:checked + .lkw-deck-box:is(*, #kw) {
+  border-color: transparent; background: var(--kw-tick) center / 12px no-repeat, linear-gradient(135deg, var(--accent), var(--accent2));
+}
+:root[data-theme="light"] :where(.p-lv.on, .gq-levels > button.on, .ks-row[aria-pressed="true"], label.chip.on:has(> input[type="checkbox"])):is(*, #kw#kw#kw) { background: rgba(107, 63, 214, .1) !important; }
+/* (a kana row you have learned keeps a small gold star-point after its name, not a second green ✓ beside the box) */
+.ks-row.done:is(*, #kw)::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold, #f6c453); box-shadow: 0 0 6px rgba(246, 196, 83, .8); }
+/* 0.9.9.9.9.9 (round 11): Customize opens on last visit's picture of its 3D view, which fades as the live view takes over */
+.cust-stage2:has(> .cust-snap) { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.cust-stage2 > .cust-snap { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .42s ease; }
+.cust-stage2 > .cust-snap.gone { opacity: 0; }
+/* 0.9.9.9.9.9 (round 11): the battle intro's eyelids - over the 3D view, under the battle's screen (the 3-2-1 stays on top);
+   --shut 0 open … 1 shut, set each frame by the arena (with the camera coming down, so a pause holds them too) */
+.intro-lids { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; --shut: 0;
+  background: rgba(4, 2, 10, calc((var(--shut) - .82) * 6)); }
+.intro-lids[hidden] { display: none; }
+.intro-lids > i { position: absolute; left: -12%; width: 124%; height: 58%; background: #04020a;
+  box-shadow: 0 0 calc(6 * var(--vh, 1vh)) calc(2 * var(--vh, 1vh)) rgba(4, 2, 10, .85); }
+.intro-lids > i:first-child { top: 0; border-radius: 0 0 50% 50% / 0 0 34% 34%; transform: translateY(calc((var(--shut) - 1) * 104%)); }
+.intro-lids > i:last-child { bottom: 0; border-radius: 50% 50% 0 0 / 34% 34% 0 0; transform: translateY(calc((1 - var(--shut)) * 104%)); }
+
+/* ══ 0.9.9.9.9.9 (round 11): Grammar Clash dressed as the duel it is (the owner: "it is okay but it is very simple … the chat
+   on pc is very small during round … show who overtakes who with animations … the overall results is plain too") ══ */
+/* the panels: framed in the four elements' colours, a glow at the top */
+.clash-screen :is(.gc-play, .gc-board, .gc-over) { position: relative; border: 1.5px solid transparent;
+  background: radial-gradient(120% 60% at 50% -10%, rgba(169, 139, 255, .16), transparent 60%) padding-box, linear-gradient(180deg, rgba(16, 11, 38, .94), rgba(9, 7, 24, .94)) padding-box,
+    linear-gradient(120deg, color-mix(in srgb, var(--fire) 80%, #fff), color-mix(in srgb, var(--metal) 80%, #fff), color-mix(in srgb, var(--wood) 80%, #fff), color-mix(in srgb, var(--water) 80%, #fff)) border-box; }
+/* the start: the title, the 3-2-1 in a ring, the players coming out one by one */
+.gc-top-start { justify-content: center; }
+.gc-title { display: grid; justify-items: center; gap: 2px; text-align: center; position: relative; padding: 6px 0 2px; }
+.gc-title b { position: relative; font: 900 1.7rem/1.1 var(--brand, var(--ui)); letter-spacing: .04em; background: linear-gradient(180deg, #fff3cf, #ffc65a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gc-title-sub { position: relative; font-size: .9rem; font-weight: 700; color: #bfb6e6; }
+.gc-qbox-start { min-height: 160px; background: radial-gradient(circle at 50% 50%, rgba(255, 212, 121, .14), transparent 60%); border-color: rgba(255, 212, 121, .3); }
+.gc-qbox-start .gc-count { width: 120px; height: 120px; display: grid; place-items: center; border-radius: 50%; border: 3px solid rgba(255, 212, 121, .55); box-shadow: 0 0 0 8px rgba(255, 212, 121, .08), 0 0 40px rgba(255, 196, 90, .35), inset 0 0 30px rgba(255, 196, 90, .2); font-size: 4rem; }
+.gc-roster { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.gc-card { display: grid; justify-items: center; gap: 4px; width: 112px; padding: 10px 6px 8px; border-radius: 18px; background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02)); border: 1px solid rgba(185, 160, 255, .25); animation: gcCard .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+.gc-card b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
+.gc-card.me { border-color: rgba(255, 212, 121, .7); box-shadow: 0 0 22px rgba(255, 196, 90, .25); }
+.gc-card .gc-av { width: 70px; height: 76px; }
+@keyframes gcCard { from { opacity: 0; transform: translateY(26px) scale(.8); } }
+/* a question's head: the number and its seal, the pips, your score and place; everyone under it */
+.clash-screen .gc-top:not(.gc-top-start) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; } /* (nowrap: a wrapping column is as wide as its widest row) */
+.gc-hud, .gc-strip { min-width: 0; max-width: 100%; }
+.gc-hud { display: flex; align-items: center; gap: 14px; }
+.gc-hud-l { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.gc-qnum { display: flex; align-items: center; gap: 10px; }
+.gc-qnum-k { font: 900 1.15rem/1 var(--jp, serif); padding: 7px 10px; border-radius: 10px; background: linear-gradient(160deg, #ffd479, #e3a93a); color: #2a1404; box-shadow: 0 3px 0 #8a5a12; }
+.gc-qnum b { font: 800 1rem/1 var(--ui); color: #cfc7f2; font-variant-numeric: tabular-nums; }
+.gc-pips { display: flex; gap: 4px; }
+.gc-pips i { flex: 1; max-width: 34px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .1); }
+.gc-pips i.done { background: linear-gradient(90deg, #a98bff, #ffd479); }
+.gc-pips i.now { background: #fff; box-shadow: 0 0 10px rgba(255, 255, 255, .8); animation: gcPulse 1.2s ease-in-out infinite; }
+.gc-me { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-items: center; column-gap: 10px; padding: 8px 14px; border-radius: 16px; background: rgba(255, 212, 121, .08); border: 1px solid rgba(255, 212, 121, .3); }
+.gc-me-l { grid-column: 1; font: 800 .68rem/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: #d9c49a; }
+.clash-screen .gc-me .gc-myscore { grid-column: 1; margin: 0; font: 900 1.9rem/1 var(--ui); color: #ffd479; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(255, 196, 90, .45); }
+.gc-place-chip { grid-column: 2; grid-row: 1 / span 2; font: 900 1.25rem/1 var(--ui); padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .08); color: #fff; }
+.gc-place-chip.first { background: linear-gradient(160deg, #ffe7a3, #e3a93a); color: #2a1404; }
+.gc-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.gc-strip::-webkit-scrollbar { display: none; }
+.gc-pl { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .1); transition: background .25s, border-color .25s, box-shadow .25s; max-width: 170px; }
+.gc-pl .gc-av.xs { width: 26px; height: 28px; }
+.gc-pl-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; font-weight: 700; color: #d6cff5; }
+.gc-pl-s { font: 900 .82rem/1 var(--ui); color: #ffd479; font-variant-numeric: tabular-nums; }
+.gc-pl.me { border-color: rgba(255, 212, 121, .55); }
+.gc-pl.in { background: rgba(110, 231, 168, .14); border-color: rgba(110, 231, 168, .55); box-shadow: 0 0 12px rgba(110, 231, 168, .25); }
+.gc-pl.ok { background: rgba(110, 231, 168, .16); border-color: #6ee7a8; }
+.gc-pl.no { background: rgba(255, 111, 138, .12); border-color: rgba(255, 111, 138, .55); }
+.gc-pl.gone { opacity: .4; }
+/* the sentence: a scroll with gold corners; a double question burns */
+.clash-screen .gc-qbox { position: relative; min-height: 132px; border-radius: 20px; background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .03)); border: 1px solid rgba(255, 212, 121, .28); box-shadow: inset 0 0 40px rgba(169, 139, 255, .08); }
+.clash-screen .gc-qbox::before, .clash-screen .gc-qbox::after { content: ""; position: absolute; width: 22px; height: 22px; border: 2px solid rgba(255, 212, 121, .7); pointer-events: none; }
+.clash-screen .gc-qbox::before { top: 8px; left: 8px; border-right: 0; border-bottom: 0; border-radius: 8px 0 0 0; }
+.clash-screen .gc-qbox::after { bottom: 8px; right: 8px; border-left: 0; border-top: 0; border-radius: 0 0 8px 0; }
+.clash-screen .gc-qbox.double { border-color: rgba(255, 140, 90, .6); box-shadow: inset 0 0 50px rgba(232, 86, 63, .2), 0 0 30px rgba(232, 86, 63, .25); }
+/* the timer: thicker, glowing */
+.clash-screen .gc-track { height: 14px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .4); }
+.clash-screen .gc-track i { box-shadow: 0 0 14px rgba(110, 231, 168, .55); }
+.clash-screen .gc-track i.low { box-shadow: 0 0 16px rgba(255, 111, 138, .7); }
+/* the choices: the element's kanji large behind the text */
+.clash-screen .gc-opt { overflow: hidden; min-height: 92px; box-shadow: 0 6px 0 rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.clash-screen .gc-opt::after { content: attr(data-mark); position: absolute; right: -6px; top: 50%; translate: 0 -50%; font: 900 5.2rem/1 var(--jp, serif); color: rgba(255, 255, 255, .13); pointer-events: none; }
+.clash-screen .gc-opt.gc-metal::after { color: rgba(60, 40, 0, .12); }
+.clash-screen .gc-opt .gc-mark { background: rgba(0, 0, 0, .22); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .25); }
+/* between the questions: the board - rows slide to their new places, ▲ for a climb, a crown for the lead, a banner */
+#clashBoardList .gc-row { animation-name: gcFade; will-change: transform; }
+@keyframes gcFade { from { opacity: 0; } }
+#clashBoardList .gc-row { grid-template-columns: 2em 34px minmax(0, 1fr) minmax(60px, 2fr) 3.4em 3.6em 2.6em 2.8em; }
+#clashBoardList .gc-move { font: 900 .8rem/1 var(--ui); text-align: center; opacity: 0; transition: opacity .3s .7s; }
+#clashBoardList.moved .gc-move { opacity: 1; }
+.gc-move.up { color: #6ee7a8; } .gc-move.down { color: #ff8094; }
+#clashBoardList .gc-gain { opacity: 0; transform: translateY(6px); transition: opacity .3s, transform .3s; }
+#clashBoardList.moved .gc-gain { opacity: 1; transform: none; }
+#clashBoardList.moved .gc-row.up { animation: gcClimb 1.4s ease-out .5s 1; }
+@keyframes gcClimb { 0%, 100% { box-shadow: none; } 30% { box-shadow: 0 0 0 2px #6ee7a8, 0 0 26px rgba(110, 231, 168, .45); } }
+.gc-row.lead { border-color: rgba(255, 212, 121, .6); background: linear-gradient(90deg, rgba(255, 212, 121, .14), transparent 70%), var(--card); }
+.gc-place { position: relative; }
+.gc-crown { position: absolute; left: 50%; top: -15px; translate: -50% 0; width: 18px; height: 12px; background: linear-gradient(180deg, #fff0b8, #e3a93a); clip-path: polygon(0 100%, 0 20%, 25% 55%, 50% 0, 75% 55%, 100% 20%, 100% 100%); filter: drop-shadow(0 0 4px rgba(255, 196, 90, .8)); }
+.gc-crown.big { position: relative; left: auto; top: auto; translate: none; display: block; width: 42px; height: 28px; margin-bottom: -4px; animation: gcCrown .7s cubic-bezier(.3, 1.6, .5, 1) 1.1s both; }
+@keyframes gcCrown { from { opacity: 0; transform: translateY(-30px) rotate(-20deg); } }
+.gc-banner { align-self: center; max-width: 100%; padding: 8px 18px; border-radius: 999px; font: 900 1rem/1.25 var(--ui); text-align: center; color: #fff; background: rgba(169, 139, 255, .25); border: 1px solid rgba(169, 139, 255, .6); opacity: 0; transform: scale(.7); transition: opacity .3s, transform .45s cubic-bezier(.3, 1.6, .5, 1); }
+.gc-banner:empty { display: none; }
+.gc-banner.on { opacity: 1; transform: none; }
+.gc-banner.good { background: rgba(110, 231, 168, .2); border-color: #6ee7a8; color: #d9ffe9; }
+.gc-banner.bad { background: rgba(255, 111, 138, .18); border-color: #ff6f8a; color: #ffe0e6; }
+.gc-banner.lead { background: linear-gradient(90deg, rgba(255, 212, 121, .3), rgba(232, 86, 63, .25)); border-color: #ffd479; color: #fff3cf; }
+.gc-banner.fire { background: linear-gradient(90deg, rgba(232, 86, 63, .35), rgba(255, 212, 121, .2)); border-color: #ff9a7a; }
+/* the end: a stage - spotlights, the steps rising one after another, the winner crowned, confetti; then your numbers */
+.gc-podium { position: relative; padding-top: 30px; min-height: 290px; overflow: hidden; border-radius: 18px; background: radial-gradient(60% 80% at 50% 100%, rgba(255, 212, 121, .12), transparent 70%); }
+.gc-podium::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: conic-gradient(from 160deg at 30% -10%, transparent 0 14deg, rgba(255, 240, 200, .1) 18deg 26deg, transparent 30deg), conic-gradient(from 174deg at 70% -10%, transparent 0 14deg, rgba(255, 240, 200, .1) 18deg 26deg, transparent 30deg), conic-gradient(from 168deg at 50% -14%, transparent 0 14deg, rgba(255, 240, 200, .14) 18deg 26deg, transparent 30deg);
+  animation: gcSpot 4s ease-in-out infinite alternate; }
+@keyframes gcSpot { to { filter: brightness(1.5); transform: translateX(6px); } }
+.gc-podium .gc-pod { position: relative; z-index: 1; animation: gcRise .7s cubic-bezier(.3, 1.3, .5, 1) both; }
+.gc-podium .gc-pod.p3 { animation-delay: .15s; } .gc-podium .gc-pod.p2 { animation-delay: .4s; } .gc-podium .gc-pod.p1 { animation-delay: .7s; }
+.gc-podium.still .gc-pod, .gc-podium.still .gc-crown.big { animation: none; }
+@keyframes gcRise { from { opacity: 0; transform: translateY(60px); } }
+.gc-pod.p1 .gc-av.lg { filter: drop-shadow(0 0 18px rgba(255, 212, 121, .55)); }
+.gc-pod .gc-pts { font-size: 1.4rem; color: #ffd479; }
+.gc-pod .gc-step { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 8px 20px rgba(0, 0, 0, .35); }
+.gc-confetti { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.gc-confetti i { position: absolute; top: -12px; left: var(--x); width: 7px; height: 12px; border-radius: 2px; animation: gcFall var(--t) cubic-bezier(.3, .6, .6, 1) var(--d) both; }
+@keyframes gcFall { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(330px) rotate(var(--r)); opacity: 0; } }
+.gc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gc-stat { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(185, 160, 255, .22); animation: gcCard .5s ease-out 1.2s both; }
+.gc-stat b { font: 900 1.35rem/1 var(--ui); color: #fff; font-variant-numeric: tabular-nums; }
+.gc-stat span { font-size: .76rem; font-weight: 700; color: #bfb6e6; text-align: center; }
+.gc-over .gc-row:first-child { border-color: rgba(255, 212, 121, .55); }
+/* the chat at the side on a computer: wider, as tall as the screen allows, a larger type */
+@media (min-width: 1100px) {
+  .gc-layout { grid-template-columns: 310px minmax(0, 1fr) 280px; }
+  .gc-chatside { display: flex; flex-direction: column; max-height: calc(100 * var(--vh, 1vh) - 120px); }
+  .gc-chatside .cc-list { flex: 1; min-height: 260px; max-height: none; font-size: .95rem; }
+  .gc-chatside .cc-list li { padding: 5px 8px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+  .gc-chatside .cc-list li.cc-me { background: rgba(169, 139, 255, .14); }
+  .gc-chatside .cc-list li.cc-sys { background: none; padding: 2px 8px; }
+  .gc-chatside .cc-form input { min-height: 40px; font-size: .95rem; }
+}
+@media (max-width: 760px) {
+  .gc-hud { gap: 8px; }
+  .gc-qnum-k { font-size: .95rem; padding: 5px 8px; }
+  .clash-screen .gc-me .gc-myscore { font-size: 1.45rem; }
+  .gc-me { padding: 6px 10px; }
+  .clash-screen .gc-opt { min-height: 62px; }
+  .clash-screen .gc-opt::after { font-size: 3.6rem; }
+  .gc-card { width: 86px; } .gc-card .gc-av { width: 54px; height: 60px; }
+  .gc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gc-podium { min-height: 240px; }
+  #clashBoardList .gc-row { grid-template-columns: 1.6em 30px minmax(0, 1fr) 3em 3.2em 2.4em 2.2em; }
+}
+/* the light theme */
+:root[data-theme="light"] .clash-screen :is(.gc-play, .gc-board, .gc-over) { background: radial-gradient(120% 60% at 50% -10%, rgba(107, 63, 214, .1), transparent 60%) padding-box, linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(246, 243, 255, .96)) padding-box,
+    linear-gradient(120deg, var(--fire), var(--metal), var(--wood), var(--water)) border-box; }
+:root[data-theme="light"] .gc-title b { background: linear-gradient(180deg, #b06a00, #7a3f00); -webkit-background-clip: text; background-clip: text; }
+:root[data-theme="light"] :is(.gc-title-sub, .gc-qnum b, .gc-pl-n, .gc-stat span) { color: #4a4475; }
+:root[data-theme="light"] :is(.gc-card, .gc-pl, .gc-stat, .gc-place-chip:not(.first)) { background: rgba(107, 63, 214, .06); border-color: rgba(107, 63, 214, .2); color: #1d1838; }
+:root[data-theme="light"] .gc-stat b { color: #1d1838; }
+:root[data-theme="light"] .gc-me { background: rgba(138, 83, 0, .08); border-color: rgba(138, 83, 0, .3); }
+:root[data-theme="light"] .gc-me-l { color: #7a5a1a; }
+:root[data-theme="light"] .clash-screen .gc-me .gc-myscore, :root[data-theme="light"] .gc-pl-s, :root[data-theme="light"] .gc-pod .gc-pts { color: #8a5300; text-shadow: none; }
+:root[data-theme="light"] .gc-pl.in, :root[data-theme="light"] .gc-pl.ok { background: rgba(11, 115, 73, .1); border-color: #0b7349; }
+:root[data-theme="light"] .gc-pl.no { background: rgba(200, 40, 74, .08); border-color: #c8284a; }
+:root[data-theme="light"] .gc-banner { color: #1d1838; }
+:root[data-theme="light"] .gc-banner.good { color: #0b5a38; } :root[data-theme="light"] .gc-banner.bad { color: #8a1c35; } :root[data-theme="light"] .gc-banner.lead, :root[data-theme="light"] .gc-banner.fire { color: #5a2c00; }
+:root[data-theme="light"] .clash-screen .gc-qbox { background: #f6f2ff; }
+:root[data-theme="light"] .gc-pips i { background: rgba(107, 63, 214, .14); }
+:root[data-theme="light"] .gc-pips i.now { background: #6b3fd6; box-shadow: 0 0 8px rgba(107, 63, 214, .5); }
+:root[data-theme="light"] .gc-move.up { color: #0b7349; } :root[data-theme="light"] .gc-move.down { color: #c8284a; }
+/* (round 11) the names under the figures: in front of their feet, a little apart; the crown pops onto the new leader */
+.gc-card b, .gc-pod > b { position: relative; z-index: 2; margin-top: 4px; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.gc-card .gc-av, .gc-pod .gc-av.lg { margin-bottom: 2px; }
+.gc-crown.pop { animation: gcCrownPop .5s cubic-bezier(.3, 1.8, .5, 1) both; }
+@keyframes gcCrownPop { from { opacity: 0; transform: translateY(-10px) scale(.4); } }
+@media (min-width: 1100px) {
+  .gc-layout { grid-template-columns: 340px minmax(0, 1fr) 280px; }
+  .gc-chatside { min-height: min(560px, calc(100 * var(--vh, 1vh) - 170px)); }
+  .gc-chatside h4 { font-size: .86rem; }
+  .gc-chatside .cc-list { font-size: 1rem; }
+  .gc-chatside .cc-form input { min-height: 44px; font-size: 1rem; }
+}
+/* (round 11) a phone: the question's head in one line - 第3問 says the number (the pips the rest), the score box smaller */
+.gc-me { flex: none; }
+@media (max-width: 760px) {
+  .gc-qnum b { display: none; }
+  .gc-me { column-gap: 6px; padding: 5px 8px; border-radius: 12px; }
+  .clash-screen .gc-me .gc-myscore { font-size: 1.25rem; }
+  .gc-me-l { font-size: .6rem; }
+  .gc-place-chip { font-size: .95rem; padding: 6px 7px; }
+  .gc-pips { gap: 3px; }
+}
+
+/* 0.9.9.9.9.9 (round 11, the owner, after a glass strip and brush seals: "we need something minimalistic, good looking and
+   creative"): no box, no tile, no seal - Customize, Progress, History and Settings are four quiet line icons (a wizard's
+   hat, a peak with its flag, an hourglass, sliders) drawn with one stroke weight, each with a single detail in its colour
+   (the hat's star, the flag, the sand, a slider's knob), and the name. The cards below stay the loud thing. A pointer on
+   one sweeps a brush stroke under its name, from left to right, in that colour. (The owner: "their design is good but they
+   are unnoticable … on pc they are not centered": bigger, the lines tinted with the colour and glowing softly in it, the row
+   centred under the title on a computer) */
+#menu .mc-nav:is(*, #kw#kw) { gap: 8px 46px; justify-content: center; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  display: flex; flex-wrap: wrap; align-items: center; }
+#menu .mc-nav-btn + .mc-nav-btn::before { display: none; }
+#menu .mc-nav-btn:is(*, #kw#kw) { position: relative; flex: none; gap: 13px; padding: 6px 2px; border-radius: 10px; background: none; border: 0; box-shadow: none; min-height: 0;
+  backdrop-filter: none; -webkit-backdrop-filter: none; color: #ece7ff; transform: none; }
+#menu .mc-nav-btn:is(:hover, :focus-visible):is(*, #kw#kw) { background: none; box-shadow: none; transform: none; }
+#menu .mc-nav-btn:focus-visible:is(*, #kw#kw) { outline: 2px solid color-mix(in srgb, var(--mn-c) 70%, transparent); outline-offset: 3px; }
+#menu .mc-nav-btn .mn-ic:is(*, #kw#kw) { position: static; flex: none; width: 44px; height: 44px; display: block; border-radius: 0; background: none; box-shadow: none; text-shadow: none;
+  color: color-mix(in srgb, var(--mn-c) 28%, #fff); font-size: 0; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+#menu .mc-nav-btn .mn-ic::before { content: none; }
+#menu .mc-nav-btn .mn-ic > svg { width: 100%; height: 100%; display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mn-c) 65%, transparent)) drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); transition: filter .3s; }
+#menu .mc-nav-btn:is(:hover, :focus-visible) .mn-ic > svg { filter: drop-shadow(0 0 10px var(--mn-c)) drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+#menu .mc-nav-btn .mn-ic > svg .ac { fill: var(--mn-c); stroke: none; }
+#menu .mc-nav-btn .mn-ic > svg .ac-s { stroke: var(--mn-c); }
+#menu .mc-nav-btn:is(:hover, :focus-visible) .mn-ic:is(*, #kw#kw) { transform: translateY(-2px); }
+#menu .mc-nav-btn:active .mn-ic:is(*, #kw#kw) { transform: scale(.92); }
+#menu .mc-nav-btn .mn-txt:is(*, #kw) { line-height: 1.25; }
+#menu .mc-nav-btn .mn-txt b:is(*, #kw) { position: relative; overflow: visible; font-size: 1.14rem; font-weight: 800; color: #f3efff; text-shadow: 0 1px 4px rgba(0, 0, 0, .75); }
+#menu .mc-nav-btn .mn-txt small:is(*, #kw) { font-size: .84rem; color: #aaa3d6; text-shadow: 0 1px 3px rgba(0, 0, 0, .75); }
+/* the brush stroke under the name: thick where it lands, thin where it leaves */
+#menu .mc-nav-btn .mn-txt b::after { content: ""; position: absolute; left: -3px; right: -6px; bottom: -4px; height: 6px; background: var(--mn-c); pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 3.9C4 1.4 22 .9 50 1.3 72 1.6 90 2.4 99 3.2 90 4.4 70 5 46 5.1 24 5.2 6 5.6 1 3.9Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 3.9C4 1.4 22 .9 50 1.3 72 1.6 90 2.4 99 3.2 90 4.4 70 5 46 5.1 24 5.2 6 5.6 1 3.9Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  transform: scaleX(0); transform-origin: left center; transition: transform .42s cubic-bezier(.6, 0, .2, 1); }
+#menu .mc-nav-btn:is(:hover, :focus-visible) .mn-txt b::after { transform: scaleX(1); }
+/* (a computer: the title centred over the row and the cards, as they are) */
+@media (min-width: 901px) { #menu .mc-top:is(*, #kw) { justify-content: center; } #menu .mc-head:is(*, #kw) { text-align: center; } }
+@media (max-width: 900px) {
+  #menu .mc-nav:is(*, #kw#kw) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 0; }
+  #menu .mc-nav-btn:is(*, #kw#kw) { flex-direction: column; gap: 8px; padding: 6px 0 4px; }
+  #menu .mc-nav-btn .mn-ic:is(*, #kw#kw) { width: 38px; height: 38px; }
+  #menu .mc-nav-btn .mn-txt b:is(*, #kw) { font-size: min(.86rem, 14cqw); font-weight: 800; color: #f1edff; }
+  #menu .mc-nav-btn .mn-txt b::after { content: none; }
+}
+
+/* 0.9.9.9.9.9 (round 11, the owner: "there is 2 back to lobby … leave the room button is small and therefore is weird, and
+   those buttons need better placement"): Grammar Clash's corner button is Leave (a door) or Forfeit (a flag) while the game
+   is on, a quiet red-edged pill, and gone at the end; the results end with one bar of two equal buttons - Back to lobby
+   and Leave the room - that stays at the bottom of the screen while the podium and the list scroll above it */
+#clash > #clashBack[hidden] { display: none !important; }
+#clash > #clashBack.gc-quit:is(*, #kw#kw) { display: inline-flex; align-items: center; gap: 7px; padding: 7px 16px 7px 12px; min-height: 0; border-radius: 999px;
+  background: rgba(18, 10, 30, .72); border: 1.5px solid rgba(255, 110, 135, .42); color: #ffd3dc; font: 800 .92rem var(--ui); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+#clash > #clashBack.gc-quit:is(:hover, :focus-visible):is(*, #kw#kw) { background: rgba(255, 80, 110, .16); border-color: rgba(255, 120, 145, .8); color: #fff; }
+#clash > #clashBack.gc-quit svg, #clashOver .gc-over-btns svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#clashOver .gc-over-btns:is(*, #kw#kw) { position: sticky; bottom: 12px; z-index: 6; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px;
+  width: min(100%, 560px); margin: 4px auto; padding: 8px; border-radius: 22px; background: rgba(14, 10, 34, .86); border: 1px solid rgba(190, 170, 255, .2);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+#clashOver .gc-over-btns > button:is(*, #kw#kw) { margin: 0; min-width: 0; width: 100%; min-height: 50px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  border-radius: 16px !important; font: 800 1.02rem var(--ui); white-space: nowrap; }
+#clashOver .gc-over-btns > button[hidden] { display: none !important; }
+#clashOver .gc-over-btns > #clashExit:is(*, #kw#kw) { background: rgba(255, 255, 255, .04); border: 1.5px solid rgba(255, 110, 135, .45); color: #ffd3dc; box-shadow: none; }
+#clashOver .gc-over-btns > #clashExit:is(:hover, :focus-visible):is(*, #kw#kw) { background: rgba(255, 80, 110, .14); border-color: rgba(255, 120, 145, .85); color: #fff; }
+@media (max-width: 600px) {
+  #clashOver .gc-over-btns:is(*, #kw#kw) { bottom: 8px; gap: 8px; padding: 6px; border-radius: 20px; }
+  #clashOver .gc-over-btns > button:is(*, #kw#kw) { min-height: 48px; padding: 0 8px; gap: 7px; font-size: .95rem; }
+}

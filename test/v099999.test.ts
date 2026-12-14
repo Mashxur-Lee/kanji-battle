@@ -1476,5 +1476,115 @@ test('0.9.9.9.9.9 round 10 the kanji written with a brush pen: the opening, the 
   assert.ok(src('src/client/lockpreview.ts').includes("ink.append(el('path', { d: shape, mask: `url(#${id}m${i})` }));"));
   assert.ok(src('public/style.css').includes('.lkp-mask { stroke-dasharray: 1 1.1; stroke-dashoffset: 1.05;'), 'no dot of a stroke before its turn');
   const { APP_BUILD_NEEDS } = await import('../src/shared/version');
-  assert.equal(APP_BUILD_NEEDS, 5, 'the phone needs the new app for it');
+  assert.ok(APP_BUILD_NEEDS >= 5, 'the phone needs the new app for it'); // (round 11: 6)
+});
+
+// ── 0.9.9.9.9.9 round 11 ──────────────────────────────────────────────────────────────────────────────────────────────
+test('0.9.9.9.9.9 round 11 every character has its strokes (KanjiVG): 騙, katakana, small kana, 々, ー - no font in their place', async () => {
+  const { StrokeData } = await import('../src/server/handwriting/strokeData');
+  const kvg = new StrokeData();
+  assert.ok(kvg.size > 6500, 'the whole of KanjiVG, not the recogniser\'s 2,284');
+  const n = (c: string) => kvg.strokes(c)?.length ?? 0;
+  assert.equal(n('騙'), 19); assert.equal(n('駆'), 14); assert.equal(n('ア'), 2); assert.equal(n('ゅ'), 2); assert.equal(n('っ'), 1); assert.equal(n('々'), 3); assert.equal(n('ー'), 1); assert.equal(n('ぎ'), 6);
+  for (const c of ['騙', 'ア', 'ゅ']) for (const st of kvg.strokes(c)!) for (const [x, y] of st) assert.ok(x > -5 && x < 115 && y > -5 && y < 115, 'in KanjiVG\'s 109 box');
+  // (smooth: a curve is many points, not one every 20 units)
+  assert.ok(kvg.strokes('の')![0].length > 12);
+  assert.equal(new StrokeData('no/such/file.br').strokes('人'), null, 'no file: none (the recogniser answers)');
+  assert.ok(src('src/server/index.ts').includes('strokes: (ch) => strokeData.strokes(ch) ?? recognizer.strokes(ch)'));
+  // a small kana is written small and low in a word, as in print
+  const { wordShape } = await import('../src/shared/lockword');
+  const box = (pts: number[][][]) => { const a = pts.flat(); const ys = a.map((p) => p[1]), xs = a.map((p) => p[0]); return { h: Math.max(...ys) - Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), mid: (Math.max(...ys) + Math.min(...ys)) / 2 }; };
+  const big = box(wordShape(['ゆ'], (c) => kvg.strokes(c)).pts), small = box(wordShape(['ゅ'], (c) => kvg.strokes(c)).pts);
+  assert.ok(Math.max(small.h, small.w) < Math.max(big.h, big.w) * 0.65 && small.mid > big.mid + 8);
+  assert.deepEqual(wordShape([...'ぎゅうぎゅう'], (c) => kvg.strokes(c)).glyphs, [], 'every character drawn, none typed in a font');
+});
+
+test('0.9.9.9.9.9 round 11 the + menu ticks the decks a word is in already', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { StudyService } = await import('../src/server/study/StudyService');
+  const { VOCAB } = await import('../src/server/vocab');
+  const store = new MemoryStore();
+  const study = new StudyService(store);
+  const me = await store.create({ username: 'ann', passwordHash: 'scrypt$x$y', role: 'user', email: 'ann@example.com' });
+  const hit = VOCAB.find((v) => v.kanji === '水')!;
+  assert.ok(hit, 'the dictionary has 水');
+  assert.deepEqual(await study.decksWith(me, '水'), []);
+  await study.addToDeck(me, 'all', [hit.id]);
+  assert.deepEqual(await study.decksWith(me, '水'), ['all']);
+  await study.addToDeck(me, 'custom', [hit.id]);
+  assert.deepEqual((await study.decksWith(me, ' 水 ')).sort(), ['all', 'custom'], 'every deck it is in');
+  assert.deepEqual(await study.decksWith(me, '火'), []);
+  assert.deepEqual(await study.decksWith(me, ' '), []);
+  const d = src('src/client/decks.ts');
+  assert.ok(d.includes("void api.decksWith(word).then((r) => { have = new Set(r.decks);") && d.includes("if (it.classList.contains('done')) { ui.toast(`${word}: ${tr('already in')} ${name}`); return; }"), 'ticked, and not sent twice');
+});
+
+test('0.9.9.9.9.9 round 11 every choice of several looks the same: a box that ticks, the chosen one edged', () => {
+  const css = src('public/style.css'), d = src('src/client/decks.ts'), k = src('src/client/kanaui.ts');
+  assert.ok(css.includes(':where(.p-lv, .gq-levels > button, .ks-row)::before, .mc-tick:is(*, #kw), .kp-am-ok:is(*, #kw), .lkw-deck-box:is(*, #kw) {'));
+  assert.ok(css.includes('label.chip > input[type="checkbox"]:is(*, #kw#kw) { display: inline-grid;') && css.includes('label.chip.on::before { content: none; display: none; }'), 'a chip shows its box, no ✓ badge');
+  assert.ok(!d.includes("? '✓ ' : ''") && !k.includes('`✓ ${tr(\'All\')}`') && !d.includes("tick.textContent = on ? '✓' : '';"), 'no ✓ typed into the text');
+});
+
+test('0.9.9.9.9.9 round 11 the menu: the kanji of the day on a phone too, the links in one line, Admin at the top, four quiet icons', () => {
+  const html = src('public/index.html'), css = src('public/style.css'), kd = src('src/client/kanjiday.ts');
+  assert.ok(kd.includes('NEED_PHONE = 132') && kd.includes('box.hidden = room < (phone() ? NEED_PHONE : NEED);'));
+  assert.ok(kd.includes("import { brushOutline"), 'written with the lock screen\'s brush');
+  assert.ok(css.includes('#menu .menu-foot:is(*, #kw) { flex-wrap: nowrap; gap: 6px; }') && !css.includes('#menu .menu-foot:is(*, #kw) { flex-wrap: nowrap; gap: 6px; margin-top: 10px; }'), 'one line, still at the bottom');
+  assert.ok(html.indexOf('id="adminBtn"') > html.indexOf('class="audio-ctl') && !html.slice(html.indexOf('class="menu-foot'), html.indexOf('class="menu-foot') + 2000).includes('id="adminBtn"'));
+  // line icons, one stroke weight, one detail each in its colour; no tile, no seal
+  for (const id of ['customizeBtn', 'progressBtn', 'historyBtn', 'menuSettingsBtn']) {
+    const b = html.slice(html.indexOf(`id="${id}"`), html.indexOf('</button>', html.indexOf(`id="${id}"`)));
+    assert.ok(/<span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24">/.test(b) && b.includes('class="ac"') && !b.includes('data-k='), id);
+  }
+  assert.ok(!src('scripts/boot-ink.mts').includes('NAV'), 'boot-ink writes only the opening again');
+  const nav = css.slice(css.indexOf('/* 0.9.9.9.9.9 (round 11, the owner, after a glass strip and brush seals'));
+  assert.ok(nav.includes('stroke-width: 1.6; stroke-linecap: round;') && nav.includes('#menu .mc-nav-btn .mn-ic > svg .ac { fill: var(--mn-c); stroke: none; }'));
+  assert.ok(nav.includes('#menu .mc-nav-btn:is(:hover, :focus-visible) .mn-txt b::after { transform: scaleX(1); }'), 'the brush stroke under the name');
+  assert.ok(nav.includes('#menu .mc-nav:is(*, #kw#kw) { gap: 8px 46px; justify-content: center;') && nav.includes('@media (min-width: 901px) { #menu .mc-top:is(*, #kw) { justify-content: center; }'), 'centred on a computer');
+  assert.ok(nav.includes('color: color-mix(in srgb, var(--mn-c) 28%, #fff);') && nav.includes('filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mn-c) 65%, transparent))'), 'easy to see: tinted and glowing in its colour');
+  assert.ok(!css.includes('repeating-conic-gradient(color-mix(in srgb, var(--mn-c) 75%') && !css.includes('one glass strip of four'), 'the seals and the strip are gone');
+});
+
+test('0.9.9.9.9.9 round 11 Grammar Clash: a head with pips, place and everyone; the board shows who passed whom; a stage at the end', () => {
+  const c = src('src/client/clash.ts'), css = src('public/style.css'), ru = src('src/client/i18n.ts');
+  assert.ok(c.includes("$('clashTop').replaceChildren(...hud(r));") && c.includes("const pips = h('div', 'gc-pips'"));
+  assert.ok(c.includes('const before = (p: ClashView[\'players\'][number]) => p.score - (p.last?.right ? p.last.points : 0);'), 'the board opens as it stood');
+  assert.ok(c.includes("if (boardDrawn === key) return;") && c.includes("if (overDrawn === key) { chat($('clashOverChat'), r); return; }"), 'a chat line doesn\'t start the show over');
+  assert.ok(c.includes("x.row.style.transform = '';") && c.includes('countUp(x.pts, before(x.p), x.p.score, 700);'));
+  for (const k of ['You took the lead!', '{name} takes the lead!', 'You overtook {names}!', '{name} overtook you!', '{name} is on fire: {n} in a row', 'You are on fire: {n} in a row', 'Right answers']) assert.ok(c.includes(`'${k}'`) && ru.includes(`"${k}":`), k);
+  assert.ok(css.includes('.clash-screen .gc-top:not(.gc-top-start) { flex-direction: column; flex-wrap: nowrap;'), 'the head never wider than its panel');
+  assert.ok(css.includes('.gc-layout { grid-template-columns: 340px minmax(0, 1fr) 280px; }') && css.includes('.gc-chatside { min-height: min(560px,'), 'a big chat on a computer');
+  assert.ok(css.includes('.gc-confetti i {') && c.includes("stats.append(card(`${mine + 1} / ${list.length}`, 'Place')"));
+  // one way back at the end, and Leave / Forfeit in the corner while the game is on
+  assert.ok(c.includes('  b.hidden = over;') && c.includes("b.append(h('span', '', tr(r.ranked ? 'Forfeit' : 'Leave')));") && c.includes('  corner(r);'));
+  assert.ok(c.includes("ui.confirmBox(ranked ? 'Forfeit this game?' : 'Leave the game?'") && ru.includes('"Forfeit this game?":'));
+  const html = src('public/index.html');
+  assert.ok(html.includes('<div class="clb-btns gc-over-btns"><button id="clashAgain" class="big" type="button"><svg') && html.includes('<span>Leave the room</span></button></div>'));
+  assert.ok(css.includes('#clashOver .gc-over-btns:is(*, #kw#kw) { position: sticky; bottom: 12px;') && css.includes('grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);'), 'two equal buttons that stay in reach');
+  assert.ok(css.includes('#clash > #clashBack[hidden] { display: none !important; }'));
+});
+
+test('0.9.9.9.9.9 round 11 the 3D: the intro comes down from the sky turning, eyes shut and open; levitation hovers; the left hand from below; Customize opens on its picture', () => {
+  const a = src('src/client/arena3d.ts'), css = src('public/style.css'), st = src('src/client/study.ts'), sw = src('src/client/sw.js');
+  const intro = a.slice(a.indexOf("if (cine.kind === 'intro') {"), a.indexOf("const f = cine.who ? fighters.get(cine.who) : undefined;"));
+  assert.ok(intro.includes('const a = 2.1 + 3.6 * e, r = 0.5 + 4.6 * e, hgt = 17 - 14.2 * e;') && intro.includes('setLids(lid * (1 - out));') && intro.includes('if (tt >= shutAt) return { pos: CAM.clone(), look: LOOK.clone(), w: 0 };'));
+  assert.ok(a.includes("lids.className = 'intro-lids';") && a.includes('canvas.after(lids);') && a.includes('else { cancelAnimationFrame(raf); setLids(0); }'));
+  assert.ok(css.includes('.intro-lids { position: fixed; inset: 0; z-index: 0;'), 'under the battle\'s screen: the 3-2-1 stays on top');
+  assert.ok(!/@media[^{]*prefers-reduced-motion\s*:\s*reduce/.test(css));
+  assert.ok(a.includes('const floatLift = (t: number) => 0.34 + Math.sin(t * 1.25) * 0.075;') && a.includes("if (myPose === 'float') camera.position.y += floatLift(time) * myPoseK;"), 'the corner view hovers too');
+  assert.ok(!a.includes('fpLeft.scale.setScalar(Math.max(0.01, pk));'), 'no hand out of nothing');
+  assert.ok(a.includes('snapshot() {') && a.includes("canvas.toBlob((b) => give(b), 'image/webp', 0.82)"));
+  assert.ok(st.includes("const SNAP_CACHE = 'kw-snap', SNAP_URL = '/__snap/customize';") && st.includes("stage2.replaceChildren(Object.assign(document.createElement('img'), { className: 'cust-snap', src: snapNow.url, alt: '' }));"));
+  assert.ok(sw.includes("const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/'];") && sw.includes('e.respondWith(keptFirst(req, url.pathname))'));
+  assert.ok(!sw.includes("k.startsWith('kw-assets')"), 'kept across new builds');
+});
+
+test('0.9.9.9.9.9 round 11 the lock screen: the sky lanterns rise into the sky (app build 6)', async () => {
+  const ls = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockScene.java');
+  assert.ok(ls.includes('p.rise = cy - up - SKY_TOP * s;') && ls.includes('float q = (float) (((t * p.speed / p.rise + p.go) % 1 + 1) % 1);'));
+  assert.ok(ls.includes('c.drawBitmap(p.glow, null, dst, pic);'), 'its light alone travels: the valley it was cut from stays');
+  const { APP_BUILD_NEEDS } = await import('../src/shared/version');
+  assert.equal(APP_BUILD_NEEDS, 6);
+  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes('public int appBuild() { return 6; }'));
 });

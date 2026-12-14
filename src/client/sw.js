@@ -10,7 +10,13 @@ const CACHE = `kw-shell-${BUILD}`;
 const DATA = __DATA__;
 const DATA_CACHE = `kw-data-__DATA_V__`;
 const RUNTIME = 'kw-runtime';
-const NEVER = new Set(['/dict.json']); // (kept on the device by the dictionary itself, when you choose to)
+const NEVER = new Set(['/dict.json']);
+// 0.9.9.9.9.9 (round 11, the owner: "when you open a customization, it takes a while to load … downloads the required stuff
+// on browser or app cache, and from that point onwards it shows instantly"): the 3D's pictures, models and textures (and the
+// frames, flames and fonts) are kept here after their first download and given from here at once on every start - each
+// checked again behind it (the browser's own copy usually answers that). Before, only an offline start used this copy.
+const ASSET_CACHE = 'kw-assets';
+const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/']; // (kept on the device by the dictionary itself, when you choose to)
 
 // 0.9.9.9.6.9: only the game's own files go in the cache. While Render wakes a sleeping server it answers every
 // request with its own "waking up" page (HTML, 200) — kept as /index.html, that page came back on every start,
@@ -70,6 +76,7 @@ self.addEventListener('fetch', (e) => {
   if (NEVER.has(url.pathname)) return; // the network (and the browser's own cache) — not 8 MB in ours
   // 0.9.9.9.9.5: the Privacy policy and the Terms are pages of their own (not the game)
   if (req.mode === 'navigate') { e.respondWith(shell(LEGAL.has(url.pathname) ? url.pathname : '/index.html', req)); return; }
+  if (ASSETS.some((p) => url.pathname.startsWith(p)) && !req.headers.has('range')) { e.respondWith(keptFirst(req, url.pathname)); return; }
   e.respondWith(shell(url.pathname, req));
 });
 
@@ -89,6 +96,16 @@ async function shell(path, req) {
     if (req.mode === 'navigate') { for (const k of await caches.keys()) { if (!k.startsWith('kw-shell-')) continue; const p = await (await caches.open(k)).match('/index.html'); if (p) return p; } }
     throw err;
   }
+}
+/** (round 11) the copy kept here at once, fetched again behind it; the first time from the network (and kept) */
+async function keptFirst(req, path) {
+  const own = await caches.match(path, { cacheName: CACHE });
+  if (own) return own;
+  const c = await caches.open(ASSET_CACHE);
+  const hit = await c.match(req);
+  const fresh = fetch(req).then(async (r) => { if (await genuine(req.url, r)) await c.put(req, r.clone()); return r; });
+  if (hit) { fresh.catch(() => { /* offline: the kept copy */ }); return hit; }
+  return fresh.catch(async (err) => (await caches.match(req)) ?? Promise.reject(err));
 }
 async function cacheFirst(req, name) {
   const c = await caches.open(name);

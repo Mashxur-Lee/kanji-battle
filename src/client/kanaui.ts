@@ -269,7 +269,7 @@ function openSheet() {
   const sync = () => {
     for (const b of box.querySelectorAll<HTMLElement>('.ks-row[data-row]')) b.setAttribute('aria-pressed', String(chosen.has(b.dataset.row!)));
     all.setAttribute('aria-pressed', String(chosen.size === rows.length));
-    all.textContent = chosen.size === rows.length ? `✓ ${tr('All')}` : tr('All');
+    all.textContent = tr('All'); // (round 11: ticked by its box, as every choice is)
     const n = rows.filter((r) => chosen.has(r.row)).reduce((a, r) => a + r.cells.filter(Boolean).length, 0);
     $<HTMLButtonElement>('ksStart').disabled = n === 0;
     $('ksStart').lastChild!.textContent = n ? ` ${tr('Start')} · ${n}` : ` ${tr('Start')}`;

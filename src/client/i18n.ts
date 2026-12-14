@@ -2065,6 +2065,17 @@ const RU: Record<string, string> = {
   "- Impact Sounds (CC0).": "— Impact Sounds (CC0).",
   "19 (GNU GPL v3), as": "19 (GNU GPL v3), в виде",
   "Every stroke is where it should be - the shape as a whole was off": "Все черты на месте — не получилась форма в целом",
+  // 0.9.9.9.9.9 (round 11): Grammar Clash's board and results
+  "Place": "Место",
+  "Points": "Очки",
+  "Forfeit this game?": "Сдаться в этой игре?",
+  "Right answers": "Верных ответов",
+  "You took the lead!": "Вы вышли вперёд!",
+  "{name} takes the lead!": "{name} выходит вперёд!",
+  "You overtook {names}!": "Вы обогнали: {names}!",
+  "{name} overtook you!": "{name} обгоняет вас!",
+  "{name} is on fire: {n} in a row": "{name} в ударе: {n} подряд",
+  "You are on fire: {n} in a row": "Вы в ударе: {n} подряд",
 };
 
 // names of the monthly seasons and the staffs (staff names in the genitive: «Посох Бури»)

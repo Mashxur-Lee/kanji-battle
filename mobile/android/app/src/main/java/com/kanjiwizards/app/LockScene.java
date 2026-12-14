@@ -15,7 +15,8 @@ import java.util.ArrayList;
  * dont add anything new to the image, use whats already there dont break anything"): the painting's moving parts.
  *
  * Each part is cut out of the painting itself, once, when the painting is loaded — nothing is drawn that isn't in it:
- * - the sky lanterns (night, sunset) and the floating islands (day): they bob, and the painting under them is filled in from
+ * - the sky lanterns (night, sunset; round 11: rising into the sky, smaller as they go, one let go again where each was) and
+ *   the floating islands (day): they bob, and the painting under them is filled in from
  *   either side of them (the picture they were cut from shows nowhere they have left);
  * - the lit windows of the pagoda and the stone lanterns by the torii: their own light, flickering;
  * - the clouds: drifting a little to and fro; the waterfalls: flowing; the aurora: a wave of its own light along it;
@@ -50,6 +51,8 @@ final class LockScene {
     // where stars are looked for (the sky above the clouds of the horizon)
     private static final int NIGHT_SKY = 880, SUNSET_SKY = 600, DAY_SKY = 480;
     private static final int MAX_STARS = 90;
+    // (round 11) how high the sky lanterns rise before they are gone
+    private static final int SKY_TOP = 150;
 
     private static final int LANTERN = 0, ISLE = 1, LIGHT = 2, AURORA = 3, CLOUD = 4, FALL = 5;
 
@@ -58,6 +61,8 @@ final class LockScene {
         int kind; float x, y; int w, h;
         Bitmap sprite, patch, glow;
         float amp, per, ph, fl;
+        // (round 11: a sky lantern's way up - how far, how fast, where along it it starts, how far the wind takes it aside)
+        float rise, speed, go, drift;
     }
     private final ArrayList<Part> parts = new ArrayList<>();
     private float[] stars = new float[0]; // x, y, period, phase — four each
@@ -115,6 +120,11 @@ final class LockScene {
             Part p = cut(art, cx - r, cy - r - up, cx + r, cy + r - up, oval(.62f, 1f), oval(.55f, .9f), WARM);
             if (p == null) continue;
             p.kind = LANTERN; p.amp = Math.max(1.6f, Math.min(5f, l[2] * .3f)) * s; p.per = 4.6f + rnd.nextFloat() * 2.6f; p.ph = rnd.nextFloat() * 6.28f; p.fl = rnd.nextFloat() * 6.28f;
+            // 0.9.9.9.9.9 (round 11, the owner: "it is hard to see the lanterns' floating … maybe try to make them go all the way to
+            // the sky and fly off"): they were all down in the valley, behind the seal. Now each rises from where it was painted
+            // up into the open sky, smaller as it goes, and is gone near the top; then the next is let go from the same place.
+            // The nearer (bigger) ones rise faster; each starts somewhere along its way, so they are at every height.
+            p.rise = cy - up - SKY_TOP * s; p.speed = (9f + l[2] * .75f) * s; p.go = rnd.nextFloat(); p.drift = (rnd.nextFloat() - .5f) * 80f * s;
             parts.add(p);
         }
         if (day) for (int[] b : DAY_ISLES) {
@@ -263,11 +273,18 @@ final class LockScene {
                 float dy = p.amp * (float) Math.sin(t * TAU / p.per + p.ph), dx = p.amp * .25f * (float) Math.sin(t * TAU / (p.per * 1.6) + p.ph);
                 c.drawBitmap(p.sprite, p.x + dx, p.y + dy, pic);
             } else if (p.kind == LANTERN) {
-                float dy = p.amp * (float) Math.sin(t * TAU / p.per + p.ph), dx = p.amp * .45f * (float) Math.sin(t * TAU / (p.per * 1.7) + p.ph * 1.3);
-                c.drawBitmap(p.sprite, p.x + dx, p.y + dy, pic);
-                // (its flame, a little brighter and dimmer)
+                // (round 11: on its way up - q: 0 where it was painted, 1 at the top; it shows up there, rises, fades near the top)
+                float q = (float) (((t * p.speed / p.rise + p.go) % 1 + 1) % 1);
+                float a = smooth(0f, .05f, q) * (1f - smooth(.6f, 1f, q));
+                if (a < .01f) continue;
+                float z = 1f - .45f * q; // (farther away as it rises)
+                float dy = p.amp * (float) Math.sin(t * TAU / p.per + p.ph), dx = p.amp * .9f * (float) Math.sin(t * TAU / (p.per * 1.7) + p.ph * 1.3);
+                float cx = p.x + p.w / 2f + dx + p.drift * q * q, cy = p.y + p.h / 2f + dy - q * p.rise;
+                dst.set(cx - p.w * z / 2f, cy - p.h * z / 2f, cx + p.w * z / 2f, cy + p.h * z / 2f);
+                // its light alone (its picture was cut with the valley round it, which stays behind), then its flame brighter and dimmer
+                pic.setAlpha(Math.round(a * 255)); c.drawBitmap(p.glow, null, dst, pic); pic.setAlpha(255);
                 float f = .16f + .1f * (float) Math.sin(t * TAU / 1.3 + p.fl) + .07f * (float) Math.sin(t * TAU / .47 + p.fl * 2);
-                if (f > .01f) { light.setAlpha(Math.round(Math.min(.35f, f) * 255)); c.drawBitmap(p.glow, p.x + dx, p.y + dy, light); }
+                if (f > .01f) { light.setAlpha(Math.round(Math.min(.35f, f + .12f) * a * 255)); c.drawBitmap(p.glow, null, dst, light); }
             }
         }
         for (Part p : parts) {

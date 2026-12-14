@@ -33,10 +33,16 @@ export function wordShape(chars: readonly string[], strokesOf: (c: string) => St
     const s = strokesOf(c);
     const dx = (i - (chars.length - 1) / 2) * PITCH;
     if (!s?.length) { glyphs.push([i, c, pts.length]); return; }
-    for (const st of fittedPoints(s, 68)) pts.push(st.map(([x, y]) => [+(x + dx).toFixed(1), y]));
+    // (0.9.9.9.9.9 round 11: a small kana - the ゅ of ぎゅう, the っ of 駆けっこ - is written small and low, as in print;
+    // fitted like the others it came out as big as a kanji)
+    const small = SMALL_KANA.test(c);
+    for (const st of fittedPoints(s, small ? 40 : 68)) pts.push(st.map(([x, y]) => [+(x + dx).toFixed(1), small ? +(y + 13).toFixed(1) : y]));
   });
   return { pts, glyphs, cells: chars.length };
 }
+
+/** 0.9.9.9.9.9 (round 11): the small kana (ゃ ゅ ょ っ, ァ ィ …), drawn smaller and lower in a word */
+export const SMALL_KANA = /^[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶㇰ-ㇿ]$/u;
 
 /** a word's meaning short enough for the lock screen: its first sense (and the next, when that one is short) */
 export function shortMeaning(m: string): string {

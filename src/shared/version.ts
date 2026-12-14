@@ -13,6 +13,7 @@ export const APP_NEEDS = '0.9.9.9.9.9';
  * from a new one. The app says which build it is (KWAndroid.appBuild, none before this): under this one, at APP_NEEDS, it
  * shows "Update the app" too. Raise with the app's own appBuild when its code changes within a version.
  * (round 6: 3 - the lock screen's painting moves, and a deck's words are shown whole; round 8: 4 - a deck's words, a new
- * ten each day, the days ahead kept on the phone; round 10: 5 - the kanji written with a brush pen)
+ * ten each day, the days ahead kept on the phone; round 10: 5 - the kanji written with a brush pen; round 11: 6 - the sky
+ * lanterns rise into the sky)
  */
-export const APP_BUILD_NEEDS = 5;
+export const APP_BUILD_NEEDS = 6;

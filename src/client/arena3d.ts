@@ -69,6 +69,8 @@ export interface ArenaApi {
   orbit?(on: boolean): void;
   /** 0.9.9.7.1: Customize → Combo pose: a small first-person view in the corner, next to you seen from outside */
   setInset(on: boolean): void;
+  /** 0.9.9.9.9.9 (round 11): the next frame drawn, as a picture (Customize keeps one, to show at once next time) */
+  snapshot?(): Promise<Blob | null>;
   /** change only the arena and the time of day (the fighters stay) */
   setBackground(bgKey: string, time: TimeOfDay, bgSvg: string): void;
   /** Customize: build these arenas ahead, one at a time while the browser is idle, so picking one is instant */
@@ -1141,7 +1143,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     placeHand();
     setStaffSkin(s.me.staff ?? 'verdant');
     meDown = false; fp.visible = true; gemState = 'ready';
-    cine = null; cineW = 0; introPending = true; lastImpact = -1e9; // (0.9.9.9.6.9: each battle opens with the fly-in)
+    cine = null; cineW = 0; introPending = true; lastImpact = -1e9; setLids(0); // (0.9.9.9.6.9: each battle opens with the fly-in)
     koGen++; koWait.clear();
     myFlame = null; fireU.uAmount.value = 0; fireBand.visible = false; // a new game starts without last game's flames
     myPose = isPose(s.me.pose) ? s.me.pose : 'none'; myPoseK = 0; myPoseNext = null;
@@ -1332,12 +1334,23 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const t = cine.t;
     if (cine.kind === 'intro') {
       const outMs = cine.endAt !== undefined ? performance.now() - cine.endAt : 0;
-      if (t >= cine.dur || outMs >= INTRO_OUT_MS) { cine = null; return null; }
-      // high behind you, swinging in from the side, down into your eyes (cut short: from where it was, quickly)
+      if (t >= cine.dur || outMs >= INTRO_OUT_MS) { cine = null; setLids(0); return null; }
+      // 0.9.9.9.9.9 (round 11, the owner: "the intro cinematic is kinda weird, i mean the way we float down, how about the camera
+      // comes down from the top of the arena while rotating around itself, and your eyes close, and once they open the match
+      // begins all while the 3 second counter before match plays"): high over the middle of the arena, looking down and
+      // turning; down it comes, round and round, wider as it gets low; your eyes close (lids from the top and the bottom, as
+      // Omnipotence's), the view is yours behind them, and they open as the battle begins. Cut short (the battle began): the
+      // lids open and the view glides back from where it was, quickly.
       const out = cine.end !== undefined ? smooth(outMs / INTRO_OUT_MS) : 0;
-      const k = smooth(Math.min(t, cine.end ?? t) / cine.dur), w = (1 - k) * (1 - out);
-      const side = 2.4 * w; // (inside the ring of trees: they start about 15 out)
-      return { pos: new THREE.Vector3(CAM.x + side, CAM.y + 2.4 * w, CAM.z + 3.2 * w), look: LOOK.clone().add(new THREE.Vector3(0, -0.4 * w, -2.5 * w)), w };
+      const D = cine.dur, tt = Math.min(t, cine.end ?? t);
+      const closeFrom = D * 0.66, shutAt = D * 0.78, openFrom = D * 0.84;
+      const lid = tt < closeFrom ? 0 : tt < shutAt ? smooth((tt - closeFrom) / (shutAt - closeFrom)) : tt < openFrom ? 1 : 1 - smooth((tt - openFrom) / (D - openFrom));
+      setLids(lid * (1 - out));
+      if (tt >= shutAt) return { pos: CAM.clone(), look: LOOK.clone(), w: 0 }; // (behind the lids: in your eyes)
+      const u = tt / shutAt, e = 1 - (1 - u) * (1 - u) * (1 - 0.35 * u); // (quick at first, slowing as it comes low)
+      const mid = CAM.clone().lerp(LOOK, 0.55).setY(1.1);
+      const a = 2.1 + 3.6 * e, r = 0.5 + 4.6 * e, hgt = 17 - 14.2 * e; // (inside the ring of trees: they start about 15 out)
+      return { pos: mid.clone().add(new THREE.Vector3(Math.sin(a) * r, hgt, Math.cos(a) * r)), look: mid.clone().setY(0.6 + 0.8 * e), w: 1 - out };
     }
     const f = cine.who ? fighters.get(cine.who) : undefined;
     if (!f) { cine = null; return null; }
@@ -1364,6 +1377,20 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   /** 0 → 1 → 0: up in `rise` ms, held to `hold`, back by `end` */
   const hitCurve = (ms: number, rise: number, hold: number, end: number) => (ms < 0 || ms > end ? 0 : ms < rise ? smooth(ms / rise) : ms < hold ? 1 : 1 - smooth((ms - hold) / (end - hold)));
   function startCine(c: Cine) { if (!opts.preview && cinemaOn) cine = c; }
+  /** (round 11) the intro's eyelids over the 3D view (under the battle's own screen, so the 3-2-1 stays): 0 open … 1 shut */
+  let lids: HTMLDivElement | null = null;
+  function setLids(k: number) {
+    if (k <= 0.002) { if (lids) lids.hidden = true; return; }
+    if (!lids) {
+      lids = document.createElement('div');
+      lids.className = 'intro-lids';
+      lids.setAttribute('aria-hidden', 'true');
+      lids.append(document.createElement('i'), document.createElement('i'));
+      canvas.after(lids);
+    }
+    lids.hidden = false;
+    lids.style.setProperty('--shut', k.toFixed(3));
+  }
   let focusOn = false, focus = 0;
   // adaptive quality: a slow machine drops to Lite (then lower resolution) by itself, instead of lagging
   let perfFrames = 0, perfTime = 0, perfSkip = 0, perfHeld = 0;
@@ -1567,6 +1594,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   }
   /** (round 15) a frame drawn as every frame is: on High through the glow — straight onto the screen it needs shaders of another kind */
   function drawFrame() { if (post) post.render(); else renderer.render(scene, camera); }
+  /** (round 11) the Levitation pose in first person: how high you hover now, and how far the view leans */
+  const floatLift = (t: number) => 0.34 + Math.sin(t * 1.25) * 0.075;
+  const floatRoll = (t: number) => Math.sin(t * 0.8) * 0.028;
+  /** (round 11) someone waiting for a picture of the next frame */
+  let snapWant: ((b: Blob | null) => void) | null = null;
   function frame(nowMs: number) {
     raf = requestAnimationFrame(frame);
     if (!warm) { last = nowMs; return; } // (round 9: the shaders aren't ready yet — nothing drawn, nothing waited on)
@@ -1762,7 +1794,10 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       fpLeft.visible = pk > 0.02 && myPose === 'twohand';
       // 0.9.9.9.9.6: a sword is held by its handle — the left hand under the right one, not up on the blade (where it
       // sits on a staff's shaft); and a cut is one-handed: the left hand lets go (it floated in front of the swing)
-      fpLeft.position.y = swordMe ? -0.115 : 0.26;
+      // (0.9.9.9.9.9 round 11, the owner: "in channel combo pose, the left hand just appears on the staff from nowhere, so how
+      // about we make the hand hold the staff normally, like from the bottom": it grew out of nothing up on the shaft. Now it
+      // holds the staff below your right hand, and comes up from below the screen as the pose comes in - back down as it ends)
+      { const away = 1 - pk; fpLeft.position.set(-0.16 * away, (swordMe ? -0.115 : -0.34) - 1.15 * away, 0.12 * away); fpLeft.scale.setScalar(1); }
       if (swordMe && now - thrustAt < SWING_MS) fpLeft.visible = false;
       armToWrist(); // (0.9.9.9.9.8 round 2: the forearm from where the wrist is now)
       if (myPose !== 'aim' || pk <= 0.001) { fpArm.quaternion.copy(fpArmRest); if (fpSleeve) { fpSleeve.scale.y = 1; fpSleeve.position.y = -0.6; } }
@@ -1778,7 +1813,13 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         if (fpSleeve) { const k = Math.max(1, Math.min(2.6, toShoulder.length() / (0.95 * fp.scale.x))); const kk = 1 + (k - 1) * swingW; fpSleeve.scale.y = kk; fpSleeve.position.y = -0.13 - 0.475 * kk; }
       }
       if (pk > 0.001) {
-        if (myPose === 'float') camera.position.y += 0.2 * pk + Math.sin(time * 1.7) * 0.04 * pk;
+        // (0.9.9.9.9.9 round 11, the owner: "in combo pose i think levitation 1st person preview is not working, but it just feels
+        // like it": a lift of 0.2 with a quiver of 0.04 - hardly anything. Now you hover: higher, rising and sinking slowly, the
+        // view swaying a little, your hand a beat behind. Seen from outside (Customize) only the hand: the camera isn't yours)
+        if (myPose === 'float') {
+          if (focus < 0.5) { camera.position.y += floatLift(time) * pk; camera.rotateZ(floatRoll(time) * pk); }
+          fp.position.y += Math.sin(time * 1.25 - 1.1) * 0.035 * pk;
+        }
         if (myPose === 'aim') {
           // 0.9.9.8.2: like aiming a pistol — the arm stretched out from the bottom-right corner towards the opponent,
           // the hand gripping the staff like a handle and the staff pointed straight at them, its core first (it was
@@ -1808,7 +1849,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
           // behind the kanji you have to read (0.9.9.7.1)
           fp.position.x += (0.62 - fpBase.x) * pk; fp.position.y += (fpBase.y - 0.12 - fpBase.y) * pk;
           staffGroup.rotation.x += (0.05 - staffGroup.rotation.x) * pk * 0.8; staffGroup.rotation.z += (0 - staffGroup.rotation.z) * pk;
-          fpLeft.scale.setScalar(Math.max(0.01, pk));
           armToWrist();
         }
       }
@@ -2077,14 +2117,17 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const gemWas = placeGemLight(); // (round 15)
     if (!hold) drawFrame(); // (0.9.9.9.9.1: on High, through the glow)
     else perfHeld++; // (round 5)
+    // (round 11: a picture of it, taken now - after this task the drawing buffer is cleared)
+    if (snapWant && !hold && !inset) { const give = snapWant; snapWant = null; try { canvas.toBlob((b) => give(b), 'image/webp', 0.82); } catch { give(null); } }
     gemLight.intensity = gemWas;
     fp.visible = fpShown; trail.visible = trailShown;
     if (inset && focus > 0.5 && !hold) {
       // the same moment as you see it yourself: the camera back in your eyes, your hand and staff in front
       const pos = camera.position.clone(), quat = camera.quaternion.clone(), fpWas = fp.visible;
       camera.position.set(CAM.x, CAM.y + (camera.position.y - CAM.y) * 0, CAM.z);
-      if (myPose === 'float') camera.position.y += 0.2 * myPoseK;
+      if (myPose === 'float') camera.position.y += floatLift(time) * myPoseK; // (round 11: hovering, as in a battle)
       camera.lookAt(LOOK);
+      if (myPose === 'float') camera.rotateZ(floatRoll(time) * myPoseK);
       fp.visible = true;
       camera.updateMatrixWorld(true);
       const sz = renderer.getSize(new THREE.Vector2());
@@ -2199,7 +2242,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       canvas.classList.toggle('on', on);
       if (on && warmedFor !== current) warmUp(); // (round 9: not built in the study phase — compiled now, drawn when ready)
       if (on) { resize(); requestAnimationFrame(() => { if (active && (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH)) resize(); }); last = performance.now(); perfSkip = 0; perfFrames = 0; perfTime = 0; raf = requestAnimationFrame(frame); }
-      else cancelAnimationFrame(raf);
+      else { cancelAnimationFrame(raf); setLids(0); } // (round 11: no lids left over the menus)
     },
     async cast(from, to, kanji, o = {}) {
       const kind = o.kind ?? 'attack';
@@ -2382,6 +2425,10 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     spin(on) { if (spinning && !on) placeFighters(); spinning = on; },
     orbit(on) { if (on && !orbiting) orbitT = 0; orbiting = on; },
     setInset(on) { inset = on; },
+    snapshot() {
+      snapWant?.(null);
+      return new Promise<Blob | null>((ok) => { snapWant = ok; setTimeout(() => { if (snapWant === ok) { snapWant = null; ok(null); } }, 3000); });
+    },
     prewarm(ids, time) {
       if (!opts.preview) return;
       const todo = ids.filter((id) => !envCache.has(`${id}-${time}-${lite}`));
@@ -2481,6 +2528,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       resize();
     },
     dispose() {
+      lids?.remove(); lids = null;
       api.setActive(false);
       ro?.disconnect();
       removeEventListener('pointermove', onMove);
