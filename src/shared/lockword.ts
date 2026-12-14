@@ -105,6 +105,26 @@ export function newWordsToday(kept: Partial<DayPlan> | undefined, today: number,
 }
 
 /**
+ * 0.9.9.9.9.9 (round 10, the owner: "it feels like it shows only new ones … it shouldnt matter whether its new, learning, learned
+ * or mastered, it should show random 10, oh in fact you should be able to multi select the words, like should they be new,
+ * learning, learned or mastered"): where a word stands - new, being learned, learned, or mastered (three weeks between reviews,
+ * as Progress counts it, ProgressService's MASTERED_DAYS) - and the decks' words in a random order of their own (the same
+ * order every time for one seed, so a day's words don't change each time they're sent).
+ */
+export const WORD_KINDS = ['new', 'learning', 'learned', 'mastered'] as const;
+export type WordKind = (typeof WORD_KINDS)[number];
+export function wordKind(w: { state: string; intervalDays?: number }): WordKind {
+  if (w.state === 'new') return 'new';
+  if (w.state === 'review') return (w.intervalDays ?? 0) >= 21 ? 'mastered' : 'learned';
+  return 'learning'; // (learning, relearning)
+}
+/** the words, shuffled by `seed` (FNV-1a of the seed and the word: a word added later finds its own place) */
+export function seededOrder<W extends { kanji: string }>(words: readonly W[], seed: number): W[] {
+  const hash = (s: string) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; };
+  return words.map((w) => [hash(`${seed}|${w.kanji}`), w] as const).sort((a, b) => a[0] - b[0] || (a[1].kanji < b[1].kanji ? -1 : 1)).map(([, w]) => w);
+}
+
+/**
  * 0.9.9.9.9.9 (round 9, the owner: "if i pick onomatopoeia in lock screen, it says this deck has no kanji, which is weird"): which
  * of a deck's words go on the phone. A deck with kanji words gives those (it is "Kanji on your lock screen"); a deck with none
  * - Onomatopoeia, all kana, or a deck of your own kana words - gives its kana words, written the same way (hiragana stroke by

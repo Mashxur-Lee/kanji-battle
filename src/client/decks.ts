@@ -4,6 +4,7 @@ import { taskPassed } from '../shared/progress';
 import { dictionaryQueries, EXTRA_WORDS, findInVocab, numberWord, pickDictWord, PREFIXED, splitCompound } from '../shared/wordlookup';
 import { furigana, loadExamples } from './examples';
 import { buildOnoQuiz } from '../shared/quiz';
+import { readingHas } from '../shared/kana';
 import { kanjiTappable, wordHooks } from './kanjihelp';
 import { isStarred, starButton } from './stars';
 import type { Level } from '../shared/protocol';
@@ -89,7 +90,8 @@ for (const th of document.querySelectorAll<HTMLElement>('#deckDialog th.sortable
 
 function render() {
   const f = $<HTMLInputElement>('deckFilter').value.trim().toLowerCase();
-  const shown = sortRows(rows).filter((r) => !f || r.kanji.includes(f) || r.reading.includes(f) || r.meaning.toLowerCase().includes(f) || meaningIn(r.meaning).toLowerCase().includes(f));
+  // (0.9.9.9.9.9 round 10: the reading in romaji too, as the dictionary takes it - nikumu finds 憎む)
+  const shown = sortRows(rows).filter((r) => !f || r.kanji.includes(f) || readingHas(r.reading, f) || r.meaning.toLowerCase().includes(f) || meaningIn(r.meaning).toLowerCase().includes(f));
   $('deckCount').textContent = `${rows.length} ${rows.length === 1 ? 'spell' : 'spells'}`;
   $('deckRows').replaceChildren(...shown.slice(0, 400).map((r) => {
     const box = el('input', '', undefined, { type: 'checkbox', 'aria-label': `Select ${r.kanji}` }) as HTMLInputElement;

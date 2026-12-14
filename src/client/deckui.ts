@@ -480,7 +480,7 @@ function renderCast(v: DeckView) {
       actions.append(t, b);
     } else if (mine && c.stage === 'look') {
       ui.stopCountdown('dkRead');
-      const b = h('button', 'big cast-btn go', 'CAST! ✦') as HTMLButtonElement;
+      const b = h('button', 'big cast-btn go', 'CAST!') as HTMLButtonElement;
       b.onclick = () => { b.disabled = true; audio.sfx.flip(); arena()?.thrust(); hooks.send({ type: 'deck_cast_go', castId: c.castId }); };
       actions.append(h('div', 'cast-timer', 'Memorise it - it disappears when you cast'), b);
     } else if (!mine) {

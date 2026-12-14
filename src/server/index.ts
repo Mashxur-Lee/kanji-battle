@@ -405,8 +405,8 @@ store.init().then(() => auth.seed([
     if (dailySeed) console.log('Daily challenge words: picked with DAILY_SECRET');
     else console.warn(`DAILY_SECRET not set${DAILY_SECRET ? ' (it needs at least 16 characters)' : ''}: anyone with the game's code can work out the Daily challenge's words - see docs/SETUP.md`);
     console.log(`Accounts: ${auth.store.name}${tokens.ephemeral ? ' · AUTH_SECRET not set: logins reset on restart' : ''}`);
-    // 0.9.9.9.6.9: guests not seen for a month are removed (once at start, then daily)
-    const sweep = () => auth.sweepGuests().then((n) => { if (n) console.log(`Removed ${n} guest${n === 1 ? '' : 's'} not seen for a month`); }).catch((e) => console.error('[guests]', e));
+    // 0.9.9.9.6.9: guests not seen for a while are removed (once at start, then daily; round 10: a week, it was a month)
+    const sweep = () => auth.sweepGuests().then((n) => { if (n) console.log(`Removed ${n} guest${n === 1 ? '' : 's'} not seen for a week`); }).catch((e) => console.error('[guests]', e));
     setTimeout(sweep, 60_000).unref(); setInterval(sweep, 86_400_000).unref();
     // 0.9.9.9.7.3: photos nothing uses any more (a deleted message's, one uploaded and never sent) — a day after upload
     const sweepPhotos = () => store.sweepMedia(Date.now() - 86_400_000).then((n) => { if (n) console.log(`Removed ${n} unused photo${n === 1 ? '' : 's'}`); }).catch((e) => console.error('[photos]', e));

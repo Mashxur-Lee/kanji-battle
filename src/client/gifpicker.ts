@@ -13,11 +13,20 @@ interface Mine { saved: GifItem[]; recent: GifItem[] }
 let who = 'anon';
 export function setGifUser(id: string) { who = id || 'anon'; }
 function load(): Mine { try { const v = JSON.parse(localStorage.getItem(KEY(who)) ?? '{}') as Partial<Mine>; return { saved: v.saved ?? [], recent: v.recent ?? [] }; } catch { return { saved: [], recent: [] }; } }
-function save(m: Mine) { try { localStorage.setItem(KEY(who), JSON.stringify({ saved: m.saved.slice(0, 60), recent: m.recent.slice(0, 30) })); } catch { /* full or private */ } }
+/** 0.9.9.9.9.9 (round 10, the owner: "limit the added gifs to around 20-25"): how many GIFs you can keep (it was 60) */
+export const MAX_GIFS = 24;
+function save(m: Mine) { try { localStorage.setItem(KEY(who), JSON.stringify({ saved: m.saved.slice(0, MAX_GIFS), recent: m.recent.slice(0, 30) })); } catch { /* full or private */ } }
 const same = (a: GifItem, b: GifItem) => a.url === b.url;
 export function noteSent(g: GifItem) { const m = load(); m.recent = [g, ...m.recent.filter((x) => !same(x, g))]; save(m); }
 export const isSaved = (url: string) => load().saved.some((x) => x.url === url);
-export function saveGif(g: GifItem) { const m = load(); if (!m.saved.some((x) => same(x, g))) m.saved.unshift(g); save(m); ui.toast(tr('Added to your GIFs'), 1800); }
+/** (round 10: false - your GIFs are full; one has to go first) */
+export function saveGif(g: GifItem): boolean {
+  const m = load();
+  if (m.saved.some((x) => same(x, g))) return true;
+  if (m.saved.length >= MAX_GIFS) { ui.toast(tr('Your GIFs are full - remove one first (its ✕ in the GIF panel)'), 4500); return false; }
+  m.saved.unshift(g); save(m); ui.toast(tr('Added to your GIFs'), 1800);
+  return true;
+}
 export function unsaveGif(url: string) { const m = load(); m.saved = m.saved.filter((x) => x.url !== url); save(m); ui.toast(tr('Removed from your GIFs'), 1800); }
 
 let panel: HTMLElement | null = null;
@@ -45,10 +54,23 @@ export function openGifs(host: HTMLElement, send: (g: GifItem) => void) {
     b.onclick = () => { noteSent(g); closeGifs(); send(g); };
     return b;
   };
+  // 0.9.9.9.9.9 (round 10, the owner: "after you added a gif to your gifs, you cant delete it later"): each of your GIFs has a ✕
+  // (it could only be taken out from a chat it was sent in)
+  const savedTile = (g: GifItem) => {
+    const wrap = h('div', 'gif-keep');
+    const del = h('button', 'gif-del'); del.type = 'button'; del.textContent = '✕';
+    del.setAttribute('aria-label', tr('Remove from my GIFs')); del.title = tr('Remove from my GIFs');
+    del.onclick = (e) => { e.stopPropagation(); unsaveGif(g.url); drawMine(); };
+    wrap.append(tile(g), del);
+    return wrap;
+  };
   const drawMine = () => {
     const m = load();
     mine.replaceChildren();
-    if (m.saved.length) { mine.append(h('small', 'gif-h', 'Your GIFs')); const row = h('div', 'gif-row'); row.append(...m.saved.map(tile)); mine.append(row); }
+    if (m.saved.length) {
+      const head = h('small', 'gif-h', 'Your GIFs'); head.append(h('span', 'gif-n', ` ${m.saved.length}/${MAX_GIFS}`));
+      const row = h('div', 'gif-row'); row.append(...m.saved.map(savedTile)); mine.append(head, row);
+    }
     if (m.recent.length) { mine.append(h('small', 'gif-h', 'Sent lately')); const row = h('div', 'gif-row'); row.append(...m.recent.map(tile)); mine.append(row); }
   };
   let n = 0, t = 0;

@@ -10,7 +10,10 @@ const { tr } = await import('../src/client/i18n');
 const out = new Map<string, Set<string>>();
 /** kept in English on purpose: the name, the page's meta text (search engines), CAST!, examples of Japanese, the tier names
  * (shown only as "Gold ★★★", which a pattern translates) */
-const KEEP = new Set(['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby', '+500 XP', 'CAST! ✦', 'CAST!', 'Wizards', 'JMdict © EDRDG (CC BY-SA 4.0)', 'Language · Язык', 'かんじ - kanji', 'Kanji Wizards - learn kanji by dueling', 'Kanji Wizards needs JavaScript to play.']);
+const KEEP = new Set(['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby', '+500 XP', 'CAST! ✦', 'CAST!', 'Wizards', 'JMdict © EDRDG (CC BY-SA 4.0)', 'Language · Язык', 'かんじ - kanji', 'Kanji Wizards - learn kanji by dueling', 'Kanji Wizards needs JavaScript to play.',
+  // (0.9.9.9.9.9 round 10) the names in About's credits and the contact address, which the check had skipped
+  'KanjiWizards.apk', 'tanos.co.uk', 'JMdict / EDICT', 'CC BY-SA 4.0', 'KanjiCanvas', 'KanjiVG', 'three.js', 'Postgres.js', 'Electron', 'Rubber Band',
+  'Poly Haven', 'Wikimedia Commons', 'lichess chess-openings', 'Kenney', 'Stockfish', 'stockfish.js', 'kanjiwizards.game@gmail.com']);
 const note = (s: string, where: string) => {
   const t = s.replace(/\s+/g, ' ').trim();
   if (!/[A-Za-z]{2,}/.test(t) || /^[\w-]+$/.test(t) && !/^[A-Z][a-z]/.test(t)) return; // ids, classes, keys
@@ -24,7 +27,8 @@ const note = (s: string, where: string) => {
 // index.html: text between tags, and the labels people read
 const html = readFileSync('public/index.html', 'utf8')
   .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<svg[\s\S]*?<\/svg>/g, '')
-  .replace(/<([a-z]+)[^>]*(lang="ja"|data-no-i18n)[^>]*>[\s\S]*?<\/\1>/g, '');
+  // (0.9.9.9.9.9 round 10: not an <input lang="ja">: it has no end tag, so it hid ~27,000 characters of the page)
+  .replace(/<(?!input\b)([a-z]+)[^>]*(lang="ja"|data-no-i18n)[^>]*>[\s\S]*?<\/\1>/g, '<i></i>'); // (round 10: a gap, so the texts around it stay apart)
 for (const m of html.matchAll(/>([^<>]+)</g)) note(m[1].replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, '’'), 'index.html');
 for (const m of html.matchAll(/(?:placeholder|title|aria-label)="([^"]+)"/g)) note(m[1], 'index.html');
 

@@ -44,14 +44,36 @@ const screenListeners: Array<(s: Screen) => void> = [];
  * 30, while it looked ready. `now`: at once (the server is asleep — its own waking-up screen comes next).
  */
 let bootHiding = false;
+/** 0.9.9.9.9.9 (round 10): the intro plays through - the ring, 漢字 written, the name - before it opens out (ms from its first frame) */
+const INTRO_MS = 2250;
+/** when the intro began to move (its animations' start; the page's CSS can come late on a slow connection) */
+function introStart(b: HTMLElement): number {
+  try {
+    const ts = (b.getAnimations?.({ subtree: true }) ?? []).map((a) => a.startTime).filter((t): t is number => typeof t === 'number');
+    return ts.length ? Math.min(...ts) : performance.now();
+  } catch { return performance.now(); }
+}
+// (round 10) a window that opens by itself while the intro plays (What's new, "Add your email") would stand in front of the
+// ring: the intro opens out at once instead
+const bootWatch = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { if (document.querySelector('dialog[open]')) hideBootScreen(true); });
+if (bootWatch && document.getElementById('bootScreen')) bootWatch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
 export function hideBootScreen(now = false) {
   const b = document.getElementById('bootScreen');
   if (!b || b.classList.contains('out')) return;
-  const out = () => { if (b.classList.contains('out')) return; b.classList.add('out'); setTimeout(() => b.remove(), 450); };
+  const out = () => {
+    if (b.classList.contains('out')) return;
+    bootWatch?.disconnect();
+    b.classList.add('out');
+    // (round 10: the screen behind settles into place as the ring opens out - style.css, body.boot-reveal)
+    document.body.classList.add('boot-reveal');
+    setTimeout(() => document.body.classList.remove('boot-reveal'), 1500);
+    setTimeout(() => b.remove(), 900);
+  };
   if (now) return out();
   if (bootHiding) return;
   bootHiding = true;
-  void whenSmooth(4500).then(out, out);
+  const played = new Promise<void>((r) => setTimeout(r, Math.max(0, introStart(b) + INTRO_MS - performance.now())));
+  void Promise.all([whenSmooth(4500), played]).then(out, out);
 }
 async function whenSmooth(maxMs: number) {
   const start = performance.now();
@@ -449,6 +471,7 @@ export function setUser(user: PublicUser | null) {
   $('whoRole').hidden = user?.role !== 'admin';
   $('adminBtn').hidden = user?.role !== 'admin';
   $('guestSave').hidden = !user?.guest; // 0.9.9.9.6.9
+  $('guestWarn').hidden = !user?.guest; // 0.9.9.9.9.9 (round 10: and the menu says what happens if they don't)
   document.body.classList.toggle('guest', !!user?.guest);
 }
 
@@ -1315,7 +1338,7 @@ export function setCharSlots(total: number, _written: string[], active: boolean,
     parts.push(sh);
   }
   $('charSlots').replaceChildren(...parts);
-  $('padNext').textContent = 'Cast ✦';
+  $('padNext').textContent = 'Cast';
   for (const id of ['padUndo', 'padClear', 'padSkip', 'padNext']) $<HTMLButtonElement>(id).disabled = !active;
 }
 

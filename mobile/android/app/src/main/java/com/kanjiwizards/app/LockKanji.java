@@ -218,6 +218,11 @@ final class LockKanji {
     private static final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG),
         ghost = new Paint(Paint.ANTI_ALIAS_FLAG), ink = new Paint(Paint.ANTI_ALIAS_FLAG), halo = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     static { for (Paint p : new Paint[] { ghost, ink, halo }) { p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND); } ring.setStyle(Paint.Style.STROKE); text.setTextAlign(Paint.Align.CENTER); }
+    // 0.9.9.9.9.9 (round 10, the owner: "make them look like they were written with the special pen japanese use"): the strokes
+    // are brush-pen shapes (Brush), filled - the faint kanji and the ink; the halo still follows the line
+    static { ghost.setStyle(Paint.Style.FILL); ink.setStyle(Paint.Style.FILL); }
+    /** the brush's width in a kanji's 100 box (lockpreview.ts BRUSH) - its line was 4.2 wide */
+    static final float BRUSH = 4.8f;
 
     /** a stroke as the game draws it: through the midpoints of its points */
     private static Path strokePath(float[][] pts, float cx, float cy, float sc) {
@@ -466,8 +471,8 @@ final class LockKanji {
         // (the strokes come fitted to a 100 box, 68 wide — the game's seal: 68 of its 120 — one unit each; a word's in a row)
         int n = it.pts.length;
         if (n == 0 && it.glyphs.length == 0) { line(c, it.ch, cx, cy + 22 * u, 62 * u, s.hw * 2 - 10 * u, 0xFFF4EFFF, Typeface.DEFAULT, 255); return; }
-        ghost.setColor(0xFFFFFFFF); ghost.setAlpha(26); ghost.setStrokeWidth(4.2f * u);
-        for (float[][] st : it.pts) c.drawPath(strokePath(st, cx, cy, u), ghost);
+        ghost.setColor(0xFFFFFFFF); ghost.setAlpha(26);
+        for (float[][] st : it.pts) c.drawPath(Brush.path(Brush.outline(st, BRUSH, 1), cx, cy, u), ghost);
         for (int g = 0; g < it.glyphs.length; g++) glyph(c, s, it, g, 26, false);
     }
 
@@ -514,8 +519,8 @@ final class LockKanji {
             halo.setMaskFilter(null);
             for (float[] g : GLOW) { halo.setAlpha((int) g[1]); halo.setStrokeWidth(sw * g[0]); c.drawPath(p, halo); }
         }
-        ink.setColor(0xFFF6F1FF); ink.setStrokeWidth(sw);
-        c.drawPath(p, ink);
+        ink.setColor(0xFFF6F1FF);
+        c.drawPath(Brush.path(Brush.outline(pts, BRUSH, part), cx, cy, u), ink); // (round 10: the brush's shape, as far as it has written)
     }
 
     private static String labelOf(Data d, Item it, boolean rus) {

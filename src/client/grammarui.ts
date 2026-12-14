@@ -32,18 +32,33 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: strin
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   return e;
 };
-const KEY = 'kb:grammar';
 const t = (x: { en: string; ru: string }) => (lang() === 'ru' ? x.ru : x.en);
 
+// 0.9.9.9.9.9 (round 10, the owner: "i got N2 in my grammar level check on my admin account, then i wanted to test how guest
+// works … i had my admin account level there"): what this device keeps of your grammar - the lessons passed, the level check's
+// level - is kept per account. It was one copy for whoever signed in, and an account the server had no level for was even
+// given this device's (sent to the server as its own). The old shared copy is dropped: the server has each account's.
+let who = '';
+const KEY = () => `kb:grammar:${who}`;
+const PLACED_KEY = () => `kb:grammarPlaced:${who}`;
+try { localStorage.removeItem('kb:grammar'); localStorage.removeItem('kb:grammarPlaced'); } catch { /* private mode */ }
+const readPassed = () => new Set<string>((() => { try { return who ? JSON.parse(localStorage.getItem(KEY()) ?? '[]') as string[] : []; } catch { return []; } })());
+const readPlaced = (): GrammarLevel | undefined => { try { const v = who ? localStorage.getItem(PLACED_KEY()) : null; return v && (GRAMMAR_LEVELS as string[]).includes(v) ? (v as GrammarLevel) : undefined; } catch { return undefined; } };
+
 let level: GrammarLevel = 'N5';
-let passed = new Set<string>((() => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]; } catch { return []; } })());
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify([...passed])); } catch { /* private mode */ } };
+let passed = readPassed();
+const keep = () => { try { if (who) localStorage.setItem(KEY(), JSON.stringify([...passed])); } catch { /* private mode */ } };
 // 0.9.9.9.9.9 (round 6): the level check's level (grammarplace.ts) - the levels below it count as known. undefined: not heard
 // from the server yet (the check isn't offered until it has answered), null: never taken
-const PLACED_KEY = 'kb:grammarPlaced';
-let placed: GrammarLevel | null | undefined = (() => { try { const v = localStorage.getItem(PLACED_KEY); return v && (GRAMMAR_LEVELS as string[]).includes(v) ? (v as GrammarLevel) : undefined; } catch { return undefined; } })();
+let placed: GrammarLevel | null | undefined = readPlaced();
 let levelPicked = false; // (a tab pressed this visit: the path stays on it)
-const setPlaced = (l: GrammarLevel | null) => { placed = l; try { if (l) localStorage.setItem(PLACED_KEY, l); else localStorage.removeItem(PLACED_KEY); } catch { /* private mode */ } };
+const setPlaced = (l: GrammarLevel | null) => { placed = l; try { if (!who) return; if (l) localStorage.setItem(PLACED_KEY(), l); else localStorage.removeItem(PLACED_KEY()); } catch { /* private mode */ } };
+/** main.ts: who is signed in - their own lessons and level from now on */
+export function setGrammarUser(id: string) {
+  if (id === who) return;
+  who = id;
+  passed = readPassed(); placed = readPlaced(); levelPicked = false; level = 'N5';
+}
 /** the topics passed, and those of the levels below the level check's */
 function known(): Set<string> {
   const k = new Set(passed);
@@ -61,7 +76,9 @@ export function openGrammar() {
     let t = 0; ($('grammarSearch') as HTMLInputElement).oninput = () => { clearTimeout(t); t = window.setTimeout(showList, 120); }; }
   if (placed && !levelPicked) level = placed;
   showList();
+  const asked = who;
   void api.grammarPassed().then((r) => {
+    if (asked !== who) return; // (round 10: another account by now)
     for (const id of r.passed) passed.add(id);
     keep();
     // (the server's level; one taken while it couldn't be reached is sent now)

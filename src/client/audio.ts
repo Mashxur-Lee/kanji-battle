@@ -827,9 +827,37 @@ export function setMusicVolume(v: number) {
   if (prefs.musicVol > 0) prefs.radio = true;
   savePrefs();
   ensure();
-  if (ctx) { musicBus.gain.setTargetAtTime(musicGain(), ctx.currentTime, 0.05); (musicSend as GainNode).gain.setTargetAtTime(musicGain(), ctx.currentTime, 0.05); }
+  musicTo(0.05);
   syncMusic();
 }
+
+// ── 0.9.9.9.9.9 (round 10, the owner: "when you are doing grammar, or listening to a word pronunciation, it should lower the
+// main menu music sound, the music sound should be quieter than the voicing"): while a voice speaks (a word, a grammar
+// sentence, Master Fumi, a chess wizard), the music steps back to a quarter and comes back softly after it; in Grammar,
+// where sentences are read out all the time, it stays a little lower throughout ──
+const DUCKED = 0.25, CALM = 0.55;
+let voices = 0, calm = false, unduck = 0;
+const musicLevel = () => musicGain() * (voices > 0 ? DUCKED : calm ? CALM : 1);
+function musicTo(tc: number) {
+  if (!ctx) return;
+  const t = ctx.currentTime, v = musicLevel();
+  musicBus.gain.cancelScheduledValues(t); musicBus.gain.setTargetAtTime(v, t, tc);
+  const s = (musicSend as GainNode).gain; s.cancelScheduledValues(t); s.setTargetAtTime(v, t, tc);
+}
+/** a voice starts (true) or has finished (false) - the music ducks under it */
+export function duckMusic(on: boolean) {
+  if (on) { voices++; clearTimeout(unduck); musicTo(0.05); return; }
+  voices = Math.max(0, voices - 1);
+  if (voices > 0) return;
+  // (back up a moment later: a lesson's next sentence, right after, doesn't pump the music up and down)
+  clearTimeout(unduck);
+  unduck = window.setTimeout(() => musicTo(0.45), 350);
+}
+/** a voice that can't say when it has finished (the device's own): ducked for about as long as it takes */
+export function duckFor(ms: number) { duckMusic(true); setTimeout(() => duckMusic(false), ms); }
+/** Grammar: the music a little lower while you're there */
+export function setMusicCalm(on: boolean) { if (calm === on) return; calm = on; musicTo(0.3); }
+export const musicDucked = () => voices > 0;
 export function setSfxVolume(v: number) {
   prefs.sfxVol = clamp01(v);
   if (prefs.sfxVol > 0) prefs.sfx = true;
