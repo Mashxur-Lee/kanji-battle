@@ -7,6 +7,7 @@
 import { lang, meaningIn, tr } from './i18n';
 import { partsPicture, strokesOf } from './strokes';
 import { api } from './api';
+import { openStrokeDialog } from './ui';
 
 /** [meanings, ru, on, kun, parts [char, en, ru][], story en, story ru, part of each stroke | null] */
 type KanjiInfo = [string, string, string, string, Array<[string, string, string]>, string, string, number[] | null];
@@ -86,15 +87,13 @@ export async function showWord(base: string, reading: string, after: string, at?
   const ru = lang() === 'ru';
   document.querySelectorAll('.kj.on, .kw.on').forEach((x) => x.classList.remove('on'));
   at?.classList.add('on');
-  const close = h('button', 'kp-x', '✕', { type: 'button', 'aria-label': tr('Close'), title: tr('Close') });
-  close.onclick = hideKanji;
   const head = h('div', 'kp-head kp-word');
   head.append(h('span', 'kp-char', base, { lang: 'ja' }));
   const meta = h('div', 'kp-meta');
-  meta.append(h('span', 'kp-wr', reading, { lang: 'ja' }));
-  if (w && w.kanji !== base) meta.append(h('span', 'kp-wr dict', `→ ${w.kanji}`, { lang: 'ja' }));
-  meta.append(h('span', 'kp-mean', w ? meaningIn(w.meaning) : tr('Not in the dictionary - tap a kanji below'), { 'data-no-i18n': '' }));
-  if (w && wordHooks.addTo) meta.append(wordHooks.addTo(w.kanji, w.id));
+  const rd = h('div', 'kp-wrs');
+  rd.append(h('span', 'kp-wr', reading, { lang: 'ja' }));
+  if (w && w.kanji !== base) rd.append(h('span', 'kp-wr dict', `→ ${w.kanji}`, { lang: 'ja' }));
+  meta.append(rd, h('span', 'kp-mean', w ? meaningIn(w.meaning) : tr('Not in the dictionary - tap a kanji below'), { 'data-no-i18n': '' }));
   head.append(meta);
   const row = h('div', 'kp-parts kp-kanji');
   row.append(h('span', 'kp-lbl', tr('Kanji')));
@@ -107,8 +106,25 @@ export async function showWord(base: string, reading: string, after: string, at?
     if (i) row.append(h('span', 'kp-plus', '+'));
     row.append(chip);
   });
-  p.replaceChildren(close, head, row);
+  p.replaceChildren(tools(w && wordHooks.addTo ? wordHooks.addTo(w.kanji, w.id) : null), head, row);
   p.hidden = false;
+}
+
+/**
+ * 0.9.9.9.9.9 (round 9, the owner: "the kanji description window with add button is weird, can you sort the things out more
+ * accurately, put a + icon instead of add to and overall work on the UI and UX"): the box's two buttons together in its corner -
+ * + (into a deck) and ✕ - so the kanji, its meaning and readings read as one block beside its big character, its parts in
+ * a row under it, and what you can open (the memory picture, the stroke order) at the bottom
+ */
+function tools(add: HTMLElement | null, back?: () => void) {
+  const bar = h('div', 'kp-tools');
+  if (back) bar.append(Object.assign(h('button', 'pill kp-back', `← ${tr('Word')}`, { type: 'button' }), { onclick: back }));
+  if (add) bar.append(add);
+  const close = h('button', 'pill kp-x', '', { type: 'button', 'aria-label': tr('Close'), title: tr('Close') });
+  close.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  close.onclick = hideKanji;
+  bar.append(close);
+  return bar;
 }
 
 /** "なが.い" → "なが(い)", "-あ.け" → "〜あ(け)" */
@@ -122,12 +138,14 @@ function pop(): HTMLElement {
   document.body.append(p);
   document.addEventListener('pointerdown', (e) => {
     const q = document.getElementById('kanjiPop');
-    if (q && !q.hidden && !(e.target as Element).closest('#kanjiPop, .kj, .kw, .csel-menu')) hideKanji();
+    if (q && !q.hidden && !(e.target as Element).closest('#kanjiPop, .kj, .kw, .csel-menu, .kp-addmenu, #strokeDialog')) hideKanji();
   });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') hideKanji(); }, true);
+  // (round 9: Escape with the decks open closes only them)
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('.kp-addmenu')) hideKanji(); }, true);
   return p;
 }
 export function hideKanji() {
+  document.querySelector('.kp-addmenu')?.remove();
   const p = document.getElementById('kanjiPop');
   if (p) p.hidden = true;
   document.querySelectorAll('.kj.on, .kw.on').forEach((x) => x.classList.remove('on'));
@@ -139,15 +157,13 @@ export async function showKanji(ch: string, at?: HTMLElement, back?: () => void)
   const ru = lang() === 'ru';
   document.querySelectorAll('.kj.on').forEach((x) => x.classList.remove('on'));
   at?.classList.add('on');
-  const close = h('button', 'kp-x', '✕', { type: 'button', 'aria-label': tr('Close'), title: tr('Close') });
-  close.onclick = hideKanji;
   const head = h('div', 'kp-head');
   head.append(h('span', 'kp-char', ch, { lang: 'ja' }));
   const meta = h('div', 'kp-meta');
   if (!info) {
     meta.append(h('span', 'kp-mean', tr('No details for this kanji yet')));
     head.append(meta);
-    p.replaceChildren(close, head);
+    p.replaceChildren(tools(null, back), head);
     p.hidden = false;
     return;
   }
@@ -160,9 +176,8 @@ export async function showKanji(ch: string, at?: HTMLElement, back?: () => void)
   // 0.9.9.9.9.8 (round 19, the owner: "when you press learn the kanji of the day, there should be an option to add it to the
   // deck"): + Add to… on every kanji's card — its word goes in (the kanji itself where it is a word, 雨; else the dictionary's
   // first word with it, 慌てる), as a word's card does
-  if (wordHooks.addTo) meta.append(wordHooks.addTo(ch));
   head.append(meta);
-  const kids: Node[] = back ? [close, Object.assign(h('button', 'pill kp-back', `← ${tr('Word')}`, { type: 'button' }), { onclick: back }), head] : [close, head];
+  const kids: Node[] = [tools(wordHooks.addTo ? wordHooks.addTo(ch) : null, back), head];
   if (parts.length) {
     const row = h('div', 'kp-parts');
     row.append(h('span', 'kp-lbl', tr('Parts')));
@@ -177,13 +192,19 @@ export async function showKanji(ch: string, at?: HTMLElement, back?: () => void)
     kids.push(row);
   }
   const story = ru && sru ? sru : sen;
+  // (round 9) at the bottom, what you can open: the memory picture, the stroke order
+  const foot = h('div', 'kp-foot');
+  const icon = (b: HTMLElement, svg: string) => { b.insertAdjacentHTML('afterbegin', svg); return b; };
+  const so = icon(h('button', 'pill kp-so', tr('Stroke order'), { type: 'button' }), '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20c3-1 5-3 6.5-5.5"/><path d="M14.5 4.5l5 5-8 8-5-5z"/></svg>');
+  so.onclick = () => openStrokeDialog(ch, (on || kun(kn)).split('、')[0] ?? '', (ru && rus ? rus : en).split(/[,;]/)[0]);
   if (story) {
-    const btn = h('button', 'pill kp-pic', tr('Memory picture'), { type: 'button', 'aria-expanded': 'false' });
+    const btn = icon(h('button', 'pill kp-pic', tr('Memory picture'), { type: 'button', 'aria-expanded': 'false' }), '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5L6 19.5"/></svg>');
     const box = h('div', 'kp-story');
     box.hidden = true;
     btn.onclick = async () => {
       box.hidden = !box.hidden;
       btn.setAttribute('aria-expanded', String(!box.hidden));
+      btn.classList.toggle('on', !box.hidden);
       if (box.hidden || box.childElementCount) return;
       const pic = h('div', 'kp-picture');
       const text = h('p', 'kp-tale', story, { 'data-no-i18n': '' });
@@ -193,9 +214,10 @@ export async function showKanji(ch: string, at?: HTMLElement, back?: () => void)
       else pic.append(h('span', 'kp-big', ch, { lang: 'ja' }));
       void aiPicture(ch, pic); // 0.9.9.9.9.6
     };
-    head.append(btn);
-    kids.push(box);
-  }
+    foot.append(btn);
+    foot.append(so);
+    kids.push(foot, box);
+  } else { foot.append(so); kids.push(foot); }
   p.replaceChildren(...kids);
   p.hidden = false;
 }
@@ -203,11 +225,12 @@ export async function showKanji(ch: string, at?: HTMLElement, back?: () => void)
 // ── 0.9.9.9.9.6: the memory picture painted by an AI — kept on the server, one per kanji for everyone; the first person
 // to open a kanji's picture has it painted (a moment), then it is there for all. Not set up: the parts picture stays. ──
 const AI_PIC = (ch: string) => `/api/kanji-pic/${encodeURIComponent(ch)}`;
-async function aiPicture(ch: string, box: HTMLElement) {
+// (0.9.9.9.9.9 round 9: a kana's too - its key is its hook's, shared/kanahooks.ts kanaPicKey; `shown` once it is there)
+export async function aiPicture(ch: string, box: HTMLElement, shown?: () => void) {
   const show = (src: string) => {
     const img = document.createElement('img');
     img.className = 'kp-ai'; img.alt = ''; img.decoding = 'async'; img.src = src;
-    img.onload = () => { box.replaceChildren(img); box.classList.add('has-ai'); };
+    img.onload = () => { box.replaceChildren(img); box.classList.add('has-ai'); shown?.(); };
   };
   try {
     const r = await fetch(AI_PIC(ch));

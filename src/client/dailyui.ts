@@ -7,7 +7,7 @@ import { staffSvg } from './art2d';
 import { LEVEL_LABEL } from '../shared/protocol';
 import * as offline from './offline';
 import { api, type DailyAnswer, type DailyOverview, type DailyPast, type DailyWord } from './api';
-import { leagueCrest, leagueRewards, leagueCard, showLeagueUp } from './leagueup';
+import { leagueCrest, leagueRewards, leagueCard, showLeagueUp, showShieldSaved } from './leagueup';
 import * as audio from './audio';
 import * as ui from './ui';
 import { tickCards } from './decks';
@@ -173,14 +173,17 @@ function renderOverview(o: DailyOverview) {
     // (round 6: tomorrow's league can be lower too — 2/10 or less moves you down)
     const step = o.nextLeague ? LEAGUES.indexOf(o.nextLeague as never) - LEAGUES.indexOf(league as never) : 0;
     const up = step > 0, down = step < 0;
+    // (0.9.9.9.9.9 round 9: a score that moves you down, and you didn't move - your shield took it)
+    const held = o.shield !== undefined && !up && !down && league !== 'KANA' && o.mine.correct <= (o.demoteAt ?? 2);
     const nextL = LEAGUES[LEAGUES.indexOf((o.nextLeague ?? league) as never) + 1];
     main.replaceChildren(
       el('p', 'sub', date),
       ladder(league, o.nextLeague),
-      leagueCard(up ? o.nextLeague! : league, nextL, o.promoteAt ?? 7, passedNow),
+      leagueCard(up ? o.nextLeague! : league, nextL, o.promoteAt ?? 7, passedNow, o.shield),
       el('div', 'daily-score', `${o.mine.correct} / ${o.total}`),
-      el('p', `center league-note${up ? ' up' : down ? ' down' : ''}`, up ? `▲ ${tr('Promoted')}: ${LEAGUE_NAME[o.nextLeague!]} - ${tr('tomorrow you play in the new league')}`
+      el('p', `center league-note${up ? ' up' : down ? ' down' : held ? ' held' : ''}`, up ? `▲ ${tr('Promoted')}: ${LEAGUE_NAME[o.nextLeague!]} - ${tr('tomorrow you play in the new league')}`
         : down ? `▼ ${tr('Moved down')}: ${LEAGUE_NAME[o.nextLeague!]} - ${tr('tomorrow you play in that league')}`
+        : held ? `${tr('Your shield held')}: ${LEAGUE_NAME[league]} - ${tr('you stay in your league')}`
         : `${tr('Get')} ${o.promoteAt ?? 7}/${o.total} ${tr('to move up a league')} · ${o.demoteAt ?? 2}/${o.total} ${tr('or less moves you down')}`),
       el('p', 'center', `${secs(o.mine.ms)} · rank ${o.rank} today`),
       el('p', 'hint center', `10 new words ${nextReset()}.`),
@@ -195,7 +198,7 @@ function renderOverview(o: DailyOverview) {
   main.replaceChildren(
     el('p', 'sub', date),
     ladder(league),
-    leagueCard(league, nextL, o.promoteAt ?? 7, passedNow),
+    leagueCard(league, nextL, o.promoteAt ?? 7, passedNow, o.shield),
     el('p', '', league === 'KANA'
       ? `Ten kana, the same for everyone in your league today: five hiragana, five katakana. Type each in romaji and press Enter - ${o.wordMs / 1000} s each. Get ${o.promoteAt ?? 7}/10 or better to move up to N5.`
       : `Ten ${league} words, the same for everyone in your league today, easiest first. Type the reading (kana or romaji) and press Enter - ${o.wordMs / 1000} s per word. Get ${o.promoteAt ?? 7}/10 or better to move up a league.`),
@@ -294,6 +297,7 @@ async function submit(text: string) {
       if (r.done.promoted || r.done.reached?.length) { const up = r.done.promoted ?? null, got = r.done.reached ?? []; setTimeout(() => void showLeagueUp(me, up, got), 1200); }
       if (r.done.correct === 10) audio.sfx.go();
       if (r.done.demoted) setTimeout(() => ui.toast(`▼ ${tr('Moved down')}: ${LEAGUE_NAME[r.done!.demoted!]} - ${tr('tomorrow you play in that league')}`, 6000), 1400); // (round 6)
+      if (r.done.shielded) { const kept = r.done.shielded; setTimeout(() => showShieldSaved(kept), 1400); } // (round 9: the shield took it)
     }
   } catch (e) {
     busy = false;

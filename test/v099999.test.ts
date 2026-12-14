@@ -773,7 +773,7 @@ test('0.9.9.9.9.9 round 6 lock screen: a deck\'s words whole, in one seal drawn 
   assert.equal(shortMeaningR6('application form; entry blank'), 'application form');
   const k = src('src/client/lockkanji.ts');
   assert.ok(k.includes('if (wordsOn()) {') && k.includes('const items = await wordItems(all.map((x) => x.w), all.length);'), 'words only to an app that can draw them (round 8: each day\'s)');
-  assert.ok(k.includes("kind: 'word', ch: w.kanji, mean: shortMeaning(ruMeaning(w) ?? w.meaning), on: '', kun: '', wordRead: w.reading,"));
+  assert.ok(k.includes("kind: 'word', ch: w.kanji, mean: shortMeaning(ruMeaning(w) ?? w.meaning), on: '', kun: '', wordRead: HAN.test(w.kanji) ? w.reading : '',")); // (round 9: a kana word, no reading over it)
   assert.ok(k.includes('p.at !== today || !!p.words !== wordsOn()'), 'sent again once the app is updated');
   const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
   assert.ok(j.includes('static final float PITCH = 76;'), 'the same spacing on the phone');
@@ -890,6 +890,8 @@ test('0.9.9.9.9.9 round 7 Daily leagues: reaching a league brings its rewards; m
   let un = (await store.findById(u.id))!.unlocks;
   assert.ok(un.includes('dreached:N3') && borderUnlocked('lg-n3', 0, un) && staffUnlocked('katana', 0, un));
   now += 86_400_000;
+  // (round 9: without the League shield the move up gave - it would keep you in N3)
+  await store.update(u.id, { unlocks: (await store.findById(u.id))!.unlocks!.filter((x) => !x.startsWith('dshield:')) });
   const down = await run(u.id, '2026-12-14', 'N3', 1);
   assert.equal(down.demoted, 'N4');
   assert.deepEqual(down.reached, []);
@@ -945,7 +947,7 @@ test('0.9.9.9.9.9 round 7 the lock screen has its own button on the main menu an
   // every deck, ticked - the game's four and your own
   assert.ok(k.includes("for (const id of ['all', 'struggling', 'custom', 'ono'] as const) deckList.append(deckRow(id, tr(DECK_LABEL[id])));"));
   assert.ok(k.includes('deckList.append(deckRow(`set:${x.id}`, x.name))') && k.includes("if (!on.length) { c.checked = true; ui.toast(tr('Pick at least one deck')); return; }"));
-  assert.ok(k.includes('for (const l of lists) for (const w of l.words) if (!seen.has(w.kanji)) { seen.add(w.kanji); rows.push(w); }'), 'each word once');
+  assert.ok(k.includes('for (const l of lists) for (const w of phoneWords(l.words)) if (!seen.has(w.kanji)) { seen.add(w.kanji); rows.push(w); }'), 'each word once'); // (round 9: the words that go on the phone)
   // how many a day, and when it changes
   assert.ok(k.includes('const DECK_COUNTS = [5, 10, 15, 20, 30], DAY_COUNTS = [1, 3, 5, 10];'));
   assert.ok(k.includes("const dayAsDeck = (p: Pref) => p.mode === 'day' && p.turn !== 'wake' && countOf(p) > 1;"), 'several kanji of the day, ten minutes each');
@@ -1039,7 +1041,7 @@ test('0.9.9.9.9.9 round 7 kana memory hooks: our own for every basic kana, in En
   const html = src('public/index.html'), k = src('src/client/kanaui.ts');
   assert.ok(html.includes('<p id="khText" class="kh-text">Tap a kana to hear it and see a way to remember it.</p>') && html.includes('<button id="kanaRules" class="pill kh-rules" type="button">How kana work</button>'));
   assert.ok(html.includes('<p id="kpHook" class="kp-hook" hidden></p>'));
-  assert.ok(k.includes('showHook(c); };') && k.includes("const hooked = q.intro && hookInto($('kpHook'), q.cell.ch);") && k.includes("const hooked = !right && hookInto($('kpHook'), q.cell.ch);"));
+  assert.ok(k.includes('showHook(c); openKanaWindow(c); };') /* (round 9: and its own window) */ && k.includes("const hooked = q.intro && hookInto($('kpHook'), q.cell.ch);") && k.includes("const hooked = !right && hookInto($('kpHook'), q.cell.ch);"));
   assert.ok(k.includes('const introMs = (q: KanaQuestion) => (kanaHook(q.cell.ch) ? 5200 : INTRO_MS);') && k.includes('setTimeout(nextQuestion, right ? 650 : hooked ? 3400 : 1500);'));
   const ru = src('src/client/i18n.ts');
   assert.ok(ru.includes("'How kana work': 'Как устроена кана'") && ru.includes("'Tap a kana to hear it and see a way to remember it.':"));
@@ -1226,4 +1228,130 @@ test("0.9.9.9.9.9 round 8 lock screen: a deck's words, a new ten each day - and 
   assert.ok(!/"deck"\.equals\(d\.mode\)\) return d\.items\[/.test(j), "a deck's word is today's, not any of what was sent");
   assert.equal(APP_BUILD_NEEDS_R5, 4);
   assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes('public int appBuild() { return 4; }'));
+});
+
+// ── 0.9.9.9.9.9 round 9 ──
+test('0.9.9.9.9.9 round 9 Daily leagues: a move up gives a League shield; it saves you once from moving down, and the next move up gives a whole one again', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { DailyService, DAILY_WORDS, dailyWords, shieldOf } = await import('../src/server/study/DailyService');
+  const { ProgressService } = await import('../src/server/study/ProgressService');
+  const store = new MemoryStore();
+  let now = Date.parse('2026-12-14T08:00:00Z');
+  const daily = new DailyService(store, new ProgressService(store), () => now);
+  const run = async (id: string, day: string, league: string, right: number) => {
+    now = Date.parse(`${day}T08:00:00Z`);
+    await daily.start((await store.findById(id))!, day);
+    const words = dailyWords(day, league as never);
+    let r;
+    for (let i = 0; i < DAILY_WORDS; i++) { r = await daily.answer((await store.findById(id))!, i < right ? words[i].reading : 'zzz'); now += 1000; }
+    return r!.done!;
+  };
+  const me = async (id: string) => (await store.findById(id))!;
+  const u = await store.create({ username: 'shielded', passwordHash: 'x', role: 'user' } as never);
+  await store.update(u.id, { unlocks: ['dleague:N5'] });
+  assert.equal(shieldOf(await me(u.id)), null, 'none before a move up');
+  const up = await run(u.id, '2026-12-14', 'N5', 8);
+  assert.equal(up.promoted, 'N4'); assert.equal(up.shield, true);
+  assert.equal(shieldOf(await me(u.id)), 'N4');
+  assert.equal((await daily.overview(await me(u.id), '2026-12-15')).shield, 'N4', 'the Daily page shows it');
+  // a middling day keeps it
+  const mid = await run(u.id, '2026-12-15', 'N4', 4);
+  assert.equal(mid.shield, true); assert.equal(shieldOf(await me(u.id)), 'N4');
+  // a day that would move you down: the shield breaks instead
+  const saved = await run(u.id, '2026-12-16', 'N4', 1);
+  assert.equal(saved.demoted ?? null, null); assert.equal(saved.shielded, 'N4'); assert.equal(saved.shield, false);
+  assert.equal(shieldOf(await me(u.id)), null, 'used up');
+  assert.ok((await me(u.id)).unlocks!.includes('dleague:N4'), 'still in N4');
+  // only once: the next such day moves you down
+  const down = await run(u.id, '2026-12-17', 'N4', 2);
+  assert.equal(down.demoted, 'N5'); assert.equal(down.shielded ?? null, null);
+  // the next move up gives a whole one again
+  const again = await run(u.id, '2026-12-18', 'N5', 9);
+  assert.equal(again.promoted, 'N4'); assert.equal(again.shield, true); assert.equal(shieldOf(await me(u.id)), 'N4');
+  assert.equal((await me(u.id)).unlocks!.filter((x) => x.startsWith('dshield:')).length, 1, 'one at a time');
+  // the client: beside your league, explained, and the moment it saves you
+  const lu = src('src/client/leagueup.ts'), dui = src('src/client/dailyui.ts');
+  assert.ok(lu.includes('export function shieldChip(') && lu.includes('export function explainShield(') && lu.includes('export function showShieldSaved('));
+  assert.ok(dui.includes('if (r.done.shielded) { const kept = r.done.shielded; setTimeout(() => showShieldSaved(kept), 1400); }'));
+});
+
+test('0.9.9.9.9.9 round 9 lock screen: New words any time; decks of kana words (Onomatopoeia) go on the phone; a preview in the window', async () => {
+  const { planDays, newWordsToday, phoneWords } = await import('../src/shared/lockword');
+  const words = Array.from({ length: 40 }, (_, i) => ({ kanji: `w${i}` }));
+  const kanji = (r: ReturnType<typeof planDays>) => r.days[0][1].map((w) => w.kanji);
+  const d1 = planDays(words, 10, 200, 1, 'k');
+  const first = kanji(d1);
+  const d2 = planDays(words, 10, 200, 1, 'k', newWordsToday(d1.keep, 200, first, 'k'));
+  const second = kanji(d2);
+  assert.equal(second.length, 10); assert.ok(second.every((w) => !first.includes(w)), 'ten others, the same day');
+  const d3 = planDays(words, 10, 200, 1, 'k', newWordsToday(d2.keep, 200, second, 'k'));
+  assert.ok(kanji(d3).every((w) => !first.includes(w) && !second.includes(w)));
+  assert.deepEqual(kanji(planDays(words, 10, 200, 1, 'k', d3.keep)), kanji(d3), 'kept until asked again');
+  // which words go on the phone: kanji words; a deck with none gives its kana words (not romaji, not too long)
+  assert.deepEqual(phoneWords([{ kanji: 'ワンワン' }, { kanji: 'ドキドキ' }, { kanji: 'wanwan' }, { kanji: '' }]).map((w) => w.kanji), ['ワンワン', 'ドキドキ']);
+  assert.deepEqual(phoneWords([{ kanji: '食べる' }, { kanji: 'ワンワン' }, { kanji: '食べられなかった' }]).map((w) => w.kanji), ['食べる']);
+  const lk = src('src/client/lockkanji.ts');
+  assert.ok(lk.includes("import { fitPreviewText, lockPreview } from './lockpreview';") && lk.includes('newWordsToday(') && lk.includes('phoneWords('));
+  assert.ok(src('src/client/lockpreview.ts').includes('export function lockPreview('));
+  for (const t of ['day', 'sunset', 'night']) assert.ok(statSync(`public/bg/lock-${t}.webp`).size < 60_000, `the ${t} painting, small`);
+});
+
+test('0.9.9.9.9.9 round 9 dictionary: the rest of JMdict on the server - 夢見 finds 夢見, 夢見る, 夢見心地 …', async () => {
+  const { DictMore } = await import('../src/server/study/DictMore');
+  const { Dictionary } = await import('../src/shared/dict');
+  const more = new DictMore();
+  assert.ok((await more.size()) > 150_000, 'about 182,000 words');
+  const r = await more.search('夢見');
+  const ks = r.words.map((w) => w.k[0]);
+  for (const k of ['夢見', '夢見る', '夢見心地', '夢見がち']) assert.ok(ks.includes(k), k);
+  assert.ok(Object.keys(r.tags).length > 0, 'with the names of their tags');
+  assert.ok((await more.search('dreamy')).words.length > 0, 'by an English meaning');
+  assert.ok((await more.search('yumemi')).words.some((w) => w.k[0] === '夢見'), 'by romaji');
+  assert.equal((await more.search('a')).words.length, 0, 'not for one letter');
+  // the app joins them to its own dictionary, once
+  const d = new Dictionary(JSON.parse(src('public/dict.json')), []);
+  const n0 = d.words.length;
+  assert.ok(!d.search('夢見', 30).some((e) => e.kanji[0] === '夢見る'), 'the common words alone lack it');
+  assert.equal(d.add(r.words, r.tags), r.words.length);
+  assert.equal(d.add(r.words, r.tags), 0, 'not twice');
+  assert.equal(d.words.length, n0 + r.words.length);
+  const hits = d.search('夢見', 10).map((e) => e.kanji[0]);
+  assert.equal(hits[0], '夢見'); assert.ok(hits.includes('夢見る'));
+  assert.equal(d.search('夢見た', 5)[0]?.kanji[0], '夢見る', 'a form of it');
+  // served at /api/dict/more, asked a moment after the typing stops, in the dictionary and its side panel
+  assert.ok(src('src/server/router.ts').includes("url === '/api/dict/more'"));
+  assert.ok(src('src/client/dictui.ts').includes('export function thenMore(') && src('src/client/dictrail.ts').includes('thenMore(q, () => n === busy'));
+  assert.ok(src('CREDITS.md').includes('data/dict-more.br'));
+});
+
+test('0.9.9.9.9.9 round 9 kana: a tapped kana opens its own window - big, its sound, the hook, its picture, ‹ › through the chart', async () => {
+  const { hookBase, kanaPicKey, kanaPicFile, isKanaPicKey } = await import('../src/shared/kanahooks');
+  assert.equal(hookBase('あ'), 'あ'); assert.equal(hookBase('が'), 'か'); assert.equal(hookBase('きゃ'), 'き'); assert.equal(hookBase('ぎょ'), 'き'); assert.equal(hookBase('パ'), 'ハ'); assert.equal(hookBase('x'), null);
+  assert.equal(kanaPicKey('ぴゃ', true), 'ひ.ru');
+  assert.equal(kanaPicFile('あ'), 'hira-a.svg'); assert.equal(kanaPicFile('ヲ.ru'), 'kata-wo-ru.svg');
+  assert.ok(isKanaPicKey('こ.ru') && !isKanaPicKey('食') && !isKanaPicKey('が'));
+  // a picture painted for a hook (when the server paints pictures): the English hook, or the Russian, no characters in it
+  const { kanaPrompt } = await import('../src/server/mnemonics');
+  const p = kanaPrompt('こ')!;
+  assert.ok(p.includes('koi') && p.includes('"ko"') && !/[\u3040-\u30ff]/.test(p));
+  assert.ok(kanaPrompt('こ.ru')!.includes('карпа')); assert.equal(kanaPrompt('食'), null);
+  assert.ok(src('src/server/router.ts').includes("if (!isKanaPicKey(ch) && ([...ch].length !== 1 || !/\\p{Script=Han}/u.test(ch))) return res(400, { error: 'One kanji' });"));
+  const k = src('src/client/kanaui.ts');
+  assert.ok(k.includes("showHook(c); openKanaWindow(c); };"), 'opened by a tap');
+  assert.ok(k.includes("void showStrokeOrder(strokes, k.ch, { kana: true, stepMs: 640 });") && k.includes('kanaArt(key, art,'));
+  assert.ok(src('src/client/strokes.ts').includes("`↻ ${tr('Replay')}`"), 'Replay in Russian too');
+  assert.ok(src('public/style.css').includes('dialog.kw-dialog {'));
+});
+
+test('0.9.9.9.9.9 round 9 round icons in the middle; no menu effects in Settings on a phone; the kanji window with a + for decks', () => {
+  const css = src('public/style.css'), html = src('public/index.html');
+  const fix = css.indexOf(':where(.msg-mute, .msg-emoji-btn, .msg-attach-btn, .msg-gif-btn, #msgSend, .set-close, .wb-icon, .kp-top .kp-back, .ud-dialog .dlg-x):is(*, #kw#kw) {');
+  assert.ok(fix > 0 && css.slice(fix, fix + 260).includes('padding-inline: 0;'), 'the round 8 buttons\' padding no longer pushes the icon aside');
+  assert.equal(html.split('class="toggle-row decor-row"').length - 1, 2);
+  assert.ok(/@media \(pointer: coarse\) \{\s*\.toggle-row\.decor-row \{ display: none; \}/.test(css), 'Magic circle and Floating kanji only where they show');
+  const kh = src('src/client/kanjihelp.ts'), dk = src('src/client/decks.ts');
+  assert.ok(kh.includes('function tools(') && dk.includes('function openAddMenu(') && dk.includes("wordHooks.addTo = (w, id) => addButton(w, id);"));
+  const wn = src('src/client/whatsnew.ts');
+  for (const k of ['about 182,000 more words', 'opens in a window of its own', 'the League shield', 'Settings shows a preview of your phone', 'Onomatopoeia and your own', 'a round + that opens your decks', 'icons in the middle again', 'Magic circle and Floating kanji are gone']) assert.ok(wn.includes(k), k);
+  for (const k of ['ещё около 182 000 слов', 'в отдельном окне', 'Щит лиги', 'превью телефона', 'Ономатопея и ваши', 'круглая кнопка +', 'снова по центру', '«Магический круг»']) assert.ok(wn.includes(k), k);
 });

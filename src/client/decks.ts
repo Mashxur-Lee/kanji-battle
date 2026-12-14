@@ -595,7 +595,7 @@ function jaLine(n: number) {
 
 // the word box on the study cards' example sentences uses the same look-up and "+ Add to…" (0.9.9.5)
 wordHooks.lookup = (b, r, a) => lookup(b, r, a);
-wordHooks.addTo = (w, id) => addToDeck(w, id);
+wordHooks.addTo = (w, id) => addButton(w, id); // (0.9.9.9.9.9 round 9: a + that opens the decks)
 
 /** a word of a sentence: looked up in the dictionary by its written form and reading (verbs: 回って → 回る / 回す) */
 async function lookup(base: string, reading: string, after: string): Promise<PWord | null> {
@@ -681,25 +681,92 @@ function addToDeck(word: string, id?: string) {
     const deck = sel.value as DeckId;
     if (!deck) return;
     sel.disabled = true;
-    try {
-      if (isSet(deck)) {
-        const name = sel.selectedOptions[0]?.textContent ?? '';
-        const hits = (await api.searchWords(word)).words, hit = hits.find((w) => w.kanji === word) ?? hits[0];
-        if (!hit) throw new Error(tr('That word is not in the dictionary'));
-        const r = await api.userDeckAddRows(deck.slice(4), [{ kanji: hit.kanji, reading: hit.reading, meaning: hit.meaning }]);
-        ui.toast(r.added ? `${hit.kanji} → ${name}` : `${hit.kanji}: ${tr('already in')} ${name}`); // (0.9.9.9.9.8 round 19: the word that went in — a kanji's card puts in its word)
-        sel.value = ''; sel.disabled = false;
-        return;
-      }
-      let vid = id, shown = word;
-      if (!vid) { const hits = (await api.searchWords(word)).words, hit = hits.find((w) => w.kanji === word) ?? hits[0]; vid = hit?.id; shown = hit?.kanji ?? word; }
-      if (!vid) throw new Error(tr('That word is not in the dictionary'));
-      const r = await api.deckAdd(deck, [vid]);
-      ui.toast(r.added.length ? `${shown} → ${tr(DECK_LABEL[deck])}` : `${shown}: ${tr('already in')} ${tr(DECK_LABEL[deck])}`);
-    } catch (e) { ui.toast((e as Error).message); }
+    try { ui.toast((await addWordTo(deck, sel.selectedOptions[0]?.textContent ?? '', word, id)).text); } catch (e) { ui.toast((e as Error).message); }
     sel.value = ''; sel.disabled = false;
   };
   return sel;
+}
+/** a word into a deck (a game deck, or 'set:<id>' - one of yours, called `name`): what to say, and whether it went in */
+async function addWordTo(deck: string, name: string, word: string, id?: string): Promise<{ text: string; added: boolean }> {
+  if (isSet(deck)) {
+    const hits = (await api.searchWords(word)).words, hit = hits.find((w) => w.kanji === word) ?? hits[0];
+    if (!hit) throw new Error(tr('That word is not in the dictionary'));
+    const r = await api.userDeckAddRows(deck.slice(4), [{ kanji: hit.kanji, reading: hit.reading, meaning: hit.meaning }]);
+    // (0.9.9.9.9.8 round 19: the word that went in — a kanji's card puts in its word)
+    return { text: r.added ? `${hit.kanji} → ${name}` : `${hit.kanji}: ${tr('already in')} ${name}`, added: !!r.added };
+  }
+  let vid = id, shown = word;
+  if (!vid) { const hits = (await api.searchWords(word)).words, hit = hits.find((w) => w.kanji === word) ?? hits[0]; vid = hit?.id; shown = hit?.kanji ?? word; }
+  if (!vid) throw new Error(tr('That word is not in the dictionary'));
+  const r = await api.deckAdd(deck as DeckId, [vid]);
+  const label = tr(DECK_LABEL[deck as DeckId]);
+  return { text: r.added.length ? `${shown} → ${label}` : `${shown}: ${tr('already in')} ${label}`, added: r.added.length > 0 };
+}
+
+/**
+ * 0.9.9.9.9.9 (round 9, the owner: "the kanji description window with add button is weird … put a + icon instead of add to"):
+ * the word and kanji boxes' "+ Add to…" dropdown became a round + beside the ✕ - tap it for your decks, tap one and the word
+ * is in (a tick in the list, and the + turns into a tick for a moment).
+ */
+const PLUS = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const TICK = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function addButton(word: string, id?: string): HTMLElement {
+  const b = el('button', 'pill kp-add', undefined, { type: 'button', 'aria-label': tr('Add to a deck'), title: tr('Add to a deck'), 'aria-haspopup': 'menu', 'aria-expanded': 'false' }) as HTMLButtonElement;
+  b.innerHTML = PLUS;
+  b.onclick = (e) => { e.stopPropagation(); if (document.querySelector('.kp-addmenu')) { closeAddMenu(); return; } openAddMenu(b, word, id); };
+  return b;
+}
+function closeAddMenu() {
+  document.querySelector('.kp-addmenu')?.remove();
+  document.querySelectorAll('.kp-add[aria-expanded="true"]').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+}
+function openAddMenu(b: HTMLButtonElement, word: string, id?: string) {
+  closeAddMenu();
+  const menu = el('div', 'kp-addmenu', undefined, { role: 'menu', 'aria-label': tr('Add to a deck') });
+  menu.append(el('div', 'kp-am-h', tr('Add to a deck')));
+  const item = (deck: string, name: string) => {
+    const it = el('button', 'kp-am-it', undefined, { type: 'button', role: 'menuitem' }) as HTMLButtonElement;
+    it.append(el('span', 'kp-am-n', name), el('span', 'kp-am-ok', '', { 'aria-hidden': 'true' }));
+    it.onclick = async (e) => {
+      e.stopPropagation();
+      it.disabled = true; it.classList.add('busy');
+      try {
+        const r = await addWordTo(deck, name, word, id);
+        it.classList.add('done');
+        ui.toast(r.text);
+        b.innerHTML = TICK; b.classList.add('added');
+        setTimeout(() => { b.innerHTML = PLUS; b.classList.remove('added'); }, 1800);
+        setTimeout(closeAddMenu, 450);
+      } catch (err) { ui.toast((err as Error).message); it.disabled = false; }
+      it.classList.remove('busy');
+    };
+    return it;
+  };
+  for (const d of ['struggling', 'all'] as const) menu.append(item(d, tr(DECK_LABEL[d])));
+  void api.userDecks().then((r) => { if (menu.isConnected) for (const d of r.decks) menu.append(item(`set:${d.id}`, d.name)); place(); }).catch(() => { /* offline: the game's decks */ });
+  document.body.append(menu);
+  b.setAttribute('aria-expanded', 'true');
+  // under the +, its right edge with the button's (above it when there's no room below)
+  const place = () => {
+    const r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = innerHeight;
+    menu.style.left = `${Math.max(8, Math.min(r.right - menu.offsetWidth, vw - 8 - menu.offsetWidth))}px`;
+    const below = vh - r.bottom - 8 >= menu.offsetHeight;
+    menu.style.top = below ? `${r.bottom + 6}px` : `${Math.max(8, r.top - 6 - menu.offsetHeight)}px`;
+  };
+  place();
+  (menu.querySelector('.kp-am-it') as HTMLElement | null)?.focus({ preventScroll: true });
+  const away = (e: Event) => { if (!menu.contains(e.target as Node) && e.target !== b && !b.contains(e.target as Node)) { closeAddMenu(); off(); } };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); closeAddMenu(); off(); b.focus(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const list = [...menu.querySelectorAll<HTMLElement>('.kp-am-it')], at = list.indexOf(document.activeElement as HTMLElement);
+      list[(at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus();
+    }
+  };
+  const off = () => { document.removeEventListener('pointerdown', away, true); removeEventListener('keydown', key, true); };
+  setTimeout(() => { document.addEventListener('pointerdown', away, true); addEventListener('keydown', key, true); });
+  new MutationObserver((_, o) => { if (!menu.isConnected) { off(); o.disconnect(); } }).observe(document.body, { childList: true });
 }
 function drawBlank(i: number) {
   const b = blanks[i];

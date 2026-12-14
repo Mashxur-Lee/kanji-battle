@@ -5,7 +5,7 @@
 // Not shown in battles, quizzes or the Daily challenge (0.9.9.8.1: it is in reviews and the reading passage).
 
 import { exactMatch, type DictEntry } from '../shared/dict';
-import { addTo, askOffline, exactFirst, badges, dictionary, headword, openDictionary, openDictWord, openDraw, ruOf } from './dictui';
+import { addTo, askOffline, exactFirst, badges, dictionary, headword, openDictionary, openDictWord, openDraw, ruOf, thenMore } from './dictui';
 import { tr } from './i18n';
 import * as ui from './ui';
 import { swallowNextClick } from './taps';
@@ -82,13 +82,15 @@ function drawHint() {
 
 async function search(q: string) {
   q = q.trim();
-  if (!q) { hits = []; drawHint(); return; }
+  if (!q) { busy++; hits = []; drawHint(); return; }
   const n = ++busy;
   try {
     const d = await dictionary();
     if (n !== busy) return;
     hits = exactFirst(d.search(q, 60), q).slice(0, 25); // (an exact word further down the list comes up too)
     drawList(q);
+    // 0.9.9.9.9.9 (round 9): and the words the server has besides (夢見 → 夢見る, 夢見心地 …), unless you've moved on
+    thenMore(q, () => n === busy, () => { hits = exactFirst(d.search(q, 60), q).slice(0, 25); drawList(q); });
   } catch {
     if (n === busy) $('dictRailBody').replaceChildren(h('p', 'hint dr-hint', tr('The dictionary couldn’t load - open it once with internet, then it works offline too.')));
   }
@@ -113,6 +115,7 @@ function drawList(q: string) {
 }
 
 function drawWord(w: DictEntry) {
+  busy++; // (round 9: a search still on its way doesn't cover the word)
   const body = $('dictRailBody');
   const page = h('div', 'dr-word');
   const back = h('button', 'pill dr-back', `← ${tr('Results')}`, { type: 'button' });
