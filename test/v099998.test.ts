@@ -883,7 +883,7 @@ import { grammarQuiz, particleQuestions, starQuestions } from '../src/shared/gra
 import { QUIZ_KINDS } from '../src/shared/quizstats';
 
 test('0.9.9.9.9.8 (round 10) Grammar: 219 points in 75 lessons of two to four, the owner\'s groups among them', () => {
-  assert.equal(LESSON_LIST.length, 103); // (0.9.9.9.9.9 round 4: 75 + the new topics' 10; round 6: + 9; round 7: + 9)
+  assert.equal(LESSON_LIST.length, 106); // (0.9.9.9.9.9 round 4: 75 + the new topics' 10; round 6: + 9; round 7: + 9; round 8: + 3)
   const seen = new Map<string, number>();
   for (const l of LESSON_LIST) {
     assert.ok(l.points.length >= 2 && l.points.length <= 4, l.id);
@@ -1719,7 +1719,7 @@ test('0.9.9.9.9.8 (round 19) the kanji on the lock screen: a live wallpaper (the
   for (const f of ['res/xml/kanji_wallpaper.xml', 'res/values/strings.xml', 'res/values-ru/strings.xml']) assert.ok(existsSync(`mobile/android/app/src/main/${f}`), f);
   const w = src(`${J}KanjiWallpaper.java`), l = src(`${J}LockKanji.java`), a = src(`${J}MainActivity.java`);
   assert.ok(w.includes('public class KanjiWallpaper extends WallpaperService') && w.includes('public void onVisibilityChanged(boolean v)'), 'written when the screen comes on, then still');
-  assert.ok(l.includes('static final long DECK_STEP_MS = 10 * 60_000L;') && l.includes('return d.items[(int) Math.floorMod(now / DECK_STEP_MS, (long) n)];'), 'a deck: the next kanji every 10 minutes');
+  assert.ok(l.includes('static final long DECK_STEP_MS = 10 * 60_000L;') && l.includes('return day.get((int) Math.floorMod(now / DECK_STEP_MS, (long) day.size()));'), 'a deck: the next kanji every 10 minutes (0.9.9.9.9.9 round 8: of today\'s)');
   assert.ok(l.includes('static long localDay(long now) { return Math.floorDiv(now + TimeZone.getDefault().getOffset(now), 86_400_000L); }'));
   // the phone's day is the game's day (dayNumber, the kanji of the day's)
   for (const iso of ['2026-12-04T00:01:00', '2026-12-04T23:59:00', '2027-03-28T02:30:00']) {

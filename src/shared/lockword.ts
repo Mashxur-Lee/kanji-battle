@@ -45,3 +45,49 @@ export function shortMeaning(m: string): string {
   const out = first.length <= 14 && parts[1] ? `${first}, ${parts[1]}` : first;
   return out.length > 40 ? `${out.slice(0, 39).trimEnd()}…` : out;
 }
+
+/**
+ * 0.9.9.9.9.9 (round 8, the owner: "i selected all spells on my lock screen, but the same 10 keep appearing for the 3rd day, it
+ * should show the new 10 from my deck the next day"): a deck's words were its first ten in order - the ones being learned,
+ * then the ones due soonest - and a word not studied yet has no due day, so the order never moved and the same ten came back
+ * every day. Now each day has its own: the next words in that order that haven't had a day yet; once every word has had one,
+ * it goes round again. The days planned are kept (on the phone, with the choice), so a day's words stay the same however
+ * often they are sent - and an app that keeps the days ahead changes them at midnight without the game being opened.
+ */
+export interface DayPlan {
+  /** the words that have had their day, this time round */
+  seen: string[];
+  /** the days planned: [day, its words] */
+  plan: Array<[number, string[]]>;
+  /** what they were planned for (the decks and how many a day): another choice plans again */
+  key: string;
+}
+export function planDays<W extends { kanji: string }>(words: readonly W[], count: number, today: number, days: number, key: string, kept?: Partial<DayPlan>): { days: Array<[number, W[]]>; keep: DayPlan } {
+  let seen = new Set(kept?.seen ?? []);
+  // (the days gone by had their words, whatever was chosen since)
+  for (const [d, ws] of kept?.plan ?? []) if (d < today) for (const w of ws) seen.add(w);
+  const old = kept?.key === key ? kept.plan ?? [] : [];
+  const byWord = new Map(words.map((w) => [w.kanji, w]));
+  const planned = new Set<string>(), out: Array<[number, W[]]> = [];
+  for (let d = today; d < today + days; d++) {
+    // (a day already planned keeps its words, those still in the decks)
+    // (as they were - a word on two days of it came round again)
+    const day = (old.find(([x]) => x === d)?.[1] ?? []).map((k) => byWord.get(k)).filter((w): w is W => !!w).slice(0, count);
+    for (const w of day) planned.add(w.kanji);
+    while (day.length < count) {
+      let next = words.find((w) => !seen.has(w.kanji) && !planned.has(w.kanji));
+      if (!next && (seen.size > 0 || planned.size > day.length)) {
+        // every word has had its day: round again (not with the ones this day has already)
+        seen = new Set();
+        planned.clear();
+        for (const w of day) planned.add(w.kanji);
+        next = words.find((w) => !planned.has(w.kanji));
+      }
+      if (!next) break;
+      day.push(next);
+      planned.add(next.kanji);
+    }
+    out.push([d, day]);
+  }
+  return { days: out, keep: { seen: [...seen], plan: out.map(([d, ws]) => [d, ws.map((w) => w.kanji)]), key } };
+}

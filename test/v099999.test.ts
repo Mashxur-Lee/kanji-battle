@@ -458,8 +458,8 @@ import { spokenPattern as spokenPattern5 } from '../src/shared/chesslines';
 
 test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of 限り and 32 more, each a whole lesson', () => {
   // (the owner: "there is no kagiri, that has a lot of types, and many more are missing")
-  assert.equal(GRAMMAR3.length, 320); // (round 6: 251 + 33 more; round 7: + 36 from the owner's books)
-  assert.equal(GRAMMAR_LESSONS.length, 103); // (round 6: 85 + 9; round 7: + 9)
+  assert.equal(GRAMMAR3.length, 331); // (round 6: 251 + 33 more; round 7: + 36 from the owner's books; round 8: + 11 from Minna no Nihongo)
+  assert.equal(GRAMMAR_LESSONS.length, 106); // (round 6: 85 + 9; round 7: + 9; round 8: + 3)
   assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
   const kagiri = ['n2-ni-kagiri', 'n2-ni-kagiru', 'n2-ni-kagitte', 'n2-to-wa-kagiranai'];
   assert.equal(new Set(kagiri.map((id) => lessonOfPoint5(id)?.id)).size, 1, 'the kinds of 限り: one lesson');
@@ -772,7 +772,7 @@ test('0.9.9.9.9.9 round 6 lock screen: a deck\'s words whole, in one seal drawn 
   assert.equal(shortMeaningR6('common; trite; ordinary'), 'common, trite', 'a short first sense: two');
   assert.equal(shortMeaningR6('application form; entry blank'), 'application form');
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes('if (wordsOn()) return { mode: \'deck\', lang: lang(), label, items: await wordItems(rows, count) };'), 'words only to an app that can draw them');
+  assert.ok(k.includes('if (wordsOn()) {') && k.includes('const items = await wordItems(all.map((x) => x.w), all.length);'), 'words only to an app that can draw them (round 8: each day\'s)');
   assert.ok(k.includes("kind: 'word', ch: w.kanji, mean: shortMeaning(ruMeaning(w) ?? w.meaning), on: '', kun: '', wordRead: w.reading,"));
   assert.ok(k.includes('p.at !== today || !!p.words !== wordsOn()'), 'sent again once the app is updated');
   const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
@@ -782,7 +782,7 @@ test('0.9.9.9.9.9 round 6 lock screen: a deck\'s words whole, in one seal drawn 
   assert.ok(j.includes('if (it.isWord()) line(c, it.wordRead, cx, on, 9.6f * u, maxW, 0xFFEDE7FF, Typeface.DEFAULT, a);'), "the word's reading under its meaning");
   const m = src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java');
   assert.ok(m.includes('public boolean lockKanjiWords() { return true; }'));
-  assert.equal(APP_BUILD_NEEDS_R6, 3);
+  assert.ok(APP_BUILD_NEEDS_R6 >= 3); // (round 8: 4 - a deck's days ahead)
   assert.ok(m.includes(`public int appBuild() { return ${APP_BUILD_NEEDS_R6}; }`), 'the app and the game agree on the build');
 });
 
@@ -949,7 +949,7 @@ test('0.9.9.9.9.9 round 7 the lock screen has its own button on the main menu an
   // how many a day, and when it changes
   assert.ok(k.includes('const DECK_COUNTS = [5, 10, 15, 20, 30], DAY_COUNTS = [1, 3, 5, 10];'));
   assert.ok(k.includes("const dayAsDeck = (p: Pref) => p.mode === 'day' && p.turn !== 'wake' && countOf(p) > 1;"), 'several kanji of the day, ten minutes each');
-  assert.ok(k.includes('p.mode === \'deck\' ? await deckData(decksOf(p), n) : dayAsDeck(p) ? await todayData(n) : await dayData(wake, n)'));
+  assert.ok(k.includes('const deck = p.mode === \'deck\' ? await deckData(p, n) : null;') && k.includes('...(deck ? deck.data : dayAsDeck(p) ? await todayData(n) : await dayData(wake, n))')); // (round 8: the deck's days planned)
   assert.ok(k.includes("whenNote.textContent = one ? tr('One kanji all day - a new one at midnight.')"), 'one a day: nothing to choose');
   assert.ok(k.includes("const daily = mode === 'deck' || dayAsDeck(q);"), 'today\'s few chosen again each day');
   for (const s of ['Words from my decks', 'How many a day', 'Words a day', 'Kanji a day', 'When it changes', 'Every 10 minutes', 'Each time the screen turns on', 'Other ways', 'Pick at least one deck', 'Those decks have no words with kanji yet - add some words first.']) {
@@ -1152,4 +1152,78 @@ test('0.9.9.9.9.9 round 8 one set of buttons: actions raised on a lip, choices f
   assert.ok(!/prefers-reduced-motion/.test(b));
   const wn = src('src/client/whatsnew.ts');
   assert.ok(wn.includes('Every button looks the same now, in two kinds') && wn.includes('Все кнопки теперь одинаковые, двух видов'));
+});
+
+import { planDays as planDaysR8 } from '../src/shared/lockword';
+test("0.9.9.9.9.9 round 8 grammar: what Minna no Nihongo I and II teach that the game lacked - 11 topics in 3 new lessons", () => {
+  // (the owner: "the two Minna no Nihongo books … I could read the scans with OCR and then add any N5/N4 topics the game is
+  // missing" - their lesson lists were the list; the explanations and sentences are our own)
+  const typed: Record<string, string> = { 'n5-koko': 'asoko', 'n5-ichi': 'tonari', 'n5-wa-ga': 'waga', 'n5-josuushi': 'mai', 'n4-n-desu': 'ndesu',
+    'n4-te-itadakemasenka': 'itadakemasenka', 'n4-te-reason': 'kute', 'n4-rentai': 'ryouri', 'n4-mieru-kikoeru': 'kikoeru', 'n4-adverb': 'kusuru', 'n4-jita': 'akeru' };
+  const added = Object.keys(typed);
+  for (const id of added) {
+    const g = grammarById3(id)!;
+    assert.ok(g && g.rules.length >= 2 && g.examples.length >= 2 && g.questions.length === 3, id);
+    assert.ok(/[а-яё]/i.test(g.meaning.ru) && g.rules.every((r) => /[а-яё]/i.test(r.ru)) && g.examples.every((e) => /[а-яё]/i.test(e.ru)) && g.questions.every((q) => /[а-яё]/i.test(q.ru)), `${id}: in Russian`);
+    assert.ok(!/[一-鿿]/.test(patternFurigana5(g.pattern).replace(/\{[^}]*\}/g, '')), `${id}: furigana over the pattern`);
+    assert.ok(BUILD[id] && buildOf(g), `${id}: Build the sentence`);
+    assert.ok(drillOf(lessonOfPoint5(id)!)!.questions.filter((q) => q.point === id).length === 3, `${id}: three drill questions`);
+    assert.ok(GRAMMAR_R6.filter((x) => grammarHaystackR6(x).includes(normSearchR6(typed[id]))).some((x) => x.id === id), `${id}: found as "${typed[id]}"`);
+    // Master Fumi says a word, not 「つ」, 「て」 or an English note
+    assert.ok(!/[A-Za-z]{3,}/.test(spokenPattern5(g.pattern)) && spokenPattern5(g.pattern).length > 2, `${id}: ${spokenPattern5(g.pattern)}`);
+  }
+  // new lessons at the end of their levels: a lesson someone has passed stays passed
+  for (const l of GRAMMAR_LESSONS) if (l.points.some((p) => added.includes(p.id))) assert.ok(l.points.every((p) => added.includes(p.id)), l.id);
+  assert.deepEqual(['n5-l20', 'n4-l19', 'n4-l20'].map((id) => GRAMMAR_LESSONS.find((l) => l.id === id)?.points.length), [4, 4, 3]);
+  // the drills: places, a counter for people and one for flat things; んです or なんです by what comes before; 始まる with が, 始める with を
+  assert.deepEqual(drillOf(lessonOfPoint5('n5-koko')!)!.choices, ['どこ', 'あそこ', 'の中', 'が', '三人', '三枚']);
+  const d19 = drillOf(lessonOfPoint5('n4-n-desu')!)!;
+  for (const q of d19.questions) if (q.answer === 1) assert.ok(/試験＿＿/.test(plainJp3(q.jp)), q.jp);
+  assert.ok(d19.points[5] === null, '作りました is the trap: never before a noun');
+  for (const q of drillOf(lessonOfPoint5('n4-jita')!)!.questions.filter((x) => x.point === 'n4-jita')) {
+    const before = plainJp3(q.jp).split('＿＿')[0];
+    assert.ok(q.answer === 4 ? before.endsWith('が') : before.endsWith('を'), q.jp);
+  }
+  // いただけませんか is one piece, not いた|だけ|ません|か
+  assert.ok(buildOf(grammarById3('n4-te-itadakemasenka')!)!.tiles.some((t) => plainJp3(t).startsWith('いただけませんか')));
+  assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
+  const ru = src('src/client/grammarui.ts');
+  for (const s of ["counting: 'счёт'", "'a cause': 'причина'", "adverbs: 'наречия'", "'verb pairs': 'пары глаголов'", "'a verb before a noun': 'глагол перед существительным'"]) assert.ok(ru.includes(s), s);
+  const wn = src('src/client/whatsnew.ts');
+  assert.ok(wn.includes('"Grammar: 11 new topics in 3 new lessons') && wn.includes('"Грамматика: 11 новых тем в 3 новых уроках'));
+});
+
+test("0.9.9.9.9.9 round 8 lock screen: a deck's words, a new ten each day - and the days ahead kept on the phone", () => {
+  // (the owner: "i selected all spells on my lock screen, but the same 10 keep appearing for the 3rd day, it should show the
+  // new 10 from my deck the next day" - the first ten in order, and a word not studied has no due day: the order never moved)
+  const words = Array.from({ length: 3000 }, (_, i) => ({ kanji: `w${i}` }));
+  const seenOn = (r: ReturnType<typeof planDaysR8>) => r.days.map(([, ws]) => ws.map((w) => w.kanji));
+  // three days, the game opened each day: three different tens
+  const d1 = planDaysR8(words, 10, 100, 1, 'all|10'), d2 = planDaysR8(words, 10, 101, 1, 'all|10', d1.keep), d3 = planDaysR8(words, 10, 102, 1, 'all|10', d2.keep);
+  const three = [...seenOn(d1), ...seenOn(d2), ...seenOn(d3)];
+  assert.equal(new Set(three.flat()).size, 30, 'thirty words, none twice');
+  // sent again the same day (the window, another start of the app): the same ten
+  assert.deepEqual(seenOn(planDaysR8(words, 10, 101, 1, 'all|10', d2.keep)), seenOn(d2));
+  // the days ahead: each its own ten, and the day that comes is the one planned
+  const ahead = planDaysR8(words, 10, 100, 16, 'all|10');
+  assert.equal(new Set(seenOn(ahead).flat()).size, 160);
+  assert.deepEqual(seenOn(planDaysR8(words, 10, 101, 16, 'all|10', ahead.keep))[0], seenOn(ahead)[1]);
+  // every word has had its day: round again; a deck smaller than a day's words shows them all each day
+  const small = Array.from({ length: 25 }, (_, i) => ({ kanji: `s${i}` }));
+  const r = planDaysR8(small, 10, 100, 4, 'k');
+  assert.ok(seenOn(r).every((ws) => ws.length === 10 && new Set(ws).size === 10));
+  assert.deepEqual(seenOn(planDaysR8(small.slice(0, 4), 10, 100, 2, 'k')), [['s0', 's1', 's2', 's3'], ['s0', 's1', 's2', 's3']]);
+  assert.deepEqual(seenOn(planDaysR8([], 10, 100, 2, 'k')), [[], []]);
+  // another choice (decks, how many) plans again, but the days gone by still count as had
+  const other = planDaysR8(words, 5, 101, 1, 'all|5', d1.keep);
+  assert.ok(seenOn(other)[0].every((w) => !seenOn(d1)[0].includes(w)));
+  const lk = src('src/client/lockkanji.ts');
+  assert.ok(lk.includes('const ahead = wordsOn() && !!phone()?.deckDays;') && lk.includes("items: items.map((it, i) => ({ ...it, day: ahead ? all[i].day : 0 }))"), 'the days ahead only to an app that keeps them');
+  assert.ok(lk.includes('if (deck) p.dayPlan = deck.keep;'), 'the plan kept with the choice');
+  assert.ok(lk.includes("ui.onScreen((s) => { if (s === 'menu') again(); });") && lk.includes("if (document.visibilityState === 'visible' && doneDay >= 0) again();"), 'once a day, not once a session');
+  const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
+  assert.ok(j.includes('static java.util.List<Item> deckToday(Data d, long today) {') && j.includes('.put("deckDays", true);'));
+  assert.ok(!/"deck"\.equals\(d\.mode\)\) return d\.items\[/.test(j), "a deck's word is today's, not any of what was sent");
+  assert.equal(APP_BUILD_NEEDS_R5, 4);
+  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes('public int appBuild() { return 4; }'));
 });

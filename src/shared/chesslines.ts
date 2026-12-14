@@ -161,7 +161,11 @@ export const spokenOf = (jp: string) => jp.replace(/\{([^|}]*)\|([^}]*)\}/g, '$2
 const SAID: Record<string, string> = { 'い-adjectives': 'い{形容詞|けいようし}', 'な-adjectives': 'な{形容詞|けいようし}', '〜気味': '{気味|ぎみ}',
   '〜得る・〜得ない': '{得|う}る', '〜末(に)': '{末|すえ}に', // (0.9.9.9.9.9 round 4: 気味 alone is read きみ; round 6: 得る is うる here, 末 alone すえ)
   // (0.9.9.9.9.9 round 7: a pause where the 〜 was - not とかとか, やらやら, ことはが, おください run together)
-  '〜とか〜とか': 'とか、とか', '〜やら〜やら': 'やら、やら', '〜ことは〜が': 'ことは、が', 'お〜ください・お〜くださる・お〜いただく': 'お、ください' };
+  '〜とか〜とか': 'とか、とか', '〜やら〜やら': 'やら、やら', '〜ことは〜が': 'ことは、が', 'お〜ください・お〜くださる・お〜いただく': 'お、ください',
+  // (0.9.9.9.9.9 round 8: the points from Minna no Nihongo - said as words, not 「つ」 or 「て」)
+  'ここ・そこ・あそこ・どこ': 'ここ、そこ、あそこ', '〜の上・〜の中・〜のとなり': 'の{上|うえ}、の{中|なか}', '〜つ・〜人・〜枚 (counting)': '{一|ひと}つ、{一人|ひとり}、{一枚|いちまい}',
+  '〜て・〜くて・〜で (a cause)': 'て、くて、で', '母が作る料理 (a verb before a noun)': '{母|はは}が{作|つく}る{料理|りょうり}', '〜く・〜に (adverbs)・〜くする': '{早|はや}く、きれいに',
+  '開く・開ける (verb pairs)': '{開|あ}く、{開|あ}ける' };
 export function spokenPattern(pattern: string): string {
   if (SAID[pattern]) return SAID[pattern];
   return pattern.split('・')[0]
