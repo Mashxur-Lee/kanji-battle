@@ -139,8 +139,9 @@ test('0.9.9.9.9.5 the swords: five, each grander than the last, the rewards of t
   assert.ok(isStaff('katana') && isSwordId('katana') && !isSwordId('ember'));
   assert.equal(staffUnlocked('iron', 99, [], 10_000_000), false, 'neither a streak nor a level opens a sword');
   assert.equal(staffUnlocked('iron', 0, ['dleague:N5']), true, 'passing the Kana league (now in N5)');
-  assert.equal(staffUnlocked('longsword', 0, ['dleague:N5']), false);
-  assert.equal(staffUnlocked('dragonfang', 0, ['dleague:N1']), true, 'passing N2');
+  assert.equal(staffUnlocked('longsword', 0, ['dleague:N5']), true, 'reaching N5 (0.9.9.9.9.9 round 7: reached, not passed)');
+  assert.equal(staffUnlocked('saber', 0, ['dleague:N5']), false);
+  assert.equal(staffUnlocked('dragonfang', 0, ['dleague:N1']), true, 'past N2');
   assert.equal(staffUnlocked('saber', 0, ['staff:saber']), true, 'kept from before (the level it had)');
   assert.equal(staffUnlocked('verdant', 0, [], 0), true, 'the staffs as before');
   assert.ok(src('src/server/study/StudyService.ts').includes('staffUnlocked(s, u.bestStreak ?? 0, u.unlocks, u.xp ?? 0)'));

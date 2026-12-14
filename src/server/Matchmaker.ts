@@ -202,6 +202,7 @@ export class Matchmaker {
       // "ranked for Deck Duel and 1v1 Rapid only") — Reading and Writing from the queue are friendly games
       // (0.9.9.9.9.6 round 5: chess and Grammar Clash too; round 6: only from the queue's Ranked side)
       room.ranked = ranked;
+      room.queued = true; // (0.9.9.9.9.9 round 7: leaving it goes back to the queue)
       const seated: Ticket[] = [];
       // Rapid: both race on the same words — the levels everyone picked, or (no level in common) all of them
       const common = group[0].levels.filter((l) => group.every((t) => t.levels.includes(l)));

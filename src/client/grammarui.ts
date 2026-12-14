@@ -18,6 +18,7 @@ import { pieceDrag } from './piecedrag';
 import { placeChildren } from './keyed';
 import { grammarPath } from './grammarpath';
 import { levelCheck } from './grammarplace';
+import { innerBack } from './nav';
 // 0.9.9.9.9.6 (round 7): Master Fumi speaks (a few words in Japanese, an old sage's voice) and every example and
 // question is read by a recorded voice (VOICEVOX); the device's voice if a recording can't play
 const fumiSays = (k: keyof typeof FUMI_LINES) => playClip(fumiClip(FUMI_LINES[k]), () => sayWord(plainJp(FUMI_LINES[k], true)));
@@ -121,6 +122,14 @@ export function jpLine(s: string, cls = 'gr-jp'): HTMLElement {
 // A point is passed with all but one of its questions right (as before, kept on the account); the lesson, with all of them.
 const lessonState = (l: GrammarLesson, have: ReadonlySet<string> = passed) => { const n = l.points.filter((p) => have.has(p.id)).length; return { n, all: n === l.points.length }; };
 
+// 0.9.9.9.9.9 (round 7): Back (the navigation's and the phone's) in a lesson, its questions or the level check - one step: to
+// the lessons, or to the page the lesson was opened from (it went to the main menu)
+innerBack('grammar', () => {
+  if ($('grammarLesson').hidden) return false;
+  const r = takeGrammarReturn();
+  if (r) r.back(); else { showList(); window.scrollTo({ top: 0 }); }
+  return true;
+});
 function showList() {
   $('grammarList').hidden = false; $('grammarLesson').hidden = true;
   const have = known();

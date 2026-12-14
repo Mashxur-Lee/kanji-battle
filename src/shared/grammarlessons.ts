@@ -1,6 +1,6 @@
 // 0.9.9.9.9.8 (round 10, the owner: "too many lessons per level … lets combine the lessons we can, for example, desu + ka +
 // mo, kono + kore, te + temo ii + tewa ikemasen"): the grammar points (grammar.ts) gathered into lessons of two to four that
-// belong together — 219 points, 75 lessons (0.9.9.9.9.9 round 4: 251 in 85; round 6: 284 in 94). A lesson teaches each of its points in turn (the formula, how it is used,
+// belong together — 219 points, 75 lessons (0.9.9.9.9.9 round 4: 251 in 85; round 6: 284 in 94; round 7: 320 in 103). A lesson teaches each of its points in turn (the formula, how it is used,
 // examples, then building a sentence from its pieces), then asks each point's questions. Points are still what is passed
 // (kept on the account as before): a lesson is passed once all of its points are.
 import { grammarById, plainJp, type GrammarLevel, type GrammarPoint, type Tr } from './grammar';
@@ -86,6 +86,9 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     ['Only after, not until, just as, the first in a while', 'Лишь после, не раньше, как раз когда, впервые за', ['te-hajimete', 'te-kara-de-nai-to', 'tokoro-e', 'buri']],
     ['という: I hear, rather than, speaking of', 'という: говорят, скорее, кстати о', ['to-iu-koto-da', 'to-iu-yori', 'to-ieba']],
     ['So much, without, made for, it\'s just that', 'Настолько, не делая, для, просто потому что', ['hodo', 'zu-ni', 'muki-muke', 'mono-dakara']],
+    // (0.9.9.9.9.9 round 7, the owner's JLPT books: what their grammar indexes teach that the game didn't have yet)
+    ['While, on the occasion, again, probably', 'Пока, при, заново, наверное', ['aida', 'sai', 'naosu', 'darou']],
+    ['Lists, put-downs, not to mention, polite requests', 'Перечень, пренебрежение, не говоря уже, вежливые просьбы', ['toka', 'nanka', 'wa-motoyori', 'o-kudasaru']],
   ],
   N2: [
     ['For, towards, about', 'Для, по отношению к, о', ['ni-totte', 'ni-taishite', 'ni-tsuite']],
@@ -110,6 +113,10 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     ['Regardless, leaving aside, even if', 'Независимо, оставим в стороне, даже если', ['o-towazu', 'wa-tomokaku', 'ni-shiro']],
     ['If only I could, hard to, could, as if', 'Если бы только, трудно, может, будто', ['mono-nara', 'gatai', 'uru', 'ka-no-you-ni']],
     ['After much, to my surprise, unless, from the fact', 'После долгих, к удивлению, пока не, из того что', ['sue-ni', 'koto-ni', 'nai-koto-ni-wa', 'koto-kara']],
+    // (0.9.9.9.9.9 round 7, the owner's JLPT books)
+    ['Such as, except, only, it is … but', 'Такие как, кроме, только, -то … но', ['to-itta', 'o-nozoite', 'kiri', 'koto-wa-ga']],
+    ['If it goes on like this, unless, whatever it takes', 'Если так пойдёт, если не, любой ценой', ['te-ite-wa', 'you-de-wa', 'de-nakereba', 'te-demo']],
+    ['With feeling, under, no way, what with', 'С чувством, под, ни за что, то … то', ['o-komete', 'no-moto', 'mono-ka', 'yara']],
   ],
   N1: [
     ['As soon as', 'Как только', ['ya-ina-ya', 'nari', 'ga-hayai-ka', 'sobakara']],
@@ -127,6 +134,11 @@ const DEFS: Record<GrammarLevel, Def[]> = {
     // (0.9.9.9.9.9 round 4: を限りに, a kind of 限り, and other points the JLPT asks often)
     ['Let alone, even, not even one', 'Не говоря уже, даже, ни единого', ['wa-oroka', 'sura', 'taritomo']],
     ['The last, as if about to, whatever', 'В последний раз, словно вот-вот, что бы ни', ['o-kagiri-ni', 'n-bakari', 'de-are']],
+    // (0.9.9.9.9.9 round 7, the owner's JLPT books)
+    ['Two aims, alongside, on the pretext', 'Заодно, параллельно, под предлогом', ['katagata', 'katawara', 'gatera', 'ni-kakotsukete']],
+    ['Because, in order to, in spite of', 'Из-за, ради, несмотря на', ['yue', 'koto-tote', 'n-ga-tame', 'o-oshite']],
+    ['All the way to, beyond, unlike, even more than', 'Вплоть до, не ограничиваясь, в отличие, ещё больше', ['ni-itaru-made', 'ni-todomarazu', 'ni-hikikae', 'ni-mo-mashite']],
+    ['Just when I thought, a tendency, the height of, even to think', 'Думал было, склонность, верх, даже подумать', ['ka-to-omoikiya', 'kirai-ga-aru', 'no-itari', 'dani']],
   ],
 };
 

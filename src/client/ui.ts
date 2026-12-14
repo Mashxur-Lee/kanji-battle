@@ -1214,6 +1214,7 @@ export function showBattle(mode: GameMode, players: PlayerView[], boss: BossView
   renderFighters(players, you, boss);
   $('kanji').textContent = '';
   setFeedback(null);
+  resetWriteMisses(); // (0.9.9.9.9.9 round 7: a new match - its own mistakes)
   $('log').textContent = '';
   lockInput();
   $('battleClock').textContent = clockText(battleMs);
@@ -1384,7 +1385,7 @@ export function setFeedback(f: Feedback | null) {
     const kids = [h('span', 'big', title), word('reveal')];
     if (f.recognized && !f.skipped && !f.timedOut) kids.push(h('span', 'sub2', `The pad read: ${f.recognized}`));
     el.replaceChildren(...kids);
-    if (answerMode === 'writing' && !f.beaten) showWrongStrokes(el, f.kanji);
+    if (answerMode === 'writing' && !f.beaten) showWrongStrokes(el, f.kanji, { reading: f.reading, meaning: f.meaning });
     // 0.9.9.9.6.9: the word in a sentence — a miss is when it helps (there's a moment to read it then)
     else if (f.vocabId && (f.nextInMs ?? 0) >= 1200) {
       const id = f.vocabId, shown = el.firstChild;
@@ -1407,18 +1408,101 @@ $('sdClose').onclick = () => $<HTMLDialogElement>('strokeDialog').close();
 /** 0.9.9.9.9.6: the strokes of the last written answer (main.ts, as it is sent) — a miss shows where they went wrong */
 let lastInk: number[][][] = [];
 export function noteInk(strokes: number[][][]) { lastInk = strokes.map((s) => s.map((p) => [p[0], p[1]])); }
-export function showWrongStrokes(box: HTMLElement, word: string) {
+export function showWrongStrokes(box: HTMLElement, word: string, about: { reading: string; meaning: string } = { reading: '', meaning: '' }) {
   if (!/[\p{Script=Han}々]/u.test(word)) return;
   if (lastInk.length) {
     const cmp = h('div', 'fb-compare');
     box.append(cmp);
     const ink = lastInk; lastInk = [];
     void showStrokeCompare(cmp, word, ink).then((ok) => { if (!ok) cmp.remove(); });
+    keepWriteMiss({ word, ...about, ink });
   }
   const div = h('div', 'fb-strokes');
   box.append(div);
   const strokes = [...word].length;
   void showStrokeOrder(div, word, { stepMs: Math.max(90, Math.min(220, 2200 / (strokes * 6))), caption: 'How to write it' });
+}
+
+// ── 0.9.9.9.9.9 (round 7): your writing mistakes, kept ──────────────────────────────────────────────────────────
+// The owner: "there is too few time to see the mistakes in between the words, so it should show again in the
+// results menu and it should show more somewhere in the battle, visible but not disrupting". Each miss written on
+// the pad is kept for the match (on this device only: the strokes never go to the server): the last one stays in a
+// card under your health bar until the next (on a phone a chip there that opens it), and the results show them all.
+interface WriteMiss { word: string; reading: string; meaning: string; ink: number[][][] }
+let writeMisses: WriteMiss[] = [];
+let wmOpen = true; // (open on a computer; on a phone a chip until tapped)
+function keepWriteMiss(m: WriteMiss) {
+  writeMisses.push(m);
+  if (writeMisses.length > 40) writeMisses.shift();
+  renderWriteMiss();
+}
+/** a new match (or back in the room): the list starts again */
+export function resetWriteMisses() { writeMisses = []; wmOpen = !phoneSized(); renderWriteMiss(); }
+const phoneSized = () => matchMedia('(max-width: 700px)').matches;
+function writeMissEl(): HTMLElement {
+  let el = document.getElementById('writeMiss');
+  if (el) return el;
+  el = h('aside', 'write-miss', undefined, { id: 'writeMiss', 'aria-label': 'Your last writing mistake' });
+  el.hidden = true;
+  const head = h('button', 'wm-head', undefined, { type: 'button', 'aria-expanded': 'false' });
+  head.onclick = (e) => { e.stopPropagation(); wmOpen = !wmOpen; renderWriteMiss(false); };
+  el.append(head, h('div', 'wm-body'));
+  // (on a phone the opened card closes with a tap anywhere else)
+  document.addEventListener('pointerdown', (e) => { if (wmOpen && phoneSized() && !el!.contains(e.target as Node)) { wmOpen = false; renderWriteMiss(false); } });
+  $('battle').append(el);
+  addEventListener('resize', () => { if (!el!.hidden) placeWriteMiss(el!); });
+  return el;
+}
+/** a computer: just under your health bar, at its left end; a phone: the top left corner, beside the clock (under the
+ *  health bar it covered the next word) - opened, it drops down from there */
+function placeWriteMiss(el: HTMLElement) {
+  const phone = phoneSized();
+  const r = zrect(phone ? ($('battleClock').closest('.clock-col') ?? $('battleClock')) : $('meCard'));
+  if (!r.height) return;
+  const top = Math.round(phone ? r.top : r.bottom + 6);
+  el.style.top = `${top}px`;
+  el.style.left = phone ? '' : `${Math.round(r.left)}px`;
+  el.style.maxHeight = `${Math.round(viewH() - top - 90)}px`;
+}
+/** the card: the newest mistake (its word, your strokes beside the kanji's, what was off) and how many so far */
+function renderWriteMiss(fresh = true) {
+  const el = writeMissEl();
+  const last = writeMisses[writeMisses.length - 1];
+  el.hidden = !last;
+  if (!last) return;
+  placeWriteMiss(el);
+  const open = wmOpen;
+  el.classList.toggle('open', open);
+  const head = el.querySelector<HTMLElement>('.wm-head')!;
+  head.setAttribute('aria-expanded', String(open));
+  head.replaceChildren(h('span', 'wm-ico', '筆', { lang: 'ja', 'aria-hidden': 'true' }), h('span', 'wm-t', 'Last mistake'), h('span', 'wm-word', last.word, { lang: 'ja' }),
+    ...(writeMisses.length > 1 ? [h('span', 'wm-n', String(writeMisses.length), { title: 'Mistakes this match' })] : []));
+  if (!fresh) return;
+  const body = el.querySelector<HTMLElement>('.wm-body')!;
+  const about = h('div', 'wm-about');
+  about.append(h('span', 'wm-k', last.word, { lang: 'ja' }), ...(last.reading ? [h('span', 'wm-r', last.reading, { lang: 'ja' })] : []), ...(last.meaning ? [h('span', 'wm-m', last.meaning)] : []));
+  const cmp = h('div', 'wm-cmp');
+  body.replaceChildren(about, cmp, h('p', 'wm-foot', 'All of them again in the results'));
+  void showStrokeCompare(cmp, last.word, last.ink).then((ok) => { if (!ok) cmp.remove(); });
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+}
+/** the results: every writing mistake of the match, each with your strokes beside the kanji's */
+function fillWriteMisses(show: boolean) {
+  const box = $('writeMissBox');
+  box.hidden = !show || !writeMisses.length;
+  if (box.hidden) return;
+  $('writeMissCount').textContent = String(writeMisses.length);
+  $('writeMissList').replaceChildren(...writeMisses.map((m) => {
+    const card = h('div', 'wml-card');
+    const head = h('div', 'wml-head');
+    const so = h('button', 'so-btn', '筆', { type: 'button', title: 'Stroke order', 'aria-label': 'Stroke order', lang: 'ja' });
+    so.onclick = () => openStrokeDialog(m.word, m.reading, m.meaning);
+    head.append(h('span', 'wm-k', m.word, { lang: 'ja' }), ...(m.reading ? [h('span', 'wm-r', m.reading, { lang: 'ja' })] : []), ...(m.meaning ? [h('span', 'wm-m', m.meaning)] : []), so);
+    const cmp = h('div', 'wml-cmp');
+    card.append(head, cmp);
+    void showStrokeCompare(cmp, m.word, m.ink).then((ok) => { if (!ok) cmp.replaceChildren(h('p', 'sub', 'Your strokes could not be compared')); });
+    return card;
+  }));
 }
 
 // 0.9.9.9: the battle log is a coloured line that pops in (red: they hit, grey-violet: they fumbled, orange: the
@@ -1451,7 +1535,8 @@ export function showResults(mode: GameMode, players: PlayerView[], you: PlayerId
   title.className = `result-title ${outcome}`;
   title.textContent = outcome === 'win' ? 'VICTORY' : outcome === 'loss' ? 'DEFEAT' : 'DRAW';
   if (mode === 'boss') $('resultReason').textContent = reason === 'time' && teamWon ? 'Time up - you held the dragon off!' : teamWon ? REASONS.boss_slain : reason === 'time' ? 'Time up - you held the dragon off!' : REASONS[reason];
-  else $('resultReason').textContent = reason === 'time' ? 'Time up - most HP left wins' : REASONS[reason];
+  // (0.9.9.9.9.9 round 7: a forfeit says whose — you gave up, or they did)
+  else $('resultReason').textContent = reason === 'time' ? 'Time up - most HP left wins' : reason === 'forfeit' && outcome !== 'draw' ? (outcome === 'loss' ? 'You forfeited' : 'Your opponent forfeited') : REASONS[reason];
   // 0.9.9.9.9.5: one row of equal tiles — Rematch · Replay · Lobby · Menu (an old match from history: Replay only). The
   // Replay tile waits, greyed, until the server says the match was kept (Deck Duel isn't recorded).
   for (const id of ['rematch', 'resultLobby', 'leave', 'rematchStatus']) $(id).hidden = !!opts.history;
@@ -1523,6 +1608,7 @@ export function showResults(mode: GameMode, players: PlayerView[], you: PlayerId
     return b;
   }));
   showWords(you);
+  fillWriteMisses(!opts.history); // (0.9.9.9.9.9 round 7: your writing mistakes again - not for an old match)
   $('xpLine').hidden = true;
   $<HTMLButtonElement>('rematch').disabled = false;
   setRematchLabel('Rematch');

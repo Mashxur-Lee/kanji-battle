@@ -14,7 +14,7 @@ import { strokesOfAll } from './strokes';
 import { WORD_CELLS, fittedPoints, shortMeaning, wordShape } from '../shared/lockword';
 import { lang, tr } from './i18n';
 import { api, type DeckRow } from './api';
-import { DECK_LABEL, deckChoices } from './decks';
+import { DECK_LABEL } from './decks';
 import * as ui from './ui';
 
 interface Bridge { lockKanjiSave?: (json: string) => boolean; lockKanjiState?: () => string; lockKanjiOpen?: () => boolean; lockKanjiChooser?: () => boolean; lockKanjiStill?: (on: boolean) => void; lockKanjiWidget?: () => boolean; lockKanjiTurns?: () => boolean; lockKanjiWords?: () => boolean }
@@ -27,12 +27,24 @@ const phone = (): PhoneState | null => { try { return JSON.parse(bridge()?.lockK
 
 /** your choice, kept on this phone: the mode, the deck, the day the deck's ten were last chosen, the language they're in —
  *  and (0.9.9.9.9.9 round 4) whether it changes each time the screen turns on ('wake') */
-interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; turn?: '' | 'wake'; v?: number; /** (round 6) a deck's words sent whole */ words?: boolean }
+interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; turn?: '' | 'wake'; v?: number; /** (round 6) a deck's words sent whole */ words?: boolean;
+  /** 0.9.9.9.9.9 (round 7, the owner: "you should be able to select from all your decks, how much it should select word daily, how
+   *  should it show, 10 minutes each or everytime you turn off and on"): the decks the words come from, and how many a day */
+  decks?: string[]; count?: number }
 /** (0.9.9.9.9.9 round 5: what was sent is sent again once when this goes up - the kanji of the day as ten a day) */
 const PREF_V = 2;
 const PREF = 'kw:lockKanji';
 const readPref = (): Pref => { try { return { mode: 'day', deck: 'all', at: 0, lang: '', ...(JSON.parse(localStorage.getItem(PREF) ?? '{}') as Partial<Pref>) }; } catch { return { mode: 'day', deck: 'all', at: 0, lang: '' }; } };
 const writePref = (p: Pref) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* private mode */ } };
+/** (round 7) the decks chosen (one, before) */
+const decksOf = (p: Pref) => (p.decks?.length ? p.decks : [p.deck || 'all']);
+/** (round 7) how many a day: a deck's ten, the kanji of the day's one - or its ten when it changes with the screen (as before) */
+const countOf = (p: Pref) => p.count ?? (p.mode === 'deck' ? DECK_KANJI : p.turn === 'wake' ? 10 : 1);
+/** (round 7) the choices: words a day from the decks; kanji a day (the kanji of the day first) */
+const DECK_COUNTS = [5, 10, 15, 20, 30], DAY_COUNTS = [1, 3, 5, 10];
+/** (round 7) the kanji of the day, more than one a day, every ten minutes: today's are sent as a deck's (the app turns those
+ *  every ten minutes) and chosen again each day */
+const dayAsDeck = (p: Pref) => p.mode === 'day' && p.turn !== 'wake' && countOf(p) > 1;
 
 /** the days of kanji of the day sent at once (the wallpaper needs nothing else until they run out) */
 const DAYS = 30;
@@ -73,12 +85,16 @@ async function itemsFor(chars: string[]): Promise<Item[]> {
   });
 }
 
-async function dayData(wake: boolean) {
+/** (round 7) a day's kanji: the kanji of the day, then (more than one a day) the rest of that day's ten */
+const dayKanji = (keys: string[], d: number, count: number) => (count > 1 ? kanjiOfDayTen(keys, d).slice(0, count) : [kanjiOfDay(keys, d)]);
+
+async function dayData(wake: boolean, count = 10) {
   const keys = Object.keys(await loadKanji());
   const today = dayNumber(new Date());
   const days = Array.from({ length: wake ? WAKE_DAYS : DAYS }, (_, i) => today + i);
-  // (0.9.9.9.9.9 round 5: changing with the screen - each day's ten, the kanji of the day first; the app goes round them)
-  const plan = days.flatMap((d) => (wake ? kanjiOfDayTen(keys, d) : [kanjiOfDay(keys, d)]).map((ch) => ({ ch, day: d })));
+  // (0.9.9.9.9.9 round 5: changing with the screen - each day's ten, the kanji of the day first; the app goes round them;
+  // round 7: as many a day as chosen)
+  const plan = days.flatMap((d) => dayKanji(keys, d, wake ? count : 1).map((ch) => ({ ch, day: d })));
   const [items, lv] = await Promise.all([itemsFor(plan.map((x) => x.ch)), levels()]);
   return { mode: 'day', lang: lang(), label: '', items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji(it.ch) }))
     // (the other nine of a day only with their strokes - 17 of the thousand have none, and would be an empty seal)
@@ -94,9 +110,17 @@ async function dayData(wake: boolean) {
 // (the layout of a word, its meaning made short: src/shared/lockword.ts)
 const wordsOn = () => typeof bridge()?.lockKanjiWords === 'function';
 
+/** (round 7) today's kanji of the day, several, each for ten minutes: sent as a deck's kanji */
+async function todayData(count: number) {
+  const keys = Object.keys(await loadKanji());
+  const chars = dayKanji(keys, dayNumber(new Date()), count);
+  const [items, lv] = await Promise.all([itemsFor(chars), levels()]);
+  return { mode: 'deck', lang: lang(), label: tr('Kanji of the day'), items: items.filter((it) => it.pts.length).map((it) => ({ ...it, level: lv.ofKanji(it.ch) })) };
+}
+
 /** a deck's words with a kanji in them, at most WORD_CELLS long, as the app writes them */
-async function wordItems(rows: DeckRow[]): Promise<Item[]> {
-  const pick = rows.filter((w) => HAN.test(w.kanji) && [...w.kanji].length <= WORD_CELLS).slice(0, DECK_KANJI);
+async function wordItems(rows: DeckRow[], count = DECK_KANJI): Promise<Item[]> {
+  const pick = rows.filter((w) => HAN.test(w.kanji) && [...w.kanji].length <= WORD_CELLS).slice(0, count);
   const [strokes, lv] = await Promise.all([strokesOfAll(pick.flatMap((w) => [...w.kanji])), levels()]);
   // (in Russian: the dictionary's meaning, where it has one)
   let ruMeaning: (w: DeckRow) => string | null = () => null;
@@ -114,18 +138,30 @@ async function wordItems(rows: DeckRow[]): Promise<Item[]> {
   }));
 }
 
-/** a deck's ten: the words being learned first, then the ones due soonest (round 6: whole; before, the kanji of them) */
-async function deckData(deck: string) {
-  const set = deck.startsWith('set:');
-  const r: { name?: string; words: DeckRow[] } = set ? await api.userDeckWords(deck.slice(4)) : await api.deckWords(deck as keyof typeof DECK_LABEL);
-  const label = set ? r.name ?? '' : tr(DECK_LABEL[deck as keyof typeof DECK_LABEL] ?? 'All spells');
+/** a deck's words in order: the ones being learned first, then the ones due soonest (round 7: from every deck chosen, each word once) */
+async function deckRows(decks: string[]) {
+  const lists = await Promise.all(decks.map(async (deck) => {
+    const set = deck.startsWith('set:');
+    const r: { name?: string; words: DeckRow[] } = set ? await api.userDeckWords(deck.slice(4)) : await api.deckWords(deck as keyof typeof DECK_LABEL);
+    return { label: set ? r.name ?? '' : tr(DECK_LABEL[deck as keyof typeof DECK_LABEL] ?? 'All spells'), words: r.words };
+  }));
+  const seen = new Set<string>(), rows: DeckRow[] = [];
+  for (const l of lists) for (const w of l.words) if (!seen.has(w.kanji)) { seen.add(w.kanji); rows.push(w); }
   const learning = (w: DeckRow) => (w.state === 'learning' || w.state === 'relearning' ? 0 : 1);
-  const rows = [...r.words].sort((a, b) => learning(a) - learning(b) || (a.due || Infinity) - (b.due || Infinity));
-  if (wordsOn()) return { mode: 'deck', lang: lang(), label, items: await wordItems(rows) };
+  rows.sort((a, b) => learning(a) - learning(b) || (a.due || Infinity) - (b.due || Infinity));
+  return { label: lists.map((l) => l.label).filter(Boolean).join(' · '), rows };
+}
+/** (round 7) the words a day that go on the phone, as they will be shown (for the window's "Today") */
+const shownWords = (rows: DeckRow[], count: number) => rows.filter((w) => HAN.test(w.kanji) && [...w.kanji].length <= WORD_CELLS).slice(0, count).map((w) => w.kanji);
+
+/** a deck's ten: the words being learned first, then the ones due soonest (round 6: whole; before, the kanji of them) */
+async function deckData(decks: string[], count = DECK_KANJI) {
+  const { label, rows } = await deckRows(decks);
+  if (wordsOn()) return { mode: 'deck', lang: lang(), label, items: await wordItems(rows, count) };
   const info = await loadKanji();
   const from = new Map<string, DeckRow>();
   for (const w of rows) for (const c of w.kanji) if (HAN.test(c) && c !== '々' && info[c] && !from.has(c)) from.set(c, w);
-  const chars = [...from.keys()].slice(0, DECK_KANJI);
+  const chars = [...from.keys()].slice(0, count);
   const [items, lv] = await Promise.all([itemsFor(chars), levels()]);
   return { mode: 'deck', lang: lang(), label, items: items.map((it) => { const w = from.get(it.ch)!; return { ...it, word: w.kanji === it.ch ? '' : w.kanji, wordRead: w.kanji === it.ch ? '' : w.reading, level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch) }; }) };
 }
@@ -133,8 +169,9 @@ async function deckData(deck: string) {
 /** made and sent to the app; '' when it worked, else why not */
 async function send(p: Pref): Promise<string> {
   try {
-    const data = { ...(p.mode === 'deck' ? await deckData(p.deck) : await dayData(p.turn === 'wake')), turn: p.turn === 'wake' ? 'wake' : '' };
-    if (!data.items.length) return tr('That deck has no kanji yet - add some words to it first.');
+    const n = countOf(p), wake = p.turn === 'wake';
+    const data = { ...(p.mode === 'deck' ? await deckData(decksOf(p), n) : dayAsDeck(p) ? await todayData(n) : await dayData(wake, n)), turn: wake ? 'wake' : '' };
+    if (!data.items.length) return tr('Those decks have no words with kanji yet - add some words first.');
     if (!bridge()?.lockKanjiSave?.(JSON.stringify(data))) return tr('The app could not save it.');
     writePref({ ...p, at: dayNumber(new Date()), lang: lang(), v: PREF_V, words: wordsOn() });
     return '';
@@ -146,10 +183,14 @@ async function send(p: Pref): Promise<string> {
 async function refresh() {
   const s = phone();
   if (!s?.mode && !s?.widgets) return;
-  const p = readPref(), today = dayNumber(new Date()), mode = s.mode || p.mode;
+  const saved = localStorage.getItem(PREF) !== null;
+  const p = readPref(), today = dayNumber(new Date());
+  // (round 7: the choice kept here - the phone says 'deck' for the kanji of the day sent as today's few)
+  const mode = saved ? p.mode : s.mode || p.mode, q = { ...p, mode };
+  const daily = mode === 'deck' || dayAsDeck(q);
   // (round 6: an app updated to one that shows words whole gets the deck's words at once)
-  const stale = !s.mode || p.lang !== lang() || (p.v ?? 0) < PREF_V || (mode === 'day' ? s.until < today + 10 : p.at !== today || !!p.words !== wordsOn());
-  if (stale) await send({ ...p, mode });
+  const stale = !s.mode || p.lang !== lang() || (p.v ?? 0) < PREF_V || (daily ? p.at !== today || !!p.words !== wordsOn() : s.until < today + 10);
+  if (stale) await send(q);
 }
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string, attrs: Record<string, string> = {}) => {
@@ -170,70 +211,138 @@ function statusText(s: PhoneState | null): string {
   return tr('Not on your phone yet.');
 }
 
+/**
+ * 0.9.9.9.9.9 (round 7, the owner: "a separate small icon near messages in main menu only for the lock screen wallpaper, and put
+ * all the settings there, make the settings clear and neatly … select from all your decks, how much it should select word daily,
+ * how should it show, 10 minutes each or everytime you turn off and on"): its own window, one question at a time - what to
+ * show, from which decks, how many a day, when it changes - with today's words under them, then the one button that puts it
+ * on the phone. The rarer ways (a still picture, the widget, turning it off) are folded under Other ways.
+ */
 export function openLockKanji() {
   const p = readPref();
-  const d = h('dialog', 'friend-dialog lk-dialog') as HTMLDialogElement;
-  const box = h('div', 'lk');
-  const mode = h('div', 'seg lk-mode', undefined, { role: 'group', 'aria-label': tr('What to show') });
-  const dayB = h('button', '', tr('Kanji of the day'), { type: 'button' }), deckB = h('button', '', tr('From a deck'), { type: 'button' });
-  mode.append(dayB, deckB);
-  const deckRow = h('label', 'lk-deck', tr('Deck'));
-  const sel = h('select', '', undefined, { 'aria-label': tr('Deck') }) as HTMLSelectElement;
-  deckChoices(sel, ['all', 'struggling']);
-  deckRow.append(sel);
-  const what = h('p', 'hint lk-what');
-  // 0.9.9.9.9.9 (round 4, the owner: "is it possible for the kanji to change every time you turn your phone off and on"): yes —
-  // the live wallpaper's next kanji each time the screen has been off (a still picture and the widget keep their own times)
-  const wakeRow = h('label', 'toggle-row lk-wake');
-  const wakeBox = h('input', '', undefined, { type: 'checkbox' }) as HTMLInputElement;
-  wakeRow.append(wakeBox, h('span', '', tr('A new kanji each time the screen turns on')));
-  wakeBox.onchange = () => { p.turn = wakeBox.checked ? 'wake' : ''; draw(); };
-  const status = h('p', 'lk-status');
-  const steps = h('ol', 'lk-steps');
-  for (const s of ['Tap Set as wallpaper below. Your phone shows the kanji wallpaper.', 'Tap Set wallpaper (on some phones: Apply).', 'Choose Home screen and lock screen.']) steps.append(h('li', '', tr(s)));
-  const go = h('button', 'big', '', { type: 'button' }) as HTMLButtonElement;
-  const close = h('button', 'big alt', tr('Close'), { type: 'button' }) as HTMLButtonElement;
-  const acts = h('div', 'fb-actions');
-  acts.append(go, close);
-  const stillBox = h('div', 'lk-still');
-  const stillHint = h('p', 'hint', tr('Lock screen still shows its own picture? Some phones keep their own lock screen. A still picture of the kanji can go there instead - it replaces the lock screen picture.'));
-  const stillB = h('button', 'pill', '', { type: 'button' }) as HTMLButtonElement;
-  stillBox.append(stillHint, stillB);
-  const off = h('button', 'link lk-off', tr('Turn it off'), { type: 'button' }) as HTMLButtonElement;
-  // 0.9.9.9.9.9 (round 2, the owner: "can't we do the lock screen widget as well?"): the same kanji as a widget — on the home
-  // screen, and on the lock screen on phones that allow widgets there (only an app from this version has it)
-  const widgetBox = h('div', 'lk-widget');
-  const widgetHint = h('p', 'hint', tr('Or as a widget: the kanji with its meaning and readings on your home screen - and on your lock screen, on phones that allow widgets there.'));
-  const widgetB = h('button', 'pill', tr('Add the widget'), { type: 'button' }) as HTMLButtonElement;
-  widgetBox.append(widgetHint, widgetB);
-  widgetBox.hidden = typeof bridge()?.lockKanjiWidget !== 'function';
-  // (0.9.9.9.9.9 round 4: only an app that can - one made earlier this version would ignore it)
+  if (!p.decks?.length) p.decks = [p.deck || 'all'];
+  p.count = countOf(p);
+  const d = h('dialog', 'friend-dialog lkw-dialog') as HTMLDialogElement;
+  d.setAttribute('aria-label', tr('Kanji on your lock screen'));
+  const head = h('div', 'lkw-head');
+  head.append(h('h3', '', tr('Kanji on your lock screen')), h('p', 'hint lkw-intro', tr('A kanji written in light, stroke by stroke, each time your screen comes on.')));
+  const status = h('p', 'lkw-status', '', { role: 'status' });
+  const sec = (title: string, ...kids: HTMLElement[]) => { const x = h('section', 'lkw-sec'); x.append(h('h4', 'lkw-h', tr(title)), ...kids); return x; };
+  /** a choice that reads as a card: a ring, its name, a line under it */
+  const choice = (name: string, sub: string, icon: string) => {
+    const b = h('button', 'lkw-opt', undefined, { type: 'button', role: 'radio' }) as HTMLButtonElement;
+    const ic = h('span', 'lkw-opt-ic', undefined, { 'aria-hidden': 'true' }); ic.innerHTML = icon;
+    const txt = h('span', 'lkw-opt-t'); txt.append(h('b', '', tr(name)), h('small', '', tr(sub)));
+    b.append(ic, txt, h('i', 'lkw-opt-dot', undefined, { 'aria-hidden': 'true' }));
+    return b;
+  };
+  const SEAL = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 9.5h8M12 6.5v11M8.5 14.5h7"/></svg>';
+  const CARDS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3.5" y="6" width="12" height="14" rx="2"/><path d="M8.5 3.5h10a2 2 0 0 1 2 2v12"/></svg>';
+  const TIMER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>';
+  const POWER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v8"/><path d="M7 6.3a8 8 0 1 0 10 0"/></svg>';
+  // 1. what
+  const dayB = choice('Kanji of the day', 'The same kanji as everyone - a new one every day.', SEAL);
+  const deckB = choice('Words from my decks', 'The words you are learning, written whole.', CARDS);
+  const whatBox = h('div', 'lkw-opts', undefined, { role: 'radiogroup', 'aria-label': tr('What to show') });
+  whatBox.append(dayB, deckB);
+  // 2. which decks (all of them: the game's and your own)
+  const deckList = h('div', 'lkw-decks', undefined, { role: 'group', 'aria-label': tr('Decks') });
+  const deckRow = (id: string, name: string) => {
+    const l = h('label', 'lkw-deck');
+    const c = h('input', '', undefined, { type: 'checkbox', value: id }) as HTMLInputElement;
+    c.checked = decksOf(p).includes(id);
+    c.onchange = () => {
+      const on = [...deckList.querySelectorAll<HTMLInputElement>('input:checked')].map((x) => x.value);
+      if (!on.length) { c.checked = true; ui.toast(tr('Pick at least one deck')); return; }
+      p.decks = on; draw();
+    };
+    l.append(c, h('span', 'lkw-deck-box', undefined, { 'aria-hidden': 'true' }), h('span', 'lkw-deck-n', name));
+    return l;
+  };
+  for (const id of ['all', 'struggling', 'custom', 'ono'] as const) deckList.append(deckRow(id, tr(DECK_LABEL[id])));
+  void api.userDecks().then((r) => { for (const x of r.decks) deckList.append(deckRow(`set:${x.id}`, x.name)); }).catch(() => { /* offline: the game's decks */ });
+  const decksSec = sec('Decks', deckList, h('p', 'hint lkw-note', tr('Words from every deck ticked - the ones you are learning first.')));
+  // 3. how many a day
+  const countSeg = h('div', 'seg lkw-count', undefined, { role: 'radiogroup', 'aria-label': tr('How many a day') });
+  const countSec = sec('How many a day', countSeg);
+  // 4. when it changes
+  const tenB = choice('Every 10 minutes', 'The next one every ten minutes, round and round.', TIMER);
+  const wakeB = choice('Each time the screen turns on', 'Turn your phone off and on - the next one.', POWER);
+  const whenBox = h('div', 'lkw-opts', undefined, { role: 'radiogroup', 'aria-label': tr('When it changes') });
+  whenBox.append(tenB, wakeB);
+  const whenNote = h('p', 'hint lkw-note');
+  const whenSec = sec('When it changes', whenBox, whenNote);
+  // today's
+  const chips = h('div', 'lkw-chips', undefined, { lang: 'ja' });
+  const todaySec = sec('Today', chips);
+  todaySec.classList.add('lkw-today');
+  // (round 4: an app from before the screen-on choice can't; round 5: one from before the ten a day is told to update)
   const turns = typeof bridge()?.lockKanjiTurns === 'function';
-  wakeBox.disabled = !turns;
-  // (round 5, the owner: "you need to release a new apk and an update button if needed"): an app built before the ten a day
-  // shows the choice too, with the way to the new one, instead of hiding it
-  const oldApp = h('div', 'lk-old');
+  const oldApp = h('div', 'lkw-old');
   const updB = h('button', 'pill', tr('Update the app'), { type: 'button' }) as HTMLButtonElement;
   updB.onclick = () => updateApp();
   oldApp.append(h('span', 'hint', tr('Needs the newest app')), updB);
   oldApp.hidden = turns && !sameVersionBehind();
-  box.append(h('h3', '', tr('Kanji on your lock screen')), h('p', 'hint', tr('A kanji written in light, stroke by stroke, each time your screen comes on.')), mode, deckRow, what, wakeRow, oldApp, status, steps, acts, stillBox, widgetBox, off);
-  d.append(box);
+  const steps = h('ol', 'lkw-steps');
+  for (const x of ['Tap Set as wallpaper below. Your phone shows the kanji wallpaper.', 'Tap Set wallpaper (on some phones: Apply).', 'Choose Home screen and lock screen.']) steps.append(h('li', '', tr(x)));
+  const go = h('button', 'big lkw-go', '', { type: 'button' }) as HTMLButtonElement;
+  const acts = h('div', 'dlg-actions');
+  acts.append(go);
+  // other ways
+  const more = h('details', 'lkw-more');
+  more.append(h('summary', '', tr('Other ways')));
+  const stillBox = h('div', 'lkw-way');
+  const stillHint = h('p', 'hint', tr('Lock screen still shows its own picture? Some phones keep their own lock screen. A still picture of the kanji can go there instead - it replaces the lock screen picture.'));
+  const stillB = h('button', 'pill', '', { type: 'button' }) as HTMLButtonElement;
+  stillBox.append(stillHint, stillB);
+  // 0.9.9.9.9.9 (round 2): the same kanji as a widget - on the home screen, and on lock screens that take widgets
+  const widgetBox = h('div', 'lkw-way');
+  const widgetHint = h('p', 'hint');
+  const widgetB = h('button', 'pill', tr('Add the widget'), { type: 'button' }) as HTMLButtonElement;
+  widgetBox.append(widgetHint, widgetB);
+  widgetBox.hidden = typeof bridge()?.lockKanjiWidget !== 'function';
+  const offBox = h('div', 'lkw-way');
+  const off = h('button', 'pill danger', tr('Turn it off'), { type: 'button' }) as HTMLButtonElement;
+  offBox.append(h('p', 'hint', tr('Take the kanji off your phone - choose another wallpaper.')), off);
+  more.append(stillBox, widgetBox, offBox);
+  d.append(head, status, sec('What to show', whatBox), decksSec, countSec, whenSec, todaySec, oldApp, steps, acts, more);
 
+  let previewFor = '';
+  const preview = async () => {
+    const key = JSON.stringify([p.mode, decksOf(p), countOf(p), p.turn]);
+    if (key === previewFor) return;
+    previewFor = key;
+    chips.replaceChildren(h('span', 'hint', tr('Getting it ready…')));
+    try {
+      const words = p.mode === 'deck' ? shownWords((await deckRows(decksOf(p))).rows, countOf(p)) : dayKanji(Object.keys(await loadKanji()), dayNumber(new Date()), countOf(p));
+      if (previewFor !== key) return;
+      chips.replaceChildren(...(words.length ? words.map((w) => h('span', 'lkw-chip', w)) : [h('span', 'hint', tr('Those decks have no words with kanji yet - add some words first.'))]));
+    } catch { if (previewFor === key) chips.replaceChildren(h('span', 'hint', tr('You\'re offline'))); }
+  };
   const draw = () => {
     const s = phone();
-    dayB.setAttribute('aria-selected', String(p.mode === 'day')); dayB.classList.toggle('on', p.mode === 'day');
-    deckB.setAttribute('aria-selected', String(p.mode === 'deck')); deckB.classList.toggle('on', p.mode === 'deck');
-    deckRow.hidden = p.mode !== 'deck';
+    const deck = p.mode === 'deck';
+    for (const [b, on] of [[dayB, !deck], [deckB, deck]] as const) { b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); }
+    decksSec.hidden = !deck;
+    // how many: a deck's words, or the kanji of the day (one, or the first of that day's ten)
+    const counts = deck ? DECK_COUNTS : DAY_COUNTS;
+    if (!counts.includes(countOf(p))) p.count = deck ? DECK_KANJI : 1;
+    countSec.querySelector('.lkw-h')!.textContent = tr(deck ? 'Words a day' : 'Kanji a day');
+    countSeg.replaceChildren(...counts.map((n) => {
+      const b = h('button', countOf(p) === n ? 'on' : '', String(n), { type: 'button', role: 'radio', 'aria-checked': String(countOf(p) === n) }) as HTMLButtonElement;
+      b.onclick = () => { p.count = n; draw(); };
+      return b;
+    }));
+    // when: one a day stays all day; more - every ten minutes or with the screen
+    const one = !deck && countOf(p) === 1;
     const wake = turns && p.turn === 'wake';
-    wakeBox.checked = wake;
-    // (round 6: an app that shows words whole - the deck's ten words, not their kanji one by one)
-    what.textContent = tr(p.mode === 'deck'
-      ? wordsOn()
-        ? (wake ? 'Ten words from the deck, written whole - the ones you are learning first. The next one each time your screen turns on.' : 'Ten words from the deck, written whole - the ones you are learning first. Each one stays for 10 minutes, then the next.')
-        : (wake ? 'Ten kanji from the deck - the words you are learning first. The next one each time your screen turns on.' : 'Ten kanji from the deck - the words you are learning first. Each one stays for 10 minutes, then the next.')
-      : (wake ? 'Ten kanji a day - the next one each time your screen turns on, the kanji of the day first. None twice in 100 days.' : 'A new kanji every day - the same one as everyone\'s, and none twice in 1000 days.'));
+    whenBox.hidden = one;
+    for (const [b, on] of [[tenB, !wake], [wakeB, wake]] as const) { b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); }
+    wakeB.disabled = !turns;
+    whenNote.textContent = one ? tr('One kanji all day - a new one at midnight.') : !turns ? tr('Each time the screen turns on needs the newest app.') : '';
+    whenNote.hidden = !whenNote.textContent;
     status.textContent = statusText(s);
+    status.classList.toggle('on', !!s && (s.home || s.still));
     const on = !!s && (s.home || s.still);
     steps.hidden = on || !s?.live;
     go.textContent = tr(on ? 'Save' : s?.live === false ? 'Use a still picture' : 'Set as wallpaper');
@@ -241,7 +350,9 @@ export function openLockKanji() {
     stillB.textContent = tr(s?.still ? 'Stop the still picture' : 'Use a still picture instead');
     widgetB.textContent = tr(s?.widgets ? 'Add another widget' : 'Add the widget');
     widgetHint.textContent = tr(s?.widgets ? 'The widget is on your phone. It shows the kanji you choose here.' : 'Or as a widget: the kanji with its meaning and readings on your home screen - and on your lock screen, on phones that allow widgets there.');
-    off.hidden = !on;
+    offBox.hidden = !on;
+    more.hidden = stillBox.hidden && widgetBox.hidden && offBox.hidden;
+    void preview();
   };
   const busy = async (b: HTMLButtonElement, fn: () => Promise<void>) => {
     const was = b.textContent;
@@ -250,10 +361,9 @@ export function openLockKanji() {
   };
   dayB.onclick = () => { p.mode = 'day'; draw(); };
   deckB.onclick = () => { p.mode = 'deck'; draw(); };
-  sel.onchange = () => { p.deck = sel.value; };
-  setTimeout(() => { if ([...sel.options].some((o) => o.value === p.deck)) sel.value = p.deck; }, 600); // (your decks come in a moment later)
+  tenB.onclick = () => { p.turn = ''; draw(); };
+  wakeB.onclick = () => { if (turns) { p.turn = 'wake'; draw(); } };
   go.onclick = () => void busy(go, async () => {
-    if (p.mode === 'deck') p.deck = sel.value || p.deck;
     const err = await send(p);
     if (err) { ui.toast(err, 5000); return; }
     const s = phone();
@@ -269,7 +379,6 @@ export function openLockKanji() {
     ui.toast(tr('The kanji is on your lock screen.'));
   });
   widgetB.onclick = () => void busy(widgetB, async () => {
-    if (p.mode === 'deck') p.deck = sel.value || p.deck;
     const err = await send(p); // (the widget shows what is chosen here)
     if (err) { ui.toast(err, 5000); return; }
     if (!bridge()?.lockKanjiWidget?.()) ui.toast(tr("Your phone can't add it from here: touch and hold your home screen, tap Widgets, then Kanji Wizards."), 7000);
@@ -280,7 +389,6 @@ export function openLockKanji() {
     if (s?.home) { bridge()?.lockKanjiChooser?.(); ui.toast(tr('Choose another wallpaper - that turns this one off.'), 5000); }
     setTimeout(draw, 400);
   };
-  close.onclick = () => d.close();
   // (back from the phone's wallpaper screen: where it is now)
   const back = () => { if (document.visibilityState === 'visible') setTimeout(draw, 300); };
   document.addEventListener('visibilitychange', back);
@@ -290,8 +398,18 @@ export function openLockKanji() {
   d.showModal();
 }
 
+/** (round 7) on an Android phone - the app, or a phone's browser (where it leads to the app) */
+const onAndroid = () => !!bridge() || /Android|KanjiWizardsAndroid/i.test(navigator.userAgent);
+
 export function initLockKanji() {
   const row = document.getElementById('lockKanjiRow'), btn = document.getElementById('lockKanjiBtn'), note = document.getElementById('lockKanjiNote');
+  // 0.9.9.9.9.9 (round 7): the main menu's own button beside Messages - on Android phones (a computer has the Settings row,
+  // which says it is for the Android app)
+  const menuBtn = document.getElementById('lockBtn');
+  if (menuBtn) {
+    menuBtn.hidden = !onAndroid();
+    menuBtn.onclick = () => { if (lockKanjiAvailable()) openLockKanji(); else btn?.click(); };
+  }
   if (!row || !btn) return;
   row.hidden = false;
   // 0.9.9.9.9.9 (the owner: "mention that on settings that is it mobile only so that pc people wont confuse"): where it

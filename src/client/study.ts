@@ -511,7 +511,7 @@ const monthName = (m: number) => new Date(2026, m - 1, 15).toLocaleDateString(lo
 /** a classic staff and the seasonal colours made from it (the classic one first) */
 const staffColours = (family: string) => STAFFS.filter((s) => s.id === family || s.base === family);
 const staffLock = (s: StaffDef) => (s.league ? `${s.league === 'KANA' ? 'Kana' : s.league} league` : s.season ? `${monthName(s.season)} goals` : s.streak ? `${s.streak}-day streak` : '');
-const staffToast = (s: StaffDef, best: number) => (s.league ? `Pass the ${s.league === 'KANA' ? 'Kana' : s.league} league in the Daily challenge to unlock the ${s.name}` : s.season
+const staffToast = (s: StaffDef, best: number) => (s.league ? `Reach the ${s.league === 'KANA' ? 'Kana' : s.league} league in the Daily challenge to unlock the ${s.name}` /* (0.9.9.9.9.9 round 7: reached, not passed) */ : s.season
   ? `The ${s.name} is the ${monthName(s.season)} reward - complete that month's goals (see Progress)${s.season === thisMonth() ? ' - it\'s on now!' : ''}`
   : `Log in ${s.streak} days in a row to unlock the ${s.name} (your best: ${best})`);
 function staffTile(id: string): Node {
@@ -578,7 +578,7 @@ function custItems(profile: Profile, isAdmin: boolean, tab: CustTab = custTab): 
     return BORDERS.map((b) => ({
       id: b.id, name: b.name === 'No border' ? b.name : `${b.name} border`, blurb: `${b.blurb} Round your profile picture - everyone sees it in lobbies, battles and on your profile card.`,
       locked: !isAdmin && !borderUnlocked(b.id, lvl, profile.unlocks), lock: b.league ? `${b.league === 'KANA' ? 'Kana' : b.league} league` : b.unlock ? 'Tutorial' : `Level ${b.level}`,
-      lockedToast: b.league ? `Pass the ${b.league === 'KANA' ? 'Kana' : b.league} league in the Daily challenge to unlock the ${b.name} border`
+      lockedToast: b.league ? `Reach the ${b.league === 'KANA' ? 'Kana' : b.league} league in the Daily challenge to unlock the ${b.name} border`
         : b.unlock ? 'Finish the tutorial to get the Beta border' : `Reach level ${b.level} to unlock the ${b.name} border`,
       equipped: (profile.border ?? 'none') === b.id,
       tile: () => avatarDisc(profile, b.id, 'ci-avatar'),

@@ -51,11 +51,13 @@ export function leagueCard(current: string, next: string | undefined, promoteAt 
   t.append(h('small', 'lg-mine-k', tr('Your league')), h('b', 'lg-mine-n', tr(`${LEAGUE_TITLE[current] ?? current} league`)) /* (0.9.9.9.9.8 round 8: "Kana лига" in Russian) */);
   head.append(leagueCrest(current, 'mid'), t);
   card.append(head);
-  // 0.9.9.9.6.4: what passing THIS league brings (its rewards come when you pass it, not when you arrive)
-  const { border, sword } = leagueRewards(current);
-  if ((border || sword) && !passed.includes(current)) {
+  // 0.9.9.9.6.4: what passing THIS league brings — 0.9.9.9.9.9 (round 7): a league's rewards come when you reach it again, so
+  // what the next league brings (yours are yours already); before your first challenge, the Kana league's
+  const target = !passed.includes(current) ? current : next && !passed.includes(next) ? next : null;
+  const { border, sword } = target ? leagueRewards(target) : { border: null, sword: null };
+  if (target && (border || sword)) {
     const pr = h('div', 'lg-pass');
-    pr.append(h('span', 'lg-pass-how', tr(`Pass it - ${promoteAt}/10 or better - to get:`)));
+    pr.append(h('span', 'lg-pass-how', target === current ? tr('Play your first challenge to get:') : tr(`Reach ${LEAGUE_TITLE[target] ?? target} - ${promoteAt}/10 or better - to get:`)));
     // (0.9.9.9.6.5: each reward big enough to see, with its name — it was a tiny circle in an empty box)
     const rw = h('span', 'lg-pass-rw');
     if (border) {
@@ -83,10 +85,11 @@ export function leagueCard(current: string, next: string | undefined, promoteAt 
 
 /**
  * 0.9.9.9.6.4: `league` is where you are now (null: you passed the top league), `passed` the league you just passed —
- * its rewards are the ones on this screen
+ * its rewards are the ones on this screen. 0.9.9.9.9.9 (round 7): `league` the one you moved up to (null: not moved — your
+ * first challenge), `got` the leagues reached for the first time — their rewards are the ones on this screen
  */
-export async function showLeagueUp(uid: string, league: string | null, passed: string) {
-  const { border, sword } = leagueRewards(passed);
+export async function showLeagueUp(uid: string, league: string | null, got: readonly string[]) {
+  const first = got[0] ?? league ?? 'KANA';
   let p: Profile | null = null;
   try { p = (await api.me()).profile; } catch { /* offline: the initial */ }
   let d = document.getElementById('leagueUpDialog') as HTMLDialogElement | null;
@@ -101,9 +104,9 @@ export async function showLeagueUp(uid: string, league: string | null, passed: s
   const body: HTMLElement[] = [];
   body.push(h('div', 'lu-burst'));
   const head = h('div', 'lu-head');
-  head.append(h('small', 'lu-kicker', tr('Daily challenge')), h('h2', 'lu-title', tr(league ? 'League up!' : 'League passed!')));
-  body.push(head, leagueCrest(league ?? passed, 'big'));
-  body.push(h('p', 'lu-sub', league ? tr(`You passed the ${LEAGUE_TITLE[passed]} league! You're in the ${LEAGUE_TITLE[league]} league now - tomorrow's ten words come from it.`) : tr(`You passed the ${LEAGUE_TITLE[passed]} league - the highest there is.`)));
+  head.append(h('small', 'lu-kicker', tr('Daily challenge')), h('h2', 'lu-title', tr(league ? 'League up!' : 'Your first league!')));
+  body.push(head, leagueCrest(league ?? first, 'big'));
+  body.push(h('p', 'lu-sub', league ? tr(`You're in the ${LEAGUE_TITLE[league]} league now - tomorrow's ten words come from it.`) : tr('Your first Daily challenge - the Kana league\'s rewards are yours. Score 7/10 or better to move up.')));
   const rewards = h('div', 'lu-rewards');
   const keys: string[] = [];
   const card = (title: string, pic: HTMLElement, equip: (() => Promise<{ profile: Profile }>) | null, isOn: boolean) => {
@@ -120,14 +123,17 @@ export async function showLeagueUp(uid: string, league: string | null, passed: s
     }
     rewards.append(c);
   };
-  if (border) {
-    keys.push(`border:${border.id}`);
-    card(tr(`${border.name} border`), borderPreview(p, border.id), () => api.setBorder(border.id), (p?.border ?? 'none') === border.id);
-  }
-  if (sword) {
-    keys.push(`staff:${sword.id}`);
-    const pic = h('div', 'lu-char lu-sword'); pic.innerHTML = staffSvg(sword.id);
-    card(sword.name, pic, () => api.setStaff(sword.id), (p?.staff ?? '') === sword.id);
+  for (const l of got) { // (round 7: each league reached — the first challenge that moves you up reaches two)
+    const { border, sword } = leagueRewards(l);
+    if (border) {
+      keys.push(`border:${border.id}`);
+      card(tr(`${border.name} border`), borderPreview(p, border.id), () => api.setBorder(border.id), (p?.border ?? 'none') === border.id);
+    }
+    if (sword) {
+      keys.push(`staff:${sword.id}`);
+      const pic = h('div', 'lu-char lu-sword'); pic.innerHTML = staffSvg(sword.id);
+      card(sword.name, pic, () => api.setStaff(sword.id), (p?.staff ?? '') === sword.id);
+    }
   }
   if (rewards.childElementCount) body.push(h('h4', 'lu-rw-title', tr('Your rewards')), rewards);
   const ok = h('button', 'big', tr('Onward!')) as HTMLButtonElement;
@@ -147,5 +153,5 @@ export function onLeagueEquip(fn: (p: Profile) => void) { onEquipped = fn; }
 
 // (screenshots in CI: kb:debugui=1 lets a scenario open the league-up screen)
 try {
-  if (localStorage.getItem('kb:debugui') === '1') (window as unknown as { __kwLeagueUp: (l: string) => void }).__kwLeagueUp = (l) => { const order = ['KANA', 'N5', 'N4', 'N3', 'N2', 'N1']; const i = order.indexOf(l); void showLeagueUp('debug', i > 0 ? l : null, i > 0 ? order[i - 1] : 'N1'); };
+  if (localStorage.getItem('kb:debugui') === '1') (window as unknown as { __kwLeagueUp: (l: string) => void }).__kwLeagueUp = (l) => { const order = ['KANA', 'N5', 'N4', 'N3', 'N2', 'N1']; const i = order.indexOf(l); void showLeagueUp('debug', i > 0 ? l : null, [l]); };
 } catch { /* no storage */ }

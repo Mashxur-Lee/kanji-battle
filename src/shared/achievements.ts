@@ -108,7 +108,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
 ];
 export const ACH_PREFIX = 'ach:';
 /** (round 8) every grammar lesson there is (Grammar Sage), and how many others make a Kanji Emperor */
-export const GRAMMAR_LESSONS = 284, EMPEROR_AT = 50; // (0.9.9.9.9.9 round 4: 251 with the new topics; round 6: 284)
+export const GRAMMAR_LESSONS = 320, EMPEROR_AT = 50; // (0.9.9.9.9.9 round 4: 251 with the new topics; round 6: 284; round 7: 320)
 export const achById = (id: string) => ACHIEVEMENTS.find((a) => a.id === id);
 
 /** What the server knows about a player when it checks achievements. */

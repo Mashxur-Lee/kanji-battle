@@ -7,7 +7,7 @@ import { VOCAB } from '../vocab';
 import { offsetsFor, playerDay, resolveToday, shiftDay, TZ_MAX, TZ_MIN, type ProgressService } from './ProgressService';
 import { isPaused } from './StudyService';
 import { hash, seeded } from '../../shared/rng';
-import { leaguePassed } from '../../shared/progress';
+import { leagueBest, leagueReached } from '../../shared/progress';
 import { isAiId } from '../AiPlayers';
 
 /**
@@ -78,7 +78,7 @@ export interface DailyWordView { index: number; total: number; kanji: string; le
 export interface DailyAnswer {
   correct: boolean; kanji: string; reading: string; meaning: string; ms: number;
   next: DailyWordView | null;
-  done: { correct: number; ms: number; rank: number; players: number; xp: number; league?: League; promoted?: League | null; /** (round 6) */ demoted?: League | null; /** 0.9.9.9.6.4: a league passed for the first time — its rewards are yours */ passed?: League | null } | null;
+  done: { correct: number; ms: number; rank: number; players: number; xp: number; league?: League; promoted?: League | null; /** (round 6) */ demoted?: League | null; /** 0.9.9.9.6.4: a league passed for the first time — its rewards are yours (round 7: the highest league newly reached) */ passed?: League | null; /** 0.9.9.9.9.9 (round 7): every league reached for the first time — their rewards are yours */ reached?: League[] } | null;
 }
 interface Attempt { day: string; league: League; index: number; shownAt: number; correct: number; ms: number; marks: string; /** 0.9.9.9.6.3: this player's ten */ words: VocabEntry[] }
 /** 0.9.9.9.7.1: a run half played is kept in the store ("drun:<user>"), so a restart doesn't hand out a fresh start */
@@ -200,7 +200,7 @@ export class DailyService {
     const rank = mine ? (await this.store.dailyBetter(key, mine.correct, mine.ms)) + 1 : null;
     const words = mine ? this.words(day, league).map((v, i) => ({ id: v.id, kanji: v.kanji, reading: displayReading(v), meaning: v.meaning, level: v.level, ok: mine.marks ? mine.marks[i] === '1' : null })) : null;
     const ghost = await this.ghostFor(u, key);
-    return { day, total: DAILY_WORDS, wordMs: DAILY_WORD_MS, mine, rank, ghost, board: board.map(publicRow), boards, words, inProgress: run?.day === day, league, nextLeague: leagueOf(u), promoteAt: PROMOTE_AT, demoteAt: DEMOTE_AT, passed: LEAGUES.filter((l) => leaguePassed(l, u.unlocks)) };
+    return { day, total: DAILY_WORDS, wordMs: DAILY_WORD_MS, mine, rank, ghost, board: board.map(publicRow), boards, words, inProgress: run?.day === day, league, nextLeague: leagueOf(u), promoteAt: PROMOTE_AT, demoteAt: DEMOTE_AT, passed: LEAGUES.filter((l) => leagueReached(l, u.unlocks)) }; // (round 7: the leagues whose rewards are yours — reached)
   }
 
   /**
@@ -314,18 +314,22 @@ export class DailyService {
     const key = dailyKey(a.day, a.league);
     const saved = await this.store.saveDaily(key, u.id, a.correct, a.ms, a.marks);
     // the league: today's is remembered; 9 / 10 or better moves you up one
-    let promoted: League | null = null, passed: League | null = null, demoted: League | null = null;
+    let promoted: League | null = null, passed: League | null = null, demoted: League | null = null, reached: League[] = [];
     if (saved) {
       const fresh = (await this.store.findById(u.id)) ?? u;
       const i = LEAGUES.indexOf(a.league);
-      // 0.9.9.9.6.4: passing a league (7 / 10) is what earns its rewards — the top one keeps a mark ("dpassed:N1")
-      if (a.correct >= PROMOTE_AT && !leaguePassed(a.league, fresh.unlocks)) passed = a.league;
       if (a.correct >= PROMOTE_AT && i < LEAGUES.length - 1) promoted = LEAGUES[i + 1];
       if (a.correct <= DEMOTE_AT && i > 0) demoted = LEAGUES[i - 1]; // (round 6: down one league — never below KANA)
       const now = promoted ?? demoted ?? leagueOf(fresh);
-      const rest = (fresh.unlocks ?? []).filter((x) => !x.startsWith('dleague:') && !x.startsWith('dplayed:') && !x.startsWith('dwords:')); // (dwords: 0.9.9.9.6.3's own-words lists, taken back)
-      const mark = passed === 'N1' ? ['dpassed:N1'] : [];
-      await this.store.update(u.id, { unlocks: [...rest, ...(now === 'KANA' ? [] : [`dleague:${now}`]), `dplayed:${a.day}:${a.league}`, ...mark] });
+      // 0.9.9.9.9.9 (round 7): reaching a league is what earns its rewards again (0.9.9.9.6.4 gave them for passing it: up to N4,
+      // the N5 rewards) — the Kana league's with your first challenge; the highest reached is kept ("dreached:N3"), so moving
+      // down never takes them back. `passed` (the old name, kept for the apps) is the highest new one.
+      const best = Math.max(leagueBest(fresh.unlocks), LEAGUES.indexOf(now));
+      const after = [...(fresh.unlocks ?? []).filter((x) => !x.startsWith('dreached:')), `dplayed:${a.day}:${a.league}`, `dreached:${LEAGUES[best]}`];
+      reached = LEAGUES.filter((l) => leagueReached(l, after) && !leagueReached(l, fresh.unlocks));
+      passed = reached[reached.length - 1] ?? null;
+      const rest = (fresh.unlocks ?? []).filter((x) => !x.startsWith('dleague:') && !x.startsWith('dplayed:') && !x.startsWith('dwords:') && !x.startsWith('dreached:')); // (dwords: 0.9.9.9.6.3's own-words lists, taken back)
+      await this.store.update(u.id, { unlocks: [...rest, ...(now === 'KANA' ? [] : [`dleague:${now}`]), `dplayed:${a.day}:${a.league}`, `dreached:${LEAGUES[best]}`] });
     }
     // the words you got wrong go to Struggling spells, like after a battle
     if (saved) {
@@ -339,7 +343,7 @@ export class DailyService {
     if (saved && a.correct === DAILY_WORDS) await this.onPerfect?.(u.id);
     const rank = (await this.store.dailyBetter(key, a.correct, a.ms)) + 1;
     const players = await this.store.dailyCount(key); // (0.9.9.9.7.3: counted — the whole board was fetched to count it)
-    return { correct: a.correct, ms: a.ms, rank, players, xp, league: a.league, promoted, passed, demoted };
+    return { correct: a.correct, ms: a.ms, rank, players, xp, league: a.league, promoted, passed, demoted, reached };
   }
 
   private view(a: Attempt): DailyWordView {

@@ -79,6 +79,8 @@ export class SessionHub {
   }
   private parked = new Map<string, { at: number; device: Device }>();
   get onlineCount() { return this.byUser.size; }
+  /** 0.9.9.9.9.9 (round 7): people with the game on screen now (connected, not away - a hidden page closes its connection in seconds) */
+  get hereCount() { let n = 0; for (const s of this.byUser.values()) if (!s.away) n++; return n; }
 
   // ── 0.9.9.9.5: invites that wait, push, and "declined" ─────────────────────
   /** invites not yet answered, per invitee (the app in the background had no connection: they come on reconnect) */

@@ -1,4 +1,5 @@
-// All sound is synthesised with the Web Audio API: no audio files, no licensing questions.
+// All sound is synthesised with the Web Audio API: no audio files, no licensing questions. (0.9.9.9.9.9 round 7: except the
+// main menu's music - the owner's own track, public/music/, see makeFileTrack)
 // Browsers only allow audio after a user gesture, so nothing plays until the first click/keypress.
 import { staffOf } from '../shared/progress';
 import { staffCast } from './staffsfx';
@@ -625,7 +626,8 @@ function pad(notes: number[], at: number, dur: number, bus: AudioNode, level = 0
     o.connect(lp); o.start(at); o.stop(at + dur + 1.3);
   }
 }
-const menuTheme = (() => {
+/** (round 7: the fallback - the menu theme of 0.9.9.6, synthesised; the owner's track below is the menu's music now) */
+const synthMenuTheme = (() => {
   // F major, two bars a chord: Fmaj7 – Dm9 – B♭maj7 – Csus, Am7 – Dm7 – Gm9 – C (gentle, open voicings)
   const PROG = [
     [41, 57, 60, 64, 69], [38, 57, 60, 64, 65], [34, 57, 62, 65, 69], [36, 55, 60, 65, 67],
@@ -664,6 +666,96 @@ const menuTheme = (() => {
   }, { intro: 0, cycle: 16 * PROG.length * 2 });
   return track;
 })();
+
+/**
+ * 0.9.9.9.9.9 (round 7, the owner: "there is a new main menu soundtrack, but … it feels like the pacing is too fast … and it is
+ * not looped … make it a professional looped soundtrack"): the menu plays the owner's own track now, Temple of Still Waters.
+ * Slowed to 90% (81 → 73 beats a minute; Rubber Band's R3 engine, the pitch and the stereo kept) and made a loop where the
+ * music repeats itself: 40 bars apart (16.648 s and 148.198 s) it is in the same place, so the first 16.6 s play once and
+ * then those 131.55 s go round. The bar before the loop's end is crossfaded into the bar before its start, and a quarter
+ * second either side of the jump is the same sound (so it is seamless even where a browser's MP3 decoder starts a few
+ * milliseconds early or late). Its own level, -16 LUFS, is brought to the old theme's (-26). Back from a battle it goes on
+ * where it was. Without the file (offline before it was ever kept, or a device that can't decode it) the synthesised theme
+ * above plays, as before. (The work: D:/DESKTOP/Kanji wizards resources/_claude-work/menu-music.)
+ */
+const MENU_FILE = { url: '/music/temple-of-still-waters.mp3', loopStart: 16.648, loopEnd: 148.198, gain: 0.31 };
+function makeFileTrack(f: typeof MENU_FILE, bus: () => GainNode, fallback: ReturnType<typeof makeTrack>) {
+  let buffer: AudioBuffer | null = null;
+  let loading: Promise<void> | null = null;
+  let failed = false, wanted = false;
+  let source: AudioBufferSourceNode | null = null;
+  let stopTimer: number | undefined;
+  /** where it is in the music: the context's time it started, and the offset it started from */
+  let startedAt = 0, from = 0, resumeAt = 0;
+  const posNow = () => {
+    if (!ctx) return 0;
+    const p = from + (ctx.currentTime - startedAt), len = f.loopEnd - f.loopStart;
+    return p < f.loopEnd ? p : f.loopStart + ((p - f.loopEnd) % len);
+  };
+  const start = () => {
+    if (!ctx || !buffer || source) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer; src.loop = true; src.loopStart = f.loopStart; src.loopEnd = f.loopEnd;
+    const g = ctx.createGain(); g.gain.value = f.gain;
+    src.connect(g).connect(bus());
+    // (from silence: the bus swells in as the theme's did)
+    const t = ctx.currentTime + 0.05;
+    bus().gain.cancelScheduledValues(ctx.currentTime);
+    bus().gain.setValueAtTime(0, ctx.currentTime);
+    bus().gain.setTargetAtTime(1, t, resumeAt > 0 ? 0.9 : 0.3);
+    src.start(t, resumeAt);
+    startedAt = t; from = resumeAt;
+    source = src;
+  };
+  const load = () => loading ??= (async () => {
+    try {
+      const res = await fetch(f.url);
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.arrayBuffer();
+      // (a phone decodes it at 32 kHz: 38 MB of sound, not 57)
+      const OAC = window.OfflineAudioContext ?? (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+      const rate = matchMedia('(pointer: coarse)').matches ? 32000 : 44100;
+      const dec: BaseAudioContext | null = OAC ? new OAC(2, 1, rate) : ctx;
+      if (!dec) throw new Error('no audio');
+      buffer = await dec.decodeAudioData(data);
+      if (wanted) start();
+    } catch {
+      failed = true;
+      if (wanted) fallback.fadeIn();
+    }
+  })();
+  return {
+    /** fetched and decoded soon after the sound is unlocked, so it is ready when the menu wants it */
+    prepare: () => { if (!failed) void load(); },
+    fadeIn() {
+      if (!ctx) return;
+      wanted = true;
+      if (failed) { fallback.fadeIn(); return; }
+      if (source && stopTimer === undefined) return; // (playing: every tap that opens a screen asks again)
+      if (source) { // (fading out: back up)
+        clearTimeout(stopTimer); stopTimer = undefined;
+        bus().gain.cancelScheduledValues(ctx.currentTime);
+        bus().gain.setTargetAtTime(1, ctx.currentTime, 0.9);
+        return;
+      }
+      if (buffer) start(); else void load();
+    },
+    fadeOut() {
+      wanted = false;
+      fallback.fadeOut();
+      if (!ctx || !source || stopTimer !== undefined) return;
+      bus().gain.cancelScheduledValues(ctx.currentTime);
+      bus().gain.setTargetAtTime(0, ctx.currentTime, 0.45);
+      stopTimer = window.setTimeout(() => {
+        resumeAt = posNow();
+        try { source?.stop(); } catch { /* not started */ }
+        source?.disconnect(); source = null;
+        stopTimer = undefined;
+      }, 2200);
+    },
+  };
+}
+const menuTheme = makeFileTrack(MENU_FILE, () => menuBus, synthMenuTheme);
 
 // ── Battle theme: same dark-fantasy world, but tense — driving low strings, war drums, ominous horns ──
 const battleTheme = (() => {

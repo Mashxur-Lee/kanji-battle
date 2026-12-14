@@ -1,13 +1,15 @@
 // 0.9.9.9.6.3: one-off changes to the data, each done once (a mark in the account's unlocks says it's done).
 import type { Store, UserPatch, UserRecord } from './db/Store';
 import { playerDay } from './study/ProgressService';
-import { BORDERS, borderUnlocked, CHARACTER_DEFS, characterOf, characterUnlocked, leaguePassed, levelOf } from '../shared/progress';
+import { CHARACTER_DEFS, characterOf, characterUnlocked, DAILY_LEAGUES, leagueBest, leaguePassed, levelOf } from '../shared/progress';
+import { PROMOTE_AT } from './study/DailyService';
 
 /** the game's owner (the admin account, "FrenZyy"): whose test data the one-off fixes are for */
 export const isOwner = (u: UserRecord) => u.role === 'admin' && (u.username.toLowerCase() === 'admin' || [u.username, u.nickname ?? ''].some((n) => n.trim().toLowerCase() === 'frenzyy'));
 
 const OWNER_TEST_0963 = 'mig:0.9.9.9.6.3-owner';
 const REWARDS_09995 = 'mig:0.9.9.9.9.5-rewards';
+const REACHED_099999 = 'mig:0.9.9.9.9.9-7-reached';
 
 /**
  * 0.9.9.9.6.3, asked by the owner: a 20-day streak to see the new weekly flames in the game, and the win/loss record
@@ -38,13 +40,30 @@ export async function runMigrations(store: Store, now = Date.now()) {
     await store.update(u.id, { unlocks: [...un, ...add, REWARDS_09995] });
     if (add.length) console.log(`[migrations] ${u.username}: kept ${add.join(', ')} (0.9.9.9.9.5)`);
   }
-  // 0.9.9.9.6.4: a league's rewards now come when you pass it, not when you arrive in it — a league border or character
-  // worn without having passed that league goes back to none / the Goblin (admins keep theirs: they can wear anything)
+  // 0.9.9.9.9.9 (round 7, the owner: "if you get demoted, your rewards should not be taken back"): the highest Daily league each
+  // player ever reached — one they played in, or the one above a league they scored 7/10 in — kept as "dreached:<league>"
+  // (a league's rewards were read off the league you are in now, so round 6's demotions took them away). Once.
+  if (!(await store.getValue(REACHED_099999))) {
+    const best = new Map<string, number>();
+    for (const r of await store.dailyLeagues()) {
+      const i = DAILY_LEAGUES.indexOf(r.league as never);
+      if (i < 0) continue;
+      const up = r.best >= PROMOTE_AT ? Math.min(i + 1, DAILY_LEAGUES.length - 1) : i;
+      best.set(r.userId, Math.max(best.get(r.userId) ?? 0, up));
+    }
+    for (const [id, b] of best) {
+      const u = await store.findById(id);
+      if (!u || b <= leagueBest(u.unlocks)) continue;
+      await store.update(id, { unlocks: [...(u.unlocks ?? []).filter((x) => !x.startsWith('dreached:')), `dreached:${DAILY_LEAGUES[b]}`] });
+      console.log(`[migrations] ${u.username}: reached the ${DAILY_LEAGUES[b]} league before - its rewards are theirs again (0.9.9.9.9.9 round 7)`);
+    }
+    await store.setValue(REACHED_099999, '1');
+  }
+  // 0.9.9.9.6.4: a character worn without having earned it goes back to the Goblin (admins keep theirs: they can wear
+  // anything). (round 7: a league border is never taken off any more — a league's rewards stay yours once reached)
   for (const u of await store.list()) {
     if (u.role === 'admin') continue;
     const patch: UserPatch = {};
-    const b = BORDERS.find((x) => x.id === u.border);
-    if (b?.league && !borderUnlocked(b.id, levelOf(u.xp), u.unlocks ?? [])) patch.border = 'none';
     const c = characterOf(u.unlocks);
     if (CHARACTER_DEFS.some((d) => d.id === c && d.level > 0) && !characterUnlocked(c, (await store.findById(u.id))?.unlocks ?? u.unlocks, u.xp)) patch.unlocks = (u.unlocks ?? []).filter((x) => x !== `char:${c}`);
     if (Object.keys(patch).length) { await store.update(u.id, patch); console.log(`[migrations] ${u.username}: a league reward not yet earned taken off (0.9.9.9.6.4)`); }

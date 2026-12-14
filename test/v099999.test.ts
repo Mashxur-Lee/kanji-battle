@@ -3,7 +3,7 @@
 // medal in the list, the preview from the cover only
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { APP_NEEDS, VERSION } from '../src/shared/version';
 
 const src = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -444,7 +444,8 @@ test('0.9.9.9.9.9 round 4 lock screen: written quicker and smoother, the seal in
   // the game sends the levels and the choice
   const k = src('src/client/lockkanji.ts');
   assert.ok(k.includes("items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji(it.ch) }))") /* (round 5: ten a day when it changes with the screen) */ && k.includes('level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch)'));
-  assert.ok(k.includes("turn: p.turn === 'wake' ? 'wake' : ''") && k.includes("tr('A new kanji each time the screen turns on')"));
+  // (round 7: the window's own "When it changes" - Each time the screen turns on)
+  assert.ok(k.includes("turn: wake ? 'wake' : ''") && k.includes("choice('Each time the screen turns on', "));
   const ru = src('src/client/i18n.ts');
   for (const s of ['"A new kanji each time the screen turns on": "Новый кандзи при каждом включении экрана",', '"A new kanji each time your screen turns on - the kanji of the day first.":']) assert.ok(ru.includes(s), s);
 });
@@ -457,8 +458,8 @@ import { spokenPattern as spokenPattern5 } from '../src/shared/chesslines';
 
 test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of 限り and 32 more, each a whole lesson', () => {
   // (the owner: "there is no kagiri, that has a lot of types, and many more are missing")
-  assert.equal(GRAMMAR3.length, 284); // (round 6: 251 + 33 more)
-  assert.equal(GRAMMAR_LESSONS.length, 94); // (round 6: 85 + 9)
+  assert.equal(GRAMMAR3.length, 320); // (round 6: 251 + 33 more; round 7: + 36 from the owner's books)
+  assert.equal(GRAMMAR_LESSONS.length, 103); // (round 6: 85 + 9; round 7: + 9)
   assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
   const kagiri = ['n2-ni-kagiri', 'n2-ni-kagiru', 'n2-ni-kagitte', 'n2-to-wa-kagiranai'];
   assert.equal(new Set(kagiri.map((id) => lessonOfPoint5(id)?.id)).size, 1, 'the kinds of 限り: one lesson');
@@ -477,8 +478,8 @@ test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of
     assert.ok(BUILD[id] && buildOf(g), `${id}: Build the sentence`);
     assert.ok(drillOf(lessonOfPoint5(id)!)!.questions.filter((q) => q.point === id).length === 3, `${id}: three drill questions`);
   }
-  // (the levels stay at no more than 23 lessons each - round 6: was 19; the new lessons hold four topics each instead)
-  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(GRAMMAR_LESSONS.filter((l) => l.level === lv).length <= 23, lv);
+  // (the levels stay at no more than 25 lessons each - round 6: was 19, then 23; round 7: N3 25; the new lessons hold four topics each instead)
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(GRAMMAR_LESSONS.filter((l) => l.level === lv).length <= 25, lv);
   // Fumi says 気味 as ぎみ; a tap on the grammar's verbs finds them (飲みかけ, 勝てっこない, 言わんばかり, 多すぎて)
   assert.equal(spokenPattern5('〜気味'), '{気味|ぎみ}');
   assert.ok(dictionaryEndings5('みかけの').includes('む') && dictionaryEndings5('てっこな').includes('つ') && dictionaryEndings5('わんばか').includes('う') && dictionaryEndings5('すぎて、').includes('い'));
@@ -493,8 +494,7 @@ test('0.9.9.9.9.9 round 4 lock screen: "A new kanji each time the screen turns o
   // (an app made earlier with the same version number would ignore "wake", so the app says it can)
   assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes('public boolean lockKanjiTurns() { return true; }'));
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes("const turns = typeof bridge()?.lockKanjiTurns === 'function';") && k.includes('wakeBox.disabled = !turns;') && k.includes("const wake = turns && p.turn === 'wake';"));
-  assert.ok(src('public/style.css').includes('.lk-wake[hidden] { display: none !important; }'), '(.toggle-row is flex !important)');
+  assert.ok(k.includes("const turns = typeof bridge()?.lockKanjiTurns === 'function';") && k.includes('wakeB.disabled = !turns;') && k.includes("const wake = turns && p.turn === 'wake';"));
 });
 
 // ── round 5 ──
@@ -527,7 +527,9 @@ test('0.9.9.9.9.9 round 5 lock screen: ten kanji a day, the next each time the s
   assert.equal(seen.size, 1000, 'all of the thousand in 100 days');
   assert.deepEqual(kanjiOfDayTenR5(keys.slice(0, 4), 3).length, 4, '(fewer than ten known: each once)');
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes("(wake ? kanjiOfDayTen(keys, d) : [kanjiOfDay(keys, d)]).map((ch) => ({ ch, day: d }))") && k.includes('const WAKE_DAYS = 16;'));
+  // (round 7: as many a day as chosen - the kanji of the day, then the rest of that day's ten)
+  assert.ok(k.includes("const dayKanji = (keys: string[], d: number, count: number) => (count > 1 ? kanjiOfDayTen(keys, d).slice(0, count) : [kanjiOfDay(keys, d)]);"));
+  assert.ok(k.includes("days.flatMap((d) => dayKanji(keys, d, wake ? count : 1).map((ch) => ({ ch, day: d })))") && k.includes('const WAKE_DAYS = 16;'));
   assert.ok(k.includes('(p.v ?? 0) < PREF_V'), 'sent again once to an app that has the old days');
   const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
   assert.ok(j.includes('static java.util.List<Item> ofDay(Data d, long today) {') && j.includes('return day.get((int) Math.floorMod(wakes, (long) day.size()));'), "today's ten, in turn");
@@ -770,7 +772,7 @@ test('0.9.9.9.9.9 round 6 lock screen: a deck\'s words whole, in one seal drawn 
   assert.equal(shortMeaningR6('common; trite; ordinary'), 'common, trite', 'a short first sense: two');
   assert.equal(shortMeaningR6('application form; entry blank'), 'application form');
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes('if (wordsOn()) return { mode: \'deck\', lang: lang(), label, items: await wordItems(rows) };'), 'words only to an app that can draw them');
+  assert.ok(k.includes('if (wordsOn()) return { mode: \'deck\', lang: lang(), label, items: await wordItems(rows, count) };'), 'words only to an app that can draw them');
   assert.ok(k.includes("kind: 'word', ch: w.kanji, mean: shortMeaning(ruMeaning(w) ?? w.meaning), on: '', kun: '', wordRead: w.reading,"));
   assert.ok(k.includes('p.at !== today || !!p.words !== wordsOn()'), 'sent again once the app is updated');
   const j = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java');
@@ -801,4 +803,315 @@ test('0.9.9.9.9.9 round 6 in What\'s new', () => {
   const wn = src('src/client/whatsnew.ts');
   for (const s of ['no more flash of lightning', 'the drawing pad stays still', 'the chat no longer flickers', 'a 5-second Undo', 'hold a piece and drag it anywhere', 'a grammar lesson or 10 spells studied', 'a winding ink trail', 'a level check the first time', 'kagiri finds 〜限り', 'the sky lanterns float', 'whole words now - 月並み']) assert.ok(wn.includes(s), s);
   for (const s of ['больше нет вспышки молнии', 'поле для рисования больше не сдвигается', 'чат больше не мигает', 'кнопка «Отменить»', 'зажмите кусочек', '10 изученных заклинаний', 'извилистой тропе из туши', 'проверка уровня в первый раз', 'kagiri находит 〜限り', 'небесные фонарики плывут', 'теперь целые слова — 月並み']) assert.ok(wn.includes(s), s);
+});
+
+// ── round 7 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+test('0.9.9.9.9.9 round 7 Back in a grammar lesson goes to the lessons (the navigation\'s Back and the phone\'s), one step', () => {
+  const nav = src('src/client/nav.ts'), g = src('src/client/grammarui.ts'), shell = src('src/client/appshell.ts');
+  assert.ok(nav.includes('export function innerBack(screen: string, step: () => boolean) { inner.set(screen, step); }'));
+  const back = nav.slice(nav.indexOf('backBtn.onclick = () => {'));
+  assert.ok(back.indexOf('if (inner.get(s)?.()) return;') < back.indexOf("const own = [...document.querySelectorAll<HTMLElement>(`#${s} > .back:not(.to-menu)`)]"), 'asked before the page\'s own button and the trail');
+  const step = g.slice(g.indexOf("innerBack('grammar', () => {"), g.indexOf('function showList()'));
+  assert.ok(step.includes("if ($('grammarLesson').hidden) return false;") && step.includes('if (r) r.back(); else { showList(); window.scrollTo({ top: 0 }); }'));
+  assert.ok(shell.includes("const navBack = document.querySelector<HTMLElement>('body.has-nav .app-nav:not([hidden]) .an-back');"), 'the phone\'s Back presses the same button');
+});
+
+test('0.9.9.9.9.9 round 7 the queue\'s AI player is a player: no quiet Leave, no pause, Forfeit ends it with results at full XP', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 });
+  const { Room, DEFAULT_ROOM_OPTIONS } = await import('../src/server/Room');
+  const sent: unknown[] = [];
+  let results: Array<{ id: string; vsAi: boolean; forfeited: boolean; outcome: string; record?: { opponents: Array<{ ai?: boolean }> } }> = [];
+  const room = new Room('QAI7', 'reading', { onEmpty: () => {}, onMatchEnd: async (_m, r) => { results = r as never; return {}; } }, { ...DEFAULT_ROOM_OPTIONS, graceLobbyMs: 60_000, graceGameMs: 20_000 });
+  room.queued = true;
+  const msgs: Array<{ type: string; queued?: boolean; reason?: string }> = [];
+  room.join('me', 'Me', { send: (m) => { msgs.push(m as never); sent.push(m); } });
+  assert.equal(msgs.find((m) => m.type === 'joined')?.queued, true, 'the app knows the room came from the queue');
+  assert.ok(room.addAiPlayer({ id: 'ai-hana', name: 'Hana', skill: 'N5', levels: ['N5'], profile: { crit: 0, xp: 0 } }));
+  room.start('me');
+  assert.equal(room.canPause('me'), false, 'an AI player waits for no one');
+  room.leaveGame('me');
+  assert.ok(!msgs.some((m) => m.type === 'game_over'), 'Leave (back to the lobby, nothing recorded) is not for this game');
+  room.forfeit('me');
+  for (let i = 0; i < 10 && !results.length; i++) { t.mock.timers.tick(10); await new Promise((r) => setImmediate(r)); }
+  assert.equal(msgs.filter((m) => m.type === 'game_over').at(-1)?.reason, 'forfeit');
+  assert.deepEqual(results.map((r) => [r.id, r.outcome, r.forfeited, r.vsAi]), [['me', 'loss', true, false]], 'counted as a game against a person');
+  assert.equal(results[0].record?.opponents[0]?.ai, true, 'match history still shows who it was');
+  room.leave('me');
+});
+
+test('0.9.9.9.9.9 round 7 a private game against a bot still pauses and leaves quietly', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 });
+  const { Room, DEFAULT_ROOM_OPTIONS } = await import('../src/server/Room');
+  const room = new Room('BOT7', 'reading', { onEmpty: () => {} }, { ...DEFAULT_ROOM_OPTIONS, graceLobbyMs: 60_000, graceGameMs: 20_000 });
+  const msgs: Array<{ type: string; queued?: boolean }> = [];
+  room.join('me', 'Me', { send: (m) => msgs.push(m as never) });
+  assert.equal(msgs.find((m) => m.type === 'joined')?.queued, undefined);
+  room.addBot('me', 'N5');
+  room.start('me');
+  assert.equal(room.canPause('me'), true);
+  room.leave('me');
+});
+
+test('0.9.9.9.9.9 round 7 the app: Forfeit (not Leave) in a game from the queue, and leaving it goes back to the queue', () => {
+  const m = src('src/client/main.ts'), mm = src('src/server/Matchmaker.ts');
+  assert.ok(mm.includes('room.ranked = ranked;\n      room.queued = true;'));
+  assert.ok(m.includes('if (msg.code !== code) fromQueue = !!msg.queued || !!pendingAi;'), 'a match found, or a bot while you wait');
+  assert.ok(m.includes('soloVsAi = msg.players.filter((p) => !p.bot || p.ai).length === 1;'));
+  assert.ok(m.includes('const leaveOnly = () => soloVsAi && !fromQueue;'));
+  assert.ok(m.includes("socket.send(quiet ? { type: 'leave_game' } : { type: 'forfeit' });"));
+  assert.ok(m.includes("{ const toQueue = fromQueue && !pendingJoin && !pendingChallenge; backToMenu(); if (toQueue) openQueue(); }"));
+  assert.ok(m.includes("if (inRoom && fromQueue) return ui.$('leave').click();"), 'the results\' Back too');
+  const u = src('src/client/ui.ts');
+  assert.ok(u.includes("reason === 'forfeit' && outcome !== 'draw' ? (outcome === 'loss' ? 'You forfeited' : 'Your opponent forfeited')"));
+});
+
+test('0.9.9.9.9.9 round 7 Daily leagues: reaching a league brings its rewards; moving down never takes them back', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { DailyService, DAILY_WORDS, dailyWords } = await import('../src/server/study/DailyService');
+  const { ProgressService } = await import('../src/server/study/ProgressService');
+  const { borderUnlocked, staffUnlocked, leagueReached } = await import('../src/shared/progress');
+  const { toRomaji } = await import('../src/shared/kana');
+  const store = new MemoryStore();
+  let now = Date.parse('2026-12-13T08:00:00Z');
+  const daily = new DailyService(store, new ProgressService(store), () => now);
+  const run = async (id: string, day: string, league: string, right: number) => {
+    await daily.start((await store.findById(id))!, day);
+    const words = dailyWords(day, league as never);
+    let r;
+    // (the Kana league takes romaji)
+    for (let i = 0; i < DAILY_WORDS; i++) { r = await daily.answer((await store.findById(id))!, i < right ? (league === 'KANA' ? toRomaji(words[i].reading) : words[i].reading) : 'zzz'); now += 1000; }
+    return r!.done!;
+  };
+  const u = await store.create({ username: 'climber7', passwordHash: 'x', role: 'user' } as never);
+  await store.update(u.id, { unlocks: ['dleague:N4', 'dplayed:2026-12-12:N4'] });
+  const up = await run(u.id, '2026-12-13', 'N4', 8);
+  assert.equal(up.promoted, 'N3');
+  assert.deepEqual(up.reached, ['N3'], 'up to N3: the N3 rewards');
+  let un = (await store.findById(u.id))!.unlocks;
+  assert.ok(un.includes('dreached:N3') && borderUnlocked('lg-n3', 0, un) && staffUnlocked('katana', 0, un));
+  now += 86_400_000;
+  const down = await run(u.id, '2026-12-14', 'N3', 1);
+  assert.equal(down.demoted, 'N4');
+  assert.deepEqual(down.reached, []);
+  un = (await store.findById(u.id))!.unlocks;
+  assert.ok(un.includes('dleague:N4') && un.includes('dreached:N3'));
+  assert.ok(borderUnlocked('lg-n3', 0, un) && staffUnlocked('katana', 0, un) && leagueReached('N3', un), 'still yours after moving down');
+  now += 86_400_000;
+  const again = await run(u.id, '2026-12-15', 'N4', 9);
+  assert.equal(again.promoted, 'N3');
+  assert.deepEqual(again.reached, [], 'back up to N3: reached before, no second reward screen');
+  // the first challenge that moves you up reaches two leagues
+  const fresh = await store.create({ username: 'newbie7', passwordHash: 'x', role: 'user' } as never);
+  const first = await run(fresh.id, '2026-12-15', 'KANA', 10);
+  assert.deepEqual(first.reached, ['KANA', 'N5']);
+});
+
+test('0.9.9.9.9.9 round 7 migration: rewards a move down took away come back (from the Daily results), once; league borders stay on', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { runMigrations } = await import('../src/server/migrations');
+  const { borderUnlocked } = await import('../src/shared/progress');
+  const store = new MemoryStore();
+  const a = await store.create({ username: 'demoted', passwordHash: 'x', role: 'user' } as never);
+  await store.update(a.id, { border: 'lg-n3', unlocks: ['dleague:N4'] });
+  await store.saveDaily('2026-12-01:N4', a.id, 8, 9000);
+  await store.saveDaily('2026-12-02:N3', a.id, 1, 9000); // in N3, then down
+  const b = await store.create({ username: 'promoted', passwordHash: 'x', role: 'user' } as never);
+  await store.update(b.id, { unlocks: ['dleague:N4'] });
+  await store.saveDaily('2026-12-03:N4', b.id, 7, 9000); // 7/10 in N4: up to N3 (the result was its last)
+  await runMigrations(store);
+  const ua = (await store.findById(a.id))!, ub = (await store.findById(b.id))!;
+  assert.ok(ua.unlocks.includes('dreached:N3') && borderUnlocked('lg-n3', 0, ua.unlocks));
+  assert.equal(ua.border, 'lg-n3', 'the border worn stays on');
+  assert.ok(ub.unlocks.includes('dreached:N3'));
+  assert.equal(await store.getValue('mig:0.9.9.9.9.9-7-reached'), '1', 'once');
+  const m = src('src/server/migrations.ts');
+  assert.ok(!m.includes("patch.border = 'none'"), 'a league border is never taken off');
+});
+
+test('0.9.9.9.9.9 round 7 the Daily boards: who moves up and who moves down', () => {
+  const d = src('src/client/dailyui.ts'), css = src('public/style.css');
+  assert.ok(d.includes("const move = (c: number) => (c >= upAt && at < LEAGUES.length - 1 ? 'up' : c <= downAt && at > 0 ? 'down' : 'stay');"));
+  assert.ok(d.includes("const z = el('li', `db-zone db-zone-${m}`);") && d.includes("const li = el('li', `${r.id === me ? 'me ' : ''}db-${m}`);"));
+  assert.ok(css.includes('.daily-board li.db-up { box-shadow: inset 3px 0 0 var(--good, #4fd18b); }'));
+  const ru = src('src/client/i18n.ts');
+  for (const s of ["'Moving up': 'Поднимаются'", "'Moving down': 'Опускаются'", "'Staying': 'Остаются'"]) assert.ok(ru.includes(s), s);
+});
+
+test('0.9.9.9.9.9 round 7 the lock screen has its own button on the main menu and its own window: what, which decks, how many a day, when it changes', () => {
+  const html = src('public/index.html'), k = src('src/client/lockkanji.ts'), css = src('public/style.css'), ru = src('src/client/i18n.ts');
+  assert.ok(html.indexOf('id="lockBtn"') > 0 && html.indexOf('id="lockBtn"') < html.indexOf('id="inboxBtn"'), 'beside Messages');
+  assert.ok(css.includes('body:not([data-screen="menu"]) .audio-ctl .lock-btn { display: none; }'), 'the main menu only');
+  assert.ok(k.includes('menuBtn.hidden = !onAndroid();') && k.includes('menuBtn.onclick = () => { if (lockKanjiAvailable()) openLockKanji(); else btn?.click(); };'), 'on Android; an older app is led to the update');
+  // every deck, ticked - the game's four and your own
+  assert.ok(k.includes("for (const id of ['all', 'struggling', 'custom', 'ono'] as const) deckList.append(deckRow(id, tr(DECK_LABEL[id])));"));
+  assert.ok(k.includes('deckList.append(deckRow(`set:${x.id}`, x.name))') && k.includes("if (!on.length) { c.checked = true; ui.toast(tr('Pick at least one deck')); return; }"));
+  assert.ok(k.includes('for (const l of lists) for (const w of l.words) if (!seen.has(w.kanji)) { seen.add(w.kanji); rows.push(w); }'), 'each word once');
+  // how many a day, and when it changes
+  assert.ok(k.includes('const DECK_COUNTS = [5, 10, 15, 20, 30], DAY_COUNTS = [1, 3, 5, 10];'));
+  assert.ok(k.includes("const dayAsDeck = (p: Pref) => p.mode === 'day' && p.turn !== 'wake' && countOf(p) > 1;"), 'several kanji of the day, ten minutes each');
+  assert.ok(k.includes('p.mode === \'deck\' ? await deckData(decksOf(p), n) : dayAsDeck(p) ? await todayData(n) : await dayData(wake, n)'));
+  assert.ok(k.includes("whenNote.textContent = one ? tr('One kanji all day - a new one at midnight.')"), 'one a day: nothing to choose');
+  assert.ok(k.includes("const daily = mode === 'deck' || dayAsDeck(q);"), 'today\'s few chosen again each day');
+  for (const s of ['Words from my decks', 'How many a day', 'Words a day', 'Kanji a day', 'When it changes', 'Every 10 minutes', 'Each time the screen turns on', 'Other ways', 'Pick at least one deck', 'Those decks have no words with kanji yet - add some words first.']) {
+    assert.ok(k.includes(`'${s}'`) && ru.includes(`'${s}': '`), s);
+  }
+  // (the old .lk- names are Customize's too)
+  assert.ok(!/['"` ]lk-(?!row|label)/.test(k.slice(k.indexOf('export function openLockKanji'))), 'its own class names');
+});
+
+test('0.9.9.9.9.9 round 7 one window for the whole game: the same frame, a round X at the top right, a press outside closes it', () => {
+  const w = src('src/client/windows.ts'), css = src('public/style.css'), m = src('src/client/main.ts');
+  assert.ok(m.includes("import { initWindows } from './windows';") && m.includes('initWindows();'));
+  assert.ok(w.includes('proto.showModal = function (this: HTMLDialogElement) { frameWindow(this);'), 'every window, made in the page or in code');
+  assert.ok(w.includes("x.type = 'button'; x.className = 'win-x';") && w.includes('d.prepend(x);'));
+  assert.ok(w.includes('if (own && !fixed) own.classList.add(\'win-closer\');') && css.includes('dialog.kw-win .win-closer { display: none !important; }'), 'its own Close goes');
+  assert.ok(w.includes("if (!d || !was || !d.open || !d.classList.contains('kw-win') || d.dataset.win === 'fixed' || !outside(d, e)) return;"), 'a press outside, not on a window that must be answered');
+  assert.ok(src('src/client/account.ts').includes("d.dataset.win = 'fixed';"));
+  assert.ok(css.includes('dialog.kw-win.kw-win { width: calc(100 * var(--vw) - 24px); max-width: none; box-sizing: border-box; }'), 'on a phone, all the same width');
+});
+
+test('0.9.9.9.9.9 round 7 the grammar path runs left to right on a wide screen, round at each row\'s end; down on a phone', async () => {
+  const { cellOf, colsFor, WIDE_AT } = await import('../src/client/grammarpath');
+  assert.equal(WIDE_AT, 860);
+  assert.equal(colsFor(1452), 6); assert.equal(colsFor(1084), 5); assert.equal(colsFor(870), 4); assert.equal(colsFor(500), 3);
+  // row 1 left to right, row 2 back from the right (under where row 1 ended), row 3 left to right again
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => cellOf(i, 3)), [{ row: 1, col: 1 }, { row: 1, col: 2 }, { row: 1, col: 3 }, { row: 2, col: 3 }, { row: 2, col: 2 }, { row: 2, col: 1 }]);
+  assert.deepEqual(cellOf(6, 3), { row: 3, col: 1 });
+  const g = src('src/client/grammarpath.ts'), css = src('public/style.css');
+  assert.ok(g.includes("box.classList.toggle('wide', !!cols);") && g.includes('ro.observe(watched);'), 'decided by the room it has, again when that changes');
+  assert.ok(css.includes('.gpath-path.wide { max-width: 1180px; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr));'));
+});
+
+test('0.9.9.9.9.9 round 7 the main menu plays the owner\'s track, slowed and looped seamlessly; the synthesised theme if it can\'t', () => {
+  const a = src('src/client/audio.ts');
+  assert.ok(a.includes("const MENU_FILE = { url: '/music/temple-of-still-waters.mp3', loopStart: 16.648, loopEnd: 148.198, gain: 0.31 };"));
+  assert.ok(a.includes('src.loop = true; src.loopStart = f.loopStart; src.loopEnd = f.loopEnd;'), 'the loop points, sample-exact');
+  assert.ok(a.includes('const menuTheme = makeFileTrack(MENU_FILE, () => menuBus, synthMenuTheme);'));
+  assert.ok(a.includes('if (wanted) fallback.fadeIn();') && a.includes('if (failed) { fallback.fadeIn(); return; }'), 'no file: the old theme');
+  assert.ok(a.includes('resumeAt = posNow();'), 'back from a battle: on where it was');
+  const size = statSync('public/music/temple-of-still-waters.mp3').size;
+  assert.ok(size > 3_000_000 && size < 4_000_000, `the file (${size})`);
+  assert.ok(src('CREDITS.md').includes('Temple of Still Waters') && src('public/index.html').includes('Main menu music:'));
+});
+
+test('0.9.9.9.9.9 round 7 the Dragon\'s chess portrait is its head from the front (the 3D model rendered)', () => {
+  const c = src('src/client/chess.ts');
+  assert.ok(c.includes(`const DRAGON_HEAD = '<svg class="dragon-head" viewBox="0 0 512 512" aria-hidden="true"><image href="/chess/dragon-head.webp" width="512" height="512"/></svg>';`));
+  assert.ok(c.includes("const botPic = (id: BotId) => (id === 'dragon' ? DRAGON_HEAD : heroSvg(id, 'opp'));"), 'the portrait, the picker and the match history');
+  const pic = readFileSync('public/chess/dragon-head.webp');
+  assert.equal(pic.subarray(0, 4).toString(), 'RIFF'); assert.equal(pic.subarray(8, 12).toString(), 'WEBP');
+  assert.ok(pic.length < 60_000, 'small');
+  // (in the offline shell: every picture in public/chess is)
+  assert.ok(src('scripts/build-client.mjs').includes("...readdirSync(r('public/chess')).filter((f) => f.endsWith('.webp')).map((f) => `/chess/${f}`),"));
+});
+
+test('0.9.9.9.9.9 round 7 kana memory hooks: our own for every basic kana, in English and Russian; the rest made from their base', async () => {
+  const { KANA_HOOKS, kanaHook, hookParts, KANA_RULES } = await import('../src/shared/kanahooks');
+  const { kanaCells } = await import('../src/shared/kanachart');
+  const basic = [...kanaCells('hira', 'basic'), ...kanaCells('kata', 'basic')];
+  assert.equal(basic.length, 92);
+  for (const c of basic) {
+    const h = KANA_HOOKS[c.ch];
+    assert.ok(h, `a hook for ${c.ch}`);
+    for (const t of h) {
+      assert.ok(hookParts(t).some(([, bold]) => bold), `${c.ch}: the sound is marked: ${t}`);
+      assert.ok(!/\p{Extended_Pictographic}/u.test(t), `${c.ch}: no emoji`);
+      assert.ok(t.split('*').length % 2 === 1, `${c.ch}: the stars pair up`);
+    }
+    assert.ok(/[а-яё]/i.test(h[1]), `${c.ch}: the Russian one is Russian`);
+  }
+  assert.equal(Object.keys(KANA_HOOKS).length, 92, 'nothing extra');
+  // voiced and combinations: from the base kana
+  assert.equal(kanaHook('が'), 'か with two dots (゛): ka turns voiced - *ga*.');
+  assert.equal(kanaHook('パ', true), 'ハ с кружком (゜): ha превращается в *pa*.');
+  assert.equal(kanaHook('きゃ'), 'き + a small ゃ: ki and ya in one beat - *kya*.');
+  assert.ok(kanaHook('ぢ')!.includes('Said just like じ, and rare.'));
+  for (const c of [...kanaCells('hira'), ...kanaCells('kata')]) assert.ok(kanaHook(c.ch) && kanaHook(c.ch, true), `every kana of the chart: ${c.ch}`);
+  assert.equal(kanaHook('x'), null);
+  assert.deepEqual(hookParts('A *ka*rate chop'), [['A ', false], ['ka', true], ['rate chop', false]]);
+  // How kana work: each rule in both languages, its examples in kana
+  assert.ok(KANA_RULES.length >= 6);
+  for (const r of KANA_RULES) {
+    assert.ok(r.title[0] && r.title[1] && r.text[0] && r.text[1] && r.ex.length);
+    for (const [kana] of r.ex) assert.ok(/^[\u3040-\u30ff「」。ー]+$/.test(kana), kana);
+  }
+  // the screen: the strip over the chart, the hook under a new kana and after a miss (a moment longer to read it)
+  const html = src('public/index.html'), k = src('src/client/kanaui.ts');
+  assert.ok(html.includes('<p id="khText" class="kh-text">Tap a kana to hear it and see a way to remember it.</p>') && html.includes('<button id="kanaRules" class="pill kh-rules" type="button">How kana work</button>'));
+  assert.ok(html.includes('<p id="kpHook" class="kp-hook" hidden></p>'));
+  assert.ok(k.includes('showHook(c); };') && k.includes("const hooked = q.intro && hookInto($('kpHook'), q.cell.ch);") && k.includes("const hooked = !right && hookInto($('kpHook'), q.cell.ch);"));
+  assert.ok(k.includes('const introMs = (q: KanaQuestion) => (kanaHook(q.cell.ch) ? 5200 : INTRO_MS);') && k.includes('setTimeout(nextQuestion, right ? 650 : hooked ? 3400 : 1500);'));
+  const ru = src('src/client/i18n.ts');
+  assert.ok(ru.includes("'How kana work': 'Как устроена кана'") && ru.includes("'Tap a kana to hear it and see a way to remember it.':"));
+});
+
+test('0.9.9.9.9.9 round 7 writing mistakes stay: the last one under your health bar, all of them again in the results', () => {
+  const ui = src('src/client/ui.ts'), html = src('public/index.html'), css = src('public/style.css');
+  // each miss written on the pad is kept (Kanji Writing and Deck Duel), with its reading and meaning
+  assert.ok(ui.includes('keepWriteMiss({ word, ...about, ink });'));
+  assert.ok(ui.includes("showWrongStrokes(el, f.kanji, { reading: f.reading, meaning: f.meaning })"));
+  assert.ok(src('src/client/deckui.ts').includes('ui.showWrongStrokes(strokesBox, e.kanji, { reading: e.reading, meaning: e.meaning })'));
+  // a new match starts its own list; back in the room too
+  assert.ok(ui.includes('resetWriteMisses(); // (0.9.9.9.9.9 round 7: a new match - its own mistakes)'));
+  assert.ok(src('src/client/main.ts').includes('ui.resetWriteMisses(); // (0.9.9.9.9.9 round 7: back in the room'));
+  // the battle card: under your health bar; a phone: a chip that opens on a tap (and closes with a tap elsewhere)
+  assert.ok(ui.includes("const top = Math.round(phone ? r.top : r.bottom + 6);") && ui.includes('wmOpen = !phoneSized();'));
+  assert.ok(css.includes('body:not([data-screen="battle"]) .write-miss { display: none; }'));
+  // the results: every one, not for an old match from the history (its strokes were never kept)
+  assert.ok(html.includes('<div id="writeMissBox" class="write-miss-box" hidden>') && html.includes('Your writing mistakes <span id="writeMissCount"'));
+  assert.ok(ui.includes('fillWriteMisses(!opts.history);'));
+  const ru = src('src/client/i18n.ts');
+  for (const k of ["'Last mistake': 'Последняя ошибка'", "'Your writing mistakes': 'Ваши ошибки в написании'", "'All of them again in the results':"]) assert.ok(ru.includes(k), k);
+});
+
+test("0.9.9.9.9.9 round 7 the database can sleep: the AI players only live while a person has the game on screen", () => {
+  // (Neon's email: 80 of the free plan's 100 compute hours by the 14th - the AI players asked the database something every
+  // minute, so it never had the 5 quiet minutes it needs to suspend)
+  const idx = src('src/server/index.ts');
+  assert.ok(idx.includes('setInterval(() => { if (hub.hereCount > 0) void aiPlayers.tick(); }, 60_000).unref();'));
+  assert.ok(!idx.includes('setInterval(() => void aiPlayers.tick(), 60_000)'), 'not every minute regardless');
+  assert.ok(src('src/server/Session.ts').includes('get hereCount() { let n = 0; for (const s of this.byUser.values()) if (!s.away) n++; return n; }'));
+  // a hidden page closes its connection within seconds (so a tab in the background doesn't count as someone here)
+  assert.ok(src('src/client/net.ts').includes("parkTimer = window.setTimeout(() => { if (document.visibilityState === 'hidden') this.park(); }, 4000);"));
+  // the keep-awake ping keeps Render up, not the database: the online count is in memory
+  assert.ok(src('src/server/router.ts').includes("return res(200, { online: (onlineCount?.() ?? 0) + (extras.aiOnline?.() ?? 0) });"));
+  for (const f of ['Matchmaker', 'SongHub', 'GrammarHub']) assert.ok(!src(`src/server/${f}.ts`).includes('store'), `${f}'s timer: no database`);
+});
+
+test("0.9.9.9.9.9 round 7 grammar: 36 topics from the owner's JLPT books, four to a lesson, none added to a lesson already passed", () => {
+  // (the owner: "study those books and implement, edit or improve our current game" - what their grammar indexes teach that
+  // the game didn't have; the books were the list, the explanations and sentences are our own)
+  const typed: Record<string, string> = { 'n3-aida': 'aida', 'n3-sai': 'sai', 'n3-naosu': 'naosu', 'n3-darou': 'darou', 'n3-toka': 'toka', 'n3-nanka': 'nanka',
+    'n3-wa-motoyori': 'wamotoyori', 'n3-o-kudasaru': 'kudasaru', 'n2-to-itta': 'toitta', 'n2-o-nozoite': 'onozoite', 'n2-kiri': 'kiri', 'n2-koto-wa-ga': 'kotowa',
+    'n2-te-ite-wa': 'teitewa', 'n2-you-de-wa': 'youdewa', 'n2-de-nakereba': 'denakereba', 'n2-te-demo': 'tedemo', 'n2-o-komete': 'okomete', 'n2-no-moto': 'nomoto',
+    'n2-mono-ka': 'monoka', 'n2-yara': 'yara', 'n1-katagata': 'katagata', 'n1-katawara': 'katawara', 'n1-gatera': 'gatera', 'n1-ni-kakotsukete': 'nikakotsukete',
+    'n1-yue': 'yue', 'n1-koto-tote': 'kototote', 'n1-n-ga-tame': 'ngatame', 'n1-o-oshite': 'ooshite', 'n1-ni-itaru-made': 'niitarumade', 'n1-ni-todomarazu': 'nitodomarazu',
+    'n1-ni-hikikae': 'nihikikae', 'n1-ni-mo-mashite': 'nimomashite', 'n1-ka-to-omoikiya': 'katoomoikiya', 'n1-kirai-ga-aru': 'kiraigaaru', 'n1-no-itari': 'noitari', 'n1-dani': 'dani' };
+  const added = Object.keys(typed);
+  assert.equal(added.length, 36);
+  for (const id of added) {
+    const g = grammarById3(id)!;
+    assert.ok(g && g.rules.length >= 2 && g.examples.length >= 2 && g.questions.length === 3, id);
+    assert.ok(/[а-яё]/i.test(g.meaning.ru) && g.rules.every((r) => /[а-яё]/i.test(r.ru)) && g.examples.every((e) => /[а-яё]/i.test(e.ru)) && g.questions.every((q) => /[а-яё]/i.test(q.ru)), `${id}: in Russian`);
+    assert.ok(!/[一-鿿]/.test(patternFurigana5(g.pattern).replace(/\{[^}]*\}/g, '')), `${id}: furigana over the pattern`);
+    assert.ok(BUILD[id] && buildOf(g), `${id}: Build the sentence`);
+    assert.ok(drillOf(lessonOfPoint5(id)!)!.questions.filter((q) => q.point === id).length === 3, `${id}: three drill questions`);
+    // found by its reading, as a learner would type it
+    assert.ok(GRAMMAR_R6.filter((x) => grammarHaystackR6(x).includes(normSearchR6(typed[id]))).some((x) => x.id === id), `${id}: found as "${typed[id]}"`);
+  }
+  // new lessons only: a lesson someone has passed stays passed
+  for (const l of GRAMMAR_LESSONS) if (l.points.some((p) => added.includes(p.id))) assert.ok(l.points.every((p) => added.includes(p.id)), l.id);
+  assert.deepEqual(['n3', 'n2', 'n1'].map((lv) => GRAMMAR_LESSONS.filter((l) => l.id.startsWith(`${lv}-`)).length), [25, 23, 18]);
+  // the look-alikes side by side: が or に decides くださった or いただいた, the stem decides がてら or かたわら
+  assert.deepEqual(drillOf(lessonOfPoint5('n3-o-kudasaru')!)!.choices, ['とか', 'なんか', 'はもとより', 'くださった', 'いただいた']);
+  assert.deepEqual(drillOf(lessonOfPoint5('n1-gatera')!)!.choices, ['かたがた', 'かたわら', 'がてら', 'にかこつけて']);
+  assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
+  // a tap finds 近づいて (近づく) and the two words the dictionary lacks
+  assert.ok(dictionaryEndings5('づいて、').includes('づく'));
+  assert.ok(EXTRA_WORDS5['若気|わかげ'] && EXTRA_WORDS5['出航|しゅっこう']);
+  // Master Fumi names them with a pause where the 〜 was (not とかとか)
+  assert.equal(spokenPattern5('〜とか〜とか'), 'とか、とか');
+  assert.equal(spokenPattern5('お〜ください・お〜くださる・お〜いただく'), 'お、ください');
+  const wn = src('src/client/whatsnew.ts');
+  assert.ok(wn.includes('"Grammar: 36 new topics in 9 new lessons') && wn.includes('"Грамматика: 36 новых тем в 9 новых уроках'));
 });

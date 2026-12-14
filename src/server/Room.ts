@@ -154,6 +154,8 @@ export class Room {
   private lastGameOver?: ServerMessage;
   /** 0.9.9.9.9: a room made by the online queue for a 1v1 — its first game is ranked (a rematch isn't) */
   ranked = false;
+  /** 0.9.9.9.9.9 (round 7): made by the online queue — leaving it goes back to the queue (it went to the private game) */
+  queued = false;
   private gamesPlayed = 0;
   /** 0.9.9.9.9.6 (round 5): chess's clock, Grammar Clash's level and length (the host's) */
   private settings: RoomSettings = { base: 300_000, inc: 0, level: 'N5', count: 10 };
@@ -244,7 +246,7 @@ export class Room {
     this.clients.set(id, client);
     this.loadSpells(id);
     this.hostId ??= id;
-    client.send({ type: 'joined', code: this.code, you: id, mode: this.mode });
+    client.send({ type: 'joined', code: this.code, you: id, mode: this.mode, ...(this.queued ? { queued: true } : {}) });
     if (this.chatLog.length) client.send({ type: 'chat', messages: [...this.chatLog] });
     if (this.humans.length > 1) this.sysChat(id, this.roster[this.roster.length - 1].name, 'join'); // 0.9.9.9.5.5
     this.broadcastLobby();
@@ -264,7 +266,7 @@ export class Room {
     clearTimeout(m.graceTimer);
     m.online = true;
     this.clients.set(id, client);
-    client.send({ type: 'joined', code: this.code, you: id, mode: this.mode });
+    client.send({ type: 'joined', code: this.code, you: id, mode: this.mode, ...(this.queued ? { queued: true } : {}) });
     if (this.chatLog.length) client.send({ type: 'chat', messages: [...this.chatLog] });
     this.broadcastNet();
     if (this.phase === 'lobby') return this.broadcastLobby();
@@ -512,7 +514,8 @@ export class Room {
 
   /** 0.9.9.8: only you (against AI, or a solo Boss run): Leave ends the game and you're back in the lobby — no forfeit. */
   leaveGame(id: PlayerId) {
-    if (this.phase !== 'game' || !this.game || !this.has(id) || this.humans.length !== 1) return;
+    // (0.9.9.9.9.9 round 7: not against one of the AI players from the queue — that is a match like any other: Forfeit)
+    if (this.phase !== 'game' || !this.game || !this.has(id) || this.humans.length !== 1 || this.withAiPlayer) return;
     if (this.clock.paused) this.clock.resume();
     this.callOff(id, true);
   }
@@ -711,8 +714,13 @@ export class Room {
   /** Pausing: only when you are the one human in the room (against the AI, or a solo Boss run). */
   canPause(id: PlayerId) {
     const humans = this.roster.filter((p) => !p.bot);
-    return this.phase === 'game' && !!this.game && humans.length === 1 && humans[0].id === id;
+    return this.phase === 'game' && !!this.game && humans.length === 1 && humans[0].id === id && !this.withAiPlayer; // (round 7: an AI player waits for no one)
   }
+  /**
+   * 0.9.9.9.9.9 (round 7, the owner: "if you press forfeit against an AI in online match, it should be counted as playing
+   * against a player"): one of the AI players the queue seats is a player — no pause, Forfeit (results, match history), full XP
+   */
+  private get withAiPlayer() { return this.roster.some((p) => p.ai); }
   get paused() { return this.clock.paused; }
   setPaused(id: PlayerId, on: boolean): string | null {
     if (!this.canPause(id)) return 'You can pause only a private game against bots (or a solo Boss run)';
@@ -815,7 +823,7 @@ export class Room {
   /** XP for everyone (win/loss + accuracy), missed words into each player's "Struggling spells". */
   private async awardProgress(e: Extract<GameEvent, { type: 'game_over' }>, replay: string | null = null) {
     if (!this.deps.onMatchEnd) return;
-    const vsAi = this.roster.some((p) => p.bot);
+    const vsAi = this.roster.some((p) => p.bot && !p.ai); // (round 7: an AI player from the queue counts as a person)
     const humans = this.roster.filter((p) => !p.bot);
     const rankable = this.ranked && this.gamesPlayed === 1 && !vsAi && humans.length === 2 && this.mode !== 'boss';
     // 0.9.9.9.9.2: answers faster than a person can give them: not counted for rating, and the team is told

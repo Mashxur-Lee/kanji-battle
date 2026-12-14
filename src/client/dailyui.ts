@@ -72,12 +72,29 @@ function renderBoard(o: DailyOverview) {
   }));
   $('dailyBoardTitle').textContent = `${tr('League')}: ${LEAGUE_NAME[show]}${show === o.league ? ` · ${tr('yours')}` : ''}`;
   if (!rows.length) { list.replaceChildren(el('li', 'hint', show === o.league ? 'Nobody has played today yet - be the first!' : tr('Nobody in this league has played today yet.'))); return; }
-  list.replaceChildren(...rows.map((r, i) => {
-    const li = el('li', r.id === me ? 'me' : '');
-    li.append(el('span', 'db-rank', i + 1), el('span', 'db-name', r.name), el('span', 'db-score', `${r.correct}/${o.total}`), el('span', 'db-time', secs(r.ms)));
+  // 0.9.9.9.9.9 (round 7, the owner: "in leaderboard, show promotions and demotions"): who moves up (7/10 or better) and who
+  // moves down (2/10 or less) — each row marked, and a line where each group begins (none to go up from N1, down from かな)
+  const at = LEAGUES.indexOf(show as never), upAt = o.promoteAt ?? 7, downAt = o.demoteAt ?? 2;
+  const move = (c: number) => (c >= upAt && at < LEAGUES.length - 1 ? 'up' : c <= downAt && at > 0 ? 'down' : 'stay');
+  const moves = new Set(rows.map((r) => move(r.correct)));
+  const out: HTMLElement[] = [];
+  let last = '';
+  rows.forEach((r, i) => {
+    const m = move(r.correct);
+    if (m !== last && moves.size > 1) {
+      const z = el('li', `db-zone db-zone-${m}`);
+      z.append(el('span', 'db-zone-t', m === 'up' ? `${tr('Moving up')} · ${upAt}/${o.total}+` : m === 'down' ? `${tr('Moving down')} · ${downAt}/${o.total} ${tr('or less')}` : tr('Staying')));
+      out.push(z);
+    }
+    last = m;
+    const li = el('li', `${r.id === me ? 'me ' : ''}db-${m}`);
+    const arrow = el('span', 'db-move', m === 'up' ? '▲' : m === 'down' ? '▼' : '');
+    arrow.setAttribute('aria-label', m === 'up' ? tr('Moving up') : m === 'down' ? tr('Moving down') : tr('Staying'));
+    li.append(el('span', 'db-rank', i + 1), el('span', 'db-name', r.name), arrow, el('span', 'db-score', `${r.correct}/${o.total}`), el('span', 'db-time', secs(r.ms)));
     if (r.ai) li.querySelector('.db-name')!.append(ui.aiChip()); // (0.9.9.9.9.8 round 7)
-    return li;
-  }));
+    out.push(li);
+  });
+  list.replaceChildren(...out);
 }
 
 /** the words you missed as red cards, ticked = in Struggling spells; tap one to keep it out (0.9.9.3) */
@@ -103,7 +120,7 @@ function missedBlock(o: DailyOverview): HTMLElement[] {
 const LEAGUES = ['KANA', 'N5', 'N4', 'N3', 'N2', 'N1'] as const;
 const LEAGUE_NAME: Record<string, string> = { KANA: 'ひらがな・カタカナ', N5: 'N5', N4: 'N4', N3: 'N3', N2: 'N2', N1: 'N1' };
 let league = 'KANA';
-let passedNow: string[] = []; // 0.9.9.9.6.4: the leagues you've passed (their rewards are yours)
+let passedNow: string[] = []; // 0.9.9.9.6.4: the leagues you've passed (their rewards are yours) — round 7: reached
 // 0.9.9.9.6.1: the leagues as a track of crests — the ones behind you lit, yours big with a "you" marker, the ones
 // ahead dim with what they bring under them (that league's frame on your picture; a character at N4, N3, N2)
 function ladder(current: string, next?: string) {
@@ -120,9 +137,10 @@ function ladder(current: string, next?: string) {
     const name = el('span', 'lg-name', l === 'KANA' ? 'かな' : l); name.lang = 'ja';
     step.append(name);
     if (state === 'now') step.append(el('span', 'lg-you', tr('You')));
-    // (0.9.9.9.6.4: a league's rewards come when you pass it — shown on yours and the ones ahead)
+    // (0.9.9.9.6.4: a league's rewards come when you pass it — shown on yours and the ones ahead; round 7: when you reach it —
+    // on the ones ahead you haven't reached yet)
     const { border, sword } = leagueRewards(l);
-    if (state !== 'done' && !passedNow.includes(l) && (border || sword)) {
+    if (state === 'ahead' && !passedNow.includes(l) && (border || sword)) {
       const rw = el('div', 'lg-rw');
       if (border) { const d = el('span', `avatar lg-rw-av${ui.borderCls(border.id)}`, (ui.myName() || '✦').slice(0, 1).toUpperCase()); d.title = tr(`${border.name} border`); rw.append(d); }
       if (sword) { const c = el('span', 'lg-rw-char lg-rw-sword'); c.innerHTML = staffSvg(sword.id); c.title = sword.name; rw.append(c); } // (0.9.9.9.9.5: the league's sword)
@@ -272,7 +290,8 @@ async function submit(text: string) {
       ui.toast(`Daily challenge: ${r.done.correct}/10 · rank ${r.done.rank} of ${r.done.players}${r.done.xp ? ` · +${r.done.xp} XP` : ''}`, 6000); // (0.9.9.9.7.1: always online now)
       // 0.9.9.9.6: a league up is a moment — its own screen, with the rewards (it was a toast)
       // (0.9.9.9.6.4: with the rewards of the league you just passed — the top one has no next league)
-      if (r.done.promoted || r.done.passed) { const up = r.done.promoted ?? null, passed = r.done.passed ?? r.done.league ?? 'KANA'; setTimeout(() => void showLeagueUp(me, up, passed), 1200); }
+      // (0.9.9.9.9.9 round 7: with the rewards of the league you reached — up to N4, N4's; your first challenge, the Kana league's)
+      if (r.done.promoted || r.done.reached?.length) { const up = r.done.promoted ?? null, got = r.done.reached ?? []; setTimeout(() => void showLeagueUp(me, up, got), 1200); }
       if (r.done.correct === 10) audio.sfx.go();
       if (r.done.demoted) setTimeout(() => ui.toast(`▼ ${tr('Moved down')}: ${LEAGUE_NAME[r.done!.demoted!]} - ${tr('tomorrow you play in that league')}`, 6000), 1400); // (round 6)
     }

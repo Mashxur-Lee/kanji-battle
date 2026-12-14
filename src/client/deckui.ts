@@ -753,7 +753,7 @@ function showReveal(e: Extract<DeckEvent, { kind: 'resolve' }>) {
   const strokesBox = h('div', 'dk-reveal-strokes');
   $('dkCast').replaceChildren(card, label, strokesBox);
   // your own miss: the correct strokes play right away
-  if (!e.ok && e.playerId === hooks.me()) ui.showWrongStrokes(strokesBox, e.kanji);
+  if (!e.ok && e.playerId === hooks.me()) ui.showWrongStrokes(strokesBox, e.kanji, { reading: e.reading, meaning: e.meaning });
 
   // overtime: the kanji, reading and meaning stay up until just before the next kanji (DECK_RULES.overtimeGapMs)
   const ms = e.overtime ? DECK_RULES.overtimeGapMs - 300 : REVEAL_MS;

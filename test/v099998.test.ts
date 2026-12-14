@@ -883,7 +883,7 @@ import { grammarQuiz, particleQuestions, starQuestions } from '../src/shared/gra
 import { QUIZ_KINDS } from '../src/shared/quizstats';
 
 test('0.9.9.9.9.8 (round 10) Grammar: 219 points in 75 lessons of two to four, the owner\'s groups among them', () => {
-  assert.equal(LESSON_LIST.length, 94); // (0.9.9.9.9.9 round 4: 75 + the new topics' 10; round 6: + 9)
+  assert.equal(LESSON_LIST.length, 103); // (0.9.9.9.9.9 round 4: 75 + the new topics' 10; round 6: + 9; round 7: + 9)
   const seen = new Map<string, number>();
   for (const l of LESSON_LIST) {
     assert.ok(l.points.length >= 2 && l.points.length <= 4, l.id);
@@ -895,8 +895,9 @@ test('0.9.9.9.9.8 (round 10) Grammar: 219 points in 75 lessons of two to four, t
   assert.ok(same('n5-wa-desu', 'n5-janai', 'n5-ka', 'n5-mo'), 'です + じゃありません + か + も');
   assert.ok(same('n5-kore', 'n5-kosoado'), 'これ + この');
   assert.ok(same('n5-te-kudasai', 'n5-te-mo-ii', 'n5-te-wa-ikenai'), 'て + てもいい + てはいけません');
-  // (0.9.9.9.9.9 round 6: 23 - the owner's "many other more" topics, four to a lesson; one lesson a topic was 40 and more)
-  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(LESSON_LIST.filter((l) => l.level === lv).length <= 23, `${lv}: far fewer lessons`);
+  // (0.9.9.9.9.9 round 6: 23 - the owner's "many other more" topics, four to a lesson; one lesson a topic was 40 and more;
+  // round 7: 25 - the topics from the owner's JLPT books, still four to a lesson)
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(LESSON_LIST.filter((l) => l.level === lv).length <= 25, `${lv}: far fewer lessons`);
 });
 
 test('0.9.9.9.9.8 (round 10) Grammar: every sentence cut into pieces — whole again when joined, no reading split', () => {

@@ -100,12 +100,12 @@ export const BORDERS: readonly BorderDef[] = [
   // 0.9.9.9.6.2: the level borders (Apprentice, Adept, Master, Archmage) are gone — the Beta one and the leagues' stay
   { id: 'beta', name: 'Beta', level: 0, unlock: 'border:beta', blurb: 'A platinum ring with a BETA tag - for everyone who finished the tutorial during the beta.' },
   // 0.9.9.9.6: the Daily challenge leagues — each league reached, its own frame (0.9.9.9.6.2: N5–N1 animated, painted)
-  { id: 'lg-kana', name: 'Kana League', level: 0, league: 'KANA', blurb: 'Cherry-blossom pink, かな at its foot - pass the Kana league.' },
-  { id: 'lg-n5', name: 'N5 League', level: 0, league: 'N5', blurb: 'Polished silver with four glinting gems - pass the N5 league.' },
-  { id: 'lg-n4', name: 'N4 League', level: 0, league: 'N4', blurb: 'Ice-blue crystal with sharp shards and drifting sparkles - pass the N4 league.' },
-  { id: 'lg-n3', name: 'N3 League', level: 0, league: 'N3', blurb: 'Gilded gold wrapped in flowing ribbons, a star gem at the crest - pass the N3 league.' },
-  { id: 'lg-n2', name: 'N2 League', level: 0, league: 'N2', blurb: 'An arcane ring of violet light around a horned gold frame - pass the N2 league.' },
-  { id: 'lg-n1', name: 'N1 League', level: 0, league: 'N1', blurb: 'The legend: a radiant crown of gold rays around a ring of runes - pass the N1 league, the highest.' },
+  { id: 'lg-kana', name: 'Kana League', level: 0, league: 'KANA', blurb: 'Cherry-blossom pink, かな at its foot - play your first Daily challenge.' },
+  { id: 'lg-n5', name: 'N5 League', level: 0, league: 'N5', blurb: 'Polished silver with four glinting gems - reach the N5 league.' },
+  { id: 'lg-n4', name: 'N4 League', level: 0, league: 'N4', blurb: 'Ice-blue crystal with sharp shards and drifting sparkles - reach the N4 league.' },
+  { id: 'lg-n3', name: 'N3 League', level: 0, league: 'N3', blurb: 'Gilded gold wrapped in flowing ribbons, a star gem at the crest - reach the N3 league.' },
+  { id: 'lg-n2', name: 'N2 League', level: 0, league: 'N2', blurb: 'An arcane ring of violet light around a horned gold frame - reach the N2 league.' },
+  { id: 'lg-n1', name: 'N1 League', level: 0, league: 'N1', blurb: 'The legend: a radiant crown of gold rays around a ring of runes - reach the N1 league, the highest.' },
 ];
 /**
  * 0.9.9.9.6.4: a league's rewards (its border, and a character for some) come when you PASS it — 7 / 10 or better in
@@ -117,12 +117,33 @@ export const leaguePassed = (league: string, unlocks: readonly string[] | null |
   const i = DAILY_LEAGUES.indexOf(leagueIn(un) as never), n = DAILY_LEAGUES.indexOf(league as never);
   return n >= 0 && (i > n || un.includes(`dpassed:${league}`));
 };
+/**
+ * 0.9.9.9.9.9 (round 7, the owner: "return the previous league reward system, for example if you are promoted to N4 level,
+ * you get the N4 rewards"): a league's rewards are yours once you REACH it (as before 0.9.9.9.6.4) — and stay yours when
+ * you move down again (round 6's demotions took them back: they were read off the league you're in). The highest league
+ * reached is kept in your unlocks ("dreached:N3"); the Kana league is reached with your first Daily challenge.
+ */
+export const leagueBest = (unlocks: readonly string[] | null | undefined): number => {
+  const un = unlocks ?? [];
+  let best = DAILY_LEAGUES.indexOf(leagueIn(un) as never);
+  for (const x of un) {
+    const l = x.startsWith('dreached:') ? x.slice('dreached:'.length) : x.startsWith('dpassed:') ? x.slice('dpassed:'.length) : null;
+    if (l) best = Math.max(best, DAILY_LEAGUES.indexOf(l as never));
+  }
+  return best;
+};
+export const leagueReached = (league: string, unlocks: readonly string[] | null | undefined) => {
+  const n = DAILY_LEAGUES.indexOf(league as never), un = unlocks ?? [];
+  if (n < 0) return false;
+  const best = leagueBest(un);
+  return n === 0 ? best > 0 || un.some((x) => x.startsWith('dplayed:')) : n <= best;
+};
 export const isBorder = (b: unknown): b is string => typeof b === 'string' && BORDERS.some((x) => x.id === b);
 /** 0.9.9.9.6.2: what's shown for a saved border — one that no longer exists (an old level border) is none */
 export const borderOf = (b: unknown): string => (isBorder(b) ? b : 'none');
 export const borderUnlocked = (id: string, level: number, unlocks: readonly string[] = []) => {
   const b = BORDERS.find((x) => x.id === id);
-  if (b?.league) return leaguePassed(b.league, unlocks);
+  if (b?.league) return leagueReached(b.league, unlocks); // (round 7: reached, not passed)
   return !!b && (b.unlock ? unlocks.includes(b.unlock) : b.level <= level);
 };
 /** the beta border: given to every account that has finished the tutorial */
@@ -224,7 +245,7 @@ export const staffUnlocked = (s: StaffId, bestStreak: number, unlocks: readonly 
   const d = STAFFS.find((x) => x.id === s);
   if (!d) return false;
   if (beta.open) return true;
-  if (d.league) return leaguePassed(d.league, unlocks) || unlocks.includes(`staff:${d.id}`); // (0.9.9.9.9.5: the swords — passing a league; or kept from before)
+  if (d.league) return leagueReached(d.league, unlocks) || unlocks.includes(`staff:${d.id}`); // (0.9.9.9.9.5: the swords — a league's; or kept from before. round 7: reaching it)
   void xp;
   return d.season ? unlocks.includes(`staff:${d.id}`) : (bestStreak ?? 0) >= d.streak;
 };
