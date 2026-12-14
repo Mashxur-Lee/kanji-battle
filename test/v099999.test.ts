@@ -458,8 +458,8 @@ import { spokenPattern as spokenPattern5 } from '../src/shared/chesslines';
 
 test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of 限り and 32 more, each a whole lesson', () => {
   // (the owner: "there is no kagiri, that has a lot of types, and many more are missing")
-  assert.equal(GRAMMAR3.length, 284); // (round 6: 251 + 33 more)
-  assert.equal(GRAMMAR_LESSONS.length, 94); // (round 6: 85 + 9)
+  assert.equal(GRAMMAR3.length, 320); // (round 6: 251 + 33 more; round 7: + 36 from the owner's books)
+  assert.equal(GRAMMAR_LESSONS.length, 103); // (round 6: 85 + 9; round 7: + 9)
   assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
   const kagiri = ['n2-ni-kagiri', 'n2-ni-kagiru', 'n2-ni-kagitte', 'n2-to-wa-kagiranai'];
   assert.equal(new Set(kagiri.map((id) => lessonOfPoint5(id)?.id)).size, 1, 'the kinds of 限り: one lesson');
@@ -478,8 +478,8 @@ test('0.9.9.9.9.9 round 4 grammar: the topics the JLPT asks often - the kinds of
     assert.ok(BUILD[id] && buildOf(g), `${id}: Build the sentence`);
     assert.ok(drillOf(lessonOfPoint5(id)!)!.questions.filter((q) => q.point === id).length === 3, `${id}: three drill questions`);
   }
-  // (the levels stay at no more than 23 lessons each - round 6: was 19; the new lessons hold four topics each instead)
-  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(GRAMMAR_LESSONS.filter((l) => l.level === lv).length <= 23, lv);
+  // (the levels stay at no more than 25 lessons each - round 6: was 19, then 23; round 7: N3 25; the new lessons hold four topics each instead)
+  for (const lv of ['N5', 'N4', 'N3', 'N2', 'N1']) assert.ok(GRAMMAR_LESSONS.filter((l) => l.level === lv).length <= 25, lv);
   // Fumi says 気味 as ぎみ; a tap on the grammar's verbs finds them (飲みかけ, 勝てっこない, 言わんばかり, 多すぎて)
   assert.equal(spokenPattern5('〜気味'), '{気味|ぎみ}');
   assert.ok(dictionaryEndings5('みかけの').includes('む') && dictionaryEndings5('てっこな').includes('つ') && dictionaryEndings5('わんばか').includes('う') && dictionaryEndings5('すぎて、').includes('い'));
@@ -1076,4 +1076,42 @@ test("0.9.9.9.9.9 round 7 the database can sleep: the AI players only live while
   // the keep-awake ping keeps Render up, not the database: the online count is in memory
   assert.ok(src('src/server/router.ts').includes("return res(200, { online: (onlineCount?.() ?? 0) + (extras.aiOnline?.() ?? 0) });"));
   for (const f of ['Matchmaker', 'SongHub', 'GrammarHub']) assert.ok(!src(`src/server/${f}.ts`).includes('store'), `${f}'s timer: no database`);
+});
+
+test("0.9.9.9.9.9 round 7 grammar: 36 topics from the owner's JLPT books, four to a lesson, none added to a lesson already passed", () => {
+  // (the owner: "study those books and implement, edit or improve our current game" - what their grammar indexes teach that
+  // the game didn't have; the books were the list, the explanations and sentences are our own)
+  const typed: Record<string, string> = { 'n3-aida': 'aida', 'n3-sai': 'sai', 'n3-naosu': 'naosu', 'n3-darou': 'darou', 'n3-toka': 'toka', 'n3-nanka': 'nanka',
+    'n3-wa-motoyori': 'wamotoyori', 'n3-o-kudasaru': 'kudasaru', 'n2-to-itta': 'toitta', 'n2-o-nozoite': 'onozoite', 'n2-kiri': 'kiri', 'n2-koto-wa-ga': 'kotowa',
+    'n2-te-ite-wa': 'teitewa', 'n2-you-de-wa': 'youdewa', 'n2-de-nakereba': 'denakereba', 'n2-te-demo': 'tedemo', 'n2-o-komete': 'okomete', 'n2-no-moto': 'nomoto',
+    'n2-mono-ka': 'monoka', 'n2-yara': 'yara', 'n1-katagata': 'katagata', 'n1-katawara': 'katawara', 'n1-gatera': 'gatera', 'n1-ni-kakotsukete': 'nikakotsukete',
+    'n1-yue': 'yue', 'n1-koto-tote': 'kototote', 'n1-n-ga-tame': 'ngatame', 'n1-o-oshite': 'ooshite', 'n1-ni-itaru-made': 'niitarumade', 'n1-ni-todomarazu': 'nitodomarazu',
+    'n1-ni-hikikae': 'nihikikae', 'n1-ni-mo-mashite': 'nimomashite', 'n1-ka-to-omoikiya': 'katoomoikiya', 'n1-kirai-ga-aru': 'kiraigaaru', 'n1-no-itari': 'noitari', 'n1-dani': 'dani' };
+  const added = Object.keys(typed);
+  assert.equal(added.length, 36);
+  for (const id of added) {
+    const g = grammarById3(id)!;
+    assert.ok(g && g.rules.length >= 2 && g.examples.length >= 2 && g.questions.length === 3, id);
+    assert.ok(/[а-яё]/i.test(g.meaning.ru) && g.rules.every((r) => /[а-яё]/i.test(r.ru)) && g.examples.every((e) => /[а-яё]/i.test(e.ru)) && g.questions.every((q) => /[а-яё]/i.test(q.ru)), `${id}: in Russian`);
+    assert.ok(!/[一-鿿]/.test(patternFurigana5(g.pattern).replace(/\{[^}]*\}/g, '')), `${id}: furigana over the pattern`);
+    assert.ok(BUILD[id] && buildOf(g), `${id}: Build the sentence`);
+    assert.ok(drillOf(lessonOfPoint5(id)!)!.questions.filter((q) => q.point === id).length === 3, `${id}: three drill questions`);
+    // found by its reading, as a learner would type it
+    assert.ok(GRAMMAR_R6.filter((x) => grammarHaystackR6(x).includes(normSearchR6(typed[id]))).some((x) => x.id === id), `${id}: found as "${typed[id]}"`);
+  }
+  // new lessons only: a lesson someone has passed stays passed
+  for (const l of GRAMMAR_LESSONS) if (l.points.some((p) => added.includes(p.id))) assert.ok(l.points.every((p) => added.includes(p.id)), l.id);
+  assert.deepEqual(['n3', 'n2', 'n1'].map((lv) => GRAMMAR_LESSONS.filter((l) => l.id.startsWith(`${lv}-`)).length), [25, 23, 18]);
+  // the look-alikes side by side: が or に decides くださった or いただいた, the stem decides がてら or かたわら
+  assert.deepEqual(drillOf(lessonOfPoint5('n3-o-kudasaru')!)!.choices, ['とか', 'なんか', 'はもとより', 'くださった', 'いただいた']);
+  assert.deepEqual(drillOf(lessonOfPoint5('n1-gatera')!)!.choices, ['かたがた', 'かたわら', 'がてら', 'にかこつけて']);
+  assert.equal(SAGE_AT, GRAMMAR3.length, 'Grammar Sage: every topic');
+  // a tap finds 近づいて (近づく) and the two words the dictionary lacks
+  assert.ok(dictionaryEndings5('づいて、').includes('づく'));
+  assert.ok(EXTRA_WORDS5['若気|わかげ'] && EXTRA_WORDS5['出航|しゅっこう']);
+  // Master Fumi names them with a pause where the 〜 was (not とかとか)
+  assert.equal(spokenPattern5('〜とか〜とか'), 'とか、とか');
+  assert.equal(spokenPattern5('お〜ください・お〜くださる・お〜いただく'), 'お、ください');
+  const wn = src('src/client/whatsnew.ts');
+  assert.ok(wn.includes('"Grammar: 36 new topics in 9 new lessons') && wn.includes('"Грамматика: 36 новых тем в 9 новых уроках'));
 });

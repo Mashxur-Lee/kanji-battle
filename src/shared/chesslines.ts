@@ -159,7 +159,9 @@ export const spokenOf = (jp: string) => jp.replace(/\{([^|}]*)\|([^}]*)\}/g, '$2
  * ((よ)う → よう), English notes dropped, 〜 gone, A and B read as letters; the two adjective lessons said in words.
  */
 const SAID: Record<string, string> = { 'い-adjectives': 'い{形容詞|けいようし}', 'な-adjectives': 'な{形容詞|けいようし}', '〜気味': '{気味|ぎみ}',
-  '〜得る・〜得ない': '{得|う}る', '〜末(に)': '{末|すえ}に' }; // (0.9.9.9.9.9 round 4: 気味 alone is read きみ; round 6: 得る is うる here, 末 alone すえ)
+  '〜得る・〜得ない': '{得|う}る', '〜末(に)': '{末|すえ}に', // (0.9.9.9.9.9 round 4: 気味 alone is read きみ; round 6: 得る is うる here, 末 alone すえ)
+  // (0.9.9.9.9.9 round 7: a pause where the 〜 was - not とかとか, やらやら, ことはが, おください run together)
+  '〜とか〜とか': 'とか、とか', '〜やら〜やら': 'やら、やら', '〜ことは〜が': 'ことは、が', 'お〜ください・お〜くださる・お〜いただく': 'お、ください' };
 export function spokenPattern(pattern: string): string {
   if (SAID[pattern]) return SAID[pattern];
   return pattern.split('・')[0]

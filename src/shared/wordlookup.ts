@@ -40,6 +40,7 @@ export function dictionaryEndings(after: string): string[] {
     if (row[c]) add(pre + row[c]);
     if (/^(った|って)/.test(a.slice(k))) add(pre + 'つ', pre + 'う', pre + 'る');
     if (/^(んだ|んで)/.test(a.slice(k))) add(pre + 'む', pre + 'ぶ');
+    if (/^(いた|いて)/.test(a.slice(k))) add(pre + 'く'); // (0.9.9.9.9.9 round 7: 近|づいて → 近づく)
   }
   // the plain form itself (書く, 見る, 高い): the first kana or two
   for (const n of [1, 2, 3]) if (a.length >= n) add(a.slice(0, n));
@@ -115,6 +116,9 @@ export const EXTRA_WORDS: Record<string, { kanji: string; reading: string; en: s
   '合格者|ごうかくしゃ': { kanji: '合格者', reading: 'ごうかくしゃ', en: 'successful candidate; those who passed', ru: 'сдавший экзамен; прошедший отбор' },
   '代|だい': { kanji: '代', reading: 'だい', en: 'charge, fee (…代: the cost of …, ガソリン代 petrol money)', ru: 'плата, стоимость (…代: плата за …, ガソリン代 — деньги на бензин)' },
   '息苦|いきぐる': { kanji: '息苦しい', reading: 'いきぐるしい', en: 'stifling; suffocating', ru: 'душный; гнетущий' },
+  // (0.9.9.9.9.9 round 7: the grammar from the owner's JLPT books)
+  '出航|しゅっこう': { kanji: '出航', reading: 'しゅっこう', en: 'setting sail; departure (of a ship or plane)', ru: 'выход в море; отправление (судна, самолёта)' },
+  '若気|わかげ': { kanji: '若気', reading: 'わかげ', en: 'youthful impulse (若気の至り: the folly of youth)', ru: 'юношеский пыл (若気の至り: по молодости и глупости)' },
 };
 /** a number with a counter (六時, 十年, 六百年前): not a dictionary word — what it says, made from its parts */
 const DIGITS: Record<string, number> = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
