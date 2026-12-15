@@ -166,7 +166,7 @@ test('0.9.9.9.9.9 round 2 Android: the lock screen painted for the time of day (
   // (round 6: r is the seal's own half height - a long word's seal is smaller)
   assert.ok(j.includes('float u = Math.min(w * .62f, h * .32f) / 120f, cx = w / 2f, cy = h * .55f, r = 60 * sealAt(w, h, it).u;'));
   assert.ok(j.includes('static Seal sealAt(int w, int h, Item it) { return fit(w / 2f, h * .55f, Math.min(w * .55f, h * .27f), w * .86f, it); }'));
-  assert.ok(j.includes('float brandY = cy - r - 10 * u;') && j.includes('brand(c, logo, cx, brandY, u, w, a);'));
+  assert.ok(j.includes('float brandY = cy - r - 14 * u;') && j.includes('brand(c, logo, cx, brandY, u, w, a);'));
   assert.ok(src('CREDITS.md').includes('lock_bg_*.webp'));
   const wn = src('src/client/whatsnew.ts');
   for (const s of ['a painted fantasy valley behind the kanji', 'Kanji as a widget:', "a lesson's final questions are mixed", "Master Fumi's face"]) assert.ok(wn.includes(s), s);
@@ -303,7 +303,7 @@ test('0.9.9.9.9.9 round 3: Customize frames every weapon the same; no stand-in m
   const a3 = src('src/client/arena3d.ts');
   assert.ok(a3.includes("const pending = key === 'boss' ? !dragon && !!sprite : !!model && !glb;") && a3.includes('group.visible = false;'));
   assert.ok(a3.includes('.then((ok) => { if (!ok) reveal(); });') && a3.includes('setTimeout(reveal, 10000);'));
-  assert.equal(a3.split('f.group.visible = true; // (round 3: kept hidden while it was the stand-in)').length - 1, 2, 'the dragon and the characters');
+  assert.ok(a3.includes('f.group.visible = true; // (round 3: kept hidden while it was the stand-in)') && a3.includes("f.group.visible = key !== 'self'; // (round 3: kept hidden while it was the stand-in)"), 'the dragon and the characters (round 12: but not you, waiting for the finisher)');
   // and an arena built before the scanned rocks came: hidden till it's built again with them
   assert.ok(a3.includes('if (envPlain && (opts.preview || !active)) {') && a3.includes('shown.group.visible = false;'));
   // the five grey flames never shown (only the classic one is): gone, and not made again
@@ -986,7 +986,7 @@ test('0.9.9.9.9.9 round 7 the grammar path runs left to right on a wide screen, 
 
 test('0.9.9.9.9.9 round 7 the main menu plays the owner\'s track, slowed and looped seamlessly; the synthesised theme if it can\'t', () => {
   const a = src('src/client/audio.ts');
-  assert.ok(a.includes("const MENU_FILE = { url: '/music/temple-of-still-waters.mp3', loopStart: 16.648, loopEnd: 148.198, gain: 0.31 };"));
+  assert.ok(a.includes("const MENU_FILE = { url: '/music/temple-of-still-waters.mp3', loopStart: 16.648, loopEnd: 148.198, gain: 0.31, phrase: 131.55 / 10 };"));
   assert.ok(a.includes('src.loop = true; src.loopStart = f.loopStart; src.loopEnd = f.loopEnd;'), 'the loop points, sample-exact');
   assert.ok(a.includes('const menuTheme = makeFileTrack(MENU_FILE, () => menuBus, synthMenuTheme);'));
   assert.ok(a.includes('if (wanted) fallback.fadeIn();') && a.includes('if (failed) { fallback.fadeIn(); return; }'), 'no file: the old theme');
@@ -1363,7 +1363,7 @@ test('0.9.9.9.9.9 round 9 round icons in the middle; no menu effects in Settings
   assert.equal(html.split('class="toggle-row decor-row"').length - 1, 2);
   assert.ok(/@media \(pointer: coarse\) \{\s*\.toggle-row\.decor-row \{ display: none; \}/.test(css), 'Magic circle and Floating kanji only where they show');
   const kh = src('src/client/kanjihelp.ts'), dk = src('src/client/decks.ts');
-  assert.ok(kh.includes('function tools(') && dk.includes('function openAddMenu(') && dk.includes("wordHooks.addTo = (w, id) => addButton(w, id);"));
+  assert.ok(kh.includes('function tools(') && dk.includes('function openAddMenu(') && /wordHooks\.addTo = \(w, id[^)]*\) => addButton\(w, id/.test(dk));
   const wn = src('src/client/whatsnew.ts');
   for (const k of ['about 182,000 more words', 'opens in a window of its own', 'the League shield', 'Settings shows a preview of your phone', 'Onomatopoeia and your own', 'a round + that opens your decks', 'icons in the middle again', 'Magic circle and Floating kanji are gone']) assert.ok(wn.includes(k), k);
   for (const k of ['ещё около 182 000 слов', 'в отдельном окне', 'Щит лиги', 'превью телефона', 'Ономатопея и ваши', 'круглая кнопка +', 'снова по центру', '«Магический круг»']) assert.ok(wn.includes(k), k);
@@ -1411,7 +1411,7 @@ test('0.9.9.9.9.9 round 10 the music steps back while words are spoken; the staf
   assert.ok(sw.includes('duckMusic(true);') && sw.includes('} finally { duckMusic(false); }'));
   assert.ok(m.includes("audio.setMusicCalm(s === 'grammar' || s === 'clash');"));
   const cs = m.slice(m.indexOf('async function castSoundAfter'), m.indexOf('async function castSoundAfter') + 600);
-  assert.ok(cs.includes('await said;') && cs.includes('await Promise.race([myLanding.done, wait(2000)]);'), 'after the word and the landing (2 s at most)');
+  assert.ok(cs.includes('await said;') && cs.includes('await Promise.race([myLanding.done, wait(finisherUntil ? 3500 : 2000)]);'), 'after the word and the landing (2 s at most; longer in the finisher)');
   assert.ok(m.includes("if (caster === 'me') myLanding = { at: performance.now(), done: landed.catch(() => {}) };"));
 });
 
@@ -1439,8 +1439,9 @@ test('0.9.9.9.9.9 round 10 the lock screen: New, Learning, Learned, Mastered - a
 test('0.9.9.9.9.9 round 10 the opening and the phone menu', () => {
   const html = src('public/index.html'), css = src('public/style.css'), ui = src('src/client/ui.ts');
   const boot = html.slice(html.indexOf('id="bootScreen"'), html.indexOf('id="wakeScreen"'));
-  assert.equal(boot.split('<path class="bk-m" pathLength="1" style="--i:').length - 1, 19, '漢字 written in its 19 strokes');
-  assert.equal(boot.split('<path class="bk-s" mask="url(#bk').length - 1, 19, 'each a brush shape, uncovered by its mask');
+  // (round 12: the game's one logo, its strokes uncovered by plain boxes that slide - the graphics chip's work, no masks)
+  assert.equal(boot.split('<i class="bs" style="').length - 1, 16, '漢字 written stroke by stroke (the hat is the roof of 字)');
+  assert.ok(!boot.includes('mask='), 'no masks: they were painted again every frame');
   assert.ok(ui.includes("const bootWatch = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => { if (document.querySelector('dialog[open]')) hideBootScreen(true); });"), 'a window at the start ends the opening');
   assert.ok(css.includes('#menu .mc-cards > :is(#kanaBtn, #dailyBtn, #studyBtn, #quizzesBtn)'), 'the small cards in a row each');
   assert.ok(!/@media[^{]*prefers-reduced-motion\s*:\s*reduce/.test(css), 'the opening runs with Windows animation effects off');
@@ -1516,12 +1517,12 @@ test('0.9.9.9.9.9 round 11 the + menu ticks the decks a word is in already', asy
   assert.deepEqual(await study.decksWith(me, '火'), []);
   assert.deepEqual(await study.decksWith(me, ' '), []);
   const d = src('src/client/decks.ts');
-  assert.ok(d.includes("void api.decksWith(word).then((r) => { have = new Set(r.decks);") && d.includes("if (it.classList.contains('done')) { ui.toast(`${word}: ${tr('already in')} ${name}`); return; }"), 'ticked, and not sent twice');
+  assert.ok(d.includes('await api.decksWith(w?.kanji ?? word, w?.id)') && d.includes("if (it.classList.contains('done')) { ui.toast("), 'ticked, and not sent twice');
 });
 
 test('0.9.9.9.9.9 round 11 every choice of several looks the same: a box that ticks, the chosen one edged', () => {
   const css = src('public/style.css'), d = src('src/client/decks.ts'), k = src('src/client/kanaui.ts');
-  assert.ok(css.includes(':where(.p-lv, .gq-levels > button, .ks-row)::before, .mc-tick:is(*, #kw), .kp-am-ok:is(*, #kw), .lkw-deck-box:is(*, #kw) {'));
+  assert.ok(css.includes(':where(.ks-row)::before, .mc-tick:is(*, #kw), .kp-am-ok:is(*, #kw), .lkw-deck-box:is(*, #kw) {'));
   assert.ok(css.includes('label.chip > input[type="checkbox"]:is(*, #kw#kw) { display: inline-grid;') && css.includes('label.chip.on::before { content: none; display: none; }'), 'a chip shows its box, no ✓ badge');
   assert.ok(!d.includes("? '✓ ' : ''") && !k.includes('`✓ ${tr(\'All\')}`') && !d.includes("tick.textContent = on ? '✓' : '';"), 'no ✓ typed into the text');
 });
@@ -1537,12 +1538,12 @@ test('0.9.9.9.9.9 round 11 the menu: the kanji of the day on a phone too, the li
     const b = html.slice(html.indexOf(`id="${id}"`), html.indexOf('</button>', html.indexOf(`id="${id}"`)));
     assert.ok(/<span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24">/.test(b) && b.includes('class="ac"') && !b.includes('data-k='), id);
   }
-  assert.ok(!src('scripts/boot-ink.mts').includes('NAV'), 'boot-ink writes only the opening again');
   const nav = css.slice(css.indexOf('/* 0.9.9.9.9.9 (round 11, the owner, after a glass strip and brush seals'));
-  assert.ok(nav.includes('stroke-width: 1.6; stroke-linecap: round;') && nav.includes('#menu .mc-nav-btn .mn-ic > svg .ac { fill: var(--mn-c); stroke: none; }'));
+  assert.ok(nav.includes('stroke-width: 1.75; stroke-linecap: round;') && nav.includes('#menu .mc-nav-btn .mn-ic > svg .ac { fill: var(--mn-c); stroke: none; }'));
   assert.ok(nav.includes('#menu .mc-nav-btn:is(:hover, :focus-visible) .mn-txt b::after { transform: scaleX(1); }'), 'the brush stroke under the name');
-  assert.ok(nav.includes('#menu .mc-nav:is(*, #kw#kw) { gap: 8px 46px; justify-content: center;') && nav.includes('@media (min-width: 901px) { #menu .mc-top:is(*, #kw) { justify-content: center; }'), 'centred on a computer');
-  assert.ok(nav.includes('color: color-mix(in srgb, var(--mn-c) 28%, #fff);') && nav.includes('filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mn-c) 65%, transparent))'), 'easy to see: tinted and glowing in its colour');
+  assert.ok(nav.includes('#menu .mc-top:is(*, #kw) { display: flex; flex-direction: column; align-items: center; justify-content: center;'), 'centred on a computer');
+  // (round 12: "not really visible" - one plain dark bar behind the four)
+  assert.ok(nav.includes('border-radius: 20px; background: rgba(17, 12, 40, .9);'), 'easy to see: on a dark bar of their own');
   assert.ok(!css.includes('repeating-conic-gradient(color-mix(in srgb, var(--mn-c) 75%') && !css.includes('one glass strip of four'), 'the seals and the strip are gone');
 });
 
@@ -1550,8 +1551,8 @@ test('0.9.9.9.9.9 round 11 Grammar Clash: a head with pips, place and everyone; 
   const c = src('src/client/clash.ts'), css = src('public/style.css'), ru = src('src/client/i18n.ts');
   assert.ok(c.includes("$('clashTop').replaceChildren(...hud(r));") && c.includes("const pips = h('div', 'gc-pips'"));
   assert.ok(c.includes('const before = (p: ClashView[\'players\'][number]) => p.score - (p.last?.right ? p.last.points : 0);'), 'the board opens as it stood');
-  assert.ok(c.includes("if (boardDrawn === key) return;") && c.includes("if (overDrawn === key) { chat($('clashOverChat'), r); return; }"), 'a chat line doesn\'t start the show over');
-  assert.ok(c.includes("x.row.style.transform = '';") && c.includes('countUp(x.pts, before(x.p), x.p.score, 700);'));
+  assert.ok(c.includes("if (boardDrawn === key) return;") && c.includes("if (overDrawn === key) return;"), 'a chat line doesn\'t start the show over');
+  assert.ok(c.includes('countUp(x.pts, before(x.p), x.p.score, 520);') && c.includes('translate3d(0, ${x.moved * step}px, 0)'), 'the points come in, the rows move past each other');
   for (const k of ['You took the lead!', '{name} takes the lead!', 'You overtook {names}!', '{name} overtook you!', '{name} is on fire: {n} in a row', 'You are on fire: {n} in a row', 'Right answers']) assert.ok(c.includes(`'${k}'`) && ru.includes(`"${k}":`), k);
   assert.ok(css.includes('.clash-screen .gc-top:not(.gc-top-start) { flex-direction: column; flex-wrap: nowrap;'), 'the head never wider than its panel');
   assert.ok(css.includes('.gc-layout { grid-template-columns: 340px minmax(0, 1fr) 280px; }') && css.includes('.gc-chatside { min-height: min(560px,'), 'a big chat on a computer');
@@ -1568,15 +1569,15 @@ test('0.9.9.9.9.9 round 11 Grammar Clash: a head with pips, place and everyone; 
 test('0.9.9.9.9.9 round 11 the 3D: the intro comes down from the sky turning, eyes shut and open; levitation hovers; the left hand from below; Customize opens on its picture', () => {
   const a = src('src/client/arena3d.ts'), css = src('public/style.css'), st = src('src/client/study.ts'), sw = src('src/client/sw.js');
   const intro = a.slice(a.indexOf("if (cine.kind === 'intro') {"), a.indexOf("const f = cine.who ? fighters.get(cine.who) : undefined;"));
-  assert.ok(intro.includes('const a = 2.1 + 3.6 * e, r = 0.5 + 4.6 * e, hgt = 17 - 14.2 * e;') && intro.includes('setLids(lid * (1 - out));') && intro.includes('if (tt >= shutAt) return { pos: CAM.clone(), look: LOOK.clone(), w: 0 };'));
-  assert.ok(a.includes("lids.className = 'intro-lids';") && a.includes('canvas.after(lids);') && a.includes('else { cancelAnimationFrame(raf); setLids(0); }'));
+  assert.ok(intro.includes('const pos = new THREE.Vector3(0, hgt, 0);') && intro.includes('setLids(lid * (1 - out));') && intro.includes('if (tt >= shutAt) return { pos: CAM.clone(), look: LOOK.clone(), w: 0 };'));
+  assert.ok(a.includes("lids.className = 'intro-lids';") && a.includes('canvas.after(lids);') && a.includes('else { cancelAnimationFrame(raf); setLids(0); endFinisher(); }'));
   assert.ok(css.includes('.intro-lids { position: fixed; inset: 0; z-index: 0;'), 'under the battle\'s screen: the 3-2-1 stays on top');
   assert.ok(!/@media[^{]*prefers-reduced-motion\s*:\s*reduce/.test(css));
   assert.ok(a.includes('const floatLift = (t: number) => 0.34 + Math.sin(t * 1.25) * 0.075;') && a.includes("if (myPose === 'float') camera.position.y += floatLift(time) * myPoseK;"), 'the corner view hovers too');
   assert.ok(!a.includes('fpLeft.scale.setScalar(Math.max(0.01, pk));'), 'no hand out of nothing');
   assert.ok(a.includes('snapshot() {') && a.includes("canvas.toBlob((b) => give(b), 'image/webp', 0.82)"));
   assert.ok(st.includes("const SNAP_CACHE = 'kw-snap', SNAP_URL = '/__snap/customize';") && st.includes("stage2.replaceChildren(Object.assign(document.createElement('img'), { className: 'cust-snap', src: snapNow.url, alt: '' }));"));
-  assert.ok(sw.includes("const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/'];") && sw.includes('e.respondWith(keptFirst(req, url.pathname))'));
+  assert.ok(sw.includes("const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/', '/music/'];") && sw.includes('e.respondWith(keptFirst(req, url.pathname))'));
   assert.ok(!sw.includes("k.startsWith('kw-assets')"), 'kept across new builds');
 });
 
@@ -1585,6 +1586,133 @@ test('0.9.9.9.9.9 round 11 the lock screen: the sky lanterns rise into the sky (
   assert.ok(ls.includes('p.rise = cy - up - SKY_TOP * s;') && ls.includes('float q = (float) (((t * p.speed / p.rise + p.go) % 1 + 1) % 1);'));
   assert.ok(ls.includes('c.drawBitmap(p.glow, null, dst, pic);'), 'its light alone travels: the valley it was cut from stays');
   const { APP_BUILD_NEEDS } = await import('../src/shared/version');
-  assert.equal(APP_BUILD_NEEDS, 6);
-  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes('public int appBuild() { return 6; }'));
+  assert.ok(APP_BUILD_NEEDS >= 6);
+});
+
+// 0.9.9.9.9.9 (round 12): one logo, the finisher, the dictionary's newer words offline, kana in your own decks, the one level
+// picker, Undo after the +, the podium one place at a time, the music with the menu, the 2D background's own light
+test('0.9.9.9.9.9 round 12 your own decks: a kana picked from the search goes in, and a refusal is said', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { StudyService } = await import('../src/server/study/StudyService');
+  const store = new MemoryStore();
+  const study = new StudyService(store);
+  const me = await store.create({ username: 'ann', passwordHash: 'scrypt$x$y', role: 'user', email: 'ann@example.com' });
+  const deck = await study.decks.create(me.id, 'Kana');
+  for (const ch of ['あ', 'ア', 'きゃ']) {
+    const hit = study.search(ch)[0]; // (as the deck's window does: the kana's own entry is read "a" and means "hiragana")
+    assert.equal(hit.kanji, ch);
+    const r = await study.decks.addWords(me, deck.id, [{ kanji: hit.kanji, reading: hit.reading, meaning: hit.meaning }]);
+    assert.equal(r.added, 1, ch); assert.equal(r.ids.length, 1); assert.deepEqual(r.skipped, []);
+  }
+  const cards = (await study.deckList(me, 'custom')).map((w) => [w.kanji, w.reading, w.meaning]).sort();
+  assert.deepEqual(cards, [['あ', 'あ', 'a'], ['きゃ', 'きゃ', 'kya'], ['ア', 'ア', 'a']].sort(), 'read as written, its sound for a meaning');
+  const again = await study.decks.addWords(me, deck.id, [{ kanji: 'あ', reading: 'a', meaning: 'hiragana' }]);
+  assert.equal(again.added, 0, 'not twice');
+  // Undo takes it out again by the ids the add gave
+  const u = await study.decks.addWords(me, deck.id, [{ kanji: '水', reading: 'みず', meaning: 'water' }]);
+  assert.ok((await study.decksWith(me, '水')).includes(`set:${deck.id}`) && (await study.decksWith(me, 'x', u.ids[0])).includes(`set:${deck.id}`), 'found by its id too');
+  await study.decks.removeWords(me, deck.id, u.ids);
+  assert.ok(!(await study.decksWith(me, '水')).includes(`set:${deck.id}`));
+  const d = src('src/client/decks.ts');
+  assert.ok(d.includes('if (!r.added && r.skipped.length) throw new Error(tr(r.skipped[0].why));') && d.includes('(await intoSet(openSet.id, w)).added > 0'), 'a word it can\'t take is never "added"');
+  assert.ok(d.includes('ui.toastUndo(r.text, undoAdd(r.undo, r.word))'));
+});
+
+test('0.9.9.9.9.9 round 12 the dictionary offline: the newer words on the device, searched as on the server', async () => {
+  const { searchMore, lineAt } = await import('../src/shared/dictmore');
+  const words = [{ k: ['夢見'], r: ['ゆめみ'], s: [[['n'], 'dreaming', [], '']] }, { k: ['夢見る'], r: ['ゆめみる'], s: [[['v1'], 'to dream (of)', [], '']] }, { k: ['夕霧'], r: ['ゆうぎり'], s: [[['n'], 'evening mist', [], '']] }] as never[];
+  const lines = { head: ['夢見\u0002ゆめみ', '夢見る\u0002ゆめみる', '夕霧\u0002ゆうぎり'], en: ['dreaming', 'to dream (of)', 'evening mist'], ru: ['', '', ''] };
+  const source = { tags: { n: 'noun', v1: 'Ichidan verb' }, word: (i: number) => words[i], find: (p: 'head' | 'en' | 'ru', q: string, out: Set<number>) => lines[p].forEach((l, i) => { if (l.includes(q)) out.add(i); }) };
+  assert.deepEqual(searchMore(source, '夢見').words.map((w) => w.k[0]), ['夢見', '夢見る']);
+  assert.equal(searchMore(source, '夢見た').words[0]?.k[0], '夢見る', 'a form of it');
+  assert.deepEqual(searchMore(source, 'mist').words.map((w) => w.k[0]), ['夕霧']);
+  assert.deepEqual(searchMore(source, 'yumemi').words.map((w) => w.k[0]), ['夢見', '夢見る']);
+  assert.deepEqual(Object.keys(searchMore(source, '夕霧').tags), ['n']);
+  assert.equal(searchMore(source, 'm').words.length, 0, 'not for one letter');
+  assert.deepEqual([0, 4, 5, 9].map((p) => lineAt(Int32Array.from([0, 5, 9]), p)), [0, 0, 1, 2]);
+  const p = src('src/client/dictpack.ts'), u = src('src/client/dictui.ts'), s = src('src/server/index.ts');
+  assert.ok(s.includes("if (pathOnly === '/dict-more') { dictMore.send(") && p.includes('fetch(`/dict-more?v=${MORE_V}`'));
+  assert.ok(u.includes('keepPackFresh();') && u.includes("net?.type === 'cellular'"), 'by itself, but not on a phone plan');
+  assert.ok(u.includes('.catch(() => searchPack(key))'), 'without the server: from here');
+});
+
+test('0.9.9.9.9.9 round 12 the dictionary file goes out as it is, or unpacked for a browser without Brotli', async () => {
+  const http = await import('node:http');
+  const { DictMore } = await import('../src/server/study/DictMore');
+  const more = new DictMore();
+  const server = http.createServer((req, res) => more.send(String(req.headers['accept-encoding'] ?? ''), res)).listen(0);
+  const port = (server.address() as { port: number }).port;
+  const get = (enc: string) => new Promise<[string | undefined, number, number]>((done, fail) => http.get({ port, headers: { 'accept-encoding': enc } }, (r) => { let n = 0; r.on('data', (c: Buffer) => { n += c.length; }); r.on('end', () => done([r.headers['content-encoding'], n, r.statusCode!])); }).on('error', fail));
+  const [br, plain] = [await get('gzip, br'), await get('gzip')];
+  server.close();
+  assert.deepEqual(br, ['br', statSync('data/dict-more.br').size, 200]);
+  assert.ok(plain[0] === undefined && plain[1] > 40_000_000, 'the whole of it');
+});
+
+test('0.9.9.9.9.9 round 12 the finisher: the last hit is a scene of its own, and what follows waits for it', () => {
+  const a = src('src/client/arena3d.ts'), m = src('src/client/main.ts'), css = src('public/style.css'), u = src('src/client/ui.ts');
+  assert.ok(a.includes("makeFighter('self', s.me)") && a.includes("if (key === 'self' && !f.group.visible) continue;"), 'you, seen from outside: only in it');
+  assert.ok(a.includes("if (cine.kind === 'finisher') return finisherPose();") && a.includes("if (fin && (who === 'me' || (who === fin.victim && !fin.landed)))"), 'they fall when it lands');
+  assert.ok(a.includes('endFinisher();\n    myFlame'), 'a new battle starts clean');
+  assert.ok(u.includes("arena3d()?.finisher(caster, target, kanji, { damage, crit }) ?? null"));
+  assert.ok(m.includes('const fin = !quiet && lastHit(msg) ? ui.finisher(') && m.includes('overTimers.push(afterBattle(() => {') && m.includes('afterBattle(() => { // (round 12: after the finisher)'));
+  assert.ok(m.includes("addEventListener('pointerdown', skipFinisher);"));
+  assert.ok(css.includes('.fin-bars') && css.includes('body.finisher :is(#battle, #modeTitle, .topbar, #achPop)'));
+});
+
+test('0.9.9.9.9.9 round 12 one logo everywhere; no marks in the lock screen\'s sky; the 2D background\'s own light', async () => {
+  const html = src('public/index.html'), { LOGO_INK, LOGO_VIEW } = await import('../src/shared/logo');
+  assert.ok(LOGO_INK && LOGO_VIEW);
+  for (const k of ['symbol', 'boot']) assert.ok(html.includes(`<!-- logo:${k} (scripts/logo.mts) -->`), k);
+  assert.ok(src('src/client/lockpreview.ts').includes('LOGO_INK') && src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockKanji.java').includes('R.drawable.kw_logo'));
+  for (const f of ['public/favicon.svg', 'public/favicon.ico', 'public/icons/icon-192.png', 'public/icons/icon-512.png', 'public/icons/maskable-512.png', 'desktop/icon.png', 'mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png']) assert.ok(statSync(f).size > 300, f);
+  // the lantern's piece: the same box in the script that makes it and the app that draws it
+  const ts = src('scripts/lock-lanterns.mts'), ja = src('mobile/android/app/src/main/java/com/kanjiwizards/app/LockScene.java');
+  assert.ok(ts.includes('Math.floor(l * 2 + 14)') && ja.includes('Math.floor(l[2] * 2 + 14)') && ts.includes('l * 2.6 + 14') && ja.includes('l[2] * 2.6 + 14') && ts.includes('l * 2.8 + 14') && ja.includes('l[2] * 2.8 + 14'));
+  for (const t of ['night', 'sunset']) assert.ok(statSync(`mobile/android/app/src/main/res/drawable-nodpi/lock_clear_${t}.webp`).size < 20_000, t);
+  const b = src('src/client/backgrounds.ts');
+  assert.ok(b.includes('glow.src = `/bg/glow/${id}-${t}.webp`;') && !b.includes("add('fx-ring'"));
+  for (const id of ['castle', 'forest', 'plains', 'swamp', 'worldtree']) for (const t of ['day', 'sunset', 'night']) assert.ok(statSync(`public/bg/glow/${id}-${t}.webp`).size > 1000, `${id}-${t}`);
+});
+
+test('0.9.9.9.9.9 round 12 one level picker; the podium one place at a time; the music with the menu; notes', () => {
+  for (const f of ['ui.ts', 'grammarquiz.ts']) assert.ok(src(`src/client/${f}`).includes("import { levelBar"), f);
+  const c = src('src/client/clash.ts');
+  assert.ok(c.includes('for (const i of [2, 1]) if (list[i])') && c.includes("audio.sfx.drumroll(ROLL / 1000)"), 'third, second, the drums, first');
+  assert.ok(c.includes('opening = r.n <= 1;') && c.includes('if (r.n > 1 && now[0] && was[0]'), 'nobody overtaken after the first question');
+  const a = src('src/client/audio.ts'), ui = src('src/client/ui.ts');
+  assert.ok(ui.includes("document.dispatchEvent(new Event('kw:opened'))") && a.includes("document.addEventListener('kw:opened'") && a.includes('export function warmMusic'));
+  const wn = src('src/client/whatsnew.ts');
+  for (const k of ['One logo everywhere', 'a finisher', 'the 182,000 words added lately', 'one bar from かな to N1', '5 seconds to undo it', 'adding a kana', 'a roll of drums', 'starts together with the menu', 'Install the new app (build 7)']) assert.ok(wn.includes(k), k);
+  for (const k of ['Один логотип везде', 'добивание', '182 000 недавно добавленных слов', 'одна полоса от かな до N1', 'в течение 5 секунд', 'попадает в колоду', 'под дробь барабанов', 'вместе с меню', '(сборка 7)']) assert.ok(wn.includes(k), k);
+  const needs = /APP_BUILD_NEEDS = (\d+);/.exec(src('src/shared/version.ts'))![1];
+  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/MainActivity.java').includes(`public int appBuild() { return ${needs}; }`), 'the app built now has what the game asks for');
+});
+
+test('0.9.9.9.9.9 round 12 every kana on the lock screen is written with the brush, and words saved before are sent again', async () => {
+  const { StrokeData } = await import('../src/server/handwriting/strokeData');
+  const { wordShape } = await import('../src/shared/lockword');
+  const kvg = new StrokeData(), of = (c: string) => kvg.strokes(c);
+  const kana = Array.from({ length: 0x30ff - 0x3041 }, (_, i) => String.fromCodePoint(0x3041 + i)).filter((c) => /[\p{Script=Hiragana}\p{Script=Katakana}ー・]/u.test(c) && c !== 'ゟ');
+  assert.ok(kana.length > 175);
+  assert.deepEqual(kana.filter((c) => !of(c)?.length), [], 'hiragana, katakana, the small ones, ー and the repeat marks');
+  for (const w of ['コピー機', 'Ｔシャツ', 'CD', '２０歳', '二〇', '〜', 'ｺﾋ']) assert.deepEqual(wordShape([...w], of).glyphs, [], w);
+  // every word of the game
+  const vocab = JSON.parse(src('data/vocab.json')) as Array<{ kanji: string }>;
+  assert.deepEqual(vocab.filter((v) => [...v.kanji].some((c) => !of(c))).map((v) => v.kanji), []);
+  // a dot stays a dot (fitted like a kanji it filled the seal)
+  const dot = wordShape(['・'], of).pts.flat(), xs = dot.map((p) => p[0]);
+  assert.ok(Math.max(...xs) - Math.min(...xs) < 25);
+  // the ゜ of ピ is a ring (it had come out as one speck: a stroke ending where it starts was thinned to a point)
+  const { brushOutline, ending, centreLine } = await import('../src/shared/brush');
+  for (const c of 'ぱぴぷぺぽパピプペポ') {
+    const ring = of(c)!.at(-1)!;
+    assert.ok(ring.length > 8, c);
+    assert.equal(ending(centreLine(ring, 1.7), 4.8).kind, 'ring', c);
+    assert.ok(brushOutline(ring, 4.8).length > 40, c);
+  }
+  assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/Brush.java').includes('if (e.kind == RING) return (len < 8 * width ? 0.52 : 0.95)') && src('src/shared/brush.ts').includes("if (e.kind === 'ring') return (len < 8 * width ? 0.52 : 0.95)"), 'the same on the phone');
+  const s = src('src/client/strokes.ts'), l = src('src/client/lockkanji.ts');
+  assert.ok(s.includes('} catch { return false; }') && s.includes("if (!(await load(some))) throw"), 'not fetched is not "has none"');
+  assert.ok(/const PREF_V = 3;/.test(l), 'saved words sent again once');
 });

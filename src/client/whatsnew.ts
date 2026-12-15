@@ -9,6 +9,20 @@ const PATCHES: Patch[] = [
   {
     v: '0.9.9.9.9.9', date: '2026-12',
     en: [
+      // 0.9.9.9.9.9 (round 12)
+      "One logo everywhere: 漢字 with a wizard's hat - in the opening, on the main menu, on the sign-in screen, on your lock screen, and as the icon of the app and the website. When the game starts, the logo glides from the loading screen to its place in the menu, and the menu appears around it. The opening runs smoothly on slow phones too.",
+      "Battles in 3D: a finisher. The last hit of a battle is a short scene - the winner's face, the camera flies back past the opponent, and from behind them you see the spell land and the opponent drop to one knee. Tap to skip it.",
+      "Battles in 3D: at the start the camera stays over the middle of the arena, only turning and coming down. Staff cores glow about half as much. Levitation no longer tilts the view from side to side, only up and down. With Channel your left hand is in full view.",
+      "Dictionary offline: the 182,000 words added lately are downloaded too, so 夢見 is found without internet. If you keep the dictionary on your device, they come by themselves over Wi-Fi; on mobile data the dictionary offers a button (9 MB).",
+      "Choosing levels looks new and is the same everywhere - the online queue, a private room, Grammar Clash, the quizzes: one bar from かな to N1, the chosen levels filled.",
+      "Main menu on a phone: more room at the top. Customize, Progress, History and Settings sit on one dark bar that is easy to see, on a computer too, and the links at the bottom still fit when Update the app is among them.",
+      "The + on a word: its list opens right at the +, the decks the word is in come ticked, and after adding a word you have 5 seconds to undo it.",
+      "Your own decks: adding a kana (あ, ア, きゃ) from the search puts it in the deck. It said added, but the deck stayed empty.",
+      "Grammar Clash: at the end the podium announces the third place, then the second, and after a roll of drums the winner, then everyone else. No overtaking after the first question, the board moves smoothly, and there are fewer gradients.",
+      "Music: the menu's music starts together with the menu, every time, and the battle's music fades into it after a battle.",
+      "The menu's background without 3D: the stones and the circle glow with the painting's own light, instead of a line drawn over it that stayed when you changed the arena.",
+      "Kanji on your lock screen: katakana like コピー could still be in the phone's own font in words saved earlier. Open the game once and they are saved again, every kana written with the brush - letters and digits too.",
+      "Kanji on your lock screen: no more marks in the sky where the lanterns were. Install the new app (build 7) for it, the new logo and the new icon.",
       // 0.9.9.9.9.9 (round 11)
       "Main menu: Customize, Progress, History and Settings are four simple line icons - a wizard's hat, a peak with its flag, an hourglass, sliders - each with one touch of colour. On a computer a brush stroke sweeps under the one you point at.",
       "Main menu on a phone: the kanji of the day fills the space under the cards, written with the same brush as the lock screen (on a computer too). How to play, Feedback, About and What's new fit on one line, and for admins Admin is a small button at the top right, beside the messages.",
@@ -99,6 +113,20 @@ const PATCHES: Patch[] = [
       "The lock screen: words from your decks are a new set every day. Before, it was always the first ones in the deck, so with All spells the same ten came back every day. Now each day takes the next words you haven't had yet, and once every word has had its day it starts again. With the new app the coming days are kept on the phone, so the words change after midnight even if you don't open the game.",
     ],
     ru: [
+      // 0.9.9.9.9.9 (round 12)
+      "Один логотип везде: 漢字 со шляпой волшебника - в заставке, в главном меню, на экране входа, на экране блокировки и как значок приложения и сайта. При запуске логотип плавно переходит с экрана загрузки на своё место в меню, и меню появляется вокруг него. Заставка идёт плавно и на слабых телефонах.",
+      "Бои в 3D: добивание. Последний удар боя - короткая сцена: лицо победителя, камера отлетает назад мимо соперника, и из-за его спины видно, как заклинание попадает в цель и соперник опускается на колено. Нажмите, чтобы пропустить.",
+      "Бои в 3D: в начале камера остаётся над центром арены, только поворачивается и опускается. Навершия посохов светятся примерно вдвое слабее. Левитация больше не наклоняет вид из стороны в сторону, только вверх и вниз. В позе «Концентрация» левую руку хорошо видно.",
+      "Словарь без интернета: 182 000 недавно добавленных слов тоже скачиваются, и 夢見 находится без сети. Если словарь сохранён на устройстве, они загрузятся сами по Wi-Fi; при мобильном интернете в словаре есть кнопка (9 МБ).",
+      "Выбор уровней выглядит по-новому и одинаково везде - в онлайн-очереди, в приватной комнате, в Грамматической битве, в тестах: одна полоса от かな до N1, выбранные уровни закрашены.",
+      "Главное меню на телефоне: вверху стало просторнее. Кастомизация, Прогресс, История и Настройки стоят на одной тёмной полосе, которую хорошо видно (на компьютере тоже), а ссылки внизу помещаются и тогда, когда среди них «Обновить приложение».",
+      "Плюс у слова: список открывается прямо у плюса, колоды, где слово уже есть, отмечены, а добавление можно отменить в течение 5 секунд.",
+      "Свои колоды: кана (あ, ア, きゃ), добавленная из поиска, попадает в колоду. Раньше было написано «добавлено», а колода оставалась пустой.",
+      "Грамматическая битва: в конце подиум объявляет третье место, потом второе и под дробь барабанов победителя, а затем остальных. После первого вопроса больше нет обгонов, таблица движется плавно, градиентов меньше.",
+      "Музыка: музыка меню всегда начинается вместе с меню, а после боя боевая музыка плавно переходит в неё.",
+      "Фон меню без 3D: камни и круг светятся светом самой картины, а не линией поверх неё, которая оставалась при смене арены.",
+      "Кандзи на экране блокировки: катакана (например, コピー) в ранее сохранённых словах могла оставаться в шрифте телефона. Откройте игру один раз - слова сохранятся заново, и вся кана будет написана кистью, а с ней буквы и цифры.",
+      "Кандзи на экране блокировки: в небе больше нет следов на месте фонариков. Для этого, нового логотипа и нового значка установите новое приложение (сборка 7).",
       // 0.9.9.9.9.9 (round 11)
       "Главное меню: «Кастомизация», «Прогресс», «История» и «Настройки» - четыре простые линейные иконки (шляпа волшебника, вершина с флагом, песочные часы, ползунки), у каждой одна цветная деталь. На компьютере под той, на которую наведён курсор, проводится мазок кисти.",
       "Главное меню на телефоне: кандзи дня занимает место под карточками и пишется той же кистью, что и на экране блокировки (на компьютере тоже). «Как играть?», «Отзыв», «Об игре» и «Что нового» умещаются в одну строку, а у администраторов кнопка «Админ» - маленькая, справа вверху, рядом с сообщениями.",

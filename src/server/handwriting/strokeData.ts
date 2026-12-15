@@ -10,6 +10,13 @@ import path from 'node:path';
 
 export type Strokes = number[][][];
 
+// 0.9.9.9.9.9 (round 12, the owner: "the copy katakana text is in the pc font tho, are all kana in written brush form as well?
+// becuase they should be"): the two that KanjiVG has no strokes for and a word can have - 〇 (a circle written from its top,
+// to the left) and 〜 (one wave) - and ・, which KanjiVG draws round its edge: a dot here
+const circle = Array.from({ length: 33 }, (_, i) => { const a = (-90 - i * 11.25) * (Math.PI / 180); return [+(54.5 + 35 * Math.cos(a)).toFixed(1), +(54.5 + 35 * Math.sin(a)).toFixed(1)]; });
+const wave = Array.from({ length: 25 }, (_, i) => [+(16 + i * 3.2).toFixed(1), +(54.5 - 10 * Math.sin((i / 24) * 2 * Math.PI)).toFixed(1)]);
+const MADE: Record<string, Strokes> = { '〇': [circle], '〜': [wave], '～': [wave], '・': [[[51, 51.5], [57, 57]]] };
+
 export class StrokeData {
   private lines: Map<string, string> | null = null;
   constructor(private readonly file = path.resolve(__dirname, '../../../data/kanji-strokes.br')) {}
@@ -32,7 +39,10 @@ export class StrokeData {
 
   /** a character's strokes in stroke order (points in KanjiVG's 109 box), or null when it has none */
   strokes(ch: string): Strokes | null {
-    const s = this.load().get(ch);
+    // (round 12: a full-width letter or digit and a half-width katakana - Ｔ, ２, ｺ - are written as the plain ones)
+    const m = this.load();
+    if (m.size && MADE[ch]) return MADE[ch];
+    const s = m.get(ch) ?? m.get(ch.normalize('NFKC'));
     return s ? (JSON.parse(s) as Strokes) : null;
   }
 }

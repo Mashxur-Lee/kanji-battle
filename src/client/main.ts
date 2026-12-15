@@ -111,6 +111,37 @@ let inRoom = false;
 let quiet = false;
 /** 0.9.9.9.9.1: the results coming up after a game_over (stopped when a replay jumps back, or you leave) */
 let overTimers: number[] = [];
+/**
+ * 0.9.9.9.9.9 (round 12, the owner: "we can add a finisher cutscene"): the last hit of a battle is played as a short scene in
+ * 3D (arena3d's finisher). What comes after a battle - the results, then your XP - waits for its end; a tap or a key skips to it.
+ */
+let finisherUntil = 0;
+const afterFinisher = new Map<number, () => void>();
+/** `fn` after `ms`, or at the end of the finisher if that's later */
+function afterBattle(fn: () => void, ms: number): number {
+  const left = finisherUntil ? finisherUntil - performance.now() + (ms > 2000 ? ms - 2000 : 0) : 0;
+  const t = window.setTimeout(() => { afterFinisher.delete(t); fn(); }, Math.max(ms, left));
+  if (left > ms) afterFinisher.set(t, fn);
+  return t;
+}
+function skipFinisher() {
+  if (!afterFinisher.size || performance.now() < finisherUntil - 3600) return; // (not by the key that cast it: after its first second)
+  finisherUntil = 0;
+  const todo = [...afterFinisher]; afterFinisher.clear();
+  todo.forEach(([t, fn], i) => { clearTimeout(t); if (i) setTimeout(fn, 100 * i); else fn(); });
+}
+addEventListener('pointerdown', skipFinisher);
+addEventListener('keydown', (e) => { if (!e.repeat) skipFinisher(); });
+function stopOver() {
+  for (const t of overTimers) { clearTimeout(t); afterFinisher.delete(t); }
+  overTimers = []; finisherUntil = 0;
+}
+/** Is this hit the one that ends the battle? (the dragon's last, or nobody left standing but one) */
+function lastHit(msg: Extract<ServerMessage, { type: 'battle_update' }>): boolean {
+  if (msg.event.kind !== 'hit' || mode === 'deck') return false;
+  if (msg.boss) return msg.boss.hp <= 0;
+  return players.length > 1 && players.filter((p) => p.hp > 0).length <= 1;
+}
 /** 0.9.9.9.9.1: what to do once the server says you've left the room (watch a replay) */
 let afterLeft: (() => void) | null = null;
 // writing (battle writing mode and Deck Duel casts)
@@ -482,8 +513,7 @@ function logout(message = '') {
 
 function backToMenu() {
   if (watching()) stopWatching(); // (0.9.9.9.9.1: a replay doesn't play on behind the menu)
-  for (const t of overTimers) clearTimeout(t);
-  overTimers = [];
+  stopOver();
   ui.setWatchers(0); // (0.9.9.9.9)
   inRoom = false;
   fromQueue = false;
@@ -783,7 +813,7 @@ function onMessage(msg: ServerMessage) {
         }, 450));
       }
       if (watching() === 'replay') break; // (0.9.9.9.9.5: a replay stops on the fall — no results screen)
-      overTimers.push(window.setTimeout(() => {
+      overTimers.push(afterBattle(() => {
         const won = msg.mode === 'boss' ? msg.teamWon : msg.winnerId === you;
         // (0.9.9.9.9.1: a replay jumping past the end shows the results without the fanfare)
         if (loud && won) audio.sfx.win();
@@ -802,7 +832,7 @@ function onMessage(msg: ServerMessage) {
       // the server's report usually arrives before the results screen is up: keep it until then
       if (msg.missed?.length) { if (ui.currentScreen() === 'results') showMissedSave(msg.missed); else pendingMissed = msg.missed; }
       lastReplay = msg.replay ?? null; showReplayRow(lastReplay, false); // 0.9.9.9.9
-      setTimeout(() => {
+      afterBattle(() => { // (round 12: after the finisher)
         ui.showXp(msg.gained, msg.level, msg.levelUp);
         if (msg.rating) ui.showRating(msg.rating); // 0.9.9.9.9: a ranked match moved your rating
         if (msg.levelUp) ui.toast(`Level ${msg.level}! Check Customize for new unlocks.`, 5000);
@@ -841,8 +871,8 @@ async function castSoundAfter(said: Promise<void>, combo: number) {
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   await said;
   for (let i = 0; i < 6 && myLanding.at < since - 500; i++) await wait(50); // (its hit, if it hasn't come yet)
-  if (myLanding.at >= since - 500) await Promise.race([myLanding.done, wait(2000)]);
-  if (!quiet) audio.sfx.cast(myStaff(), combo);
+  if (myLanding.at >= since - 500) await Promise.race([myLanding.done, wait(finisherUntil ? 3500 : 2000)]);
+  if (!quiet && ui.currentScreen() === 'battle') audio.sfx.cast(myStaff(), combo); // (round 12: not over the results, when the finisher is skipped)
 }
 
 function onBattleEvent(msg: Extract<ServerMessage, { type: 'battle_update' }>) {
@@ -855,9 +885,13 @@ function onBattleEvent(msg: Extract<ServerMessage, { type: 'battle_update' }>) {
       const friendly = caster !== 'opp';
       // 0.9.9.9.9.5: a sword's slash is heard as it swings (a staff's cast sound follows the word being said)
       if (caster === 'me' && !quiet && isSwordId(myStaff())) audio.sfx.cast(myStaff(), lastCombo);
-      const landed = ui.castSpell(caster, target, e.kanji, e.damage, friendly, !!e.crit).then(() => {
+      // (round 12: the one that ends it is the finisher, when the 3D arena can play it)
+      const fin = !quiet && lastHit(msg) ? ui.finisher(caster, target, e.kanji, e.damage, !!e.crit) : null;
+      if (fin) { finisherUntil = performance.now() + fin.ms; audio.sfx.finisher(); setGameKb(false); (document.activeElement as HTMLElement | null)?.blur?.(); } // (the whole screen for it: no keyboard)
+      const landed = (fin ? fin.hit : ui.castSpell(caster, target, e.kanji, e.damage, friendly, !!e.crit)).then(() => {
         render(); // HP bars update when the spell lands
-        if (target === 'me') audio.sfx.hurt();
+        if (fin) audio.sfx.finalBlow();
+        else if (target === 'me') audio.sfx.hurt();
         else if (caster === 'me') audio.sfx.impact();
       });
       if (caster === 'me') myLanding = { at: performance.now(), done: landed.catch(() => {}) }; // (round 10: castSoundAfter)
@@ -1400,12 +1434,9 @@ setInterval(() => { if (ui.currentScreen() === 'admin' && user?.role === 'admin'
 ui.$('adminBack').onclick = () => ui.show('menu');
 
 // ── lobby ────────────────────────────────────────────────────────────────────
-ui.$('levelChips').addEventListener('change', (e) => {
-  const levels = ui.selectedLevels();
-  if (levels.length === 0) { (e.target as HTMLInputElement).checked = true; return; } // keep at least one
-  store.set('kb:levels', JSON.stringify(levels));
-  socket.send({ type: 'levels', levels });
-});
+// (0.9.9.9.9.9 round 12: levelbar.ts keeps at least one)
+addEventListener('kw:my-levels', (e) => { const levels = (e as CustomEvent<Level[]>).detail; store.set('kb:levels', JSON.stringify(levels)); socket.send({ type: 'levels', levels }); });
+addEventListener('kw:room-set', (e) => socket.send({ type: 'room_settings', ...(e as CustomEvent<Record<string, unknown>>).detail } as ClientMessage));
 // 0.9.9.9.5.5: "← Leave room" asks first
 ui.$('leaveLobby').onclick = async () => {
   if (inTutorialBattle() || await ui.confirmBox('Leave the room?', players.filter((p) => !p.bot).length > 1 ? 'The others stay in the lobby without you.' : 'The room closes when you leave.')) socket.send({ type: 'leave' });
@@ -1712,8 +1743,7 @@ async function openReplay(id: string, side?: string) {
 function restoreReplay(s: ReplayState) {
   quiet = true;
   try {
-    for (const t of overTimers) clearTimeout(t);
-    overTimers = [];
+    stopOver();
     ui.stopCountdown();
     onMessage(s.start); // the battle screen, the arena and the clocks as they were then
     if (s.start.countdownMs <= 0) arena()?.endIntro();
@@ -1954,6 +1984,7 @@ async function squarePicture(file: File): Promise<string> {
 const firstGesture = () => audio.unlock();
 addEventListener('pointerdown', firstGesture, { once: true });
 addEventListener('keydown', firstGesture, { once: true });
+audio.warmMusic(); // (0.9.9.9.9.9 round 12: made ready behind the loading screen, so it comes in with the menu)
 
 initI18n();
 void boot();

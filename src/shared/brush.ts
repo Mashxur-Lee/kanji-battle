@@ -52,7 +52,8 @@ export function centreLine(pts: readonly (readonly number[])[], step: number): P
   return out;
 }
 
-export type Ending = 'stop' | 'sweep' | 'wave' | 'rise' | 'hook' | 'dot';
+// (0.9.9.9.9.9 round 12: 'ring' - a stroke that ends where it starts: the ゜ of ピ, 〇)
+export type Ending = 'stop' | 'sweep' | 'wave' | 'rise' | 'hook' | 'dot' | 'ring';
 
 /** how a stroke ends, from its centre line (`c`, evenly spaced), and where its hook turns (as a fraction of its length) */
 export function ending(c: readonly Pt[], width: number): { kind: Ending; hookAt: number; corners: number[] } {
@@ -60,6 +61,7 @@ export function ending(c: readonly Pt[], width: number): { kind: Ending; hookAt:
   if (m < 1) return { kind: 'dot', hookAt: 1, corners: [] };
   const step = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]), len = step * m;
   if (len < 2.4 * width) return { kind: 'dot', hookAt: 1, corners: [] };
+  if (Math.hypot(c[m][0] - c[0][0], c[m][1] - c[0][1]) < 0.5 * width) return { kind: 'ring', hookAt: 1, corners: [] };
   // the turns: where the line bends more than ~57° over a width's span
   const q = Math.max(1, Math.round(0.6 * width / Math.max(step, 1e-6)));
   const bend = c.map((p, k) => {
@@ -86,6 +88,8 @@ const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 /** the brush's width at `x` along a stroke of length `len` (1 = the stroke's width) */
 export function brushWidth(x: number, len: number, width: number, e: { kind: Ending; hookAt: number; corners: number[] }): number {
   if (e.kind === 'dot') return 0.45 + 0.8 * Math.pow(clamp01(x / Math.max(len, 1e-6)), 0.8);
+  // (round 12: a ring, a little fuller on its way down; a small one with the tip of the brush, or its middle would close)
+  if (e.kind === 'ring') return (len < 8 * width ? 0.52 : 0.95) * (1 + 0.14 * Math.sin(2 * Math.PI * x / Math.max(len, 1e-6)));
   const land = x / (1.1 * width);
   let w = land < 1 ? 0.7 + 0.45 * (1 - (1 - land) * (1 - land)) : 1 + 0.15 * Math.max(0, 1 - (x - 1.1 * width) / (1.6 * width));
   if (len > 6 * width) w *= 1 - 0.07 * Math.sin(Math.PI * x / len);

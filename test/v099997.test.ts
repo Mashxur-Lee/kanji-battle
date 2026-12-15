@@ -300,7 +300,7 @@ test('0.9.9.9.9.7 round 4: Grammar Clash from several levels at once (the privat
   const hub = new GrammarHub(() => {}, Date.now, () => 0.3);
   const qs = hub.pickQuestions('N5,N3', 20);
   assert.ok(qs.every((q) => q.g.level === 'N5' || q.g.level === 'N3') && new Set(qs.map((q) => q.g.level)).size === 2, 'questions from both');
-  assert.ok(src('src/client/ui.ts').includes('const next = has ? (on.length > 1 ? on.filter((x) => x !== l) : on) : [...on, l];'), 'each level a toggle, one always on');
+  assert.ok(src('src/client/levelbar.ts').includes('if (!boxes(box).some((i) => i.checked)) { input.checked = true;'), 'each level a toggle, one always on');
   assert.ok(src('src/server/Matchmaker.ts').includes("level: any && both.length ? both.join(',') : 'mix'"), 'the queue: every level the players share');
 });
 
@@ -383,7 +383,7 @@ test('0.9.9.9.9.7 round 4: Song lyrics — the words as the recordings sing them
 test('0.9.9.9.9.7 round 4: phones get their animations back — only a phone that can\'t keep up (body.lowfx) has them stopped; tours follow their part', () => {
   const css = src('public/style.css');
   assert.ok(css.includes('body.lowfx .menu-veil, body.lowfx .menu-veil * { animation: none !important; }'));
-  assert.ok(css.includes('body.lowfx .fx-mist, body.lowfx .fx-rays, body.lowfx .fx-ring { animation: none !important; }'));
+  assert.ok(css.includes('body.lowfx .fx-mist, body.lowfx .fx-rays { animation: none !important; }'));
   assert.ok(!/@media \(pointer: coarse\) \{\n  \.menu-veil, \.menu-veil \* \{ animation: none/.test(css), 'not for every phone any more');
   const perf = src('src/client/perf.ts');
   assert.ok(perf.includes("types.includes('long-animation-frame')") && perf.includes('const KEEP_MS = 3 * 86_400_000;'), 'measured again, and watched while playing');

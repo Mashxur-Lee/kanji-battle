@@ -1388,7 +1388,9 @@ const RU: Record<string, string> = {
   'Type a word in kanji, kana, romaji, English or Russian.': 'Введите слово кандзи, каной, ромадзи, по-английски или по-русски.',
   // 0.9.9.7.3
   "Use the dictionary offline?": "Пользоваться словарём без интернета?",
-  "Download every word and phrase (about 2.5 MB) to this device - then the dictionary works without internet, anywhere.": "Скачайте все слова и фразы (около 2,5 МБ) на это устройство — тогда словарь работает без интернета, где угодно.",
+  'Get 182,000 more words for offline use (9 MB)': 'Скачать ещё 182 000 слов для работы без интернета (9 МБ)',
+  '182,000 more words are on this device now - the dictionary finds them offline too.': 'Ещё 182 000 слов сохранены на этом устройстве - словарь найдёт их и без интернета.',
+  "Download every word and phrase (about 12 MB) to this device - then the dictionary works without internet, anywhere.": "Скачайте все слова и фразы (около 12 МБ) на это устройство — тогда словарь работает без интернета, где угодно.",
   "Download": "Скачать",
   "Not now": "Не сейчас",
   "The dictionary is on this device now - it works offline.": "Словарь теперь на этом устройстве — он работает без интернета.",
@@ -1454,7 +1456,7 @@ const RU: Record<string, string> = {
   'Loading…': 'Загрузка…',
   'match': 'совпадение',
   'matches': 'совпадений',
-  'Add to a deck': 'Добавить в колоду',
+  'Lock screen': 'Экран блокировки', 'Add to a deck': 'Добавить в колоду', '{word}: taken out again': '{word}: убрано обратно', // (0.9.9.9.9.9 round 12)
   'Add to…': 'Добавить в…',
   'Type a word in kanji, kana, romaji or English. Open a word for all its meanings, its kanji with memory pictures, example sentences - and add it to your decks.': 'Введите слово кандзи, каной, ромадзи или по-английски. Откройте слово — все значения, его кандзи с картинками для запоминания, примеры, — и добавьте его в свои колоды.',
   'Kanji, kana, romaji or English - 信用, しんよう, shinyou, trust': 'Кандзи, кана, ромадзи или английский — 信用, しんよう, shinyou, trust',
@@ -1623,7 +1625,7 @@ const RU: Record<string, string> = {
   'A day counts for your streak when all three tasks are done - and gives +500 XP. Your best streak unlocks magic staffs.': 'День засчитывается в серию, когда выполнены все три задания, — и даёт +500 опыта. Лучшая серия открывает магические посохи.',
   'Daily streak kept!': 'Серия сохранена!',
   // 0.9.9.3.2
-  'Words from': 'Слова из', '+ Add to…': '+ Добавить в…', 'That word is not in the dictionary': 'Этого слова нет в словаре', 'already in': 'уже в',
+  'Words from': 'Слова из', '+ Add to…': '+ Добавить в…', 'Kana go in a deck of your own - the Kana section teaches them': 'Кану добавляйте в свою колоду - её учат в разделе «Кана»', 'Not in the dictionary - add its reading in kana (e.g. まほう)': 'Нет в словаре - добавьте чтение каной (например, まほう)', 'Add a meaning': 'Добавьте значение', 'Write the word (kanji or kana)': 'Напишите слово (кандзи или кана)', 'That word is not in the dictionary': 'Этого слова нет в словаре', 'already in': 'уже в',
   'No words in this deck yet - pick another deck above, or study some spells first.': 'В этой колоде пока нет слов — выберите другую колоду выше или сначала изучите заклинания.',
   // 0.9.9.3.1
   'Delete this account and all its progress': 'Удалить этот аккаунт и весь его прогресс', 'Beta border': 'Рамка Beta',
@@ -2070,7 +2072,7 @@ const RU: Record<string, string> = {
   "Points": "Очки",
   "Forfeit this game?": "Сдаться в этой игре?",
   "Right answers": "Верных ответов",
-  "You took the lead!": "Вы вышли вперёд!",
+  "You took the lead!": "Вы вышли вперёд!", "And the winners are…": "А победители…", // (round 12: the podium's reveal)
   "{name} takes the lead!": "{name} выходит вперёд!",
   "You overtook {names}!": "Вы обогнали: {names}!",
   "{name} overtook you!": "{name} обгоняет вас!",

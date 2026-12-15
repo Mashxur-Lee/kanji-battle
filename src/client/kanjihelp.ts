@@ -59,7 +59,7 @@ export function kanjiTappable(root: Element) {
 // ── whole words (0.9.9.5): in an example sentence a word with furigana (帽子) is one tap, not one per kanji ──
 type Word = { kanji: string; reading: string; meaning: string; id?: string };
 /** decks.ts fills these in (dictionary look-up, "+ Add to…") — they live there, and decks.ts imports this file */
-export const wordHooks: { lookup?: (base: string, reading: string, after: string) => Promise<Word | null>; addTo?: (word: string, id?: string) => HTMLElement } = {};
+export const wordHooks: { lookup?: (base: string, reading: string, after: string) => Promise<Word | null>; addTo?: (word: string, id?: string, entry?: { kanji: string; reading: string; meaning: string }) => HTMLElement } = {};
 
 /** Every word with furigana inside `root` becomes one tappable word: its meaning, its kanji and "+ Add to…". */
 export function wordsTappable(root: Element) {

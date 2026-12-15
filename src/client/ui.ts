@@ -2,6 +2,7 @@ import { CLASH_LEVELS, clashLevels, cleanClashLevel } from '../shared/clashlevel
 import { exampleFor } from './examples';
 import { TIERS, type RankView } from '../shared/ranked';
 import { locale, tr } from './i18n';
+import { levelBar } from './levelbar';
 import { screenIn } from './motion';
 import { knowPlayer } from './mentions';
 import { viewH, viewW, zrect } from './zoom';
@@ -45,7 +46,7 @@ const screenListeners: Array<(s: Screen) => void> = [];
  */
 let bootHiding = false;
 /** 0.9.9.9.9.9 (round 10): the intro plays through - the ring, 漢字 written, the name - before it opens out (ms from its first frame) */
-const INTRO_MS = 2250;
+const INTRO_MS = 2400;
 /** when the intro began to move (its animations' start; the page's CSS can come late on a slow connection) */
 function introStart(b: HTMLElement): number {
   try {
@@ -63,17 +64,38 @@ export function hideBootScreen(now = false) {
   const out = () => {
     if (b.classList.contains('out')) return;
     bootWatch?.disconnect();
+    // (round 10: the screen behind settles into place as the ring opens out - style.css, body.boot-reveal. Round 12: the logo
+    // first flies to that screen's own logo, and the screen comes up as it lands)
+    const flies = flyLogo(b), after = flies ? FLY_MS * 0.55 : 0;
     b.classList.add('out');
-    // (round 10: the screen behind settles into place as the ring opens out - style.css, body.boot-reveal)
-    document.body.classList.add('boot-reveal');
-    setTimeout(() => document.body.classList.remove('boot-reveal'), 1500);
-    setTimeout(() => b.remove(), 900);
+    setTimeout(() => { document.body.classList.add('boot-reveal'); document.dispatchEvent(new Event('kw:opened')); }, after); // (the menu's music comes in with it: audio.ts)
+    setTimeout(() => document.body.classList.remove('boot-reveal'), after + 1500);
+    setTimeout(() => b.remove(), after + 900);
   };
   if (now) return out();
   if (bootHiding) return;
   bootHiding = true;
   const played = new Promise<void>((r) => setTimeout(r, Math.max(0, introStart(b) + INTRO_MS - performance.now())));
   void Promise.all([whenSmooth(4500), played]).then(out, out);
+}
+/**
+ * 0.9.9.9.9.9 (round 12, the owner: "can you make the logo smoothly go to the main menu position, like transition and then main
+ * menu just appears"): the opening's logo doesn't fade: it flies, whole, to the logo of the screen behind (the menu's, the
+ * sign-in page's - the same drawing), and the screen appears round it as it lands
+ */
+const FLY_MS = 720; // (style.css: .boot-screen.fly)
+function flyLogo(b: HTMLElement): boolean {
+  const to = [...document.querySelectorAll<SVGElement>('.screen:not([hidden]) .kwlogo')].find((x) => x.getBoundingClientRect().width > 0);
+  const ink = b.querySelector<HTMLElement>('.boot-ink'), name = b.querySelector<HTMLElement>('.boot-name');
+  if (!to || !ink || !name) return false;
+  // (all measured before anything moves: measuring in between would put the first one there at once, without its flight)
+  const t = zrect(to), i = zrect(ink), n = zrect(name), h = t.width * 137 / 192;
+  if (t.top < 0 || t.top + h > viewH()) return false;
+  const move = (el: HTMLElement, r: typeof i, top: number) => { el.style.transform = `translate(${t.left - r.left}px, ${top - r.top}px) scale(${t.width / r.width})`; };
+  b.classList.add('fly'); document.body.classList.add('boot-fly');
+  move(ink, i, t.top); move(name, n, t.top + h * 122 / 137);
+  setTimeout(() => document.body.classList.remove('boot-fly'), FLY_MS + 40);
+  return true;
 }
 async function whenSmooth(maxMs: number) {
   const start = performance.now();
@@ -298,13 +320,7 @@ let beginnerFlag = false;
 export const kanaBeginner = () => beginnerFlag;
 export const BEGINNER_LOCK = 'Master the basic hiragana in Kana first (or tick "I\'ve mastered hiragana" in Settings)';
 /** Locks a level chip a beginner can't pick yet (everything but かな). */
-export function lockLevelChip(label: HTMLElement, lv: string) {
-  if (!beginnerFlag || isKanaLevel(lv)) return label; // 0.9.9.4.2: katakana is open to beginners too
-  label.classList.add('locked'); label.classList.remove('on');
-  const i = label.querySelector('input'); if (i) { i.disabled = true; i.checked = false; }
-  label.title = BEGINNER_LOCK;
-  return label;
-}
+export const levelLock = (lv: string) => (beginnerFlag && !isKanaLevel(lv) ? BEGINNER_LOCK : undefined); // 0.9.9.4.2: katakana is open to beginners too
 
 /** Your badges under your name in the profile pop-up. */
 export function setBadges(ids: readonly string[] | undefined) { $('ppBadges').replaceChildren(...[badgeRowFn?.(ids)].filter((x): x is HTMLElement => !!x)); }
@@ -449,6 +465,7 @@ export function toast(text: string, ms = 3500) {
   x.setAttribute('aria-label', 'Close');
   x.onclick = (e) => { e.stopPropagation(); hideToast(); };
   el.replaceChildren(h('span', 'toast-t', text), x);
+  el.classList.remove('has-undo');
   clearTimeout(toastOut);
   if (el.classList.contains('leaving') || el.hidden) {
     // (re)start the slide down
@@ -457,6 +474,25 @@ export function toast(text: string, ms = 3500) {
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(hideToast, ms);
+}
+
+/**
+ * 0.9.9.9.9.9 (round 12, the owner: "we need undo button for this as well, like when you add it to a deck there should be a
+ * 5 second undo countdown as for deleting a message in chats"): the same bar a deleted message has - the seconds in a ring
+ * that empties, what happened, Undo - where the notes appear
+ */
+export function toastUndo(text: string, undo: () => void | Promise<void>, seconds = 5) {
+  toast(text, seconds * 1000);
+  const el = $('toast'), ring = h('span', 'msg-undo-ring'), n = h('b', 'msg-undo-n', String(seconds)), b = h('button', 'msg-undo-btn', tr('Undo'), { type: 'button' });
+  ring.style.setProperty('--undo-ms', `${seconds}s`);
+  ring.append(n);
+  const started = Date.now();
+  const tick = window.setInterval(() => { const left = Math.ceil(seconds - (Date.now() - started) / 1000); if (left < 1 || !ring.isConnected) clearInterval(tick); else n.textContent = String(left); }, 200);
+  b.onpointerdown = (e) => e.stopPropagation(); // (not the start of a swipe away)
+  b.onclick = (e) => { e.stopPropagation(); hideToast(); void undo(); };
+  el.prepend(ring);
+  el.querySelector('.toast-x')?.replaceWith(b);
+  el.classList.add('has-undo');
 }
 
 /** your username (Customize → Profile preview) */
@@ -731,21 +767,13 @@ export function showLobby(code: string, mode: GameMode, players: PlayerView[], y
       if (mode !== 'deck' && !ext) li.append(append(h('div', 'meta'), h('span', '', levelsText(p.levels)), h('span', 'hpv', `${p.maxHp} HP`)));
       return li;
     }),
-    ...Array.from({ length: Math.max(0, maxPlayers - players.length) }, () =>
+    // (0.9.9.9.9.9 round 12: one row for all the free seats of Grammar Clash - seven "Waiting for opponent…" filled a phone)
+    ...Array.from({ length: Math.min(mode === 'clash' ? 1 : 8, Math.max(0, maxPlayers - players.length)) }, () =>
       h('li', 'empty', mode === 'boss' ? 'Waiting for a teammate (optional)…' : mode === 'clash' && players.length >= 2 ? 'Room for more (up to 8)' : 'Waiting for opponent…')),
   );
 
   const mine = players.find((p) => p.id === you)?.levels ?? [];
-  $('levelChips').replaceChildren(
-    ...LEVELS.map((lv) => {
-      const on = mine.includes(lv);
-      const label = h('label', 'chip' + (on ? ' on' : ''), LEVEL_LABEL[lv]);
-      const box = h('input', '', undefined, { type: 'checkbox', value: lv }) as HTMLInputElement;
-      box.checked = on;
-      label.prepend(box);
-      return lockLevelChip(label, lv);
-    }),
-  );
+  levelBar($('levelChips'), LEVELS.map((l) => ({ v: l, on: mine.includes(l), locked: levelLock(l) })), { title: 'Your levels', change: (levels) => dispatchEvent(new CustomEvent('kw:my-levels', { detail: levels })) });
   $('levelsHint').textContent = mode === 'deck'
     ? "Deck Duel deals its cards from both players' All spells (2 of each level N5–N1 from each). Your level picks only change your character here."
     : mode === 'rapid'
@@ -800,20 +828,19 @@ function renderRoomSettings(mode: GameMode, s: { base: number; inc: number; leve
     r.append(h('span', 'rs-lbl', tr(label)), seg);
     return r;
   };
+  const clashLv = () => {
+    const lv = box.querySelector<HTMLElement>(':scope > .lvpick') ?? h('div');
+    levelBar(lv, CLASH_LEVELS.map((l) => ({ v: l, on: clashLevels(s.level).includes(l) })), { title: 'Grammar', readonly: !host, change: (ls) => dispatchEvent(new CustomEvent('kw:room-set', { detail: { level: cleanClashLevel(ls.join(',')) } })) });
+    return lv;
+  };
   const rows = mode === 'chess'
     ? [row('Clock', CHESS_CLOCKS.map(([t, base, inc]) => [t, { base, inc }, s.base === base && s.inc === inc]))]
     // (0.9.9.9.9.7 round 4: several levels at once — each a toggle, one always left on; All picks every level)
-    : [row('Grammar', [...CLASH_LEVELS.map((l): [string, Record<string, unknown>, boolean] => {
-        const on = clashLevels(s.level), has = on.includes(l);
-        const next = has ? (on.length > 1 ? on.filter((x) => x !== l) : on) : [...on, l];
-        return [l, { level: cleanClashLevel(next.join(',')) }, has];
-      }), ['All', { level: 'mix' }, s.level === 'mix'] as [string, Record<string, unknown>, boolean]]),
-      row('Questions', [5, 10, 15, 20].map((n) => [String(n), { count: n }, s.count === n] as [string, Record<string, unknown>, boolean]))];
+    // (0.9.9.9.9.9 round 12: the same picker as everywhere)
+    : [clashLv(), row('Questions', [5, 10, 15, 20].map((n) => [String(n), { count: n }, s.count === n] as [string, Record<string, unknown>, boolean]))];
   box.replaceChildren(h('b', 'rs-title', tr(host ? 'Game settings' : 'Game settings (the host’s)')), ...rows);
 }
 
-export const selectedLevels = (): Level[] =>
-  [...document.querySelectorAll<HTMLInputElement>('#levelChips input')].filter((i) => i.checked).map((i) => i.value as Level);
 
 // ── preparation ─────────────────────────────────────────────────────────────
 export function showPrep(pool: StudyItem[], durationMs: number, mode: GameMode) {
@@ -1150,6 +1177,13 @@ export function castSpell(caster: Actor, target: Actor, kanji: string, damage: n
       resolve();
     };
   });
+}
+
+/** 0.9.9.9.9.9 (round 12): the last hit, as the 3D arena's finisher; null in 2D (and without its models): cast it as any other */
+export function finisher(caster: Actor, target: Actor, kanji: string, damage: number, crit: boolean) {
+  const f = arena3d()?.finisher(caster, target, kanji, { damage, crit }) ?? null;
+  if (f && caster === 'me') gemGone();
+  return f;
 }
 
 /** 2D: your gem is gone after a cast or a miss, and grows back as soon as you write or type again. */

@@ -17,7 +17,8 @@ import java.util.ArrayList;
  * Each part is cut out of the painting itself, once, when the painting is loaded — nothing is drawn that isn't in it:
  * - the sky lanterns (night, sunset; round 11: rising into the sky, smaller as they go, one let go again where each was) and
  *   the floating islands (day): they bob, and the painting under them is filled in from
- *   either side of them (the picture they were cut from shows nowhere they have left);
+ *   either side of them (the picture they were cut from shows nowhere they have left; round 12: under the lanterns it is
+ *   painted in beforehand, res/drawable-nodpi/lock_clear_*, made by scripts/lock-lanterns.mts);
  * - the lit windows of the pagoda and the stone lanterns by the torii: their own light, flickering;
  * - the clouds: drifting a little to and fro; the waterfalls: flowing; the aurora: a wave of its own light along it;
  * - the stars: twinkling, each one found in the painting (a small point brighter than the sky round it).
@@ -63,6 +64,7 @@ final class LockScene {
         float amp, per, ph, fl;
         // (round 11: a sky lantern's way up - how far, how fast, where along it it starts, how far the wind takes it aside)
         float rise, speed, go, drift;
+        RectF over; // (round 12: where its painted-in piece goes, when it isn't the size of the part)
     }
     private final ArrayList<Part> parts = new ArrayList<>();
     private float[] stars = new float[0]; // x, y, period, phase — four each
@@ -76,14 +78,14 @@ final class LockScene {
      * the parts of this painting, kept while it is the painting — made once for it, away from the screen's thread (null until
      * they are ready; the painting stays still meanwhile)
      */
-    static synchronized LockScene of(Bitmap art, String time) {
+    static synchronized LockScene of(android.content.Context ctx, Bitmap art, String time) {
         if (art == null || art == failed) return null;
         if (cached != null && cached.art == art) return cached;
         if (making != art) {
             making = art;
             new Thread(() -> {
                 LockScene s = null;
-                try { s = new LockScene(art, time); } catch (Throwable oom) { s = null; } // (no room: the still painting)
+                try { s = new LockScene(art, time, clear(ctx, time)); } catch (Throwable oom) { s = null; } // (no room: the still painting)
                 synchronized (LockScene.class) {
                     if (making != art) return;
                     making = null;
@@ -109,13 +111,31 @@ final class LockScene {
     /** the aurora's light: green or blue, brighter than the sky */
     private static final Light AURORA_LIGHT = (r, g, b) -> smooth(70, 170, Math.max(g, b * .9f)) * smooth(10, 60, Math.max(g - r, b - r - 40));
 
-    private LockScene(Bitmap art, String time) {
+    // 0.9.9.9.9.9 (round 12, the owner: "you can see the stain of a removed lantern … would be good if you could neatly clean that
+    // up"): the painting where each sky lantern was, painted in from the valley round it (scripts/lock-lanterns.mts) - the
+    // lanterns' pieces side by side, in their order, each as large as clearBox says
+    private static Bitmap clear(android.content.Context ctx, String time) {
+        int id = "night".equals(time) ? R.drawable.lock_clear_night : "sunset".equals(time) ? R.drawable.lock_clear_sunset : 0;
+        return id == 0 ? null : android.graphics.BitmapFactory.decodeResource(ctx.getResources(), id);
+    }
+    /** a lantern's piece: left, top, width, height in the painting (box() in scripts/lock-lanterns.mts, the same numbers) */
+    private static int[] clearBox(int[] l, int W, int H) {
+        int hw = (int) Math.floor(l[2] * 2 + 14), x0 = Math.max(0, l[0] - hw), y0 = Math.max(0, l[1] - (int) Math.floor(l[2] * 2.6 + 14));
+        int x1 = Math.min(W, l[0] + hw), y1 = Math.min(H, l[1] + (int) Math.floor(l[2] * 2.8 + 14));
+        return new int[] { x0, y0, x1 - x0, y1 - y0 };
+    }
+
+    private LockScene(Bitmap art, String time, Bitmap clear) {
         this.art = art;
         s = art.getWidth() / 941f;
         boolean day = "day".equals(time), sunset = "sunset".equals(time);
         java.util.Random rnd = new java.util.Random(7);
         int[][] lanterns = day ? new int[0][] : sunset ? SUNSET_LANTERNS : NIGHT_LANTERNS;
+        int at = 0;
         for (int[] l : lanterns) {
+            int[] cb = clearBox(l, Math.round(art.getWidth() / s), Math.round(art.getHeight() / s));
+            int from = at;
+            at += cb[2];
             float r = (l[2] * 1.35f + 7) * s, up = l[2] * .3f * s, cx = l[0] * s, cy = l[1] * s;
             Part p = cut(art, cx - r, cy - r - up, cx + r, cy + r - up, oval(.62f, 1f), oval(.55f, .9f), WARM);
             if (p == null) continue;
@@ -124,6 +144,10 @@ final class LockScene {
             // the sky and fly off"): they were all down in the valley, behind the seal. Now each rises from where it was painted
             // up into the open sky, smaller as it goes, and is gone near the top; then the next is let go from the same place.
             // The nearer (bigger) ones rise faster; each starts somewhere along its way, so they are at every height.
+            if (clear != null && from + cb[2] <= clear.getWidth() && cb[3] <= clear.getHeight()) {
+                p.patch = Bitmap.createBitmap(clear, from, 0, cb[2], cb[3]);
+                p.over = new RectF(cb[0] * s, cb[1] * s, (cb[0] + cb[2]) * s, (cb[1] + cb[3]) * s);
+            }
             p.rise = cy - up - SKY_TOP * s; p.speed = (9f + l[2] * .75f) * s; p.go = rnd.nextFloat(); p.drift = (rnd.nextFloat() - .5f) * 80f * s;
             parts.add(p);
         }
@@ -263,7 +287,7 @@ final class LockScene {
         float k = to.width() / art.getWidth();
         c.scale(k, k);
         // the painting with the lanterns and islands taken out where they were
-        for (Part p : parts) if (p.patch != null) c.drawBitmap(p.patch, p.x, p.y, pic);
+        for (Part p : parts) if (p.patch != null) { if (p.over != null) c.drawBitmap(p.patch, null, p.over, pic); else c.drawBitmap(p.patch, p.x, p.y, pic); }
         for (Part p : parts) {
             if (p.kind == CLOUD) c.drawBitmap(p.sprite, p.x + p.amp * (float) Math.sin(t * TAU / p.per + p.ph), p.y, pic);
             else if (p.kind == FALL) flow(c, p, t);

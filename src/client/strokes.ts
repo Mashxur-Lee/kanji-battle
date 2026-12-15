@@ -9,13 +9,17 @@ import { fittedPoints } from '../shared/lockword';
 type Strokes = number[][][];
 const cache = new Map<string, Strokes | null>();
 
-async function load(chars: string[]): Promise<void> {
+// 0.9.9.9.9.9 (round 12, the owner: "the copy katakana text is in the pc font tho"): strokes that could not be fetched (a moment
+// offline) were remembered as "this character has none", and the lock screen kept the word in the phone's own font. Only the
+// server's answer is remembered now; strokesOfAll says when it could not ask.
+async function load(chars: string[]): Promise<boolean> {
   const missing = [...new Set(chars)].filter((c) => !cache.has(c));
-  if (!missing.length) return;
+  if (!missing.length) return true;
   try {
     const { strokes } = await api.strokes(missing.join(''));
     for (const c of missing) cache.set(c, strokes[c] ?? null);
-  } catch { for (const c of missing) cache.set(c, null); }
+    return true;
+  } catch { return false; }
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -134,7 +138,13 @@ export { fittedPoints };
 /** (round 19) the strokes of many characters (asked for eight at a time — the server's most per request) */
 export async function strokesOfAll(chars: string[]): Promise<Map<string, Strokes | null>> {
   const want = [...new Set(chars)];
-  for (let i = 0; i < want.length; i += 8) await load(want.slice(i, i + 8));
+  // (round 12: asked a second time, then an error - the phone keeps the words it has rather than get them in a plain font)
+  for (let i = 0; i < want.length; i += 8) {
+    const some = want.slice(i, i + 8);
+    if (await load(some)) continue;
+    await new Promise((r) => setTimeout(r, 1500));
+    if (!(await load(some))) throw new Error(tr('You\'re offline'));
+  }
   return new Map(want.map((c) => [c, cache.get(c) ?? null]));
 }
 

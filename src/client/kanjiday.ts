@@ -97,7 +97,17 @@ function render() {
   learn.onclick = open;
   text.append(head, h('p', 'kd-mean', mean, { 'data-no-i18n': '' }), reads);
   if (story) text.append(h('p', 'kd-story', story, { 'data-no-i18n': '' }));
-  text.append(learn);
+  // 0.9.9.9.9.9 (round 12, the owner: "on mobile … the top part became too crowded with too many buttons"): the lock-screen
+  // kanji's button sits here, with the kanji it is about, not in the top bar (there only where this card has no room)
+  const acts = h('div', 'kd-acts'), lock = document.getElementById('lockBtn');
+  acts.append(learn);
+  if (lock && !lock.hidden) {
+    const b = h('button', 'pill kd-lock', undefined, { type: 'button', title: tr('Kanji on your lock screen') });
+    b.innerHTML = lock.innerHTML; b.append(h('span', '', tr('Lock screen')));
+    b.onclick = () => lock.click();
+    acts.append(b);
+  }
+  text.append(acts);
   box.replaceChildren(sealBtn, text);
 }
 
@@ -125,6 +135,7 @@ async function prepare() {
   const ch = kanjiOfDay(Object.keys(all), day);
   if (!ch || !all[ch]) return;
   const strokes = await strokesOf(ch).catch(() => null);
+  if (!strokes) asked = 0; // (0.9.9.9.9.9 round 12: not fetched - asked for again the next time the menu is shown)
   today = { day, ch, info: all[ch], pts: strokes ? fittedPoints(strokes, 68) : [] };
 }
 

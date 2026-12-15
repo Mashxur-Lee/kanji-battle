@@ -109,7 +109,7 @@ export const viewH = () => innerHeight / scale;
  * 0.9.9.5: at a smaller UI size (70–90%) a page that is shorter than the window sits in the middle of it, not
  * at the top. The battle screens, the main menu and the sign-in page keep their own layouts; at 100% nothing moves.
  */
-const KEEP = new Set(['battle', 'deck', 'prep', 'menu', 'auth']);
+const KEEP = new Set(['battle', 'deck', 'prep', 'menu', 'auth', 'clash']); // (0.9.9.9.9.9 round 12: Grammar Clash too - every phase is another height, and it jumped up and down, measured again in the middle of the overtakes)
 export function centerScreens() {
   const fit = (el: HTMLElement) => {
     if (el.hidden || KEEP.has(el.id)) return;

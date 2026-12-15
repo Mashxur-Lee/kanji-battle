@@ -610,7 +610,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
       } else if (r.method === 'GET' && url === '/api/decks/has') {
         // 0.9.9.9.9.9 (round 11): which of your decks a word is in already (the + menu ticks them)
         const u = await auth.authenticate(r.token);
-        return res(200, { decks: await study.decksWith(u, String(query.get('w') ?? '').slice(0, 32)) });
+        return res(200, { decks: await study.decksWith(u, String(query.get('w') ?? '').slice(0, 32), String(query.get('id') ?? '').slice(0, 64)) });
       } else if (r.method === 'POST' && url === '/api/decks') {
         const u = await auth.authenticate(r.token);
         return res(200, { deck: await deckCall(async () => study.decks.create(u.id, (await r.json()).name)) });

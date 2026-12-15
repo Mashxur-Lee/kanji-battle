@@ -17,7 +17,7 @@ final class Brush {
     private Brush() {}
 
     private static final double TIP_A = 1.15, TIP_B = 0.85, R = Math.sqrt(0.5), STEP = 0.35;
-    static final int STOP = 0, SWEEP = 1, WAVE = 2, RISE = 3, HOOK = 4, DOT = 5;
+    static final int STOP = 0, SWEEP = 1, WAVE = 2, RISE = 3, HOOK = 4, DOT = 5, RING = 6; // (round 12: RING - the ゜ of ピ, 〇)
 
     static final class End { int kind; double hookAt = 1; double[] corners = new double[0]; }
 
@@ -65,6 +65,7 @@ final class Brush {
         if (m < 1) { e.kind = DOT; return e; }
         double step = Math.hypot(c.get(1)[0] - c.get(0)[0], c.get(1)[1] - c.get(0)[1]), len = step * m;
         if (len < 2.4 * width) { e.kind = DOT; return e; }
+        if (Math.hypot(c.get(m)[0] - c.get(0)[0], c.get(m)[1] - c.get(0)[1]) < 0.5 * width) { e.kind = RING; return e; }
         int q = Math.max(1, (int) Math.round(0.6 * width / Math.max(step, 1e-6)));
         double[] bend = new double[m + 1];
         for (int k = 0; k <= m; k++) {
@@ -98,6 +99,8 @@ final class Brush {
     /** the brush's width at `x` along a stroke of length `len` (1 = the stroke's width) */
     static double widthAt(double x, double len, double width, End e) {
         if (e.kind == DOT) return 0.45 + 0.8 * Math.pow(clamp01(x / Math.max(len, 1e-6)), 0.8);
+        // (round 12: a ring, a little fuller on its way down; a small one with the tip of the brush, or its middle would close)
+        if (e.kind == RING) return (len < 8 * width ? 0.52 : 0.95) * (1 + 0.14 * Math.sin(2 * Math.PI * x / Math.max(len, 1e-6)));
         double land = x / (1.1 * width);
         double w = land < 1 ? 0.7 + 0.45 * (1 - (1 - land) * (1 - land)) : 1 + 0.15 * Math.max(0, 1 - (x - 1.1 * width) / (1.6 * width));
         if (len > 6 * width) w *= 1 - 0.07 * Math.sin(Math.PI * x / len);

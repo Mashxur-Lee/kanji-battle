@@ -38,7 +38,7 @@ interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; t
   /** 0.9.9.9.9.9 (round 10): which words - new, learning, learned, mastered (all when not set) - and the seed of their random order */
   kinds?: WordKind[]; seed?: number }
 /** (0.9.9.9.9.9 round 5: what was sent is sent again once when this goes up - the kanji of the day as ten a day) */
-const PREF_V = 2;
+const PREF_V = 3; // (round 12: 3 - words saved before round 11 had their katakana in the phone's font)
 const PREF = 'kw:lockKanji';
 const readPref = (): Pref => { try { return { mode: 'day', deck: 'all', at: 0, lang: '', ...(JSON.parse(localStorage.getItem(PREF) ?? '{}') as Partial<Pref>) }; } catch { return { mode: 'day', deck: 'all', at: 0, lang: '' }; } };
 const writePref = (p: Pref) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* private mode */ } };
