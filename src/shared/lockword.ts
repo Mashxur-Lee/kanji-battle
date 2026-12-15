@@ -36,13 +36,19 @@ export function wordShape(chars: readonly string[], strokesOf: (c: string) => St
     // (0.9.9.9.9.9 round 11: a small kana - the ゅ of ぎゅう, the っ of 駆けっこ - is written small and low, as in print;
     // fitted like the others it came out as big as a kanji)
     const small = SMALL_KANA.test(c);
-    for (const st of fittedPoints(s, small ? 40 : 68)) pts.push(st.map(([x, y]) => [+(x + dx).toFixed(1), small ? +(y + 13).toFixed(1) : y]));
+    // (round 12: a letter, a digit, ・ keep the size they have in their own box - fitted, a dot came out as big as a kanji)
+    if (IN_BOX.test(c)) { for (const st of s) pts.push(st.map(([x, y]) => [+(50 + (x - 54.5) * 0.9 + dx).toFixed(1), +(50 + (y - 54.5) * 0.9).toFixed(1)])); return; }
+    for (const st of fittedPoints(s, small ? 40 : REPEAT.test(c) ? 46 : 68)) pts.push(st.map(([x, y]) => [+(x + dx).toFixed(1), small ? +(y + 13).toFixed(1) : y]));
   });
   return { pts, glyphs, cells: chars.length };
 }
 
 /** 0.9.9.9.9.9 (round 11): the small kana (ゃ ゅ ょ っ, ァ ィ …), drawn smaller and lower in a word */
 export const SMALL_KANA = /^[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶㇰ-ㇿ]$/u;
+
+/** 0.9.9.9.9.9 (round 12): drawn at the size they have in their own box (letters, digits, marks), and the kana's repeat marks */
+const IN_BOX = /^[A-Za-z0-9Ａ-Ｚａ-ｚ０-９・、。]$/u;
+const REPEAT = /^[ゝゞヽヾ]$/u;
 
 /** a word's meaning short enough for the lock screen: its first sense (and the next, when that one is short) */
 export function shortMeaning(m: string): string {

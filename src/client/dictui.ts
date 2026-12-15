@@ -8,11 +8,12 @@ import { HandwritingPad } from './pad';
 import { lookupDrawing, warmLookup } from './handlookup';
 import type { VocabEntry } from '../shared/protocol';
 import * as idb from './offline/idb';
+import { getPack, packState, searchPack } from './dictpack';
 import { conjugate } from './conjugate';
 import { DECK_LABEL } from './decks';
 import { exampleFor } from './examples';
 import { lang, tr } from './i18n';
-import { loadKanji, showKanji } from './kanjihelp';
+import { loadKanji, showKanji, wordHooks } from './kanjihelp';
 import { LEVEL_LABEL } from '../shared/protocol';
 import type { DeckId } from '../shared/srs';
 import * as ui from './ui';
@@ -36,6 +37,7 @@ let dictP: Promise<Dictionary> | null = null;
 // 0.9.9.7.3: the whole dictionary can be kept on the device (IndexedDB) — asked once; after that it needs no internet
 // at all, even in the apps (they show the website, whose cache can be emptied). DICT_V changes with the data.
 const DICT_V = 'jmdict-2026-10-26+phrases';
+const DICT_BYTES = 8_100_000;
 const OFFLINE_PREF = 'kb:dictOffline'; // 'yes' | 'no' (asked when unset)
 const offlinePref = () => { try { return localStorage.getItem(OFFLINE_PREF); } catch { return null; } };
 const setOfflinePref = (v: 'yes' | 'no') => { try { localStorage.setItem(OFFLINE_PREF, v); } catch { /* private mode */ } };
@@ -48,7 +50,7 @@ async function storedDict(): Promise<Stored | null> {
 async function downloadDict(onProgress: (done: number, total: number) => void): Promise<Stored> {
   const r = await fetch(`/dict.json?v=${encodeURIComponent(DICT_V)}`, { cache: 'no-store' });
   if (!r.ok || !r.body) throw new Error(`dict ${r.status}`);
-  const total = Number(r.headers.get('content-length')) || 2_500_000;
+  const total = DICT_BYTES; // (round 12: its size unpacked - the server says how long it is packed, and the bar was full at a quarter)
   const reader = r.body.getReader();
   const chunks: Uint8Array[] = [];
   let done = 0;
@@ -65,10 +67,23 @@ async function downloadDict(onProgress: (done: number, total: number) => void): 
   await idb.set('dict:all', stored);
   return stored;
 }
+/**
+ * 0.9.9.9.9.9 (round 12): a device that keeps the dictionary gets the words that came since (the ~182,000 the server alone had)
+ * by itself, once it has internet that isn't a phone plan's; on mobile data the dictionary's page offers them
+ */
+let packAsked = false;
+function keepPackFresh() {
+  if (packAsked || !navigator.onLine) return;
+  packAsked = true;
+  const net = (navigator as unknown as { connection?: { type?: string; saveData?: boolean } }).connection;
+  if (net?.saveData || net?.type === 'cellular') return;
+  window.setTimeout(() => void packState().then((st) => (st === 'ready' ? undefined : getPack().then(() => { ui.toast(tr('182,000 more words are on this device now - the dictionary finds them offline too.'), 5000); refreshStore(); }))).catch(() => { packAsked = false; }), 4000);
+}
 export function dictionary(): Promise<Dictionary> {
   dictP ??= (async () => {
     const kept = await storedDict();
     if (kept) {
+      keepPackFresh();
       if (kept.v !== DICT_V && navigator.onLine) void downloadDict(() => {}).then((s) => { dictP = Promise.resolve(build(s.dict, s.vocab)); }).catch(() => {}); // a newer one, quietly
       return build(kept.dict, kept.vocab);
     }
@@ -82,19 +97,20 @@ function build(data: DictData, vocab: readonly VocabEntry[]) { const d = new Dic
 // 0.9.9.9.9.9 (round 9, the owner: "i wrote 夢見, but i got no results, whereas when i write in takoboto i get a ton of
 // results"): the app keeps JMdict's common words; the other ~182,000 (夢見, 夢見る, 夢見心地 …) are on the server. A
 // moment after you stop typing it is asked too, and what it finds joins the dictionary here (searched, opened and listed
-// like the rest) - with internet; offline the common words are all there is.
+// like the rest). Round 12: without internet they come from this device, if it keeps the dictionary (dictpack.ts).
 const asked = new WeakMap<Dictionary, Map<string, Promise<number> | 'done'>>();
 /** ask the server for the words this dictionary doesn't have; how many were added (0 offline, on a failure, or when
  *  they were added before - a search has them then) */
 export function moreWords(d: Dictionary, q: string): Promise<number> {
   const key = q.normalize('NFKC').trim().toLowerCase();
-  if (!key || (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々]/u.test(key) && key.length < 2) || !navigator.onLine) return Promise.resolve(0);
+  if (!key || (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々]/u.test(key) && key.length < 2)) return Promise.resolve(0);
   let mine = asked.get(d);
   if (!mine) asked.set(d, mine = new Map());
   const was = mine.get(key);
   if (was === 'done') return Promise.resolve(0);
   if (was) return was;
-  const p = api.dictMore(key).then((r) => { mine.set(key, 'done'); return d.add(r.words ?? [], r.tags); }, () => { mine.delete(key); return 0; });
+  const p = (navigator.onLine ? api.dictMore(key) : Promise.reject(new Error('offline'))).catch(() => searchPack(key))
+    .then((r) => { if (!r) { mine.delete(key); return 0; } mine.set(key, 'done'); return d.add(r.words ?? [], r.tags); }, () => { mine.delete(key); return 0; });
   mine.set(key, p);
   if (mine.size > 400) mine.delete(mine.keys().next().value!);
   return p;
@@ -119,7 +135,7 @@ export function exactFirst(hits: DictEntry[], q: string): DictEntry[] {
 export async function askOffline(into: HTMLElement = $('dictBody')): Promise<void> {
   if (offlinePref() || await storedDict()) return;
   const card = h('div', 'dict-home dict-offline');
-  card.append(h('h4', '', tr('Use the dictionary offline?')), h('p', 'hint', tr('Download every word and phrase (about 2.5 MB) to this device - then the dictionary works without internet, anywhere.')));
+  card.append(h('h4', '', tr('Use the dictionary offline?')), h('p', 'hint', tr('Download every word and phrase (about 12 MB) to this device - then the dictionary works without internet, anywhere.')));
   const bar = h('div', 'dl-bar'); const fill = h('i'); bar.append(fill); bar.hidden = true;
   const yes = h('button', 'pill primary', tr('Download'), { type: 'button' }) as HTMLButtonElement;
   const no = h('button', 'pill', tr('Not now'), { type: 'button' });
@@ -131,9 +147,13 @@ export async function askOffline(into: HTMLElement = $('dictBody')): Promise<voi
     yes.onclick = async () => {
       yes.disabled = true; bar.hidden = false;
       try {
-        const s = await downloadDict((d, t) => { fill.style.width = `${Math.round((d / t) * 100)}%`; yes.textContent = `${Math.round((d / t) * 100)}%`; });
+        // (round 12: the common words first, then the other 182,000 - a fifth and the rest of the bar)
+        const bar = (k: number) => { fill.style.width = yes.textContent = `${Math.round(k * 100)}%`; };
+        const s = await downloadDict((d, t) => bar((d / t) * 0.2));
         setOfflinePref('yes');
         dictP = Promise.resolve(build(s.dict, s.vocab));
+        packAsked = true;
+        await getPack((k) => bar(0.2 + k * 0.8));
         ui.toast(tr('The dictionary is on this device now - it works offline.'), 4000);
         done();
       } catch {
@@ -165,7 +185,7 @@ export function badges(w: DictEntry) {
   const row = h('div', 'dw-tags');
   if (w.level) row.append(h('span', `dw-tag lv lv-${w.level}`, LEVEL_LABEL[w.level], { 'data-no-i18n': '' }));
   if (w.phrase) row.append(h('span', 'dw-tag phrase', tr('phrase')));
-  if (w.vocabId) row.append(h('span', 'dw-tag game', tr('game word')));
+  if (w.vocabId) row.append(h('span', 'dw-tag ingame', tr('game word')));
   // 0.9.9.9.9.6: already in one of your decks — in green, which one ("it should show beside the level and game word")
   void inDecks(w).then((decks) => { for (const d of decks) row.append(h('span', 'dw-tag in-deck', d, { title: tr('In your deck') })); });
   return row;
@@ -174,6 +194,7 @@ export function badges(w: DictEntry) {
 let deckIndex: Promise<Map<string, string[]>> | null = null;
 const deckKey = (kanji: string, reading: string) => `${kanji}|${reading}`;
 export function forgetDeckIndex() { deckIndex = null; }
+addEventListener('kw:deck-words', forgetDeckIndex); // (0.9.9.9.9.9 round 12: a word added, or taken out again, with the +)
 function loadDeckIndex(): Promise<Map<string, string[]>> {
   deckIndex ??= (async () => {
     const m = new Map<string, string[]>();
@@ -219,13 +240,25 @@ async function search(q: string) {
   }
 }
 
+/** the dictionary's first page again, if it's up: what this device keeps has changed */
+function refreshStore() { if (document.querySelector('#dictBody .dict-store')) drawHome(); }
 function drawHome() {
   const home = h('div', 'dict-home');
   home.append(h('p', 'hint', tr('Type a word in kanji, kana, romaji, English or Russian. Open a word for all its meanings, its kanji with memory pictures, example sentences - and add it to your decks.')));
   // 0.9.9.7.3: offline or not — and a way to change your mind
   const status = h('p', 'hint dict-store');
-  void storedDict().then((kept) => {
-    if (kept) { status.textContent = `✓ ${tr('Saved on this device - works offline.')}`; return; }
+  void Promise.all([storedDict(), packState()]).then(([kept, pack]) => {
+    if (kept && pack !== 'none') { status.textContent = `✓ ${tr('Saved on this device - works offline.')}`; return; }
+    // (round 12: the common words are here, the 182,000 that came later aren't yet)
+    if (kept) {
+      const more = h('button', 'pill', tr('Get 182,000 more words for offline use (9 MB)'), { type: 'button' }) as HTMLButtonElement;
+      more.onclick = async () => {
+        more.disabled = true; packAsked = true;
+        try { await getPack((k) => { more.textContent = `${Math.round(k * 100)}%`; }); refreshStore(); ui.toast(tr('The dictionary is on this device now - it works offline.'), 4000); } catch { refreshStore(); ui.toast(tr('The download failed - check your internet and try again.'), 4000); }
+      };
+      status.append(more);
+      return;
+    }
     const b = h('button', 'pill', tr('Save it on this device for offline use'), { type: 'button' });
     b.onclick = () => { try { localStorage.removeItem(OFFLINE_PREF); } catch { /* private mode */ } void askOffline().then(drawHome); };
     status.append(b);
@@ -420,42 +453,14 @@ async function openWord(i: number, from = -1) {
   window.scrollTo({ top: 0 });
 }
 
-/** "+ Add to…": any deck — a word that isn't one of the game's goes in as your own word first */
+/**
+ * "+ Add to…": any deck — a word that isn't one of the game's goes in as your own word first. 0.9.9.9.9.9 (round 12): the same
+ * list as every + (it was a plain dropdown): the decks the word is in ticked, five seconds to undo
+ */
 export function addTo(w: DictEntry) {
-  const sel = h('select', 'pill dw-add', undefined, { 'aria-label': tr('Add to a deck') }) as HTMLSelectElement;
-  sel.append(Object.assign(h('option', '', `+ ${tr('Add to…')}`), { value: '' }));
-  for (const d of ['all', 'struggling'] as DeckId[]) sel.append(Object.assign(h('option', '', tr(DECK_LABEL[d])), { value: d }));
-  // (0.9.9.9.9.6 round 2: your own decks, where Custom spells was)
-  const mine = new Map<string, string>();
-  void api.userDecks().then((r) => { for (const d of r.decks) { mine.set(`set:${d.id}`, d.name); const o = h('option', ''); o.textContent = d.name; o.value = `set:${d.id}`; sel.append(o); } }).catch(() => {});
-  sel.onchange = async () => {
-    const deck = sel.value as DeckId;
-    if (!deck) return;
-    sel.disabled = true;
-    const word = w.kanji[0] ?? w.kana[0] ?? '';
-    try {
-      const setName = mine.get(sel.value);
-      if (setName) {
-        const meaning = (lang() === 'ru' && w.ru[0]) || w.senses.slice(0, 2).map((s) => s[1]).join('; ');
-        const r = await api.userDeckAddRows(sel.value.slice(4), [{ kanji: word, reading: w.kana[0] ?? word, meaning: meaning.slice(0, 120) }]);
-        forgetDeckIndex();
-        ui.toast(r.added ? `${word} → ${setName}` : r.skipped.length ? tr(r.skipped[0].why) : `${word}: ${tr('already in')} ${setName}`);
-        return;
-      }
-      let id = w.vocabId;
-      if (!id || deck === 'custom') {
-        const meaning = (lang() === 'ru' && w.ru[0]) || w.senses.slice(0, 2).map((s) => s[1]).join('; ');
-        const r = await api.addCustom(id ? { vocabId: id } : { kanji: word, reading: w.kana[0] ?? word, meaning: meaning.slice(0, 120) });
-        id = r.word.id;
-        if (deck === 'custom') { forgetDeckIndex(); ui.toast(r.added ? `${word} → ${tr(DECK_LABEL.custom)}` : `${word}: ${tr('already in')} ${tr(DECK_LABEL.custom)}`); return; }
-      }
-      const r = await api.deckAdd(deck, [id]);
-      forgetDeckIndex();
-      ui.toast(r.added.length ? `${word} → ${tr(DECK_LABEL[deck])}` : `${word}: ${tr('already in')} ${tr(DECK_LABEL[deck])}`);
-    } catch (e) { ui.toast((e as Error).message); }
-    finally { sel.value = ''; sel.disabled = false; }
-  };
-  return sel;
+  const word = w.kanji[0] ?? w.kana[0] ?? '';
+  const meaning = ((lang() === 'ru' && w.ru[0]) || w.senses.slice(0, 2).map((s) => s[1]).join('; ')).slice(0, 120);
+  return wordHooks.addTo?.(word, w.vocabId, { kanji: word, reading: w.kana[0] ?? word, meaning }) ?? h('span');
 }
 
 /** 0.9.9.8: the full page for one word (from the dictionary side panel) */

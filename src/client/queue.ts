@@ -1,7 +1,8 @@
-import { isKanaLevel, LEVELS, LEVEL_LABEL, MODE_LABEL, type GameMode, type Level, type ServerMessage } from '../shared/protocol';
+import { LEVELS, MODE_LABEL, type GameMode, type Level, type ServerMessage } from '../shared/protocol';
 import { viewH, viewW, zrect } from './zoom';
 import { askNotifyPermission, attention } from './notify';
 import { canPlay, lockText } from './tutorial';
+import { levelBar, paint as paintLevels } from './levelbar';
 import * as ui from './ui';
 import * as audio from './audio';
 import { renderDeckGuide } from './deckui';
@@ -81,6 +82,7 @@ function syncLevels() {
     const v = c.querySelector('input')?.value ?? '';
     c.hidden = !words && !/^N\d$/.test(v);
   }
+  paintLevels(ui.$('qLevels'));
 }
 /** 0.9.9.9.9.6 (round 6): the modes on the side you're on — Ranked shows only the ranked ones */
 const sideModes = () => QUEUE_MODES.filter((m) => !rankedSide || isRankedMode(m));
@@ -170,7 +172,7 @@ export function openQueue() {
     else guideHover(c, m as Exclude<GameMode, 'deck'>);
     return c;
   }));
-  ui.$('qLevels').replaceChildren(...LEVELS.map((l) => ui.lockLevelChip(chip(l, LEVEL_LABEL[l], s.levels.includes(l) && (!ui.kanaBeginner() || isKanaLevel(l)), 'ql'), l)));
+  levelBar(ui.$('qLevels'), LEVELS.map((l) => ({ v: l, on: s.levels.includes(l), locked: ui.levelLock(l) })), { title: 'Levels', change: () => remember() });
   choose(s.pick ?? 'battle', true);
   syncLevels();
   if (!searching) { ui.$('queuePick').hidden = false; ui.$('qSearching').hidden = true; }

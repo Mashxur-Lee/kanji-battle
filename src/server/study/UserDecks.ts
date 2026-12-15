@@ -76,22 +76,23 @@ export class UserDecks {
     return true;
   }
   /** words into a deck (each one made a card of yours first); how many were new to it, and the lines it couldn't take */
-  async addWords(u: UserRecord, id: unknown, rows: ImportRow[]): Promise<{ deck: UserDeck; added: number; skipped: Array<{ line: number; word: string; why: string }> }> {
+  async addWords(u: UserRecord, id: unknown, rows: ImportRow[]): Promise<{ deck: UserDeck; added: number; /** (0.9.9.9.9.9 round 12) the words that went in, for Undo */ ids: string[]; skipped: Array<{ line: number; word: string; why: string }> }> {
     const decks = await this.list(u.id);
     const d = decks.find((x) => x.id === id);
     if (!d) throw new UserDeckError('No such deck');
     const skipped: Array<{ line: number; word: string; why: string }> = [];
     let added = 0;
+    const ids: string[] = [];
     const have = new Set(d.words);
     for (const [n, row] of rows.slice(0, IMPORT_ROWS_MAX).entries()) {
       if (d.words.length >= USER_DECK_WORDS_MAX) { skipped.push({ line: n + 1, word: row.kanji, why: `the deck is full (${USER_DECK_WORDS_MAX})` }); continue; }
       try {
         const r = await this.addCustom(u, { kanji: row.kanji, reading: row.reading, meaning: row.meaning, ownKana: true });
-        if (!have.has(r.word.id)) { have.add(r.word.id); d.words.push(r.word.id); added++; }
+        if (!have.has(r.word.id)) { have.add(r.word.id); d.words.push(r.word.id); ids.push(r.word.id); added++; }
       } catch (e) { skipped.push({ line: n + 1, word: row.kanji, why: (e as Error).message }); }
     }
     await this.save(u.id, decks);
-    return { deck: d, added, skipped: skipped.slice(0, 50) };
+    return { deck: d, added, ids: ids.slice(0, 50), skipped: skipped.slice(0, 50) };
   }
   async removeWords(u: UserRecord, id: unknown, words: unknown): Promise<UserDeck> {
     const decks = await this.list(u.id);

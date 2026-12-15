@@ -13,8 +13,10 @@ import type { DeckId } from '../shared/srs';
 import { api, ApiError, OFFLINE_TEXT, type DeckRow, type StoryData, type StoryUsage, type Profile, type QuizQuestion, type WordHit } from './api';
 import { lang, locale, meaningIn, tr } from './i18n';
 import { openStrokeDialog } from './ui';
+import { levelBar } from './levelbar';
 import { recordQuiz } from './quizzesui';
 import * as ui from './ui';
+import { viewH, viewW, zrect } from './zoom';
 
 const $ = ui.$;
 const el = (tag: string, cls = '', text?: string | number, attrs: Record<string, string> = {}) => {
@@ -150,12 +152,18 @@ $('customSearch').addEventListener('input', () => {
     try {
       const { words } = await api.searchWords(q);
       if (seq !== searchSeq) return;
-      const have = new Set(rows.map((r) => r.vocabId));
-      $('customHits').replaceChildren(...(words.length ? words.map((w) => hit(w, have.has(w.id))) : [el('p', 'hint', 'Not in the dictionary - add it as your own word below.')]));
+      const have = new Set(rows.flatMap((r) => (r.custom ? [r.vocabId, r.kanji] : [r.vocabId]))); // (round 12: a kana is a card of your own, known by how it's written)
+      $('customHits').replaceChildren(...(words.length ? words.map((w) => hit(w, have.has(w.id) || (/^(kana|kata):/.test(w.id) && have.has(w.kanji)))) : [el('p', 'hint', 'Not in the dictionary - add it as your own word below.')]));
       if (!words.length) { $<HTMLInputElement>('cwKanji').value = /[一-鿿ぁ-ゟァ-ヿ]/.test(q) ? q : ''; }
     } catch (e) { ui.toast((e as Error).message); }
   }, 220);
 });
+/** one word into a deck of yours; a word it can't take is an error with the reason (round 12: the windows said "added" anyway) */
+async function intoSet(set: string, w: { kanji: string; reading: string; meaning: string }) {
+  const r = await api.userDeckAddRows(set, [{ kanji: w.kanji, reading: w.reading, meaning: w.meaning }]);
+  if (!r.added && r.skipped.length) throw new Error(tr(r.skipped[0].why));
+  return r;
+}
 function hit(w: WordHit, have: boolean) {
   const b = el('button', 'hit' + (have ? ' have' : ''), undefined, { type: 'button' }) as HTMLButtonElement;
   b.append(el('b', '', w.kanji, { lang: 'ja' }), el('span', 'rd', w.reading, { lang: 'ja' }), el('span', 'm', w.meaning), el('span', 'lv', LEVEL_LABEL[w.level]), el('span', 'add', have ? '✓ added' : '+ Add'));
@@ -163,7 +171,7 @@ function hit(w: WordHit, have: boolean) {
   b.onclick = async () => {
     try {
       const where = openSet ? openSet.name : tr('Custom spells');
-      const added = openSet ? (await api.userDeckAddRows(openSet.id, [{ kanji: w.kanji, reading: w.reading, meaning: w.meaning }])).added > 0 : (await api.addCustom({ vocabId: w.id })).added;
+      const added = openSet ? (await intoSet(openSet.id, w)).added > 0 : (await api.addCustom({ vocabId: w.id })).added;
       b.classList.add('have'); b.disabled = true; b.querySelector('.add')!.textContent = '✓ added';
       $('customMsg').textContent = added ? `${w.kanji} → ${where}` : `${w.kanji}: ${tr('already in')} ${where}`;
       await reload(); onChanged(); if (openSet) setChanged();
@@ -176,8 +184,7 @@ $('customForm').addEventListener('submit', async (e) => {
   const kanji = $<HTMLInputElement>('cwKanji').value, reading = $<HTMLInputElement>('cwReading').value, meaning = $<HTMLInputElement>('cwMeaning').value;
   try {
     if (openSet) {
-      const r = await api.userDeckAddRows(openSet.id, [{ kanji, reading, meaning }]);
-      if (!r.added && r.skipped.length) throw new Error(tr(r.skipped[0].why));
+      const r = await intoSet(openSet.id, { kanji, reading, meaning });
       $('customMsg').textContent = r.added ? `${kanji} → ${openSet.name}` : `${kanji}: ${tr('already in')} ${openSet.name}`;
     } else {
       const r = await api.addCustom({ kanji, reading, meaning });
@@ -351,7 +358,6 @@ function quizDeck(): DeckId {
 }
 /** 0.9.9.9.5.1: "Kana" (hiragana and katakana) besides the JLPT levels — a かな beginner starts on it */
 const QUIZ_LEVEL_CHOICES: Level[] = ['KANA', ...WORD_LEVELS];
-const levelLabel = (l: Level) => (l === 'KANA' ? 'Kana' : l);
 function quizLevels(): Level[] {
   try { const v = JSON.parse(localStorage.getItem(QUIZ_LEVELS_KEY) ?? 'null'); if (Array.isArray(v)) { const l = QUIZ_LEVEL_CHOICES.filter((x) => v.includes(x)); if (l.length) return l; } } catch { /* none saved */ }
   return ui.kanaBeginner() ? ['KANA'] : [...WORD_LEVELS];
@@ -367,16 +373,12 @@ function quizSettingChanged() {
 function drawQuizLevels() {
   const box = $('quizLevels');
   const on = quizLevels();
-  box.replaceChildren(...QUIZ_LEVEL_CHOICES.map((l) => {
-    const b = el('button', 'p-lv' + (on.includes(l) ? ' on' : '') + (l === 'KANA' ? ' kana' : ''), tr(levelLabel(l)) /* (round 11: the tick is the box every choice has, style.css) */, { type: 'button', 'aria-pressed': String(on.includes(l)) });
-    b.onclick = () => {
-      const next = on.includes(l) ? on.filter((x) => x !== l) : [...on, l];
-      if (!next.length) { ui.toast(tr('Keep at least one level')); return; }
-      try { localStorage.setItem(QUIZ_LEVELS_KEY, JSON.stringify(next)); } catch { /* private mode: this visit only */ }
-      quizSettingChanged();
-    };
-    return b;
-  }));
+  // (0.9.9.9.9.9 round 12: the same picker as everywhere; its KANA is both alphabets)
+  const name = (l: Level) => (l === 'KANA' ? 'BOTH' : l);
+  levelBar(box, QUIZ_LEVEL_CHOICES.map((l) => ({ v: name(l), on: on.includes(l) })), { title: 'Your words from', change: (ls) => {
+    try { localStorage.setItem(QUIZ_LEVELS_KEY, JSON.stringify(QUIZ_LEVEL_CHOICES.filter((l) => ls.includes(name(l))))); } catch { /* private mode: this visit only */ }
+    quizSettingChanged();
+  } });
 }
 {
   const sel = $<HTMLSelectElement>('quizDeck');
@@ -596,7 +598,7 @@ function jaLine(n: number) {
 
 // the word box on the study cards' example sentences uses the same look-up and "+ Add to…" (0.9.9.5)
 wordHooks.lookup = (b, r, a) => lookup(b, r, a);
-wordHooks.addTo = (w, id) => addButton(w, id); // (0.9.9.9.9.9 round 9: a + that opens the decks)
+wordHooks.addTo = (w, id, entry) => addButton(w, id, entry); // (0.9.9.9.9.9 round 9: a + that opens the decks)
 
 /** a word of a sentence: looked up in the dictionary by its written form and reading (verbs: 回って → 回る / 回す) */
 async function lookup(base: string, reading: string, after: string): Promise<PWord | null> {
@@ -682,49 +684,76 @@ function addToDeck(word: string, id?: string) {
     const deck = sel.value as DeckId;
     if (!deck) return;
     sel.disabled = true;
-    try { ui.toast((await addWordTo(deck, sel.selectedOptions[0]?.textContent ?? '', word, id)).text); } catch (e) { ui.toast((e as Error).message); }
+    try { const r = await addWordTo(deck, sel.selectedOptions[0]?.textContent ?? '', word, id); if (r.undo) ui.toastUndo(r.text, undoAdd(r.undo, r.word)); else ui.toast(r.text); } catch (e) { ui.toast((e as Error).message); }
     sel.value = ''; sel.disabled = false;
   };
   return sel;
 }
-/** a word into a deck (a game deck, or 'set:<id>' - one of yours, called `name`): what to say, and whether it went in */
-async function addWordTo(deck: string, name: string, word: string, id?: string): Promise<{ text: string; added: boolean }> {
+/**
+ * 0.9.9.9.9.9 (round 12): the word of the dictionary an add puts in a deck - the one with this id, or the one written so; for a
+ * kanji alone (椅) that is a word with it (椅子). The + menu looks it up before it opens its list, so the decks that word is in
+ * are the ones ticked: it asked about 椅, which is in no deck ("i added a word to my all spells already but when i press + …")
+ */
+async function wordFor(word: string, id?: string): Promise<Entry | null> {
+  const hits = (await api.searchWords(word)).words;
+  return (id ? hits.find((w) => w.id === id) : undefined) ?? hits.find((w) => w.kanji === word) ?? (id ? { id, kanji: word, reading: '', meaning: '' } : hits[0]) ?? null;
+}
+type Entry = { id?: string; kanji: string; reading: string; meaning: string };
+type Added = { text: string; word: string; /** takes it out again (only when it went in) */ undo?: () => Promise<unknown> };
+/** a word into a deck (a game deck, or 'set:<id>' - one of yours, called `name`): what to say, and how to take it back */
+async function addWordTo(deck: string, name: string, word: string, id?: string, found?: Entry | null): Promise<Added> {
+  const hit = found ?? (id && !isSet(deck) ? { id, kanji: word, reading: '', meaning: '' } : await wordFor(word, id));
+  if (!hit) throw new Error(tr('That word is not in the dictionary'));
   if (isSet(deck)) {
-    const hits = (await api.searchWords(word)).words, hit = hits.find((w) => w.kanji === word) ?? hits[0];
-    if (!hit) throw new Error(tr('That word is not in the dictionary'));
-    const r = await api.userDeckAddRows(deck.slice(4), [{ kanji: hit.kanji, reading: hit.reading, meaning: hit.meaning }]);
+    if (!hit.reading) throw new Error(tr('That word is not in the dictionary'));
+    const set = deck.slice(4);
+    const r = await intoSet(set, hit);
+    const ids = r.ids ?? [];
     // (0.9.9.9.9.8 round 19: the word that went in — a kanji's card puts in its word)
-    return { text: r.added ? `${hit.kanji} → ${name}` : `${hit.kanji}: ${tr('already in')} ${name}`, added: !!r.added };
+    return { text: r.added ? `${hit.kanji} → ${name}` : `${hit.kanji}: ${tr('already in')} ${name}`, word: hit.kanji, undo: ids.length ? () => api.userDeckRemove(set, ids) : undefined };
   }
-  let vid = id, shown = word;
-  if (!vid) { const hits = (await api.searchWords(word)).words, hit = hits.find((w) => w.kanji === word) ?? hits[0]; vid = hit?.id; shown = hit?.kanji ?? word; }
+  // (a word of the big dictionary that isn't one of the game's: made a word of yours first)
+  let vid = hit.id, own = false;
+  if (!vid && hit.reading) { const c = await api.addCustom({ kanji: hit.kanji, reading: hit.reading, meaning: hit.meaning }); vid = c.word.id; own = c.added; }
   if (!vid) throw new Error(tr('That word is not in the dictionary'));
+  if (/^(kana|kata):/.test(vid)) throw new Error(tr('Kana go in a deck of your own - the Kana section teaches them')); // (round 12: it said "already in")
   const r = await api.deckAdd(deck as DeckId, [vid]);
   const label = tr(DECK_LABEL[deck as DeckId]);
-  return { text: r.added.length ? `${shown} → ${label}` : `${shown}: ${tr('already in')} ${label}`, added: r.added.length > 0 };
+  return { text: r.added.length ? `${hit.kanji} → ${label}` : `${hit.kanji}: ${tr('already in')} ${label}`, word: hit.kanji, undo: r.added.length ? async () => { await api.deckRemove(deck as DeckId, r.added); if (own) await api.deckRemove('custom', r.added); } : undefined };
 }
+/** Undo of an add: the word out of that deck again (and the open menu's tick gone) */
+const undoAdd = (undo: () => Promise<unknown>, word: string) => async () => {
+  try { await undo(); dispatchEvent(new Event('kw:deck-words')); ui.toast(tr('{word}: taken out again').replace('{word}', word), 2000); } catch (e) { ui.toast((e as Error).message); }
+};
 
 /**
  * 0.9.9.9.9.9 (round 9, the owner: "the kanji description window with add button is weird … put a + icon instead of add to"):
  * the word and kanji boxes' "+ Add to…" dropdown became a round + beside the ✕ - tap it for your decks, tap one and the word
  * is in (a tick in the list, and the + turns into a tick for a moment).
+ * Round 12 (the owner: "the window with your decks appear somewhere far, and are not connected to the + icon"): the list hangs
+ * from the + itself, with a tip pointing at it, and moves with it - it was placed in the screen's pixels on a page drawn at
+ * 80%, so it landed a fifth of the way off
  */
 const PLUS = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const TICK = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-function addButton(word: string, id?: string): HTMLElement {
-  const b = el('button', 'pill kp-add', undefined, { type: 'button', 'aria-label': tr('Add to a deck'), title: tr('Add to a deck'), 'aria-haspopup': 'menu', 'aria-expanded': 'false' }) as HTMLButtonElement;
-  b.innerHTML = PLUS;
-  b.onclick = (e) => { e.stopPropagation(); if (document.querySelector('.kp-addmenu')) { closeAddMenu(); return; } openAddMenu(b, word, id); };
+function addButton(word: string, id?: string, entry?: Omit<Entry, 'id'>): HTMLElement {
+  const b = el('button', entry ? 'pill kp-add dw-add' : 'pill kp-add', undefined, { type: 'button', 'aria-label': tr('Add to a deck'), title: tr('Add to a deck'), 'aria-haspopup': 'menu', 'aria-expanded': 'false' }) as HTMLButtonElement;
+  addFace(b, false);
+  b.onclick = (e) => { e.stopPropagation(); const own = b.getAttribute('aria-expanded') === 'true'; closeAddMenu(); if (!own) openAddMenu(b, word, id, entry); };
   return b;
 }
+/** the + (in the dictionary with its words), or the tick of a word just added */
+const addFace = (b: HTMLElement, done: boolean) => { b.innerHTML = done ? TICK : PLUS; b.classList.toggle('added', done); if (b.classList.contains('dw-add')) b.append(el('span', '', tr('Add to…'))); };
 function closeAddMenu() {
   document.querySelector('.kp-addmenu')?.remove();
   document.querySelectorAll('.kp-add[aria-expanded="true"]').forEach((x) => x.setAttribute('aria-expanded', 'false'));
 }
-function openAddMenu(b: HTMLButtonElement, word: string, id?: string) {
+function openAddMenu(b: HTMLButtonElement, word: string, id?: string, entry?: Omit<Entry, 'id'>) {
   closeAddMenu();
   const menu = el('div', 'kp-addmenu', undefined, { role: 'menu', 'aria-label': tr('Add to a deck') });
-  menu.append(el('div', 'kp-am-h', tr('Add to a deck')));
+  const head = el('div', 'kp-am-h', tr('Add to a deck')), list = el('div', 'kp-am-list');
+  menu.append(el('i', 'kp-am-tip', undefined, { 'aria-hidden': 'true' }), head, list);
+  const found: Promise<Entry | null> = entry ? Promise.resolve({ id, ...entry }) : wordFor(word, id).catch(() => null); // (offline: null - the add itself then says what is wrong)
   // 0.9.9.9.9.9 (round 11, the owner: "after pressing + icon again you can see that you can add it again, so if that word is
   // already in any deck, it should be pre ticked"): the decks it is in come ticked
   let have: Set<string> | null = null;
@@ -736,31 +765,47 @@ function openAddMenu(b: HTMLButtonElement, word: string, id?: string) {
     mark(it);
     it.onclick = async (e) => {
       e.stopPropagation();
-      if (it.classList.contains('done')) { ui.toast(`${word}: ${tr('already in')} ${name}`); return; }
+      if (it.classList.contains('done')) { ui.toast(`${(await found)?.kanji ?? word}: ${tr('already in')} ${name}`); return; }
       it.disabled = true; it.classList.add('busy');
       try {
-        const r = await addWordTo(deck, name, word, id);
-        it.classList.add('done'); it.setAttribute('aria-checked', 'true'); have?.add(deck);
-        ui.toast(r.text);
-        b.innerHTML = TICK; b.classList.add('added');
-        setTimeout(() => { b.innerHTML = PLUS; b.classList.remove('added'); }, 1800);
+        const r = await addWordTo(deck, name, word, id, await found);
+        (have ??= new Set()).add(deck); mark(it); dispatchEvent(new Event('kw:deck-words'));
+        if (r.undo) ui.toastUndo(r.text, undoAdd(r.undo, r.word)); else ui.toast(r.text);
+        addFace(b, true);
+        setTimeout(() => addFace(b, false), 1800);
         setTimeout(closeAddMenu, 450);
       } catch (err) { ui.toast((err as Error).message); it.disabled = false; }
       it.classList.remove('busy');
     };
     return it;
   };
-  for (const d of ['struggling', 'all'] as const) menu.append(item(d, tr(DECK_LABEL[d])));
-  void api.userDecks().then((r) => { if (menu.isConnected) for (const d of r.decks) menu.append(item(`set:${d.id}`, d.name)); place(); }).catch(() => { /* offline: the game's decks */ });
-  void api.decksWith(word).then((r) => { have = new Set(r.decks); menu.querySelectorAll<HTMLElement>('.kp-am-it').forEach(mark); }).catch(() => { /* offline: none ticked */ });
+  for (const d of ['struggling', 'all'] as const) list.append(item(d, tr(DECK_LABEL[d])));
+  void api.userDecks().then((r) => { if (menu.isConnected) for (const d of r.decks) list.append(item(`set:${d.id}`, d.name)); place(); }).catch(() => { /* offline: the game's decks */ });
+  void found.then(async (w) => {
+    if (w && w.kanji !== word) { head.append(el('b', '', w.kanji, { lang: 'ja' })); place(); } // (椅's + puts in 椅子: it says so)
+    ticks();
+  });
+  // (asked again when a word is added or taken out meanwhile: Undo can come with the list open again)
+  const ticks = async () => {
+    const w = await found;
+    const r = await api.decksWith(w?.kanji ?? word, w?.id).catch(() => null); // (offline: none ticked)
+    if (!r || !menu.isConnected) return;
+    have = new Set(r.decks);
+    menu.querySelectorAll<HTMLButtonElement>('.kp-am-it').forEach((it) => { mark(it); it.disabled = false; });
+  };
+  addEventListener('kw:deck-words', ticks);
   document.body.append(menu);
   b.setAttribute('aria-expanded', 'true');
-  // under the +, its right edge with the button's (above it when there's no room below)
+  // under the + and its tip on the +'s middle (above it when there's no room below)
   const place = () => {
-    const r = b.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = innerHeight;
-    menu.style.left = `${Math.max(8, Math.min(r.right - menu.offsetWidth, vw - 8 - menu.offsetWidth))}px`;
-    const below = vh - r.bottom - 8 >= menu.offsetHeight;
-    menu.style.top = below ? `${r.bottom + 6}px` : `${Math.max(8, r.top - 6 - menu.offsetHeight)}px`;
+    if (!b.isConnected || !b.offsetWidth) { closeAddMenu(); return; }
+    const r = zrect(b), w = menu.offsetWidth, hh = menu.offsetHeight, mid = r.left + r.width / 2;
+    const left = Math.max(8, Math.min(r.right + 10 - w, viewW() - 8 - w));
+    const below = viewH() - r.bottom - 14 >= hh || r.top - 14 < hh;
+    menu.classList.toggle('up', !below);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${below ? r.bottom + 9 : r.top - 9 - hh}px`;
+    menu.style.setProperty('--tip', `${Math.max(16, Math.min(w - 16, mid - left))}px`);
   };
   place();
   (menu.querySelector('.kp-am-it') as HTMLElement | null)?.focus({ preventScroll: true });
@@ -773,9 +818,12 @@ function openAddMenu(b: HTMLButtonElement, word: string, id?: string) {
       list[(at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]?.focus();
     }
   };
-  const off = () => { document.removeEventListener('pointerdown', away, true); removeEventListener('keydown', key, true); };
+  const off = () => { document.removeEventListener('pointerdown', away, true); removeEventListener('keydown', key, true); removeEventListener('scroll', moved, true); removeEventListener('resize', place); removeEventListener('kw:deck-words', ticks); };
+  // (the box scrolled, the window turned, the box closed: it stays at its +, or goes with it)
+  const moved = (e: Event) => { if (!menu.contains(e.target as Node)) place(); };
+  addEventListener('scroll', moved, true); addEventListener('resize', place);
   setTimeout(() => { document.addEventListener('pointerdown', away, true); addEventListener('keydown', key, true); });
-  new MutationObserver((_, o) => { if (!menu.isConnected) { off(); o.disconnect(); } }).observe(document.body, { childList: true });
+  new MutationObserver((_, o) => { if (menu.isConnected && !b.isConnected) closeAddMenu(); if (!menu.isConnected) { off(); o.disconnect(); } }).observe(document.body, { childList: true });
 }
 function drawBlank(i: number) {
   const b = blanks[i];
@@ -924,17 +972,10 @@ const storyWord = (w: PWord) => passageDeck === 'ono'
   const box = $('passageLevels');
   const draw = () => {
     const on = pickedLevels();
-    box.replaceChildren(...WORD_LEVELS.map((l) => {
-      const b = el('button', 'p-lv' + (on.includes(l) ? ' on' : ''), l, /* (round 11: the box) */ { type: 'button', 'aria-pressed': String(on.includes(l)) });
-      b.onclick = () => {
-        const next = on.includes(l) ? on.filter((x) => x !== l) : [...on, l];
-        if (!next.length) { ui.toast(tr('Keep at least one level')); return; }
-        try { localStorage.setItem(LEVELS_KEY, JSON.stringify(next)); } catch { /* private mode: this visit only */ }
-        draw();
-        if (document.querySelector('#passageText .p-start')) showStart(); // (the word count)
-      };
-      return b;
-    }));
+    levelBar(box, WORD_LEVELS.map((l) => ({ v: l, on: on.includes(l) })), { title: 'Your words from', change: (ls) => {
+      try { localStorage.setItem(LEVELS_KEY, JSON.stringify(ls)); } catch { /* private mode: this visit only */ }
+      if (document.querySelector('#passageText .p-start')) showStart(); // (the word count)
+    } });
   };
   draw();
   const sel = $<HTMLSelectElement>('passageStoryLevel');

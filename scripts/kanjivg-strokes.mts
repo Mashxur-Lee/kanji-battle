@@ -75,10 +75,12 @@ function thin(pts: P[], eps: number): P[] {
   while (stack.length) {
     const [a, b] = stack.pop()!;
     const [ax, ay] = pts[a], [bx, by] = pts[b];
-    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1e-9;
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
     let worst = -1, at = -1;
     for (let k = a + 1; k < b; k++) {
-      const dd = Math.abs((pts[k][0] - ax) * dy - (pts[k][1] - ay) * dx) / L;
+      // (round 12: a stroke that ends where it starts - the ゜ of ピ, an O - has no line between its ends: the distance from
+      // the point itself. Every ゜ had come out as one dot)
+      const dd = L < 1e-6 ? Math.hypot(pts[k][0] - ax, pts[k][1] - ay) : Math.abs((pts[k][0] - ax) * dy - (pts[k][1] - ay) * dx) / L;
       if (dd > worst) { worst = dd; at = k; }
     }
     if (worst > eps) { keep[at] = 1; stack.push([a, at], [at, b]); }
@@ -90,7 +92,8 @@ const lines: string[] = [];
 let strokesN = 0, pointsN = 0;
 for (const m of xml.matchAll(/<kanji id="kvg:kanji_([0-9a-f]+)">([\s\S]*?)<\/kanji>/g)) {
   const ch = String.fromCodePoint(parseInt(m[1], 16));
-  if (ch.codePointAt(0)! < 0x80) continue; // (Latin letters and signs: never drawn stroke by stroke here)
+  // (round 12: the Latin letters and the digits too - Ｔシャツ, ２０歳 on the lock screen; the signs under 0x80 are left out)
+  if (ch.codePointAt(0)! < 0x80 && !/[0-9A-Za-z]/.test(ch)) continue;
   // the strokes in their order (s1, s2, … - the ids say it; document order is the same)
   const paths = [...m[2].matchAll(/<path id="kvg:[0-9a-f]+(?:-[A-Za-z]+)?-s(\d+)"[^>]*\sd="([^"]+)"/g)].sort((a, b) => Number(a[1]) - Number(b[1]));
   if (!paths.length) continue;

@@ -1,28 +1,21 @@
 // 0.9.9.9.9.9 (round 9, the owner: "the dictionary doesnt have many words, for example i wrote 夢見, but i got no results,
 // whereas when i write in takoboto i get a ton of results"): the rest of JMdict - the ~182,000 words that aren't common
 // (夢見, 夢見る, 夢見心地 …), written by scripts/build-dict.mjs to data/dict-more.br - kept here and searched along with the
-// app's own dictionary, which keeps the common words (public/dict.json, offline). Too big for a phone: 42 MB unpacked.
+// app's own dictionary, which keeps the common words (public/dict.json, offline). Too big to keep open on a phone: 42 MB unpacked
+// (round 12: a device that uses the dictionary offline keeps it packed - client/dictpack.ts).
 // Unpacked on the first search and let go after a quiet spell; nothing here touches the database.
+import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { brotliDecompress } from 'node:zlib';
+import { brotliDecompress, createBrotliDecompress } from 'node:zlib';
 import { promisify } from 'node:util';
 import path from 'node:path';
-import { Dictionary, type DictRaw } from '../../shared/dict';
-import { answerVariants, katakanaToHiragana } from '../../shared/kana';
-import { deinflect } from '../../shared/deinflect';
+import type { DictRaw } from '../../shared/dict';
+import { lineAt, MORE_CAP, moreQuery, searchMore, type MoreSource, type MoreWords } from '../../shared/dictmore';
 
 const unbrotli = promisify(brotliDecompress);
-const JA = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々]/u;
-const CYR = /[а-яё]/i;
-/** the most lines a search reads (the best of them are what it gives back) */
-const CAP = 1500;
-
 /** one part of the file: where it starts and ends, and where each of its lines starts (one line a word, in every part) */
 interface Part { from: number; to: number; lines: Int32Array }
 interface Loaded { buf: Buffer; tags: Record<string, string>; json: Part; head: Part; en: Part; ru: Part }
-/** what a search gives: the words, and the names of the tags they use (the app's dictionary has only its own words' tags) */
-export interface MoreWords { words: DictRaw[]; tags: Record<string, string> }
-
 export class DictMore {
   private data: Loaded | null = null;
   private loading: Promise<Loaded | null> | null = null;
@@ -32,37 +25,38 @@ export class DictMore {
   /** how many words it has (0 when the file isn't there) */
   async size(): Promise<number> { return (await this.load())?.json.lines.length ?? 0; }
 
-  /** the words for what was typed, best first (scored the way the app scores its own: shared/dict.ts) */
+  /** the words for what was typed, best first (shared/dictmore.ts) */
   async search(raw: unknown, limit = 40): Promise<MoreWords> {
-    const none = { words: [], tags: {} };
-    const q = String(raw ?? '').normalize('NFKC').trim().toLowerCase().slice(0, 40);
-    const ja = JA.test(q), ru = !ja && CYR.test(q);
-    if (!q || (!ja && q.length < 2)) return none;
+    if (!moreQuery(raw)) return { words: [], tags: {} };
     const d = await this.load();
-    if (!d) return none;
-    const hits = new Set<number>();
-    if (ja) {
-      const kana = katakanaToHiragana(q);
-      for (const n of new Set([q, kana, ...[q, kana].flatMap((x) => deinflect(x).map((f) => f.word))])) this.find(d, d.head, n, hits);
-    } else if (ru) this.find(d, d.ru, q, hits);
-    else {
-      this.find(d, d.en, q, hits);
-      const kanas = answerVariants(q).filter((x) => x && !/[a-z]/.test(x));
-      for (const n of new Set([...kanas, ...kanas.flatMap((x) => deinflect(x).map((f) => f.word))])) if (n.length >= 2) this.find(d, d.head, n, hits);
-    }
-    if (!hits.size) return none;
-    const words = [...hits].map((i) => JSON.parse(d.buf.toString('utf8', d.json.lines[i], this.end(d.json, i))) as DictRaw);
-    const found = new Dictionary({ tags: {}, words }, []).search(q, limit).map((e) => words[e.i]);
-    const tags: Record<string, string> = {};
-    for (const w of found) for (const sense of w.s) for (const t of [...sense[0], ...sense[2]]) if (d.tags[t]) tags[t] = d.tags[t];
-    return { words: found, tags };
+    if (!d) return { words: [], tags: {} };
+    const src: MoreSource = {
+      tags: d.tags,
+      find: (part, needle, out) => this.find(d, d[part], needle, out),
+      word: (i) => JSON.parse(d.buf.toString('utf8', d.json.lines[i], this.end(d.json, i))) as DictRaw,
+    };
+    return searchMore(src, raw, limit);
+  }
+  /**
+   * 0.9.9.9.9.9 (round 12): the file itself, for a device that keeps the whole dictionary (GET /dict-more): as it is (Brotli)
+   * where the browser takes it, unpacked on the way for one that doesn't - never all of it in the server's memory
+   */
+  send(accept: string, res: import('node:http').ServerResponse): void {
+    const br = /\bbr\b/.test(accept);
+    const file = createReadStream(this.file);
+    file.on('error', () => { if (!res.headersSent) res.writeHead(404); res.end(); });
+    file.once('open', () => {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=2592000', Vary: 'Accept-Encoding', ...(br ? { 'Content-Encoding': 'br' } : {}) });
+      if (br) file.pipe(res); else file.pipe(createBrotliDecompress()).on('error', () => res.destroy()).pipe(res);
+    });
+    res.on('close', () => file.destroy());
   }
 
   /** the lines of one part that have `needle` in them (each line once) */
   private find(d: Loaded, part: Part, needle: string, out: Set<number>) {
     const nb = Buffer.from(needle, 'utf8');
     let p = part.from;
-    while (out.size < CAP) {
+    while (out.size < MORE_CAP) {
       p = d.buf.indexOf(nb, p);
       if (p < 0 || p >= part.to) return;
       const i = lineAt(part.lines, p);
@@ -100,11 +94,4 @@ export class DictMore {
     this.idle = setTimeout(() => { this.data = null; this.idle = null; }, this.keepMs);
     this.idle.unref?.();
   }
-}
-
-/** the line a byte is on: the last line that starts at or before it */
-function lineAt(lines: Int32Array, p: number): number {
-  let lo = 0, hi = lines.length - 1;
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (lines[mid] <= p) lo = mid; else hi = mid - 1; }
-  return lo;
 }

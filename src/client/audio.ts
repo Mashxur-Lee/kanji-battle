@@ -25,6 +25,8 @@ let sfxSend: AudioNode, musicSend: AudioNode;
 let musicBus: GainNode; // master music volume
 let menuBus: GainNode; // the menu theme (crossfaded)
 let battleBus: GainNode; // the battle theme (crossfaded)
+let battleDim: BiquadFilterNode; // (the battle theme's top, taken down as it leaves)
+const OPEN_HZ = 18000;
 let ambBus: GainNode; // background ambience (owls, frogs, goblins, clashes)
 let reverb: AudioNode; // (a convolver; on phones a light room of delays — 0.9.9.9.6.3)
 /** Menus play the calm theme; battles play the tense one. They crossfade. */
@@ -50,7 +52,8 @@ function ensure(): AudioContext | null {
   sfxBus = ctx.createGain(); sfxBus.gain.value = sfxGain(); sfxBus.connect(comp);
   musicBus = ctx.createGain(); musicBus.gain.value = musicGain(); musicBus.connect(musicComp);
   menuBus = ctx.createGain(); menuBus.gain.value = 0; menuBus.connect(musicBus);
-  battleBus = ctx.createGain(); battleBus.gain.value = 0; battleBus.connect(musicBus);
+  // (0.9.9.9.9.9 round 12: through a filter that closes as the battle's theme leaves - see syncMusic)
+  battleBus = ctx.createGain(); battleBus.gain.value = 0; battleDim = ctx.createBiquadFilter(); battleDim.type = 'lowpass'; battleDim.frequency.value = OPEN_HZ; battleBus.connect(battleDim).connect(musicBus);
   ambBus = ctx.createGain(); ambBus.gain.value = 0.9; ambBus.connect(musicBus);
   // small hall reverb from generated noise (shared by music and chimes)
   // (2 s: the hall sounds the same, and costs the audio thread less — 0.9.9.9.5.2: phones 1.2 s, the sound stuttered
@@ -98,6 +101,17 @@ document.addEventListener('visibilitychange', () => {
   else ctx.resume().then(() => syncMusic(), () => { /* the phone refused the sound device for now: tried again on the next tap */ });
 });
 
+/**
+ * 0.9.9.9.9.9 (round 12, the owner: "the main menu background music starts playing different everytime, sometimes during the
+ * loading screen, sometimes after around 10 seconds after loading"): its file was fetched and decoded only after the first tap, so
+ * it came in whenever that was done - and a tap on the loading screen had it play there. Now it is made ready while the loading
+ * screen plays (warmMusic) and always comes in with the menu, as the loading screen ends (ui.ts: kw:opened) - by itself where
+ * that is allowed (the apps, a site you play often), or on the first tap where the browser wants one.
+ */
+let opened = !document.getElementById('bootScreen');
+document.addEventListener('kw:opened', () => { if (opened) return; opened = true; unlock(); });
+export function warmMusic() { if (prefs.radio && prefs.musicVol > 0) menuTheme.prepare(); }
+
 /** Call from any user gesture. */
 export function unlock() {
   const c = ensure();
@@ -105,7 +119,8 @@ export function unlock() {
   if (c.state === 'suspended' && document.visibilityState === 'visible') c.resume().catch(() => { /* "Failed to start the audio device" — busy (a call, another app): the next tap tries again */ });
   syncMusic();
   // record the themes' loops now, so the battle's is ready by the first battle (only with the music on)
-  if (!recordedOnce && prefs.radio && prefs.musicVol > 0) { recordedOnce = true; menuTheme.prepare(); battleTheme.prepare(); }
+  // (round 12: once the menu has settled in - the recording takes a busy moment)
+  if (!recordedOnce && opened && prefs.radio && prefs.musicVol > 0) { recordedOnce = true; menuTheme.prepare(); setTimeout(() => battleTheme.prepare(), 4000); }
 }
 let recordedOnce = false;
 
@@ -115,11 +130,26 @@ export function setScene(s: 'menu' | 'game' | 'silent') {
   syncMusic();
 }
 
+// 0.9.9.9.9.9 (round 12, the owner: "after a battle, the music from battle to main menu theme should transition smoothly"): the
+// battle's drums were gone in a second, and the menu's theme came in at once, in the middle of a phrase. The battle's theme now
+// sinks away over four seconds, its top closing first (as if a door shut on it), and the menu's swells up out of it, from the
+// start of a phrase. Into a battle, and to Song lyrics (its song is about to play), it stays quick.
+const FADE = { quick: 0.45, slow: 1.15 }, RISE = { quick: 0.9, slow: 1.7 }, AFTER_BATTLE = 1.1;
+function dimBattle(away: boolean) {
+  if (!ctx) return;
+  const q = battleDim.frequency, t = ctx.currentTime;
+  q.cancelScheduledValues(t);
+  if (away) { q.setValueAtTime(Math.max(400, Math.min(OPEN_HZ, q.value)), t); q.exponentialRampToValueAtTime(320, t + 3.2); }
+  else q.setValueAtTime(OPEN_HZ, t);
+}
+
 function syncMusic() {
   if (!ctx) return;
-  const on = prefs.radio && prefs.musicVol > 0 && document.visibilityState === 'visible';
+  const on = opened && prefs.radio && prefs.musicVol > 0 && document.visibilityState === 'visible';
   const want = on && scene !== 'silent' ? (scene === 'menu' ? menuTheme : battleTheme) : null;
-  for (const t of [menuTheme, battleTheme]) t === want ? t.fadeIn() : t.fadeOut();
+  const afterBattle = want === menuTheme && battleTheme.playing();
+  if (afterBattle) dimBattle(true); else if (want === battleTheme && !battleTheme.playing()) dimBattle(false);
+  for (const t of [menuTheme, battleTheme]) t === want ? t.fadeIn(afterBattle) : t.fadeOut(afterBattle);
   syncAmbience();
 }
 
@@ -180,6 +210,15 @@ function knock(at: number, gain = 1, pitch = 1, bright = 1) {
   tone(1870 * j, at, 0.025, { gain: 0.035 * gain * bright, attack: 0.0008 });
   tone(2950 * j, at, 0.014, { gain: 0.018 * gain * bright, attack: 0.0005 });
   noise(at, 0.014, 0.16 * gain * bright, 3400 * j, 'bandpass');
+}
+
+/** 0.9.9.9.9.9 (round 12): a drum (太鼓): the skin's falling note and the stick's knock */
+let rollBus: GainNode | null = null;
+function don(at: number, gain: number, bus: AudioNode = sfxBus, pitch = 1) {
+  const j = pitch * (0.98 + Math.random() * 0.04);
+  tone(150 * j, at, 0.34, { gain: 0.5 * gain, to: 58 * j, attack: 0.002, bus });
+  tone(232 * j, at, 0.12, { gain: 0.16 * gain, to: 120 * j, attack: 0.001, bus });
+  noise(at, 0.05, 0.3 * gain, 1300, 'lowpass', bus);
 }
 
 /** 0.9.9.9.9.7: the chess recordings (public/sounds/chess: light0–4, medium0–4, heavy0–4) */
@@ -327,6 +366,24 @@ export const sfx = {
     tone(42, t, 3.1, { type: 'sawtooth', gain: 0.085, to: 28, attack: 0.1 });
     tone(63, t + 0.05, 1.8, { type: 'triangle', gain: 0.06, to: 40, attack: 0.05 });
   },
+  /** 0.9.9.9.9.9 (round 12): the finisher: a held breath of light on the winner's face, then the camera's rush back */
+  finisher() {
+    if (!sfxOk()) return;
+    const t = ctx!.currentTime;
+    don(t, 0.7, sfxBus, 0.8);
+    tone(98, t + 0.05, 1.25, { type: 'triangle', gain: 0.07, to: 196, attack: 0.9 });
+    tone(147, t + 0.05, 1.25, { type: 'sine', gain: 0.05, to: 294, attack: 1 });
+    noise(t + 1.15, 0.7, 0.3, 1500, 'bandpass', sfxBus, true);
+  },
+  /** (round 12) and its hit: a drum, with the ground under it */
+  finalBlow() {
+    if (!sfxOk()) return;
+    const t = ctx!.currentTime;
+    don(t, 1.25, sfxBus, 0.72);
+    tone(88, t, 1.1, { gain: 0.42, to: 30, attack: 0.004 });
+    noise(t, 0.9, 0.34, 420);
+    don(t + 0.95, 0.5, sfxBus, 0.62); // (the knee on the ground)
+  },
   fire() {
     if (!sfxOk()) return;
     const t = ctx!.currentTime;
@@ -388,6 +445,23 @@ export const sfx = {
     const t = ctx!.currentTime;
     bell(midi(81), t, 0.5, 0.11);
     bell(midi(88), t + 0.14, 0.7, 0.13);
+  },
+  /** 0.9.9.9.9.9 (round 12): Grammar Clash's podium — a place announced: a deep drum and a chord, higher for a better place */
+  podium(place: number) {
+    if (!sfxOk()) return;
+    const t = ctx!.currentTime;
+    don(t, 1);
+    const root = [67, 64, 60][place - 1] ?? 60;
+    [0, 4, 7, 12].forEach((n, i) => bell(midi(root + 12 + n), t + 0.03 + i * 0.03, 1.1, 0.1));
+    if (place === 1) { noise(t, 1.4, 0.1, 5200, 'highpass'); [0, 4, 7].forEach((n) => tone(midi(root + n), t, 1.1, { type: 'triangle', gain: 0.1, attack: 0.02, send: 0.4 })); }
+  },
+  /** (round 12) the roll of drums before the winner, quicker and louder to the end; 0 stops it (the show was skipped) */
+  drumroll(seconds: number) {
+    if (rollBus && ctx) { rollBus.gain.cancelScheduledValues(ctx.currentTime); rollBus.gain.setTargetAtTime(0, ctx.currentTime, 0.02); rollBus = null; }
+    if (!seconds || !sfxOk()) return;
+    const c = ctx!, t = c.currentTime;
+    rollBus = c.createGain(); rollBus.connect(sfxBus);
+    for (let at = 0; at < seconds - 0.04;) { const k = at / seconds; don(t + at, 0.22 + 0.5 * k, rollBus, 1.5 + 0.2 * k); at += 0.085 - 0.035 * k; }
   },
   /** Victory: a bright fanfare (major, rising, with harmony and a final bell). */
   win() {
@@ -464,15 +538,19 @@ function makeTrack(bpm: number, bus: () => GainNode, play: (step: number, at: nu
     STEP,
     /** make the recording now (soon after the sound is unlocked), so it's ready when the track is wanted */
     prepare: () => { void record(); },
-    fadeIn() {
+    /** heard now (not stopped, not on its way out) */
+    playing: () => (timer !== undefined || !!source) && stopTimer === undefined,
+    fadeIn(_slow = false) {
       if (!ctx) return;
       wanted = true;
       // already playing (every tap that opens a screen asks again): leave it alone — re-starting the fade each time
       // made the volume dip
       if ((timer !== undefined || source) && stopTimer === undefined) return;
+      // (round 12: asked for again while it was leaving - its filter opens with it)
+      if (stopTimer !== undefined) dimBattle(false);
       clearTimeout(stopTimer); stopTimer = undefined;
       bus().gain.cancelScheduledValues(ctx.currentTime);
-      bus().gain.setTargetAtTime(1, ctx.currentTime, 0.9);
+      bus().gain.setTargetAtTime(1, ctx.currentTime, RISE.quick);
       if (timer !== undefined || source) return;
       if (recorded) { startRecorded(recorded); return; }
       // not recorded yet: live notes meanwhile, the recording takes over (in step) when it's ready
@@ -482,17 +560,17 @@ function makeTrack(bpm: number, bus: () => GainNode, play: (step: number, at: nu
       timer = window.setInterval(schedule, 200);
       void record();
     },
-    fadeOut() {
+    fadeOut(slow = false) {
       wanted = false;
       if (!ctx || (timer === undefined && !source) || stopTimer !== undefined) return;
       bus().gain.cancelScheduledValues(ctx.currentTime);
-      bus().gain.setTargetAtTime(0, ctx.currentTime, 0.45);
+      bus().gain.setTargetAtTime(0, ctx.currentTime, slow ? FADE.slow : FADE.quick);
       stopTimer = window.setTimeout(() => {
         stopLive();
         try { source?.stop(); } catch { /* not started */ }
         source?.disconnect(); source = null;
         stopTimer = undefined;
-      }, 2200);
+      }, slow ? 6000 : 2200);
     },
   };
 }
@@ -678,7 +756,7 @@ const synthMenuTheme = (() => {
  * where it was. Without the file (offline before it was ever kept, or a device that can't decode it) the synthesised theme
  * above plays, as before. (The work: D:/DESKTOP/Kanji wizards resources/_claude-work/menu-music.)
  */
-const MENU_FILE = { url: '/music/temple-of-still-waters.mp3', loopStart: 16.648, loopEnd: 148.198, gain: 0.31 };
+const MENU_FILE = { url: '/music/temple-of-still-waters.mp3', loopStart: 16.648, loopEnd: 148.198, gain: 0.31, phrase: 131.55 / 10 }; // (a phrase: four of the loop's forty bars)
 function makeFileTrack(f: typeof MENU_FILE, bus: () => GainNode, fallback: ReturnType<typeof makeTrack>) {
   let buffer: AudioBuffer | null = null;
   let loading: Promise<void> | null = null;
@@ -692,24 +770,27 @@ function makeFileTrack(f: typeof MENU_FILE, bus: () => GainNode, fallback: Retur
     const p = from + (ctx.currentTime - startedAt), len = f.loopEnd - f.loopStart;
     return p < f.loopEnd ? p : f.loopStart + ((p - f.loopEnd) % len);
   };
-  const start = () => {
+  /** (round 12) back after a battle: from the start of the phrase it was in, as a player would take it up again */
+  const phraseAt = (p: number) => (p < f.loopStart ? 0 : f.loopStart + Math.floor((p - f.loopStart) / f.phrase + 1e-6) * f.phrase);
+  const start = (after = 0) => {
     if (!ctx || !buffer || source) return;
+    if (resumeAt > 0) resumeAt = phraseAt(resumeAt);
     const src = ctx.createBufferSource();
     src.buffer = buffer; src.loop = true; src.loopStart = f.loopStart; src.loopEnd = f.loopEnd;
     const g = ctx.createGain(); g.gain.value = f.gain;
     src.connect(g).connect(bus());
     // (from silence: the bus swells in as the theme's did)
-    const t = ctx.currentTime + 0.05;
+    const t = ctx.currentTime + 0.05 + after;
     bus().gain.cancelScheduledValues(ctx.currentTime);
     bus().gain.setValueAtTime(0, ctx.currentTime);
-    bus().gain.setTargetAtTime(1, t, resumeAt > 0 ? 0.9 : 0.3);
+    bus().gain.setTargetAtTime(1, t, after ? RISE.slow : resumeAt > 0 ? RISE.quick : 0.5);
     src.start(t, resumeAt);
     startedAt = t; from = resumeAt;
     source = src;
   };
   const load = () => loading ??= (async () => {
     try {
-      const res = await fetch(f.url);
+      const res = await fetch(f.url, { priority: 'low' } as RequestInit); // (the game's own files first)
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.arrayBuffer();
       // (a phone decodes it at 32 kHz: 38 MB of sound, not 57)
@@ -727,7 +808,8 @@ function makeFileTrack(f: typeof MENU_FILE, bus: () => GainNode, fallback: Retur
   return {
     /** fetched and decoded soon after the sound is unlocked, so it is ready when the menu wants it */
     prepare: () => { if (!failed) void load(); },
-    fadeIn() {
+    playing: () => !!source && stopTimer === undefined,
+    fadeIn(slow = false) {
       if (!ctx) return;
       wanted = true;
       if (failed) { fallback.fadeIn(); return; }
@@ -735,17 +817,17 @@ function makeFileTrack(f: typeof MENU_FILE, bus: () => GainNode, fallback: Retur
       if (source) { // (fading out: back up)
         clearTimeout(stopTimer); stopTimer = undefined;
         bus().gain.cancelScheduledValues(ctx.currentTime);
-        bus().gain.setTargetAtTime(1, ctx.currentTime, 0.9);
+        bus().gain.setTargetAtTime(1, ctx.currentTime, slow ? RISE.slow : RISE.quick);
         return;
       }
-      if (buffer) start(); else void load();
+      if (buffer) start(slow ? AFTER_BATTLE : 0); else void load();
     },
-    fadeOut() {
+    fadeOut(_slow = false) {
       wanted = false;
       fallback.fadeOut();
       if (!ctx || !source || stopTimer !== undefined) return;
       bus().gain.cancelScheduledValues(ctx.currentTime);
-      bus().gain.setTargetAtTime(0, ctx.currentTime, 0.45);
+      bus().gain.setTargetAtTime(0, ctx.currentTime, FADE.quick);
       stopTimer = window.setTimeout(() => {
         resumeAt = posNow();
         try { source?.stop(); } catch { /* not started */ }

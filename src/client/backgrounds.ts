@@ -778,7 +778,7 @@ interface ArtSpots {
   stones: Array<[number, number, number]>;
   /** torch flames (% of the picture) */
   torches: Array<[number, number]>;
-  /** the colour of the runes and the floor circle; the top of the circle (% of the height) */
+  /** the colour of the runes and the floor circle; the top of the circle (% of the height) - where scripts/stage-glow.mts looks for them */
   rune: string; ringTop: number;
   /** when fireflies fly; a band of mist (its top, % of the height); sun rays through the trees */
   flies: TimeOfDay[]; mist?: number; rays?: boolean;
@@ -859,7 +859,6 @@ function artStage(id: BackgroundId, t: TimeOfDay, onFail: () => void): HTMLEleme
   stage.append(img);
   const fx = document.createElement('div');
   fx.className = `art-fx t-${t}`;
-  fx.style.setProperty('--rune', sp.rune);
   // the moving parts, right on the picture (under the weather and the rest)
   for (const [file, kind, x, y, w, hh, ox, oy] of parts ?? []) {
     const p = document.createElement('img');
@@ -878,9 +877,14 @@ function artStage(id: BackgroundId, t: TimeOfDay, onFail: () => void): HTMLEleme
     fx.append(e);
     return e;
   };
-  // the floor circle breathes; the runes on the stones glow in turn
-  add('fx-ring', 50, sp.ringTop);
-  sp.stones.forEach(([x, y0, y1], i) => add('fx-rune', x, y0, { '--h': `${y1 - y0}%`, '--d': `${i * 0.9}s` }));
+  // 0.9.9.9.9.9 (round 12, the owner: "the glows on stone and arena … are weird, the glow is just a line. And when you change the maps
+  // it feels like the glow remains"): the runes and the floor's circle swell with their own light, taken out of this very painting
+  // (scripts/stage-glow.mts) - it was an oval line and four bars, in about the same places on every map
+  const glow = document.createElement('img');
+  glow.className = 'fx-glow'; glow.alt = ''; glow.decoding = 'async'; glow.draggable = false;
+  glow.onerror = () => glow.remove();
+  glow.src = `/bg/glow/${id}-${t}.webp`;
+  fx.append(glow);
   // torches: the flame flickers, sparks rise
   for (const [x, y] of sp.torches) {
     add('fx-torch', x, y, { '--d': `${(rnd() * 1.5).toFixed(2)}s` });

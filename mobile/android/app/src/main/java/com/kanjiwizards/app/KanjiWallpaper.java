@@ -205,7 +205,7 @@ public class KanjiWallpaper extends WallpaperService {
             if (w <= 0 || hgt <= 0) return;
             Context app = getApplicationContext();
             Bitmap art = LockKanji.backdrop(app), logo = LockKanji.logo(app);
-            scene = moving ? LockScene.of(art, LockKanji.backdropTime()) : null;
+            scene = moving ? LockScene.of(app, art, LockKanji.backdropTime()) : null;
             boolean live = scene != null;
             layers(art, live);
             int done = (int) Math.floor(written);

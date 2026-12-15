@@ -4,6 +4,7 @@
 // words()), so what you see here is what your phone shows. One SVG, 360 × 780 units (a phone's shape).
 
 import { brushOutline, brushTip, outlinePath, type Pt } from '../shared/brush';
+import { LOGO_GOLD, LOGO_INK, LOGO_VIEW } from '../shared/logo';
 
 const NS = 'http://www.w3.org/2000/svg';
 /** the brush's width in a kanji's 100 box (LockKanji.BRUSH) - its line was 4.2 wide */
@@ -179,11 +180,12 @@ export function lockPreview(it: PreviewItem, label: string, o: { ru?: boolean; n
   if (it.kun) words.append(pair(o.ru ? 'кун' : 'kun', it.kun, kunY));
   if (it.kind === 'word' && it.wordRead) words.append(fit(el('text', { x: cx, y: f(on), 'font-size': f(9.6 * u2), fill: '#ede7ff', lang: 'ja' }, it.wordRead)));
   if (it.word) words.append(fit(el('text', { x: cx, y: f(kunY + 13 * u2), 'font-size': f(8.6 * u2), fill: '#f0e9ff', lang: 'ja' }, `${it.word}${it.wordRead ? `  ${it.wordRead}` : ''}`)));
-  // (the game's seal and name, small, above the kanji)
-  const brand = el('g', { class: 'lkp-brand', opacity: 0.8 });
-  const by = cy - r - 10 * u2, ls = 9 * u2, gap = 2.2 * u2, tw = 13 * 0.56 * 5.2 * u2, x0 = cx - (ls + gap + tw) / 2;
-  brand.append(el('image', { href: '/icons/icon-192.png', x: f(x0), y: f(by - ls / 2), width: f(ls), height: f(ls) }));
-  brand.append(el('text', { x: f(x0 + ls + gap), y: f(by + 1.8 * u2), 'font-size': f(5.2 * u2), 'font-weight': 700, fill: '#d9cfff', 'text-anchor': 'start' }, 'Kanji Wizards'));
+  // (round 12: the game's one logo, small, above the kanji - LockKanji.brand)
+  const brand = el('g', { class: 'lkp-brand', opacity: 0.92, filter: `url(#${id}s)` });
+  const [vx, vy, vw, vh] = LOGO_VIEW, lk = (28 * u2) / vw;
+  const logo = el('g', { transform: `translate(${f(cx - (vx + vw / 2) * lk)} ${f(cy - r - 14 * u2 - (vy + vh / 2) * lk)}) scale(${+lk.toFixed(4)})` });
+  logo.append(el('path', { d: LOGO_INK, fill: '#f7f3ff' }), el('path', { d: LOGO_GOLD, fill: '#ffd479' }));
+  brand.append(logo);
   svg.append(words, brand);
   return svg;
 }

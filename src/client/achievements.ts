@@ -238,6 +238,8 @@ export function celebrate(id: string) {
   if (!playing) next();
 }
 function next() {
+  // (0.9.9.9.9.9 round 12: not over the battle's last scene - the card comes with the results)
+  if (queue.length && document.body.classList.contains('finisher')) { playing = true; ui.$('achPop').hidden = true; setTimeout(next, 250); return; }
   const id = queue.shift();
   const box = ui.$('achPop');
   if (!id) { playing = false; box.hidden = true; return; }

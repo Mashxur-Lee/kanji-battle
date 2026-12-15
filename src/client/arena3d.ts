@@ -26,7 +26,7 @@ import { wetStone } from './arenas/kit';
 import { isSword, swordTurn } from './swords3d';
 import { applyPose, isPose, notePose, type PoseId } from './poses3d';
 
-export type Who = 'me' | 'opp' | 'boss' | `ally:${string}`;
+export type Who = 'me' | 'opp' | 'boss' | 'self' | `ally:${string}`; // ('self', round 12: you seen from outside, on stage only in the finisher)
 export type TimeOfDay = 'day' | 'sunset' | 'night';
 /** A fighter: a 3D character model (character = deck hero or level avatar), or a pixel sprite (the dragon). */
 export interface FighterArt { id: string; name?: string; character?: string; svg?: string; flame?: string; staff?: string; pose?: string; bot?: boolean }
@@ -52,6 +52,11 @@ export interface ArenaApi {
   endIntro(): void;
   setActive(on: boolean): void;
   cast(from: Who, to: Who, kanji: string, o?: { damage?: number; crit?: boolean; kind?: 'attack' | 'heal' | 'mana'; fx?: SpellFx }): Promise<void>;
+  /**
+   * 0.9.9.9.9.9 (round 12): the last hit of a battle as a short scene; `hit` when it lands, `ms` how long the whole scene is.
+   * null: not played (no 3D models yet, cinematics off) - the hit is then an ordinary cast
+   */
+  finisher(from: Who, to: Who, kanji: string, o?: { damage?: number; crit?: boolean }): { hit: Promise<void>; ms: number } | null;
   fizzle(who: Who): void;
   /** knocked out: lies down (you, in first person: your staff is gone) */
   ko(who: Who): void;
@@ -476,7 +481,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(height * 0.7, height * 0.32), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02;
     group.add(shadow);
-    if (key !== 'me') {
+    if (key !== 'me' && key !== 'self') {
       const circle = new THREE.Mesh(new THREE.PlaneGeometry(height * 1.1, height * 1.1), new THREE.MeshBasicMaterial({ map: ringTexture(key === 'boss' ? '#5dff8a' : '#ff8a8a'), transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
       circle.rotation.x = -Math.PI / 2; circle.position.y = 0.04; circle.name = 'circle';
       group.add(circle);
@@ -494,10 +499,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const pending = key === 'boss' ? !dragon && !!sprite : !!model && !glb;
     if (pending) {
       group.visible = false;
-      const reveal = () => { if (fighters.get(key) === f) group.visible = true; };
+      const reveal = () => { if (fighters.get(key) === f && key !== 'self') group.visible = true; };
       void loadModel(key === 'boss' ? 'dragon' : kindFor(art.character ?? 'wizard') as GlbKind).then((ok) => { if (!ok) reveal(); });
       setTimeout(reveal, 10000);
     }
+    if (key === 'self') group.visible = false; // (round 12: waits in the wings for the finisher, its shaders built with the rest)
     return f;
   }
   function clearFighters() {
@@ -529,7 +535,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   /** 0.9.9.9.5.2: a character from its model (the shapes built in code while it loads) */
   function buildModel(key: string, art: FighterArt): Character & { glb?: boolean } {
     // (0.9.9.9.5.3: allies look like you — no green team clothes)
-    const kind = kindFor(art.character ?? 'wizard'), side = key === 'me' || key.startsWith('ally:') ? 'me' : 'opp';
+    const kind = kindFor(art.character ?? 'wizard'), side = key === 'me' || key === 'self' || key.startsWith('ally:') ? 'me' : 'opp';
     const m = kind === 'kid' || kind === 'human' ? null : buildGlbCharacter(kind, side, sparkTex, art.staff);
     return m ? Object.assign(m, { glb: true }) : buildCharacter(kind, side, sparkTex, art.staff);
   }
@@ -557,7 +563,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         f.group.add(m.root);
         castFrom(m.root);
         f.model = m; f.glb = true; f.frosted = false;
-        f.group.visible = true; // (round 3: kept hidden while it was the stand-in)
+        f.group.visible = key !== 'self'; // (round 3: kept hidden while it was the stand-in)
         if (m.eyes && old.eyes) m.eyes.visible = old.eyes.visible;
       }
     }
@@ -579,6 +585,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   // Deck Duel: smaller, in the free corner under the chat
   const FP_BATTLE = new THREE.Vector3(1.08, -0.52, -1.6), FP_DECK = new THREE.Vector3(1.14, -0.6, -1.6);
   fp.scale.setScalar(0.72);
+  const TWO_UP = 0.2; // (round 12: how much higher the Channel pose holds the staff than standing)
   const fpBase = FP_BATTLE.clone();
   const staffGroup = new THREE.Group(); // pivots at the hand: the staff and the fingers around it
   const fpArm = new THREE.Group(), fpArmRest = new THREE.Quaternion();
@@ -1088,6 +1095,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // the right of a word in the middle of the screen); an upright phone: near the middle, clear of your hand
     const wide = camera.aspect >= 1 && s.layout !== 'deck';
     if (opp) opp.group.position.set(screenSpot(camera.aspect < 1 ? 0.08 : s.layout === 'deck' ? 0.36 : 0, wide ? -1.3 : oz), 0, wide ? -1.3 : oz);
+    fighters.get('self')?.group.position.set(0, 0, s.boss ? -0.4 : SELF_Z); // (the dragon stands further off)
     const boss = fighters.get('boss');
     if (boss) boss.group.position.set(screenSpot(camera.aspect < 1 ? 0.15 : 0, -5.5), 0, -5.5);
     s.allies.forEach((a, i) => {
@@ -1144,12 +1152,13 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     setStaffSkin(s.me.staff ?? 'verdant');
     meDown = false; fp.visible = true; gemState = 'ready';
     cine = null; cineW = 0; introPending = true; lastImpact = -1e9; setLids(0); // (0.9.9.9.6.9: each battle opens with the fly-in)
-    koGen++; koWait.clear();
+    koGen++; koWait.clear(); endFinisher();
     myFlame = null; fireU.uAmount.value = 0; fireBand.visible = false; // a new game starts without last game's flames
     myPose = isPose(s.me.pose) ? s.me.pose : 'none'; myPoseK = 0; myPoseNext = null;
     if (s.opp) makeFighter('opp', s.opp);
     if (s.boss) makeFighter('boss', s.boss);
     for (const a of s.allies) makeFighter(`ally:${a.id}`, a);
+    if (!opts.preview && cinemaOn && s.layout !== 'deck' && (s.opp || s.boss)) makeFighter('self', s.me); // (round 12: for the finisher)
     placeFighters();
     applyBackground(s);
   }
@@ -1320,7 +1329,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
    * `end`: 0.9.9.9.7.3 — the intro was cut there (the battle began): it glides back into your eyes in INTRO_OUT_MS of
    * real time from `endAt` (not counted in frames: on a slow device that took seconds)
    */
-  type Cine = { kind: 'intro' | 'impact' | 'victory'; t: number; dur: number; who?: Who; a0?: number; end?: number; endAt?: number };
+  type Cine = { kind: 'intro' | 'impact' | 'victory' | 'finisher'; t: number; dur: number; who?: Who; a0?: number; end?: number; endAt?: number };
   const INTRO_OUT_MS = 400;
   /** 0.9.9.9.7.3 (?debug3d only, for screenshots): a fighter held at this moment of a hit's reaction */
   let heldHit: { who: string; ms: number } | null = null;
@@ -1347,11 +1356,15 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const lid = tt < closeFrom ? 0 : tt < shutAt ? smooth((tt - closeFrom) / (shutAt - closeFrom)) : tt < openFrom ? 1 : 1 - smooth((tt - openFrom) / (D - openFrom));
       setLids(lid * (1 - out));
       if (tt >= shutAt) return { pos: CAM.clone(), look: LOOK.clone(), w: 0 }; // (behind the lids: in your eyes)
+      // 0.9.9.9.9.9 (round 12, the owner: "the intro cutsene is okay, but it should just rotate and go lower, it should stay at the
+      // epicentre of the arena"): it swung out sideways as it came down. Now it comes straight down over the arena's middle,
+      // only turning; looking at the floor's circle from high up, and up to the horizon as it gets low
       const u = tt / shutAt, e = 1 - (1 - u) * (1 - u) * (1 - 0.35 * u); // (quick at first, slowing as it comes low)
-      const mid = CAM.clone().lerp(LOOK, 0.55).setY(1.1);
-      const a = 2.1 + 3.6 * e, r = 0.5 + 4.6 * e, hgt = 17 - 14.2 * e; // (inside the ring of trees: they start about 15 out)
-      return { pos: mid.clone().add(new THREE.Vector3(Math.sin(a) * r, hgt, Math.cos(a) * r)), look: mid.clone().setY(0.6 + 0.8 * e), w: 1 - out };
+      const a = 0.9 + 4.6 * u, tilt = 1.36 - 1.12 * smooth(u * 1.05), hgt = 15.5 - 12 * e; // (it stops over their heads)
+      const pos = new THREE.Vector3(0, hgt, 0);
+      return { pos, look: pos.clone().add(new THREE.Vector3(Math.sin(a) * Math.cos(tilt), -Math.sin(tilt), Math.cos(a) * Math.cos(tilt))), w: 1 - out };
     }
+    if (cine.kind === 'finisher') return finisherPose();
     const f = cine.who ? fighters.get(cine.who) : undefined;
     if (!f) { cine = null; return null; }
     const at = f.group.position, big = cine.who === 'boss';
@@ -1366,6 +1379,52 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const w = smooth(t / 0.9);
     const a = (cine.a0 ?? 0) + t * 0.22, R = big ? 7.5 : 3.4;
     return { pos: at.clone().add(new THREE.Vector3(Math.sin(a) * R, big ? 3.2 : 1.55, Math.cos(a) * R)), look: at.clone().add(new THREE.Vector3(0, big ? 1.4 : 0.7, 0)), w };
+  }
+  /**
+   * 0.9.9.9.9.9 (round 12, the owner: "we can add a finisher cutscene, when final hit is cast, the cutscene plays, for example it
+   * shows the winners face close up then camera goes backwards fast, behind the enemy, but under a certain angle where the winner
+   * is also visible and shows the hit being cast and enemy taking hit and kneeling"): the winner's face, the staff filling with
+   * light beside it; the camera flies back past the enemy as the spell leaves; from behind the enemy, over their shoulder, the
+   * spell lands and they go down on one knee. You are seen from outside in it (the 'self' fighter), whichever of the two you
+   * are. Counted on the clock, not in frames: the results follow it.
+   */
+  const SELF_Z = 2.5; // where you stand in it: nearer than your own eyes are, so both are in one picture
+  const FIN = { pull: 1.2, pullFor: 0.62, cast: 1.28, end: 4.7, bigEnd: 5.3 };
+  let fin: { winner: string; victim: string; t0: number; landed: boolean; charge: number; big: boolean } | null = null;
+  let finBars: HTMLDivElement | null = null;
+  function endFinisher() {
+    if (!fin) return;
+    fin = null; cine = null; cineW = 0;
+    const self = fighters.get('self'); if (self) self.group.visible = false;
+    if (finBars) finBars.hidden = true;
+    document.body.classList.remove('finisher');
+    resize(); // (the lens as it was)
+  }
+  function finisherPose(): { pos: THREE.Vector3; look: THREE.Vector3; w: number } | null {
+    const A = fin && fighters.get(fin.winner), B = fin && fighters.get(fin.victim);
+    if (!fin || !A || !B) { cine = null; return null; }
+    const t = (performance.now() - fin.t0) / 1000, up = camera.aspect < 1, big = fin.big;
+    fin.charge = t < FIN.cast ? smooth(t / 0.9) : 0;
+    const a = A.group.position, b = B.group.position, hA = A.height * A.group.scale.y, hB = B.height * B.group.scale.y;
+    const axis = b.clone().sub(a).setY(0).normalize(), side = new THREE.Vector3(-axis.z, 0, axis.x);
+    // the face, a little from the side and from below, coming slowly closer
+    const face = a.clone().add(new THREE.Vector3(0, hA * 0.84, 0));
+    const near = hA * (0.52 - 0.1 * smooth(t / FIN.pull));
+    const c0 = face.clone().addScaledVector(axis, near).addScaledVector(side, near * 0.42); c0.y -= hA * 0.05;
+    // behind the enemy, over the shoulder
+    const past = Math.max(0, t - FIN.pull - FIN.pullFor);
+    const th = (big ? 1.02 : up ? 0.36 : 0.56) + past * 0.05, D = hB * (big ? (up ? 1.55 : 1.22) : up ? 1.9 : 1.6) - past * 0.06;
+    const c1 = b.clone().addScaledVector(axis, Math.cos(th) * D).addScaledVector(side, Math.sin(th) * D); c1.y = hB * (big ? 0.86 : 0.84);
+    const sink = fin.landed ? smooth((past - 0.3) / 1.2) : 0; // (it follows them down)
+    const l1 = b.clone().lerp(a, big ? 0.55 : 0.3); l1.y = hB * (big ? 0.5 - 0.1 * sink : 0.46 - 0.1 * sink);
+    const x = Math.max(0, Math.min(1, (t - FIN.pull) / FIN.pullFor)), u = x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+    const via = a.clone().lerp(b, 0.6).addScaledVector(side, big ? hB * 0.9 : 1.9); via.y = big ? hB * 0.6 : 1.8;
+    const pos = c0.multiplyScalar((1 - u) * (1 - u)).addScaledVector(via, 2 * u * (1 - u)).addScaledVector(c1, u * u);
+    // the lens: long for the face, wide in the rush back, then as in the battle
+    const base = up ? 60 : camera.aspect < 1.3 ? 66 : 55, close = up ? 46 : 32;
+    camera.fov = close + (base - close) * u + 16 * Math.sin(Math.PI * u);
+    camera.updateProjectionMatrix();
+    return { pos, look: face.lerp(l1, smooth(u)), w: 1 };
   }
   // ── 0.9.9.9.7: a hit lands — they feel it: a snap back at the waist and the head, a step away, then they settle
   function react(f: Fighter, from: THREE.Vector3 | null, pow: number) {
@@ -1596,7 +1655,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   function drawFrame() { if (post) post.render(); else renderer.render(scene, camera); }
   /** (round 11) the Levitation pose in first person: how high you hover now, and how far the view leans */
   const floatLift = (t: number) => 0.34 + Math.sin(t * 1.25) * 0.075;
-  const floatRoll = (t: number) => Math.sin(t * 0.8) * 0.028;
+  // (0.9.9.9.9.9 round 12, the owner: "the way the 1st person view rotates not only vertically but horizontally is too much … make the
+  // player dizzy … the vertical floatation is enough": the view no longer sways from side to side)
   /** (round 11) someone waiting for a picture of the next frame */
   let snapWant: ((b: Blob | null) => void) | null = null;
   function frame(nowMs: number) {
@@ -1797,7 +1857,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       // (0.9.9.9.9.9 round 11, the owner: "in channel combo pose, the left hand just appears on the staff from nowhere, so how
       // about we make the hand hold the staff normally, like from the bottom": it grew out of nothing up on the shaft. Now it
       // holds the staff below your right hand, and comes up from below the screen as the pose comes in - back down as it ends)
-      { const away = 1 - pk; fpLeft.position.set(-0.16 * away, (swordMe ? -0.115 : -0.34) - 1.15 * away, 0.12 * away); fpLeft.scale.setScalar(1); }
+      { const away = 1 - pk; fpLeft.position.set(-0.16 * away, (swordMe ? -0.115 : -0.27) - 1.15 * away, 0.12 * away); fpLeft.scale.setScalar(1); }
       if (swordMe && now - thrustAt < SWING_MS) fpLeft.visible = false;
       armToWrist(); // (0.9.9.9.9.8 round 2: the forearm from where the wrist is now)
       if (myPose !== 'aim' || pk <= 0.001) { fpArm.quaternion.copy(fpArmRest); if (fpSleeve) { fpSleeve.scale.y = 1; fpSleeve.position.y = -0.6; } }
@@ -1817,7 +1877,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         // like it": a lift of 0.2 with a quiver of 0.04 - hardly anything. Now you hover: higher, rising and sinking slowly, the
         // view swaying a little, your hand a beat behind. Seen from outside (Customize) only the hand: the camera isn't yours)
         if (myPose === 'float') {
-          if (focus < 0.5) { camera.position.y += floatLift(time) * pk; camera.rotateZ(floatRoll(time) * pk); }
+          if (focus < 0.5) camera.position.y += floatLift(time) * pk;
           fp.position.y += Math.sin(time * 1.25 - 1.1) * 0.035 * pk;
         }
         if (myPose === 'aim') {
@@ -1847,7 +1907,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         } else if (myPose === 'twohand') {
           // upright in both hands — to the right of the middle and a little low, so the staff's top never stands
           // behind the kanji you have to read (0.9.9.7.1)
-          fp.position.x += (0.62 - fpBase.x) * pk; fp.position.y += (fpBase.y - 0.12 - fpBase.y) * pk;
+          // (0.9.9.9.9.9 round 12, the owner: "the left hand is not visible, i mean i can see it but barely, its at the very bottom
+          // of the screen": both hands higher, and closer together on the staff; they were lower than in the standing pose)
+          // (on an upright phone 0.62 is past the right edge: the staff and both hands left the screen. There: nearer the
+          // middle than standing, the hands just under the answer's box)
+          const slim = camera.aspect < 1.2;
+          fp.position.x += ((slim ? Math.min(0.62, fpBase.x * 0.64) : 0.62) - fpBase.x) * pk; fp.position.y += (slim ? 0 : TWO_UP) * pk;
           staffGroup.rotation.x += (0.05 - staffGroup.rotation.x) * pk * 0.8; staffGroup.rotation.z += (0 - staffGroup.rotation.z) * pk;
           armToWrist();
         }
@@ -1867,11 +1932,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         }
       }
       staff.gem.scale.setScalar(gemScale);
-      // (0.9.9.9.9.5: softer — the staffs glowed too much)
-      staff.gemMat.emissiveIntensity = 0.45 + charge * (1 + pulse * 0.7) + thrust * 2;
-      gemLight.intensity = (0.3 + charge * 2.4 + thrust * 4) * gemScale;
-      staff.glow.scale.setScalar((0.3 + charge * (0.32 + pulse * 0.18) + thrust * 0.6) * gemScale);
-      (staff.glow.material as THREE.SpriteMaterial).opacity = 0.16 + charge * 0.24;
+      // (0.9.9.9.9.5: softer — the staffs glowed too much. 0.9.9.9.9.9 round 12, the owner: "the glow on staffs' core is too much":
+      // about half of that again, so the core's own shape shows; it still fills with light as you write)
+      staff.gemMat.emissiveIntensity = 0.28 + charge * (0.5 + pulse * 0.3) + thrust * 1.2;
+      gemLight.intensity = (0.18 + charge * 1.2 + thrust * 2.6) * gemScale;
+      staff.glow.scale.setScalar((0.24 + charge * (0.2 + pulse * 0.1) + thrust * 0.45) * gemScale);
+      (staff.glow.material as THREE.SpriteMaterial).opacity = 0.07 + charge * 0.12 + thrust * 0.12;
       staff.gem.rotation.y += dt * (0.8 + charge * 6);
       staff.update(time, dt, charge, still ? 0 : myFury);
       if (gemScale > 0.9 && !still && fp.visible) {
@@ -1892,6 +1958,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     }
 
     for (const [key, f] of fighters) {
+      if (key === 'self' && !f.group.visible) continue; // (round 12: not on stage)
       const circle = f.group.getObjectByName('circle');
       if (circle) circle.rotation.z += dt * 0.4;
       tintModel(f, now);
@@ -1915,7 +1982,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         m.body.rotation.x = Math.max(0, thrust) * 0.2;
         m.staffPivot.rotation.x = thrust * 1.9;
         // the staff arm: raised to cast, held forward while writing, with little random moves as you write
-        const writing = key === 'me' ? channelShown : (key === 'opp' || key.startsWith('ally:')) && oppChannelOn && (layout === 'deck' || f.typing) ? (layout === 'deck' ? 0.7 : 0.45) : 0;
+        const writing = fin?.winner === key ? fin.charge * 0.2 /* (round 12: only the staff fills; a raised hand was before the face) */ : key === 'me' ? channelShown : (key === 'opp' || key.startsWith('ally:')) && oppChannelOn && (layout === 'deck' || f.typing) ? (layout === 'deck' ? 0.7 : 0.45) : 0;
         // while they type or write, the staff traces a figure-eight (∞) in the air — like yours
         const swordF = isSword(key === 'me' ? staffSkin : f.staffId); // (0.9.9.9.9.5: a sword trembles instead of drawing the ∞, and slashes across)
         const inf = key === 'me' || swordF ? 0 : writing * (1 - Math.max(0, thrust));
@@ -1927,16 +1994,16 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         m.arm.rotation.z = ARM_REST + (key === 'me' ? twitchRot.z : 0) + Math.sin(time * 2.2) * 0.32 * inf
           + (swordF ? Math.sin(time * 60 + f.height) * 0.04 * writing + (lunge > 0 ? 0.7 - 1.6 * p * p * (3 - 2 * p) : 0) : 0);
         m.arm.rotation.y = key === 'me' ? twitchRot.y : 0;
-        const glowLevel = key === 'me' ? channelShown : writing;
-        m.crystalMat.emissiveIntensity = 0.7 + glowLevel * (1.8 + pulse * 1.2) + lunge * 2; // (0.9.9.9.9.5: softer)
-        m.glow.scale.setScalar(0.45 + glowLevel * (0.5 + pulse * 0.3) + lunge * 0.6);
-        (m.glow.material as THREE.SpriteMaterial).opacity = 0.45 + glowLevel * 0.5;
+        const glowLevel = key === 'me' ? channelShown : fin?.winner === key ? fin.charge : writing;
+        m.crystalMat.emissiveIntensity = 0.35 + glowLevel * (0.8 + pulse * 0.5) + lunge * 1.3; // (0.9.9.9.9.5: softer; round 12: half of that)
+        m.glow.scale.setScalar(0.32 + glowLevel * (0.28 + pulse * 0.14) + lunge * 0.45);
+        (m.glow.material as THREE.SpriteMaterial).opacity = 0.16 + glowLevel * 0.2 + lunge * 0.2;
         m.crystal.rotation.y += dt * (0.8 + glowLevel * 6);
         m.staff.update(time, dt, glowLevel, f.fury ?? 0);
         // 0.9.9.7: on fire, they strike their combo pose (Customize)
         // (round 14: a change of pose eases the old one out first — quicker — then the new one in, as from standing)
         if (f.poseNext !== undefined && f.poseK < 0.03) { f.pose = f.poseNext; f.poseNext = undefined; }
-        f.poseK += ((f.poseNext === undefined && f.flame && f.pose !== 'none' ? 1 : 0) - f.poseK) * Math.min(1, dt * (f.poseNext === undefined ? 3 : 7));
+        f.poseK += ((f.poseNext === undefined && f.flame && f.pose !== 'none' && fin?.winner !== key ? 1 : 0) - f.poseK) * Math.min(1, dt * (f.poseNext === undefined && fin?.winner !== key ? 3 : 7));
         // (round 5: a sword's slash isn't fought by the pose — it steps aside for the swing)
         const swingEnv3 = swordF && lunge > 0 ? Math.min(1, Math.sin(Math.PI * (1 - lunge)) * 1.8) : 0;
         applyPose(m, f.pose, f.poseK * (1 - swingEnv3), time, swordF); // (always: back to standing resets the last pose — 0.9.9.7.3)
@@ -1979,7 +2046,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         if (spinning && key === 'opp' && !f.ko) m.root.rotation.y += dt * 0.5;
         if (!f.ko) m.breathe?.(still ? 0 : time); // 0.9.9.9.5.4: the rigged models breathe
         // 0.9.9.9.9.8 (round 8): blinks, smiles, the weight shifting; (round 9) gestures at rest — not while casting, hit or posing
-        if (!f.ko) m.face?.(time, lunge > 0 || hit > 0.02 || f.poseK > 0.05 || (key === 'me' && writing > 0.4) ? 0 : 1, !!opts.preview);
+        // (0.9.9.9.9.9 round 12: nor in the finisher - a gesture raised the arm before the winner's face)
+        if (!f.ko) m.face?.(time, fin || lunge > 0 || hit > 0.02 || f.poseK > 0.05 || (key === 'me' && writing > 0.4) ? 0 : 1, !!opts.preview);
         m.flinch?.(hit); // 0.9.9.9.7.3: a hit snaps the chest back (after breathe: it sets the same bones)
         m.groundFix?.(); // 0.9.9.9.6.3: feet never under the floor (poses, the bob, the kneel)
       } else if (f.dragon) {
@@ -2005,7 +2073,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         const flash = Math.max(0, f.eyesFlashUntil - now) / 1400;
         const k = 1 + 0.25 * Math.sin(time * 7) + flash * 3.5;
         for (const c of eyes.children) if ((c as THREE.Sprite).isSprite) c.scale.setScalar(0.06 * k);
-        if (!f.flame && flash <= 0) eyes.visible = false;
+        if ((!f.flame && flash <= 0) || fin?.winner === key) eyes.visible = false; // (round 12: not in the finisher - this close, their glow hid the face)
       }
       if (now < f.burnUntil) flames(f, Math.random() < 0.5 ? 0xff5a1a : 0xffb030, 3);
       if (now < f.frostUntil && Math.random() < 0.3) flames(f, 0xcff2ff, 1);
@@ -2127,7 +2195,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       camera.position.set(CAM.x, CAM.y + (camera.position.y - CAM.y) * 0, CAM.z);
       if (myPose === 'float') camera.position.y += floatLift(time) * myPoseK; // (round 11: hovering, as in a battle)
       camera.lookAt(LOOK);
-      if (myPose === 'float') camera.rotateZ(floatRoll(time) * myPoseK);
       fp.visible = true;
       camera.updateMatrixWorld(true);
       const sz = renderer.getSize(new THREE.Vector2());
@@ -2209,6 +2276,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       // the arena set fresh for the battle
       warmUp(() => {
         if (active || gen !== primeGen) return;
+        const self = fighters.get('self'); if (self) self.group.visible = true; // (round 12: drawn once now, so the finisher doesn't wait for its textures)
         try {
           drawFrame(); // (round 15: through the glow on High, as the battle is — not onto the screen)
           if (s.opp || s.boss) {
@@ -2242,7 +2310,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       canvas.classList.toggle('on', on);
       if (on && warmedFor !== current) warmUp(); // (round 9: not built in the study phase — compiled now, drawn when ready)
       if (on) { resize(); requestAnimationFrame(() => { if (active && (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH)) resize(); }); last = performance.now(); perfSkip = 0; perfFrames = 0; perfTime = 0; raf = requestAnimationFrame(frame); }
-      else { cancelAnimationFrame(raf); setLids(0); } // (round 11: no lids left over the menus)
+      else { cancelAnimationFrame(raf); setLids(0); endFinisher(); } // (round 11: no lids left over the menus)
     },
     async cast(from, to, kanji, o = {}) {
       const kind = o.kind ?? 'attack';
@@ -2311,7 +2379,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       // (at you: a small burst at the side — the red screen flash says you were hit)
       if (firstPerson) burst(end, color, o.crit ? 14 : 8, o.crit ? 1.6 : 1.1, 0.12); else burst(end, color, o.crit ? 46 : 28, o.crit ? 4.4 : 3.2, 0.2);
       const t = fighters.get(to);
-      if (t) t.hurtUntil = performance.now() + 450;
+      if (t) t.hurtUntil = performance.now() + (fin ? 150 : 450); // (the finisher: a flash of it, they're seen from near)
       if (t && to !== 'me' && (o.kind ?? 'attack') === 'attack') react(t, start, o.crit ? 1.5 : myFlame && from === 'me' ? 1.25 : 1); // (0.9.9.9.7)
       cardEffect(to, o.fx, end);
       if (!o.fx) staffImpact(from, to, end, waveTilt);
@@ -2332,7 +2400,44 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         gemState = 'gone';
       }
     },
+    finisher(from, to, kanji, o = {}) {
+      const a: Who = from === 'me' ? 'self' : from, b: Who = to === 'me' ? 'self' : to;
+      const A = fighters.get(a), B = fighters.get(b);
+      if (opts.preview || !cinemaOn || !active || fin || layout === 'deck' || !A?.model || !A.glb || !B?.glb) return null;
+      A.group.visible = true; B.group.visible = true;
+      setLids(0); introPending = false;
+      fin = { winner: a, victim: b, t0: performance.now(), landed: false, charge: 0, big: b === 'boss' };
+      cine = { kind: 'finisher', t: 0, dur: 0 };
+      A.model.smile?.(5);
+      // (the scene opens on their face with a cut: whatever the arms were at - a combo pose, the cast before, a hit - is over;
+      // easing out of it, an arm was before the face)
+      A.poseK = 0; A.lungeUntil = 0; A.hitAt = -1e9;
+      if (from === 'me') A.flame = myFlame ? myFlame.clone() : null; // (in your combo's flames, if you are)
+      if (!finBars) {
+        finBars = document.createElement('div');
+        finBars.className = 'fin-bars'; finBars.setAttribute('aria-hidden', 'true');
+        finBars.append(document.createElement('i'), document.createElement('i'));
+        canvas.after(finBars);
+      }
+      finBars.hidden = false;
+      document.body.classList.add('finisher'); // (the battle's bars and words step aside)
+      const gen = fxGen;
+      const hit = new Promise<void>((done) => {
+        setTimeout(() => {
+          if (gen !== fxGen) return;
+          void api.cast(a, b, kanji, o).then(() => {
+            if (gen !== fxGen || !fin) return;
+            fin.landed = true; kick(0.13);
+            done();
+            setTimeout(() => { if (gen === fxGen) api.ko(b); }, 110);
+          });
+        }, FIN.cast * 1000);
+      });
+      return { hit, ms: (fin.big ? FIN.bigEnd : FIN.end) * 1000 };
+    },
     ko(who) {
+      // (round 12: in the finisher they fall when its spell lands, not when the server says it's over)
+      if (fin && (who === 'me' || (who === fin.victim && !fin.landed))) { if (who === 'me') { meDown = true; myFlame = null; } return; }
       // 0.9.9.6: the finishing spell lands first, then they fall (the KO came in while it was still flying)
       if (flights.some((fl) => fl.target === who) && !koWait.has(who)) {
         koWait.add(who);
@@ -2359,7 +2464,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (!f || f.ko) return;
       f.ko = true;
       // 0.9.9.9.6.9: you won — the camera walks round them
-      if ((who === 'opp' || who === 'boss') && !meDown) {
+      if ((who === 'opp' || who === 'boss') && !meDown && !fin) {
         const d = camera.position.clone().sub(f.group.position);
         startCine({ kind: 'victory', t: 0, dur: 0, who, a0: Math.atan2(d.x, d.z) });
       }

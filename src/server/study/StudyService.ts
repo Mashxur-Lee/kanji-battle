@@ -481,13 +481,14 @@ export class StudyService {
   /** Study → open a deck: every word in it, newest first. */
   /** 0.9.9.9.9.9 (round 11, the owner: "if that word is already in any deck, it should be pre ticked"): the decks a word is in -
    *  the game's (all, struggling…) and your own ('set:<id>') - for the + menu */
-  async decksWith(u: UserRecord, word: string): Promise<string[]> {
+  async decksWith(u: UserRecord, word: string, id = ''): Promise<string[]> {
     const w = word.trim();
-    if (!w) return [];
+    if (!w && !id) return [];
+    const is = (x: string, kanji?: string) => (!!id && x === id) || (!!w && kanji === w); // (round 12: by its id too)
     const custom = await this.words(u.id);
     const out = new Set<string>();
-    for (const c of await this.store.cards(u.id)) if (this.info(c.vocabId, custom)?.kanji === w) out.add(deckOf(c));
-    for (const d of await this.decks.list(u.id)) if (d.words.some((id) => this.info(id, custom)?.kanji === w)) out.add(`set:${d.id}`);
+    for (const c of await this.store.cards(u.id)) if (is(c.vocabId, this.info(c.vocabId, custom)?.kanji)) out.add(deckOf(c));
+    for (const d of await this.decks.list(u.id)) if (d.words.some((x) => is(x, this.info(x, custom)?.kanji))) out.add(`set:${d.id}`);
     return [...out];
   }
 
@@ -563,9 +564,13 @@ export class StudyService {
     const known = VOCAB.find((v) => v.kanji === kanji && (!reading || isCorrectReading(reading, [v.reading, ...(v.altReadings ?? [])])) && !(body.ownKana && isKanaId(v.id)));
     if (known) return { added: (await this.addToDeck(u, 'custom', [known.id])).length > 0, word: fromVocab(known) };
     const kanaOnly = /^[぀-ゟ゠-ヿー]+$/.test(kanji);
-    const rd = reading || (kanaOnly ? kanji : '');
+    // 0.9.9.9.9.9 (round 12, the owner: "try to add kana to your custom deck, it says added but it doesnt add"): a kana's own entry
+    // (what the deck's search gives for あ) is read "a" and means "hiragana" - a reading in Latin letters was refused here, and
+    // the window didn't look. Kana are read as they are written, and such a card's meaning is their sound
+    const rd = kanaOnly && body.ownKana && !/^[぀-ゟ゠-ヿー]+$/.test(reading) ? kanji : reading || (kanaOnly ? kanji : '');
     if (!/^[぀-ゟ゠-ヿー]+$/.test(rd)) throw new StudyError('Not in the dictionary - add its reading in kana (e.g. まほう)');
-    const mn = meaning || (kanaOnly && body.ownKana ? toRomaji(kanji) : '');
+    const ofKana = kanaOnly && !!body.ownKana && VOCAB.some((v) => v.kanji === kanji && isKanaId(v.id));
+    const mn = (ofKana ? '' : meaning) || (kanaOnly && body.ownKana ? toRomaji(kanji) : '');
     if (!mn) throw new StudyError('Add a meaning');
     const mine = await this.store.customWords(u.id);
     if (mine.length >= 1000) throw new StudyError('Custom spells are full (1000 words)');

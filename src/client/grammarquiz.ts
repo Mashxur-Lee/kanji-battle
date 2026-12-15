@@ -9,6 +9,7 @@ import { grammarQuiz, type GqKind, type GqQuestion } from '../shared/grammarquiz
 import { api } from './api';
 import * as audio from './audio';
 import { lang, tr } from './i18n';
+import { levelBar } from './levelbar';
 import { jpLine, openGrammarLesson, patternEl } from './grammarui';
 import { recordQuiz } from './quizzesui';
 import * as ui from './ui';
@@ -81,14 +82,8 @@ export function openGrammarQuiz() {
 
 function setup() {
   const body = $('gquizBody');
-  const lvBox = h('div', 'seg gq-levels', undefined, { role: 'group', 'aria-label': tr('JLPT level') });
-  for (const l of GRAMMAR_LEVELS) {
-    const on = levels.includes(l);
-    const b = h('button', on ? 'on' : '', l, { type: 'button', 'aria-pressed': String(on) }) as HTMLButtonElement;
-    // (a level on or off; the last one stays on)
-    b.onclick = () => { if (on && levels.length > 1) levels = levels.filter((x) => x !== l); else if (!on) levels = GRAMMAR_LEVELS.filter((x) => x === l || levels.includes(x)); save(); setup(); };
-    lvBox.append(b);
-  }
+  const lvBox = h('div');
+  levelBar(lvBox, GRAMMAR_LEVELS.map((l) => ({ v: l, on: levels.includes(l) })), { title: 'Levels', change: (ls) => { levels = GRAMMAR_LEVELS.filter((l) => ls.includes(l)); save(); } });
   const kinds = h('div', 'gq-kinds', undefined, { role: 'radiogroup', 'aria-label': tr('Kind of questions') });
   for (const [k, name, note] of KINDS) {
     const b = h('button', `gq-kind${k === kind ? ' on' : ''}`, undefined, { type: 'button', role: 'radio', 'aria-checked': String(k === kind) }) as HTMLButtonElement;
@@ -99,7 +94,7 @@ function setup() {
   const start = h('button', 'big gq-start', tr('Start the quiz'), { type: 'button' }) as HTMLButtonElement;
   start.onclick = () => run(grammarQuiz(levels, kind));
   body.replaceChildren(h('p', 'sub', tr('Ten questions at your JLPT level, as the test asks them. 7 / 10 counts for your daily streak.')),
-    h('h4', 'gr-sub', tr('Levels - one or more')), lvBox, h('h4', 'gr-sub', tr('Questions')), kinds, start);
+    lvBox, h('h4', 'gr-sub', tr('Questions')), kinds, start);
 }
 
 /** the sentence with its blanks — one, or four with ★ */

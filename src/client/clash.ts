@@ -134,7 +134,7 @@ function startTick() {
     const ms = left();
     if (room.status === 'question') {
       const frac = ms / room.limitMs;
-      $('clashBar').style.width = `${frac * 100}%`;
+      $('clashBar').style.transform = `scaleX(${frac})`; // (round 12: no layout ten times a second)
       $('clashBar').classList.toggle('low', ms < 5000);
       $('clashSecs').textContent = String(Math.ceil(ms / 1000));
       const s = Math.ceil(ms / 1000);
@@ -285,9 +285,13 @@ const before = (p: ClashView['players'][number]) => p.score - (p.last?.right ? p
 let boardDrawn = '';
 /**
  * 0.9.9.9.9.9 (round 11, the owner: "between the round during the results, you can show who overtakes who with animations"):
- * the board opens as it stood before the question, then the points come in - counted up - and the rows move to their new
- * places; whoever climbed gets ▲ and a glow, the leader a crown, and a banner says the moment (you took the lead, you passed
- * someone, someone passed you)
+ * the board opens as it stood before the question, then the points come in, then the rows move to their new places;
+ * whoever climbed gets ▲, the leader a crown, and a banner says the moment (you took the lead, you passed someone,
+ * someone passed you).
+ * Round 12 (the owner: "the overtaking animations are very laggy and low fps", "after the very first question it shouldn't
+ * show the overtaking animation"): one thing after another - the points, then the places - and every move is a transform or
+ * an opacity run by the browser's compositor (no width, no shadow, no blur to paint again on each frame, the numbers in a
+ * dozen steps); after the first question there is nobody to overtake: the rows come in at their places
  */
 function drawBoard(r: ClashView) {
   $('clashBoard').hidden = false;
@@ -295,52 +299,71 @@ function drawBoard(r: ClashView) {
   const key = `${r.id}:${r.n}`;
   if (boardDrawn === key) return; // (the same board again - a chat line came: no second show)
   boardDrawn = key;
-  const list = ranking(r);
-  const was = [...r.players].sort((a, b) => Number(a.left) - Number(b.left) || before(b) - before(a) || b.right - a.right);
+  const list = ranking(r), opening = r.n <= 1;
+  const was = opening ? list : [...r.players].sort((a, b) => Number(a.left) - Number(b.left) || before(b) - before(a) || b.right - a.right);
   const wasAt = new Map(was.map((p, i) => [p.id, i]));
   const top = Math.max(1, list[0]?.score ?? 1);
+  const part = (n: number) => Math.max(0.03, n / top);
+  const crown = (cls: string) => h('span', cls, '', { 'aria-hidden': 'true' });
   const rows = list.map((p, i) => {
-    const moved = (wasAt.get(p.id) ?? i) - i;
-    const row = h('div', `gc-row${p.id === seat() ? ' me' : ''}${p.left ? ' gone' : ''}${moved > 0 ? ' up' : ''}${(wasAt.get(p.id) ?? i) === 0 ? ' lead' : ''}`);
-    const bar = h('span', 'gc-bar'); const fill = h('i'); fill.style.width = `${Math.max(4, (before(p) / top) * 100)}%`; bar.append(fill);
+    const at = wasAt.get(p.id) ?? i, moved = at - i;
+    const row = h('div', `gc-row${p.id === seat() ? ' me' : ''}${p.left ? ' gone' : ''}${at === 0 && !opening ? ' lead' : ''}`);
+    const bar = h('span', 'gc-bar'); const fill = h('i'); fill.style.transform = `scaleX(${part(before(p))})`; bar.append(fill);
     const pts = h('span', 'gc-pts', String(before(p)));
     // (its place and the crown as they were; both change as the rows move)
-    const place = h('span', 'gc-place', String((wasAt.get(p.id) ?? i) + 1));
-    if ((wasAt.get(p.id) ?? i) === 0) place.append(h('span', 'gc-crown', '', { 'aria-hidden': 'true' }));
+    const place = h('span', 'gc-place', String(at + 1));
+    if (at === 0 && !opening) place.append(crown('gc-crown'));
     row.append(place, avatarBox(p, 'gc-av sm'), h('b', 'gc-name', p.name), bar, pts);
     // (0.9.9.9.9.7 round 6, the owner: the +score messed the table up): every row has every cell, empty or not, in columns
     // of a fixed width — the numbers stay in line whoever just scored
     row.append(h('span', 'gc-gain', p.last?.right && p.last.points ? `+${p.last.points}` : ''), h('span', `gc-move${moved > 0 ? ' up' : moved < 0 ? ' down' : ''}`, moved > 0 ? `▲${moved}` : moved < 0 ? `▼${-moved}` : ''), h('span', 'gc-combo', p.streak >= 2 ? `×${p.streak}` : ''));
-    row.style.animationDelay = `${i * 70}ms`;
-    return { row, p, moved, fill, pts, place, i };
+    return { row, p, moved, fill, pts, place, i, at };
   });
   const listEl = $('clashBoardList');
+  listEl.classList.remove('scored', 'moved');
   listEl.replaceChildren(...rows.map((x) => x.row));
-  // the old order first: each row put back where it was, then let go
-  const step = (rows[0]?.row.offsetHeight ?? 52) + 6;
-  for (const x of rows) { x.row.style.transition = 'none'; x.row.style.transform = `translateY(${x.moved * step}px)`; }
-  void listEl.offsetHeight;
+  const step = rows.length > 1 ? rows[1].row.offsetTop - rows[0].row.offsetTop : 0;
+  const ease = 'cubic-bezier(.22, 1, .36, 1)';
+  // the rows come in, in the old order; each waits where it was (the second animation holds it there) until it moves
+  const MOVE = 1150;
+  for (const x of rows) {
+    const from = `translate3d(0, ${x.moved * step}px, 0)`;
+    x.row.animate([{ opacity: 0, transform: `${from} translate3d(0, 14px, 0)` }, { opacity: 1, transform: from }], { duration: 320, delay: x.at * 45, easing: ease, fill: 'backwards' });
+    if (!x.moved) continue;
+    x.row.style.zIndex = x.moved > 0 ? '2' : '1'; // (whoever climbs passes over the others)
+    x.row.animate(x.moved > 0
+      ? [{ transform: from }, { transform: `translate3d(0, ${x.moved * step * 0.5}px, 0) scale(1.035)`, offset: 0.45 }, { transform: 'translate3d(0, 0, 0)' }]
+      : [{ transform: from }, { transform: 'translate3d(0, 0, 0)' }], { duration: 720, delay: MOVE, easing: 'cubic-bezier(.45, .05, .2, 1)', fill: 'backwards' });
+  }
   const banner = boardBanner(r, list, was);
   $('clashBoardTitle').after(banner);
-  setTimeout(() => {
+  const same = () => boardDrawn === key && !$('clashBoard').hidden;
+  setTimeout(() => { // the points come in
+    if (!same()) return;
+    listEl.classList.add('scored');
     for (const x of rows) {
-      x.row.style.transition = 'transform .75s cubic-bezier(.3, 1.25, .5, 1)';
-      x.row.style.transform = '';
-      x.fill.style.width = `${Math.max(4, (x.p.score / top) * 100)}%`;
-      countUp(x.pts, before(x.p), x.p.score, 700);
-      x.place.textContent = String(x.i + 1);
+      x.fill.style.transform = `scaleX(${part(x.p.score)})`;
+      countUp(x.pts, before(x.p), x.p.score, 520);
+    }
+  }, 480);
+  setTimeout(() => { // the places change
+    if (!same()) return;
+    for (const x of rows) {
+      const old = x.place.firstChild!; old.textContent = String(x.i + 1);
       x.row.classList.toggle('lead', x.i === 0);
-      if (x.i === 0) x.place.append(h('span', 'gc-crown pop', '', { 'aria-hidden': 'true' }));
+      const worn = x.place.querySelector('.gc-crown');
+      if (x.i === 0 && !worn) x.place.append(crown('gc-crown pop')); else if (x.i !== 0) worn?.remove();
     }
     listEl.classList.add('moved');
     if (banner.textContent) { banner.classList.add('on'); if (rows.some((x) => x.moved > 0 && x.p.id === seat())) audio.sfx.correct(3); }
-  }, 650);
+  }, MOVE + 330);
 }
+/** a number counted up to its value (round 12: in a dozen steps - enough to read as counting, and little to paint) */
 function countUp(el: HTMLElement, from: number, to: number, ms: number) {
   if (from === to) return;
-  const t0 = performance.now();
-  const go = (now: number) => { const k = Math.min(1, (now - t0) / ms); el.textContent = String(Math.round(from + (to - from) * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(go); };
-  requestAnimationFrame(go);
+  const N = 12; let i = 0;
+  const go = () => { i++; const k = i / N; el.textContent = String(Math.round(from + (to - from) * (1 - (1 - k) ** 2))); if (i < N && el.isConnected) setTimeout(go, ms / N); };
+  go();
 }
 /** (round 11) the moment of this board, in one line: the lead taken, someone passed (you, or by you) */
 function boardBanner(r: ClashView, now: ClashView['players'], was: ClashView['players']) {
@@ -353,9 +376,9 @@ function boardBanner(r: ClashView, now: ClashView['players'], was: ClashView['pl
   let text = '', kind = '';
   if (r.n > 1 && now[0] && was[0] && now[0].id !== was[0].id) {
     text = now[0].id === me ? tr('You took the lead!') : tr('{name} takes the lead!').replace('{name}', now[0].name); kind = now[0].id === me ? 'good' : 'lead';
-  } else if (passed(me).length) { text = tr('You overtook {names}!').replace('{names}', names(passed(me))); kind = 'good'; }
+  } else if (r.n > 1 && passed(me).length) { text = tr('You overtook {names}!').replace('{names}', names(passed(me))); kind = 'good'; }
   else {
-    const by = now.find((p) => p.id !== me && passed(p.id).some((o) => o.id === me));
+    const by = r.n > 1 ? now.find((p) => p.id !== me && passed(p.id).some((o) => o.id === me)) : undefined;
     if (by) { text = tr('{name} overtook you!').replace('{name}', by.name); kind = 'bad'; }
     else {
       const hot = [...now].sort((a, c) => c.streak - a.streak)[0];
@@ -367,32 +390,71 @@ function boardBanner(r: ClashView, now: ClashView['players'], was: ClashView['pl
   return b;
 }
 let overDrawn = '';
+/** (round 12) the reveal that is running: its timers, and what finishes it at once */
+let reveal: { id: string; timers: number[]; end: () => void } | null = null;
+function stopReveal() { for (const t of reveal?.timers ?? []) clearTimeout(t); reveal = null; }
+/**
+ * 0.9.9.9.9.9 (round 12, the owner: "after final question, can it announce on the podium 3rd place first, then 2nd, and
+ * finally with drums the 1st one? Just like in kahoot, then it shows the rest"): the three steps rise one after another,
+ * the third place first, each with its player; a roll of drums while the first step climbs and the others dim, then the
+ * winner, the crown and the confetti; only then how you finished, your numbers and everyone's places. A tap on the stage
+ * shows it all at once. (The "spotlights" of round 11 are gone: "the lights in grammar clash results are kinda weird")
+ */
 function drawOver(r: ClashView, changed: boolean) {
   $('clashOver').hidden = false;
+  chat($('clashOverChat'), r);
+  $('clashAgain').hidden = false; // (round 5: Back to lobby — the room's)
   // (round 11: drawn again only when something on it changed - a chat line doesn't start the show over)
   const key = `${r.id}:${Object.keys(r.ratings ?? {}).length}:${(r.order ?? []).join(',')}`;
-  if (overDrawn === key) { chat($('clashOverChat'), r); return; }
+  if (overDrawn === key) return;
   const first = !overDrawn.startsWith(`${r.id}:`);
   overDrawn = key;
-  const list = (r.order ?? ranking(r).map((p) => p.id)).map((id) => r.players.find((p) => p.id === id)!).filter(Boolean);
+  if (!first && reveal?.id === r.id) return; // (the ratings came in mid-show: `rest` draws them from the room as it is then)
+  stopReveal();
+  const list = finalOrder(r);
   const pod = $('clashPodium');
-  // (round 11: a stage - the spotlights, the winner crowned, the steps rising one after another, confetti)
-  pod.replaceChildren(...[1, 0, 2].filter((i) => list[i]).map((i) => {
+  const pods = [1, 0, 2].filter((i) => list[i]).map((i) => {
     const p = list[i];
     const c = h('div', `gc-pod p${i + 1}${p.id === seat() ? ' me' : ''}`);
-    if (i === 0) c.append(h('span', 'gc-crown big', '', { 'aria-hidden': 'true' }));
-    const pts = h('span', 'gc-pts', '0');
-    c.append(avatarBox(p, 'gc-av lg'), h('b', '', p.name), pts, h('span', 'gc-step', String(i + 1)));
-    if (first) setTimeout(() => countUp(pts, 0, p.score, 900), 500 + (2 - i) * 250); else pts.textContent = String(p.score);
-    return c;
-  }));
-  pod.classList.toggle('still', !first);
-  if (first) {
-    const fx = h('div', 'gc-confetti', undefined, { 'aria-hidden': 'true' });
-    const cols = ['#ffd479', '#e8563f', '#2f7fe0', '#2fa55a', '#b993ff', '#fff'];
-    for (let k = 0; k < 36; k++) { const c = h('i'); c.style.cssText = `--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 1.2).toFixed(2)}s;--t:${(2.2 + Math.random() * 1.6).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;background:${cols[k % cols.length]}`; fx.append(c); }
-    pod.append(fx);
-  }
+    const who = h('div', 'gc-pod-who'), pts = h('span', 'gc-pts', String(p.score));
+    if (i === 0) who.append(h('span', 'gc-crown big', '', { 'aria-hidden': 'true' }));
+    who.append(avatarBox(p, 'gc-av lg'), h('b', '', p.name), pts);
+    c.append(who, h('span', 'gc-step', String(i + 1)));
+    return { c, i, p, pts };
+  });
+  pod.replaceChildren(...pods.map((x) => x.c));
+  pod.className = 'gc-podium';
+  const over = $('clashOver');
+  /** what comes after the podium: how you finished, your numbers, the places (and the ratings, ranked) */
+  const rest = () => { over.classList.remove('gc-showing'); drawRest(room?.id === r.id ? room : r); };
+  const finale = () => { pod.append(confetti()); if (changed && !spectating && finalOrder(r)[0]?.id === seat()) audio.sfx.win(); else audio.sfx.podium(1); };
+  if (!first || !changed) { for (const x of pods) x.c.classList.add('in', 'still'); rest(); return; }
+  over.classList.add('gc-showing');
+  $('clashOverTitle').textContent = tr('And the winners are…');
+  scrollTo({ top: 0 });
+  const R = { id: r.id, timers: [] as number[], end: () => {} };
+  reveal = R;
+  const at = (ms: number, fn: () => void) => { R.timers.push(window.setTimeout(() => { if (reveal === R) fn(); }, ms)); };
+  const show = (i: number) => { const x = pods.find((q) => q.i === i); if (!x) return; x.c.classList.add('in'); countUp(x.pts, 0, x.p.score, 600); };
+  let t = 700;
+  for (const i of [2, 1]) if (list[i]) { at(t, () => { show(i); audio.sfx.podium(i + 1); }); t += 1700; }
+  const ROLL = 2300;
+  at(t, () => { pod.classList.add('drums'); pods.find((x) => x.i === 0)?.c.classList.add('rising'); audio.sfx.drumroll(ROLL / 1000); });
+  t += ROLL;
+  at(t, () => { pod.classList.remove('drums'); show(0); finale(); });
+  at(t + 1500, () => { reveal = null; rest(); });
+  R.end = () => { stopReveal(); audio.sfx.drumroll(0); pod.classList.remove('drums'); for (const x of pods) { x.c.classList.add('in', 'still'); x.pts.textContent = String(x.p.score); } finale(); rest(); };
+  pod.onclick = () => { if (reveal === R) R.end(); };
+}
+const finalOrder = (r: ClashView) => (r.order ?? ranking(r).map((p) => p.id)).map((id) => r.players.find((p) => p.id === id)!).filter(Boolean);
+function confetti() {
+  const fx = h('div', 'gc-confetti', undefined, { 'aria-hidden': 'true' });
+  const cols = ['#ffd479', '#e8563f', '#2f7fe0', '#2fa55a', '#b993ff', '#fff'];
+  for (let k = 0; k < 36; k++) { const c = h('i'); c.style.cssText = `--x:${(Math.random() * 100).toFixed(1)}%;--d:${(Math.random() * 0.9).toFixed(2)}s;--t:${(2.2 + Math.random() * 1.6).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;background:${cols[k % cols.length]}`; fx.append(c); }
+  return fx;
+}
+function drawRest(r: ClashView) {
+  const list = finalOrder(r);
   const mine = list.findIndex((p) => p.id === seat());
   // (round 11) your game in numbers
   const meP = list[mine];
@@ -401,19 +463,17 @@ function drawOver(r: ClashView, changed: boolean) {
     const stats = h('div', 'gc-stats');
     const card = (n: string, l: string) => { const c = h('div', 'gc-stat'); c.append(h('b', '', n), h('span', '', tr(l))); return c; };
     stats.append(card(`${mine + 1} / ${list.length}`, 'Place'), card(String(meP.score), 'Points'), card(`${meP.right} / ${r.total}`, 'Right answers'), card(`×${meP.best}`, 'Best combo'));
-    pod.after(stats);
+    $('clashPodium').after(stats);
   }
   $('clashOverTitle').textContent = spectating ? tr('{name} won!').replace('{name}', list[0]?.name ?? '') : tr(mine === 0 ? 'You won!' : `You finished ${mine + 1} of ${list.length}`);
   $('clashOverList').replaceChildren(...list.map((p, i) => {
     const row = h('div', `gc-row${p.id === seat() ? ' me' : ''}`);
+    row.style.animationDelay = `${i * 60}ms`;
     row.append(h('span', 'gc-place', String(i + 1)), avatarBox(p, 'gc-av sm'), h('b', 'gc-name', p.name), h('span', 'hint', tr(`${p.right} right · best combo ${p.best}`)), h('span', 'gc-pts', String(p.score)));
     const ch = r.ratings?.[p.id];
     if (ch) { const d = ch.after - ch.before; row.append(h('span', `gc-rate ${d >= 0 ? 'up' : 'down'}`, `${d >= 0 ? '+' : ''}${d}`)); }
     return row;
   }));
-  $('clashAgain').hidden = false; // (round 5: Back to lobby — the room's)
-  if (changed && !spectating) { if (mine === 0) audio.sfx.win(); else audio.sfx.lose(); }
-  chat($('clashOverChat'), r);
 }
 
 // ── 0.9.9.9.9.6 (round 7): Match history → Grammar Clash: the games, and each one's rounds (no replay) ──

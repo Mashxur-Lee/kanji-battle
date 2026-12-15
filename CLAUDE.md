@@ -28,8 +28,14 @@ serves the web game, the Android app (a WebView shell) and the Windows app (Elec
   opens the last browser-test report.
 - `scripts/emulator.sh` (0.9.9.9.9.7) runs the Android app on an Android 16 emulator (set up in `D:/AndroidTest`):
   start, install the newest release APK, open, tap, Back, screenshots — for what only the real app does.
-- `npx tsx scripts/boot-ink.mts` (0.9.9.9.9.9 round 10) writes the opening's 漢字 into `public/index.html` as brush-pen shapes
-  (`src/shared/brush.ts`; the lock screen draws the same with `mobile/…/Brush.java`, step for step): run it after changing the brush.
+- `npx tsx scripts/logo.mts` (0.9.9.9.9.9 round 12, it took over from boot-ink.mts and build-icons.mjs) writes the game's one logo, 漢字 with
+  a wizard's hat, everywhere it is: the opening, menu and sign-in in `public/index.html`, `src/shared/logo.ts`, the app's lock screen, and every
+  icon (tab, web app, Windows, Android). Run it after changing the brush (`src/shared/brush.ts`; the lock screen draws the same with
+  `mobile/…/Brush.java`, step for step) or the logo. It needs Chrome.
+- `npx tsx scripts/lock-lanterns.mts` (round 12) paints the sky in where the lock screen's lanterns hung (`res/drawable-nodpi/lock_clear_*.webp`), and
+  `npx tsx scripts/stage-glow.mts` cuts the 2D backgrounds' own rune light out of them (`public/bg/glow/`): run one after changing those paintings.
+- The dictionary's data changed (`scripts/build-dict.mjs`)? Change `DICT_V` (`src/client/dictui.ts`) and `MORE_V` (`src/client/dictpack.ts`), or devices that
+  keep it offline stay on the old words.
 - `npx tsx scripts/kanjivg-strokes.mts <kanjivg-*.xml>` (0.9.9.9.9.9 round 11) turns KanjiVG's release file (`gh release download -R KanjiVG/kanjivg`)
   into `data/kanji-strokes.br`: every character's strokes, which the server gives the lock screen (`/api/strokes`) before the recogniser's.
 - `npx tsx scripts/check-words.ts` looks up every furigana word of the chess lines and grammar sentences the way a tap

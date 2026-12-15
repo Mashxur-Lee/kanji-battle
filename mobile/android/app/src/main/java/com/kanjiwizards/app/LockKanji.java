@@ -298,16 +298,28 @@ final class LockKanji {
         }
         return backdrop;
     }
+    private static final float LOGO_PAD = .1f; // (the room for its shadow, of its width)
     private static Bitmap logo;
-    /** the game's icon (its 漢 seal) as a small round picture, once */
+    /**
+     * 0.9.9.9.9.9 (round 12, the owner: "we have too many logos now … we need to make 1 only"): the game's one logo, the same as in
+     * the opening and the menu (res/drawable-nodpi/kw_logo, drawn by scripts/logo.mts), on a soft shadow to read on any painting
+     */
     static synchronized Bitmap logo(Context ctx) {
         if (logo != null) return logo;
         try {
-            android.graphics.drawable.Drawable dr = ctx.getDrawable(R.mipmap.ic_launcher_round);
-            if (dr == null) return null;
-            Bitmap b = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888);
-            dr.setBounds(0, 0, 192, 192);
-            dr.draw(new Canvas(b));
+            Bitmap art = android.graphics.BitmapFactory.decodeResource(ctx.getResources(), R.drawable.kw_logo);
+            if (art == null) return null;
+            int aw = art.getWidth(), ah = art.getHeight(), m = Math.round(aw * LOGO_PAD);
+            Bitmap b = Bitmap.createBitmap(aw + 2 * m, ah + 2 * m, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            Paint blur = new Paint(Paint.ANTI_ALIAS_FLAG);
+            blur.setMaskFilter(new BlurMaskFilter(aw * .035f, BlurMaskFilter.Blur.NORMAL));
+            int[] off = new int[2];
+            Bitmap shade = art.extractAlpha(blur, off);
+            Paint dark = new Paint(Paint.ANTI_ALIAS_FLAG);
+            dark.setColor(0xC0050310);
+            c.drawBitmap(shade, m + off[0], m + off[1] + aw * .008f, dark);
+            c.drawBitmap(art, m, m, null);
             logo = b;
         } catch (Throwable ignored) { logo = null; }
         return logo;
@@ -582,7 +594,7 @@ final class LockKanji {
             if (it.isWord() && !it.wordRead.isEmpty()) last = on;
         } else last = cy + r + 42 * u;
         // (the logo above the seal: under the words it would meet the lock screen's lock and the home screen's dock)
-        float brandY = cy - r - 10 * u;
+        float brandY = cy - r - 14 * u;
         // (its words have a soft shadow, to read on the painting, and a soft dark oval behind them, faded in with them)
         text.setShadowLayer(Math.max(2f, u * 1.2f), 0, u * .3f, 0xCC000000);
         if (art != null && a > 0) {
@@ -626,19 +638,15 @@ final class LockKanji {
     }
 
     /**
-     * 0.9.9.9.9.9 (round 2, the owner: "you can also put the Kanji Wizards logo somewhere small"): the game's seal and its name,
-     * small, just above the kanji's seal — low down it went behind the home screen's dock and the lock screen's lock
+     * 0.9.9.9.9.9 (round 2, the owner: "you can also put the Kanji Wizards logo somewhere small"): the logo, small, just above the
+     * kanji's seal - low down it went behind the home screen's dock and the lock screen's lock (round 12: the game's one logo)
      */
     private static void brand(Canvas c, Bitmap logo, float cx, float y, float u, int w, int alpha) {
         if (logo == null || alpha == 0) return;
-        float ls = 9f * u;
-        Typeface bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
-        text.setTypeface(bold); text.setTextSize(5.2f * u);
-        float tw = text.measureText("Kanji Wizards"), gap = 2.2f * u, x0 = cx - (ls + gap + tw) / 2f;
-        pic.setAlpha(Math.round(alpha * .84f));
-        c.drawBitmap(logo, null, new android.graphics.RectF(x0, y - ls / 2f, x0 + ls, y + ls / 2f), pic);
+        float lw = 28f * u * (1 + 2 * LOGO_PAD), lh = lw * logo.getHeight() / logo.getWidth();
+        pic.setAlpha(Math.round(alpha * .92f));
+        c.drawBitmap(logo, null, new android.graphics.RectF(cx - lw / 2f, y - lh / 2f, cx + lw / 2f, y + lh / 2f), pic);
         pic.setAlpha(255);
-        line(c, "Kanji Wizards", x0 + ls + gap, y + 1.8f * u, 5.2f * u, w, 0xFFD9CFFF, bold, Math.round(alpha * .78f), Paint.Align.LEFT);
     }
 
     /**

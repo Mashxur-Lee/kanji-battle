@@ -736,7 +736,7 @@ test('0.9.9.9.9.8 (round 9) a changed model reaches players (its address carries
   assert.ok(g.includes('hand.z + (gripL ? 0 : 0.02)') && k.includes('inFist ? 0 : 0.02'), 'in the fist, not 2 cm out of it');
   assert.ok(g.includes("const GESTURES: Array<[Gesture, number]> = [['stretch', 2.8], ['hand', 2.4], ['shoulders', 1.6], ['neck', 2.2], ['tap', 1.3], ['foot', 1.5]];"));
   assert.ok(g.includes('lowR.rotation.x = lowRRest; shoulders[0].rotation.x = 0; shoulders[1].rotation.x = 0;'), 'set afresh each frame (no drift)');
-  assert.ok(a.includes("m.face?.(time, lunge > 0 || hit > 0.02 || f.poseK > 0.05"), 'not while casting, hit or posing');
+  assert.ok(a.includes("m.face?.(time, fin || lunge > 0 || hit > 0.02 || f.poseK > 0.05"), 'not while casting, hit or posing');
   assert.ok(a.includes("/[?&]kwdebug/.test(location.search) ? {} : null"), 'the debug camera only with ?kwdebug');
 });
 
@@ -1018,7 +1018,7 @@ test('0.9.9.9.9.8 (round 12) the Grammar quiz: several levels at once, the meani
     assert.equal(q.order![q.star], q.options[q.answer], 'the ★ piece is the answer');
   }
   const c = src('src/client/grammarquiz.ts');
-  assert.ok(c.includes('let levels: GrammarLevel[]') && c.includes("tr('Levels - one or more')") && c.includes('run(grammarQuiz(levels, kind))'));
+  assert.ok(c.includes('let levels: GrammarLevel[]') && c.includes('levelBar(lvBox, GRAMMAR_LEVELS.map(') && c.includes('run(grammarQuiz(levels, kind))'));
   assert.ok(c.includes("const meaning = h('p', 'gr-tr gq-meaning', t(q.tr));"), 'the translation while you answer');
   assert.ok(!c.includes('void readOut(q.full);') && c.includes('play.onclick = () => readOut(q.full);'), 'heard only when asked');
 });
@@ -1221,7 +1221,7 @@ test('0.9.9.9.9.8 (round 14) Combo pose preview: from one pose to another it mov
   assert.ok(a.includes("if (p === myPose) myPoseNext = null;\n        else if (myPose !== 'none' && myPoseK > 0.03) myPoseNext = p;"), 'the first-person corner too');
   // the old one eases out (quicker), then the new one comes in
   assert.ok(a.includes('if (f.poseNext !== undefined && f.poseK < 0.03) { f.pose = f.poseNext; f.poseNext = undefined; }'));
-  assert.ok(a.includes("f.poseK += ((f.poseNext === undefined && f.flame && f.pose !== 'none' ? 1 : 0) - f.poseK) * Math.min(1, dt * (f.poseNext === undefined ? 3 : 7));"));
+  assert.ok(a.includes("f.poseK += ((f.poseNext === undefined && f.flame && f.pose !== 'none' && fin?.winner !== key ? 1 : 0) - f.poseK) * Math.min(1, dt * (f.poseNext === undefined && fin?.winner !== key ? 3 : 7));"));
   assert.ok(a.includes('if (myPoseNext !== null && myPoseK < 0.03) { myPose = myPoseNext; myPoseNext = null; }') && a.includes('myPoseK = 0; myPoseNext = null;'));
 });
 
@@ -1707,8 +1707,8 @@ test("0.9.9.9.9.8 (round 19) a kanji's card (the kanji of the day's too) has + A
   // (0.9.9.9.9.9 round 9: a round + beside the ✕ that opens your decks, in place of the dropdown)
   assert.ok(at >= 0 && k.slice(at, end).includes('tools(wordHooks.addTo ? wordHooks.addTo(ch) : null, back)'), 'in the card');
   const d = src('src/client/decks.ts');
-  assert.ok(d.includes('wordHooks.addTo = (w, id) => addButton(w, id);'));
-  assert.ok(d.includes("shown = hit?.kanji ?? word;") && d.includes('`${shown} → ${label}`'), 'the toast names the word that went in');
+  assert.ok(d.includes('wordHooks.addTo = (w, id, entry) => addButton(w, id, entry);'));
+  assert.ok(d.includes('`${hit.kanji} → ${label}`') && d.includes('hits.find((w) => w.kanji === word)'), 'the toast names the word that went in');
 });
 
 test('0.9.9.9.9.8 (round 19) the kanji on the lock screen: a live wallpaper (the day or ten of a deck), a still picture where the lock screen keeps its own; nothing dangerous asked for', () => {

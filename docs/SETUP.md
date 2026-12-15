@@ -124,7 +124,7 @@ browser only talks to this server, never to the database).
   The server honours `X-KW-At` only for the calls in `src/shared/offline.ts` (0.9.9.9.7.1). Online queue,
   private games, the daily challenge (0.9.9.9.7.1: its timing must be the server's), friends and the admin
   pages need the server.
-- Icons: `assets/icon.svg` → `node scripts/build-icons.mjs` (needs `sharp`).
+- The logo and every icon (web, tab, Windows, Android): `npx tsx scripts/logo.mts` (needs Chrome installed).
 
 ## Stability
 
