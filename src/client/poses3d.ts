@@ -17,7 +17,7 @@ const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
  * is inside the limb (0.9.9.9.9.5: the rigged models hold the forearm bent forward — aiming the upper arm as if it hung
  * straight put the goblin's hands beside the staff and the staff through its chest); without one, straight down.
  */
-function reach(limb: THREE.Object3D, space: THREE.Object3D, target: THREE.Vector3, k: number, hand?: THREE.Vector3) {
+export function reach(limb: THREE.Object3D, space: THREE.Object3D, target: THREE.Vector3, k: number, hand?: THREE.Vector3) {
   const parent = limb.parent!;
   space.updateMatrixWorld(true);
   const t = parent.worldToLocal(space.localToWorld(target.clone()));

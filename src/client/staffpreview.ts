@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { buildStaff, GEM_Y, type Staff } from './staffs3d';
 import { isSword } from './swords3d';
+import { bookOf, isBook } from './books3d';
 
 export interface StaffPreview {
   show(id: string): void;
@@ -39,13 +40,15 @@ export function createStaffPreview(canvas: HTMLCanvasElement): StaffPreview | nu
   const holder = new THREE.Group(); holder.rotation.z = 0.12;
   scene.add(holder);
 
-  let staff: Staff | null = null, shownId = '';
+  let staff: Staff | null = null, shownId = '', shownAt = 0;
   // 0.9.9.9.9.9 (round 3, the owner: "in weapon preview in customization, the weapon size is different sometimes, sometimes
   // its big sometimes small"): the camera was set for a staff (2.2 tall, its middle at 0.3) — a sword (1.6-1.9, its middle
   // at 0.7) came out a third smaller and high up, the storm and void staffs bigger. Each weapon is measured as it's made
   // (its meshes; not the glow or the drifting bits) and framed by its own height and middle.
   let fitH = 2.2, fitMid = 0.3, fitReach = 0.3;
   function measure(s: Staff) {
+    const bk = bookOf(s)?.def; // 0.9.9.9.9.9 (round 13): a book - by its own size, with room for it open and its circle
+    if (bk) { fitH = bk.h * 1.5; fitMid = 0; fitReach = bk.w * 1.05; return; }
     const box = new THREE.Box3(), b = new THREE.Box3();
     s.group.updateMatrixWorld(true);
     s.group.traverse((o) => {
@@ -65,7 +68,7 @@ export function createStaffPreview(canvas: HTMLCanvasElement): StaffPreview | nu
     shownId = id;
     measure(staff); // (before it goes on the tilted holder: its own upright size)
     holder.add(staff.group);
-    gemLight.color.copy(staff.color); gemLight.position.set(0.3, GEM_Y + 0.2, 0.6);
+    gemLight.color.copy(staff.color); gemLight.position.set(0.3, isBook(id) ? 0.3 : GEM_Y + 0.2, 0.6);
     return staff;
   }
   let sizedW = -1, sizedH = -1; // (0.9.9.9.5.4: what the picture was made for — remade when the box changes)
@@ -93,17 +96,19 @@ export function createStaffPreview(canvas: HTMLCanvasElement): StaffPreview | nu
     const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
     if (!staff) return;
     if (canvas.clientWidth !== sizedW || canvas.clientHeight !== sizedH) size(); // (coming back to Customize: it was stretched)
-    holder.rotation.y += dt * 0.6;
+    const bk = isBook(shownId); // (round 13: a book turns a little to each side, not its back; shut a while, then open, its circle turning)
+    holder.rotation.y = bk ? 0.42 * Math.sin(time * 0.7) + 0.1 : holder.rotation.y + dt * 0.6;
     holder.position.y = Math.sin(time * 1.3) * 0.04;
     staff.gem.rotation.y += dt * 1.5;
     staff.gemMat.emissiveIntensity = 1.4 + Math.sin(time * 3) * 0.4;
     // (0.9.9.9.9.7 round 5: a sword is grey steel until you write — here it fills with its colour and drains again)
-    staff.update(time, dt, isSword(shownId) ? 0.5 - 0.5 * Math.cos(time * 0.9) : 0.25);
+    staff.update(time, dt, bk ? ((time - shownAt) % 8 > 3 && (time - shownAt) % 8 < 6.6 ? Math.min(0.8, ((time - shownAt) % 8 - 3) * 0.45 + 0.1) : 0) : isSword(shownId) ? 0.5 - 0.5 * Math.cos(time * 0.9) : 0.25);
     renderer.render(scene, camera);
   }
 
   return {
     show(id) {
+      if (shownId !== id) shownAt = time;
       use(id);
       size();
       if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
@@ -121,6 +126,7 @@ export function createStaffPreview(canvas: HTMLCanvasElement): StaffPreview | nu
       for (const id of ids) {
         // (0.9.9.9.9.5: a sword whole, its flat to the camera — the staff's close-up of the gem showed only its tip)
         if (isSword(id)) { camera.position.set(0.05, 0.68, 3.5); camera.lookAt(0, 0.68, 0); camera.updateProjectionMatrix(); holder.rotation.y = 0.25; } // (round 5: longer blades)
+        else if (isBook(id)) { camera.position.set(0, 0.16, 1.42); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); holder.rotation.y = 0.42; } // (round 13: shut, its cover and spine)
         else { camera.position.set(0.35, GEM_Y + 0.12, 1.6); camera.lookAt(0, GEM_Y - 0.02, 0); camera.updateProjectionMatrix(); holder.rotation.y = 0.6; }
         const s = use(id);
         s.update(1.2, 0, isSword(id) ? 0.85 : 0); // (round 5: a sword's picture in its colours — at rest they are all grey)

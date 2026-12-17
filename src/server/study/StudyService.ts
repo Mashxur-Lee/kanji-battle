@@ -230,7 +230,7 @@ export class StudyService {
   async setStaff(u: UserRecord, s: unknown) {
     if (!isStaff(s)) throw new StudyError('Unknown staff');
     const def = STAFFS.find((x) => x.id === s)!;
-    if (u.role !== 'admin' && !staffUnlocked(s, u.bestStreak ?? 0, u.unlocks, u.xp ?? 0)) throw new StudyError(def.league ? `Unlocks when you reach the ${def.league === 'KANA' ? 'Kana' : def.league} league in the Daily challenge` /* (0.9.9.9.9.9 round 7: reached, not passed) */ : def.season ? 'A monthly reward: complete that month\'s goals' : `Unlocks with a ${def.streak}-day daily streak`, 403);
+    if (u.role !== 'admin' && !staffUnlocked(s, u.bestStreak ?? 0, u.unlocks, u.xp ?? 0, def.book ? (await this.profile(u)).learned : 0)) throw new StudyError(def.book ? `Unlocks when you have learned ${def.learned} spells` /* (0.9.9.9.9.9 round 13) */ : def.league ? `Unlocks when you reach the ${def.league === 'KANA' ? 'Kana' : def.league} league in the Daily challenge` /* (0.9.9.9.9.9 round 7: reached, not passed) */ : def.season ? 'A monthly reward: complete that month\'s goals' : `Unlocks with a ${def.streak}-day daily streak`, 403);
     await this.store.update(u.id, { staff: s });
   }
 

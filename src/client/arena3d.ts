@@ -24,6 +24,9 @@ import { buildEnv, type Env } from './arenas';
 import { envShapesReady, loadEnvShapes } from './arenas/envshapes';
 import { wetStone } from './arenas/kit';
 import { isSword, swordTurn } from './swords3d';
+import { bookOf, isBook } from './books3d'; // 0.9.9.9.9.9 (round 13): the spell books -
+import { bookFighter, createBookHands } from './bookhands'; // how they are held,
+import { BOOK_LANDS, createBookFx } from './bookfx'; // and what they cast
 import { applyPose, isPose, notePose, type PoseId } from './poses3d';
 
 export type Who = 'me' | 'opp' | 'boss' | 'self' | `ally:${string}`; // ('self', round 12: you seen from outside, on stage only in the finisher)
@@ -54,7 +57,7 @@ export interface ArenaApi {
    * 0.9.9.9.9.9 (round 12): the last hit of a battle as a short scene; `hit` when it lands, `ms` how long the whole scene is.
    * null: not played (no 3D models yet, cinematics off) - the hit is then an ordinary cast
    */
-  finisher(from: Who, to: Who, kanji: string, o?: { damage?: number; crit?: boolean }): { hit: Promise<void>; ms: number } | null;
+  finisher(from: Who, to: Who, kanji: string, o?: { damage?: number; crit?: boolean }): { hit: Promise<void>; ms: number; /** when the spell leaves (its sound, for a sword or a book) */ castIn: number } | null;
   fizzle(who: Who): void;
   /** knocked out: lies down (you, in first person: your staff is gone) */
   ko(who: Who): void;
@@ -228,7 +231,7 @@ interface Fighter {
   ko: boolean;
   flame: THREE.Color | null; // combo flames / power aura
   aura: THREE.Sprite;
-  hurtUntil: number; lungeUntil: number; frostUntil: number; burnUntil: number;
+  hurtUntil: number; lungeUntil: number; /** (round 13) a book's spell is closing round them until then: no gestures */ spellUntil?: number; frostUntil: number; burnUntil: number;
   /** 0.9.9.9.7: hit by a spell — when, how hard, and which way it pushed them (they lean back and step away) */
   hitAt: number; hitPow: number; hitDir: THREE.Vector3;
   /** 0.9.9.9.7.3: the leg that steps back (0 / 1 — the other one each hit) */
@@ -601,16 +604,22 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   // light is in the scene itself, put where the gem is for each frame (see the frame) — in your hand it went when the hand
   // was hidden (a cinematic, a KO, the opponent in focus): one light fewer, and every lit shader was built again for it
   let gemAt = GEM_Y;
+  // 0.9.9.9.9.9 (round 13): a spell book has hands of its own - one under it, one held out at them
+  const bookHands = createBookHands();
+  fp.add(bookHands.group);
+  let bookMe = false, handKind = 'wizard';
   const gemLight = new THREE.PointLight(staff.color, 0.6, 4, 2);
   scene.add(gemLight);
   function setStaffSkin(id: string) {
     if (id === staffSkin) return;
     staffSkin = id;
-    staffGroup.remove(staff.group);
+    if (!bookMe) staffGroup.remove(staff.group);
     staff.group.traverse((o) => { (o as THREE.Mesh).geometry?.dispose?.(); });
     staff = buildStaff(id, sparkTex);
     if (isSword(id)) staff.group.rotation.y = swordTurn(id); // (0.9.9.9.9.5: your blade shows you its flat, not its edge; round 6: per sword)
-    staffGroup.add(staff.group);
+    bookMe = isBook(id);
+    if (bookMe) bookHands.hold(staff, handKind); else { bookHands.hold(null, handKind); staffGroup.add(staff.group); }
+    staffGroup.visible = fpArm.visible = !bookMe; bookHands.group.visible = bookMe;
     gemLight.color.copy(staff.color);
     gemAt = staff.gem.position.y; // (0.9.9.9.9.5: at a sword's tip)
   }
@@ -632,6 +641,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   let hands: { kind: string; right: FpHand; left: FpHand } | null = null;
   function setHand(kind: string) {
     if (hands?.kind === kind) return;
+    handKind = kind; if (bookMe) bookHands.hold(staff, kind);
     if (hands) {
       staffGroup.remove(hands.right.hand); fpArm.remove(hands.right.forearm); fpLeftM.remove(hands.left.hand); fpLeftFore.remove(hands.left.forearm);
       hands.right.dispose(); hands.left.dispose();
@@ -924,7 +934,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   const kick = (amount: number) => { if (!filming) shake = Math.max(shake, amount); };
 
   // spells in flight
-  interface Flight { sprite: THREE.Sprite; from: THREE.Vector3; to: THREE.Vector3; mid: THREE.Vector3; t: number; dur: number; color: THREE.Color; size: number; done: () => void; trailAt: number; gem?: THREE.Mesh; incoming?: boolean; target?: Who; wave?: THREE.Mesh; tilt?: number; launch?: () => THREE.Vector3 }
+  interface Flight { sprite: THREE.Sprite; from: THREE.Vector3; to: THREE.Vector3; mid: THREE.Vector3; t: number; dur: number; color: THREE.Color; size: number; done: () => void; trailAt: number; gem?: THREE.Mesh; incoming?: boolean; target?: Who; wave?: THREE.Mesh; tilt?: number; launch?: () => THREE.Vector3; /** (round 13) only the wait for a book's spell to land: nothing of it is seen */ unseen?: boolean }
   const flights: Flight[] = [];
   const koWait = new Set<Who>(); // knocked out, waiting for the spell that did it to land
   let koGen = 0; // (0.9.9.9.9.2: a new setup — a replay jumping back — drops the knock-outs still waiting)
@@ -1136,7 +1146,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     for (const p of particles.splice(0)) sparkGone(p.sprite);
     for (const b of bolts.splice(0)) { scene.remove(b.line); b.line.geometry.dispose(); drop(b.line.material as THREE.Material); }
     for (const f of floats.splice(0)) { scene.remove(f.sprite); (f.sprite.material as THREE.SpriteMaterial).map?.dispose(); drop(f.sprite.material as THREE.Material); }
-    hits.clear();
+    hits.clear(); bookFx.clear();
     trailPts.length = 0; trail.visible = false;
     shake = 0; flashUntil = 0; dragonBreathUntil = 0; inhaling = false; thrustAt = -1e9;
   }
@@ -1323,7 +1333,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   // your eyes. localStorage kb:cinema = off turns it off.
   // (0.9.9.9.7: a shot's time is counted in drawn frames, each at most 1/20 s — the first frames of a battle can take
   // a second each while the arena is built, and on the clock the fly-in was over before anything showed)
-  type Cine = { kind: 'impact' | 'victory' | 'finisher'; t: number; dur: number; who?: Who; a0?: number };
+  type Cine = { kind: 'impact' | 'victory' | 'finisher'; t: number; dur: number; who?: Who; a0?: number; /** (round 13) how much further back than usual: a book's spell is bigger than they are */ far?: number };
   /** 0.9.9.9.7.3 (?debug3d only, for screenshots): a fighter held at this moment of a hit's reaction */
   let heldHit: { who: string; ms: number } | null = null;
   let cine: Cine | null = null, cineW = 0, lastImpact = -1e9;
@@ -1343,7 +1353,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const w = t < 0.35 ? smooth(t / 0.35) : t > cine.dur - 0.45 ? smooth((cine.dur - t) / 0.45) : 1;
       const drift = (t / cine.dur) * 0.5; // (a slow push while it holds)
       const off = big ? new THREE.Vector3(-4.6 + drift, 2.6, 5.6 - drift) : new THREE.Vector3(-2.3 + drift * 0.6, 1.35, 2.9 - drift * 0.6);
-      return { pos: at.clone().add(off), look: at.clone().add(new THREE.Vector3(0, big ? 2.2 : 1.05, 0)), w };
+      if (cine.far) off.multiplyScalar(cine.far / Math.min(1, Math.max(0.7, camera.aspect * 1.5)));
+      return { pos: at.clone().add(off), look: at.clone().add(new THREE.Vector3(0, (big ? 2.2 : 1.05) * (cine.far ? 1.25 : 1), 0)), w };
     }
     // victory: round the fallen foe, slowly, until the battle closes
     const w = smooth(t / 0.9);
@@ -1360,7 +1371,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
    */
   const SELF_Z = 2.5; // where you stand in it: nearer than your own eyes are, so both are in one picture
   const FIN = { pull: 1.2, pullFor: 0.62, cast: 1.28, end: 4.7, bigEnd: 5.3 };
-  let fin: { winner: string; victim: string; t0: number; landed: boolean; charge: number; big: boolean } | null = null;
+  let fin: { winner: string; victim: string; t0: number; landed: boolean; charge: number; big: boolean; castAt: number } | null = null;
   let finBars: HTMLDivElement | null = null;
   function endFinisher() {
     if (!fin) return;
@@ -1374,7 +1385,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const A = fin && fighters.get(fin.winner), B = fin && fighters.get(fin.victim);
     if (!fin || !A || !B) { cine = null; return null; }
     const t = (performance.now() - fin.t0) / 1000, up = camera.aspect < 1, big = fin.big;
-    fin.charge = t < FIN.cast ? smooth(t / 0.9) : 0;
+    // (round 13: a book's circle grows as the camera flies back - the arm held out would be before the face)
+    fin.charge = t >= fin.castAt ? 0 : fin.castAt > FIN.cast ? smooth((t - FIN.cast) / 0.45) : smooth(t / 0.9);
     const a = A.group.position, b = B.group.position, hA = A.height * A.group.scale.y, hB = B.height * B.group.scale.y;
     const axis = b.clone().sub(a).setY(0).normalize(), side = new THREE.Vector3(-axis.z, 0, axis.x);
     // the face, a little from the side and from below, coming slowly closer
@@ -1604,7 +1616,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   /** (round 15) the gem's light where the gem is, or dark while your hand is hidden — the light count never changes; returns its own brightness */
   function placeGemLight() {
     const was = gemLight.intensity;
-    if (fp.visible) { staffGroup.updateWorldMatrix(true, false); gemLight.position.set(0, gemAt, 0).applyMatrix4(staffGroup.matrixWorld); } else gemLight.intensity = 0;
+    if (fp.visible && bookMe) staff.gem.getWorldPosition(gemLight.position);
+    else if (fp.visible) { staffGroup.updateWorldMatrix(true, false); gemLight.position.set(0, gemAt, 0).applyMatrix4(staffGroup.matrixWorld); } else gemLight.intensity = 0;
     return was;
   }
   /** (round 15) a frame drawn as every frame is: on High through the glow — straight onto the screen it needs shaders of another kind */
@@ -1701,7 +1714,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const thrust = th > 0 ? Math.sin(th * Math.PI) : 0;
       const charge = Math.min(1, channelShown);
       const swordMe = isSword(staffSkin);
-      eightAmp += ((charge > 0.05 && !still && !swordMe ? Math.min(1, 0.5 + charge * 0.6) : 0) - eightAmp) * Math.min(1, dt * 3);
+      eightAmp += ((charge > 0.05 && !still && !swordMe && !bookMe ? Math.min(1, 0.5 + charge * 0.6) : 0) - eightAmp) * Math.min(1, dt * 3);
       eightPhase += dt * (2.6 + charge * 1.4);
       const ex = Math.sin(eightPhase), ey = Math.sin(eightPhase * 2) / 2;
       fp.position.set(
@@ -1873,6 +1886,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         }
       }
       let gemScale = gemState === 'ready' ? 1 : 0;
+      if (bookMe) { // (round 13: its hands move in the view's own space; a cinematic still lowers them with the rest)
+        const bobY = myPose === 'float' ? Math.sin(time * 1.25 - 1.1) * 0.035 * pk : 0;
+        fp.position.set(0, bobY, 0); fp.rotation.z = 0; bookHands.group.scale.setScalar(1 / fp.scale.x);
+        bookHands.frame({ time, dt, charge, since: now - thrustAt, look, base: fpBase, size: fp.scale.x, still, pose: myPose, pk, twitch: twitchRot, deck: layout === 'deck' });
+      }
       if (gemState === 'growing') {
         const t = Math.min(1, (now - growAt) / GROW_MS);
         gemScale = t * t * (3 - 2 * t);
@@ -1890,12 +1908,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       // (0.9.9.9.9.5: softer — the staffs glowed too much. 0.9.9.9.9.9 round 12, the owner: "the glow on staffs' core is too much":
       // about half of that again, so the core's own shape shows; it still fills with light as you write)
       staff.gemMat.emissiveIntensity = 0.28 + charge * (0.5 + pulse * 0.3) + thrust * 1.2;
-      gemLight.intensity = (0.18 + charge * 1.2 + thrust * 2.6) * gemScale;
+      gemLight.intensity = (0.18 + charge * 1.2 + thrust * 2.6) * (bookMe ? 0.8 : gemScale);
       staff.glow.scale.setScalar((0.24 + charge * (0.2 + pulse * 0.1) + thrust * 0.45) * gemScale);
       (staff.glow.material as THREE.SpriteMaterial).opacity = 0.07 + charge * 0.12 + thrust * 0.12;
       staff.gem.rotation.y += dt * (0.8 + charge * 6);
       staff.update(time, dt, charge, still ? 0 : myFury);
-      if (gemScale > 0.9 && !still && fp.visible) {
+      if (gemScale > 0.9 && !still && fp.visible && (!bookMe || charge > 0.2)) {
         staff.gem.getWorldPosition(tmp);
         // the ∞ drawn in the air by the gem
         if (eightAmp > 0.25) spark(tmp.clone(), staff.color, { size: rnd(0.03, 0.05), life: 0.55, opacity: 0.9 });
@@ -1918,7 +1936,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (circle) circle.rotation.z += dt * 0.4;
       tintModel(f, now);
       if (f.ko) continue;
-      const lunge = Math.max(0, f.lungeUntil - now) / 450;
+      const lunge = Math.min(1, Math.max(0, f.lungeUntil - now) / 450);
       if (f.model) {
         const m = f.model;
         m.body.position.y = still ? 0 : Math.sin(time * 2 + f.height * 3) * 0.02;
@@ -1940,7 +1958,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         const writing = fin?.winner === key ? fin.charge * 0.2 /* (round 12: only the staff fills; a raised hand was before the face) */ : key === 'me' ? channelShown : (key === 'opp' || key.startsWith('ally:')) && oppChannelOn && (layout === 'deck' || f.typing) ? (layout === 'deck' ? 0.7 : 0.45) : 0;
         // while they type or write, the staff traces a figure-eight (∞) in the air — like yours
         const swordF = isSword(key === 'me' ? staffSkin : f.staffId); // (0.9.9.9.9.5: a sword trembles instead of drawing the ∞, and slashes across)
-        const inf = key === 'me' || swordF ? 0 : writing * (1 - Math.max(0, thrust));
+        const bookF = isBook(key === 'me' ? staffSkin : f.staffId); // (0.9.9.9.9.9 round 13)
+        const inf = key === 'me' || swordF || bookF ? 0 : writing * (1 - Math.max(0, thrust));
         const ax = -0.15 - writing * 0.75 - Math.max(0, thrust) * 0.9 + (key === 'me' ? twitchRot.x : 0) + Math.sin(time * 4.4) * 0.22 * inf;
         // (0.9.9.9.7.4: the arm eases on a value of its own — a hit's offset added to the arm's turn fed back into this
         // easing every frame and ran away with the hand)
@@ -1950,18 +1969,20 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
           + (swordF ? Math.sin(time * 60 + f.height) * 0.04 * writing + (lunge > 0 ? 0.7 - 1.6 * p * p * (3 - 2 * p) : 0) : 0);
         m.arm.rotation.y = key === 'me' ? twitchRot.y : 0;
         const glowLevel = key === 'me' ? channelShown : fin?.winner === key ? fin.charge : writing;
+        const bookOut = fin?.winner === key ? (now - fin.t0 > (fin.castAt - 0.65) * 1000 ? 1 : 0) : 1; // (the finisher's close-up: the book waits at the side)
         m.crystalMat.emissiveIntensity = 0.35 + glowLevel * (0.8 + pulse * 0.5) + lunge * 1.3; // (0.9.9.9.9.5: softer; round 12: half of that)
         m.glow.scale.setScalar(0.32 + glowLevel * (0.28 + pulse * 0.14) + lunge * 0.45);
         (m.glow.material as THREE.SpriteMaterial).opacity = 0.16 + glowLevel * 0.2 + lunge * 0.2;
         m.crystal.rotation.y += dt * (0.8 + glowLevel * 6);
-        m.staff.update(time, dt, glowLevel, f.fury ?? 0);
+        m.staff.update(time, dt, bookF ? Math.min(1, glowLevel * 1.6) * bookOut : glowLevel, f.fury ?? 0); // (a book's circle: nearly whole at the level an opponent writes at)
         // 0.9.9.7: on fire, they strike their combo pose (Customize)
         // (round 14: a change of pose eases the old one out first — quicker — then the new one in, as from standing)
         if (f.poseNext !== undefined && f.poseK < 0.03) { f.pose = f.poseNext; f.poseNext = undefined; }
         f.poseK += ((f.poseNext === undefined && f.flame && f.pose !== 'none' && fin?.winner !== key ? 1 : 0) - f.poseK) * Math.min(1, dt * (f.poseNext === undefined && fin?.winner !== key ? 3 : 7));
         // (round 5: a sword's slash isn't fought by the pose — it steps aside for the swing)
         const swingEnv3 = swordF && lunge > 0 ? Math.min(1, Math.sin(Math.PI * (1 - lunge)) * 1.8) : 0;
-        applyPose(m, f.pose, f.poseK * (1 - swingEnv3), time, swordF); // (always: back to standing resets the last pose — 0.9.9.7.3)
+        applyPose(m, bookF && f.pose !== 'float' ? 'none' : f.pose, f.poseK * (1 - swingEnv3), time, swordF); // (always: back to standing resets the last pose — 0.9.9.7.3)
+        if (bookF) bookFighter(m, time, dt, fin?.winner === key ? fin.charge : writing, Math.min(1, Math.max(0, f.lungeUntil - now) / 900), f.pose, f.poseK, bookOut);
         // 0.9.9.9.7.4: a hit, as a body takes one (the way hit reactions are animated): the impact snaps the chest back
         // and the head a beat later; the knees give and the hips drop to absorb it; the weight goes back, so one foot
         // steps back to catch it — lifted, then planted — and the torso turns a little to that side; the arms jolt with
@@ -2002,7 +2023,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         if (!f.ko) m.breathe?.(still ? 0 : time); // 0.9.9.9.5.4: the rigged models breathe
         // 0.9.9.9.9.8 (round 8): blinks, smiles, the weight shifting; (round 9) gestures at rest — not while casting, hit or posing
         // (0.9.9.9.9.9 round 12: nor in the finisher - a gesture raised the arm before the winner's face)
-        if (!f.ko) m.face?.(time, fin || lunge > 0 || hit > 0.02 || f.poseK > 0.05 || (key === 'me' && writing > 0.4) ? 0 : 1, !!opts.preview);
+        if (!f.ko) m.face?.(time, fin || lunge > 0 || hit > 0.02 || f.poseK > 0.05 || (key === 'me' && writing > 0.4) || now < (f.spellUntil ?? 0) ? 0 : 1, !!opts.preview);
         m.flinch?.(hit); // 0.9.9.9.7.3: a hit snaps the chest back (after breathe: it sets the same bones)
         m.groundFix?.(); // 0.9.9.9.6.3: feet never under the floor (poses, the bob, the kneel)
       } else if (f.dragon) {
@@ -2084,7 +2105,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (fl.incoming) mat.opacity = 1 - 0.75 * Math.max(0, Math.min(1, (t - 0.35) / 0.5));
       fl.sprite.scale.set(fl.size * 0.42 * grow, fl.size * 0.42 * grow, 1);
       fl.trailAt -= dt;
-      if (fl.trailAt <= 0 && !still) {
+      if (fl.trailAt <= 0 && !still && !fl.unseen) {
         fl.trailAt = 0.016;
         spark(fl.sprite.position, fl.color, { size: rnd(0.05, 0.13) * fl.size, life: 0.35, opacity: 0.8, vel: new THREE.Vector3(rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(-0.3, 0.3)) });
       }
@@ -2107,6 +2128,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     }
     if (flashing && performance.now() > flashUntil) flashEnd();
     hits.step(dt); // (0.9.9.9.9.1: the staffs' hits)
+    bookFx.step(dt); // (0.9.9.9.9.9 round 13: the books' spells)
     weather?.update(dt);
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i];
@@ -2181,6 +2203,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     scene, camera, sparkTex, lite: () => lite, spark, burst,
     flash: (c, at, power, ms) => flashAt(c, at.clone().add(new THREE.Vector3(0, 1.2, 1)), power, ms), // (round 17)
   });
+  // 0.9.9.9.9.9 (round 13): what a spell book casts - beams, a ball of earth or stone, a pillar from the sky
+  const bookFx = createBookFx({ scene, camera, sparkTex, lite: () => lite, spark, burst, flash: (c, at, power, ms) => flashAt(c, at.clone().add(new THREE.Vector3(0, 0.6, 1)), power, ms), kick });
   const staffIdOf = (who: Who) => (who === 'me' ? staffSkin : fighters.get(who)?.staffId) ?? 'verdant';
   /** the colour a staff's spell flies in (its gem), as a CSS colour */
   const spellColour = (who: Who) => `#${new THREE.Color(staffOf(staffIdOf(who)).gem).getHexString()}`;
@@ -2189,6 +2213,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     if (layout === 'deck' || from === 'boss') return;
     const def = staffOf(staffIdOf(from));
     const kind = def.base ?? def.id;
+    if (def.book) { // (round 13: its spell is its own - here only what they feel)
+      const c = new THREE.Color(def.gem);
+      if (to === 'me') screenHit(`${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}`, kind === 'earthtome' || kind === 'stonetome' ? 'leaf' : 'bolt');
+      return;
+    }
     const main = new THREE.Color(def.gem), tint = new THREE.Color(def.tint ?? def.gem);
     const t = fighters.get(to);
     const now = performance.now();
@@ -2273,7 +2302,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (caster) { caster.lungeUntil = performance.now() + 450; if (o.kind !== 'mana') caster.model?.smile?.(1.6); } // (round 8: a spell away — a smile)
       if (from === 'me') { channelShown = 0; channelLevel = 0; }
       if (kind !== 'attack') {
-        if (from === 'me' && gemState !== 'gone' && fp.visible) {
+        if (from === 'me' && bookMe) { thrustAt = performance.now(); gemState = 'gone'; bookOf(staff)?.flare(); }
+        else if (from === 'me' && gemState !== 'gone' && fp.visible) {
           // heal / mana: the gem lifts off the staff and flies into you, then it's used up
           thrustAt = performance.now(); gemState = 'gone';
           const g = new THREE.Mesh(staff.gem.geometry, staff.gemMat);
@@ -2308,22 +2338,38 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const size = (o.crit ? 1.5 : 1) * 1.15;
       const swordCast = layout !== 'deck' && from !== 'boss' && isSword(staffIdOf(from));
       if (from === 'me' && swordCast) swingNo = filming && typeof (window as { __kwSwing?: number }).__kwSwing === 'number' ? (window as unknown as { __kwSwing: number }).__kwSwing : (swingNo + 1 + Math.floor(Math.random() * 2)) % SWINGS.length; // (picked here: the wave needs its angle)
-      const flight = fly(start, end, kanji, color, size, 0.85, firstPerson, swordCast, from === 'me' && swordCast ? SWINGS[swingNo].tilt : undefined,
+      // 0.9.9.9.9.9 (round 13): a spell book - its spell plays itself (bookfx.ts); the flight is only the time until it lands
+      const bookId = layout !== 'deck' && from !== 'boss' && isBook(staffIdOf(from)) ? staffIdOf(from) : null;
+      const flight = fly(start, end, kanji, color, size, bookId ? BOOK_LANDS[bookId] : 0.85, firstPerson, swordCast, from === 'me' && swordCast ? SWINGS[swingNo].tilt : undefined,
         from === 'me' && swordCast ? () => pointOf('me', 'staff') : undefined, from === 'me' && swordCast ? SWING_MS * SW_END * 0.0009 : 0); // (it leaves the blade near the end of the cut)
       // 0.9.9.9.6.9: your big ones (a critical, or while you're on fire) — a side shot as it lands, now and then
-      if (from === 'me' && (to === 'opp' || to === 'boss') && (o.crit || myFlame) && !cine && performance.now() - lastImpact > 9000) {
+      if (from === 'me' && (to === 'opp' || to === 'boss') && (o.crit || myFlame) && !cine && performance.now() - lastImpact > 9000 && !(bookId && BOOK_LANDS[bookId] < 0.5)) { // (a book's beam: the camera flew through it - it stays in your eyes)
         lastImpact = performance.now();
-        startCine({ kind: 'impact', t: 0, dur: 1.9, who: to });
+        startCine({ kind: 'impact', t: 0, dur: 1.9 + (bookId ? BOOK_LANDS[bookId] : 0), who: to, far: bookId ? (to === 'boss' ? 1.7 : 1.75) : undefined });
       }
       flights[flights.length - 1].target = to;
+      if (bookId) {
+        const fl = flights[flights.length - 1], t = fighters.get(to), by = fighters.get(from);
+        fl.unseen = true; fl.sprite.visible = false;
+        if (from === 'me') bookOf(staff)?.flare(); else bookOf(by?.model?.staff)?.flare();
+        if (t) t.spellUntil = performance.now() + BOOK_LANDS[bookId] * 1000 + 500;
+        if (by) by.lungeUntil = performance.now() + (BOOK_LANDS[bookId] > 0.5 ? 900 : 620); // (the arm held out longer)
+        bookFx.cast({
+          id: bookId, from: () => pointOf(from, 'staff'), chest: end, height: t ? t.height * t.group.scale.y : 1.6, crit: !!o.crit, firstPerson,
+          ground: t ? t.group.position.clone().setY(0) : new THREE.Vector3(end.x, 0, end.z),
+          cover: (hidden) => { const b = t?.model?.root ?? t?.dragon?.root ?? t?.sprite; if (b) b.visible = !hidden; },
+        });
+      }
       const waveTilt = swordCast ? flights[flights.length - 1].tilt : undefined; // (0.9.9.9.9.8: the hit cuts along the wave)
       if (from === 'me') {
         // your staff thrusts and its gem launches forward with the spell; a new one builds up when you next write
         // (0.9.9.9.9.5: a sword slashes — a different one from last time — and its light leaves as the wave)
         thrustAt = performance.now(); gemState = 'gone';
-        const g = new THREE.Mesh(staff.gem.geometry, staff.gemMat); g.scale.setScalar(1.5); g.position.copy(start);
-        scene.add(g);
-        flights[flights.length - 1].gem = g;
+        if (!bookMe) {
+          const g = new THREE.Mesh(staff.gem.geometry, staff.gemMat); g.scale.setScalar(1.5); g.position.copy(start);
+          scene.add(g);
+          flights[flights.length - 1].gem = g;
+        }
       }
       await flight;
       if (gen !== fxGen) return;
@@ -2348,15 +2394,16 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
           staff.gem.getWorldPosition(tmp);
           for (let i = 0; i < 16; i++) spark(tmp.clone(), Math.random() < 0.5 ? staff.color : 0x9a9aa8, { size: rnd(0.02, 0.05), vel: new THREE.Vector3(rnd(-0.8, 0.8), rnd(-0.2, 0.9), rnd(-0.5, 0.5)), life: rnd(0.4, 0.7), gravity: -2.5 });
         }
-        gemState = 'gone';
-      }
+        gemState = 'gone'; bookOf(staff)?.shatter();
+      } else bookOf(fighters.get(who)?.model?.staff)?.shatter();
     },
     finisher(from, to, kanji, o = {}) {
       const a: Who = from === 'me' ? 'self' : from, b: Who = to === 'me' ? 'self' : to;
       const A = fighters.get(a), B = fighters.get(b);
       if (opts.preview || !cinemaOn || !active || fin || layout === 'deck' || !A?.model || !A.glb || !B?.glb) return null;
       A.group.visible = true; B.group.visible = true;
-      fin = { winner: a, victim: b, t0: performance.now(), landed: false, charge: 0, big: b === 'boss' };
+      const book = isBook(staffIdOf(a === 'self' ? 'me' : a)), castAt = FIN.cast + (book ? 0.65 : 0), slow = book ? castAt - FIN.cast + Math.max(0, BOOK_LANDS[staffIdOf(a === 'self' ? 'me' : a)] - 0.85) : 0;
+      fin = { winner: a, victim: b, t0: performance.now(), landed: false, charge: 0, big: b === 'boss', castAt };
       cine = { kind: 'finisher', t: 0, dur: 0 };
       A.model.smile?.(5);
       // (the scene opens on their face with a cut: whatever the arms were at - a combo pose, the cast before, a hit - is over;
@@ -2381,9 +2428,9 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
             done();
             setTimeout(() => { if (gen === fxGen) api.ko(b); }, 110);
           });
-        }, FIN.cast * 1000);
+        }, castAt * 1000);
       });
-      return { hit, ms: (fin.big ? FIN.bigEnd : FIN.end) * 1000 };
+      return { hit, ms: ((fin.big ? FIN.bigEnd : FIN.end) + slow) * 1000, castIn: castAt * 1000 };
     },
     ko(who) {
       // (round 12: in the finisher they fall when its spell lands, not when the server says it's over)
@@ -2413,6 +2460,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const f = fighters.get(who);
       if (!f || f.ko) return;
       f.ko = true;
+      { const b = bookOf(f.model?.staff); if (b) b.circle.visible = false; } // (round 13)
       // 0.9.9.9.6.9: you won — the camera walks round them
       if ((who === 'opp' || who === 'boss') && !meDown && !fin) {
         const d = camera.position.clone().sub(f.group.position);
@@ -2516,6 +2564,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (Math.random() < 0.6 && gemState === 'ready') { staff.gem.getWorldPosition(tmp); spark(tmp.clone(), staff.color.clone().lerp(new THREE.Color(0xffffff), 0.5), { size: rnd(0.04, 0.09), vel: new THREE.Vector3(rnd(-0.6, 0.6), rnd(0.2, 0.9), rnd(-0.3, 0.3)), life: 0.5 }); }
     },
     thrust() {
+      if (bookMe) return; // (round 13: the palm goes forward with the spell itself)
       thrustAt = performance.now();
       staff.gem.getWorldPosition(tmp);
       burst(tmp.clone(), staff.color, 18, 1.6, 0.08);

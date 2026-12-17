@@ -10078,9 +10078,16 @@ label.chip.on::before { content: none; display: none; }
 .cust-stage2:has(> .cust-snap) { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .cust-stage2 > .cust-snap { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .42s ease; }
 .cust-stage2 > .cust-snap.gone { opacity: 0; }
-/* 0.9.9.9.9.9 (round 13): your eyelids over the whole page, between the study phase and the battle (eyelids.ts moves them) */
+/* 0.9.9.9.9.9 (round 13): your eyelids over the whole page, between the study phase and the battle (eyelids.ts moves them). Each lid is its
+   curved edge over the middle line, 57.5% high (the arch's 50% and a little more), and a block 55% high that stays joined to it */
 .eyelids { position: fixed; inset: 0; z-index: 2147482000; pointer-events: none; overflow: hidden; contain: strict; }
 .eyelids[hidden] { display: none; }
+.eyelids > div { position: absolute; inset: 0; }
+.eyelids > div > * { position: absolute; left: 0; width: 100%; will-change: transform; }
+.eyelids i { height: 55%; background: #04020a; }
+.eyelids canvas { height: 57.5%; bottom: 50%; transform-origin: 50% 100%; } /* (the lower lid's is turned over the middle line) */
+.eyelids .up i { bottom: calc(50% - 1px); } .eyelids .down i { top: calc(50% - 1px); }
+.eyelids .up i { transform: translateY(-215%); } .eyelids .down i { transform: translateY(215%); }
 /* (round 12) the finisher: the film's two bars over the 3D view, the battle's own screen out of the way */
 .fin-bars { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .fin-bars[hidden] { display: none; }
@@ -10089,10 +10096,6 @@ label.chip.on::before { content: none; display: none; }
 .fin-bars > i:last-child { bottom: 0; --from: 101%; }
 @keyframes finBar { from { transform: translateY(var(--from)); } }
 body.finisher :is(#battle, #modeTitle, .topbar, #achPop) { opacity: 0; transition: opacity .22s; pointer-events: none; }
-.eyelids > i { position: absolute; left: -12%; width: 124%; height: 60%; background: #04020a; will-change: transform;
-  box-shadow: 0 0 calc(6 * var(--vh, 1vh)) calc(2 * var(--vh, 1vh)) rgba(4, 2, 10, .85); }
-.eyelids > i:first-child { top: 0; border-radius: 0 0 50% 50% / 0 0 34% 34%; transform: translateY(-106%); }
-.eyelids > i:last-child { bottom: 0; border-radius: 50% 50% 0 0 / 34% 34% 0 0; transform: translateY(106%); }
 
 /* ══ 0.9.9.9.9.9 (round 11): Grammar Clash dressed as the duel it is (the owner: "it is okay but it is very simple … the chat
    on pc is very small during round … show who overtakes who with animations … the overall results is plain too") ══ */
