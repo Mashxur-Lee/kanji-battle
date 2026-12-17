@@ -49,6 +49,15 @@ serves the web game, the Android app (a WebView shell) and the Windows app (Elec
   model ggml-large-v3-turbo-q5_0: transcribe 12 s windows every 6 s with `-ot/-d -ml 1 -mc 0`; whole-song runs
   invent text over intros). The lyrics files that came with a song are not always what is sung; a line not heard
   clearly is `unsure` (shown, nothing typed). An admin can also time a song in the game (Song lyrics → Time this song).
+  Since 0.9.9.9.9.9 round 13 the music never waits: a wrong letter turns red, and the result is the % of letters right.
+- The game's address is https://kanjiwizards.me (round 13; `src/shared/site.ts`). The same server still answers on the old
+  onrender.com address: browsers there are moved with their sign-in and settings (`client/move.ts`, `server/MoveBox.ts`,
+  `server/oldSite.ts`), older apps just go on working, so keep Render's own address on. DNS, search engines and pictures in
+  Cloudflare R2 (`server/objects.ts`, optional): `docs/SETUP.md`.
+- `public/about.html` and `about-ru.html` (round 13) are what search engines and AI assistants read: keep them, `llms.txt` and
+  `sitemap.xml` true when the game changes. They need no JavaScript.
+- Player reports (round 13): a report keeps its evidence (`server/study/ReviewService.ts`), and an admin sees chats only through a
+  report. What the team may see is written in the report window, `privacy.html` and the note in Settings: change all three together.
 - `npx tsx scripts/wordvoices.mts --out <kanji-wizards-voices folder>` (VOICEVOX running) records the battle words in
   the four characters' voices for the separate voices site (repo kanji-wizards-voices, GitHub Pages; ~24,600 clips,
   hours): only missing clips, `--levels N5,N4` to do some. Commit and push that repo to publish them.

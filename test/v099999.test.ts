@@ -22,8 +22,14 @@ test('0.9.9.9.9.9 version and patch notes; older Android apps are told to update
   for (const f of ['package.json', 'README.md']) assert.ok(src(f).includes('0.9.9.9.9.9'), f);
   const lock = JSON.parse(src('package-lock.json')) as { version: string; packages: Record<string, { version?: string }> };
   assert.equal(lock.version, '0.9.9.9.9.9'); assert.equal(lock.packages['']?.version, '0.9.9.9.9.9');
-  for (const k of ['Settings now says where it works', 'a wrong pick no longer holds you up', 'long words no longer run into each other', 'the background moves again', "a song's medal in the list is your best on the level picked", 'the preview plays only when you tap a song\'s cover']) assert.ok(wn.includes(k), k);
-  for (const k of ['теперь в настройках видно, где это работает', 'неверный выбор больше не задерживает', 'длинные слова больше не налезают друг на друга', 'фон снова движется', 'медаль песни в списке', 'отрывок играет, только когда вы нажимаете на обложку']) assert.ok(wn.includes(k), k);
+  for (const k of ['Settings now says where it works', 'a wrong pick no longer holds you up', 'long words no longer run into each other', 'the background moves again', "a song's result in the list is your best on the level picked", 'the preview plays only when you tap a song\'s cover']) assert.ok(wn.includes(k), k);
+  for (const k of ['теперь в настройках видно, где это работает', 'неверный выбор больше не задерживает', 'длинные слова больше не налезают друг на друга', 'фон снова движется', 'результат песни в списке', 'отрывок играет, только когда вы нажимаете на обложку']) assert.ok(wn.includes(k), k);
+  // (round 13: the domain, the books and the rest; what it undid is no longer said: the intro's camera, the song that waits)
+  for (const k of ['The game has its own address: kanjiwizards.me', 'Five spell books', 'the music never stops', 'У игры свой адрес: kanjiwizards.me', 'Пять книг заклинаний', 'музыка больше не останавливается']) assert.ok(wn.includes(k), k);
+  const now = wn.slice(wn.indexOf("v: '0.9.9.9.9.9'"), wn.indexOf("v: '0.9.9.9.9.8'"));
+  for (const k of ['the camera comes down from high above', 'When the song waits', 'камера спускается с высоты', 'Когда песня ждёт']) assert.ok(!now.includes(k), k);
+  // (what the team may look at after a report is said wherever the game speaks of privacy)
+  assert.ok(src('public/index.html').includes('and by our team if someone reports you') && src('src/client/i18n.ts').includes('а если на вас пожалуются, то и наша команда'));
 });
 
 test('0.9.9.9.9.9 Settings: the lock-screen row everywhere - "Android app only" on a computer, "Needs the newest app" in an older app', () => {
