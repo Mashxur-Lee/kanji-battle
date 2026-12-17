@@ -28,7 +28,7 @@ export function levelBar(box: HTMLElement, cells: LevelCell[], o: LevelBarOption
     box.classList.add('lvpick');
     const bar = document.createElement('div'); bar.className = 'lvbar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', tr(o.title ?? 'Levels'));
     for (const c of cells) {
-      const cell = document.createElement('label'); cell.className = 'lv';
+      const cell = document.createElement('label'); cell.className = 'lvcell'; // (round 13: not .lv, the small level tag elsewhere)
       const input = document.createElement('input'); input.type = 'checkbox'; input.value = c.v; input.disabled = !!o.readonly || !!c.locked;
       const face = FACE[c.v], name = document.createElement('b'); name.textContent = face ? face[0] : c.v; if (face) name.lang = 'ja';
       cell.append(input, name);
@@ -70,5 +70,5 @@ export function paint(box: HTMLElement) {
   const list = boxes(box);
   box.querySelector('.lv-all')?.setAttribute('aria-pressed', String(list.length > 0 && list.every((i) => i.checked)));
   // (the line between the kana and the JLPT levels only when both are there)
-  box.querySelector('.lvbar')?.classList.toggle('both', !!box.querySelector('.lv.kana:not([hidden]) ~ .lv:not(.kana):not([hidden])'));
+  box.querySelector('.lvbar')?.classList.toggle('both', !!box.querySelector('.lvcell.kana:not([hidden]) ~ .lvcell:not(.kana):not([hidden])'));
 }

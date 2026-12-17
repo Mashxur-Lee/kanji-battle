@@ -1838,3 +1838,12 @@ test('0.9.9.9.9.9 round 13 Song lyrics: the music never stops, no marks from S t
   const st = cleanSongState({ song: 'x', t: 3, li: 1, states: ['miss'], typed: ['k-'], marks: ['gbmm'], score: 12, right: 24, total: 200, typos: 3 }, () => true)!;
   assert.deepEqual([st.marks, st.right, st.total], [['gbmm'], 24, 200], 'a friend watching sees each letter as it went');
 });
+
+// 0.9.9.9.9.9 (round 13): the dictionary's badges were stretched ("fix the issue with this screenshot as well") - the level picker's cell style was on every .lv tag
+test('round 13: the level picker styles only its own cells, not every small level tag', () => {
+  const css = readFileSync('public/style.css', 'utf8');
+  for (const m of css.matchAll(/^\.lv \{([^}]*)\}/gm)) assert.ok(!/min-height|user-select/.test(m[1]), 'a plain .lv rule with the picker\'s size');
+  assert.match(css, /^\.lvcell, \.rs-opt/m);
+  assert.match(readFileSync('src/client/levelbar.ts', 'utf8'), /className = 'lvcell'/);
+  assert.match(css, /\.dw-tags \{ display: flex; align-items: center;/);
+});

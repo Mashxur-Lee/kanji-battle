@@ -2741,7 +2741,7 @@ button.dict-hit:hover { border-color: var(--accent); filter: none; }
 .dh-means { margin: 6px 0 0; padding-left: 22px; color: var(--text); font-size: .95rem; }
 .dh-means li { margin: 1px 0; }
 .dh-means li::marker { color: var(--muted); }
-.dw-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.dw-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
 .dw-tag { font-size: .72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); letter-spacing: .02em; }
 .dw-tag.common { color: var(--good); border-color: color-mix(in srgb, var(--good) 55%, transparent); }
 .dw-tag.lv { color: var(--accent2); border-color: color-mix(in srgb, var(--accent2) 55%, transparent); }
@@ -10312,7 +10312,8 @@ body:has(#kanjiDay:not([hidden]) .kd-lock) .audio-ctl .lock-btn:is(*, #kw#kw) { 
 }
 
 /* ══ 0.9.9.9.9.9 (round 12): the one level picker (src/client/levelbar.ts) - one quiet bar of equal cells, a chosen one filled.
-   A room's other choices (the clock, how many questions) are the same bar with one cell chosen ══ */
+   A room's other choices (the clock, how many questions) are the same bar with one cell chosen.
+   (round 13: its cells are .lvcell - as .lv they also restyled every level tag: the dictionary's stretched its badges, a player's "Lv 12" lost its pill) ══ */
 .lvpick { display: grid; gap: 8px; width: 100%; min-width: 0; text-align: left; }
 .lv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
 .lv-title, .rs-lbl { font: 800 .95rem/1.2 var(--ui, sans-serif); color: #d8d0f6; letter-spacing: 0; text-transform: none; }
@@ -10320,24 +10321,28 @@ body:has(#kanjiDay:not([hidden]) .kd-lock) .audio-ctl .lock-btn:is(*, #kw#kw) { 
 .lv-all:is(:hover, :focus-visible):is(*, #kw#kw) { background: rgba(169, 139, 255, .14); color: #d9ccff; }
 .lv-all[aria-pressed="true"]:is(*, #kw#kw) { color: #8f86b5; }
 .lvbar, .rs-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 16px; background: #0f0a24; border: 1px solid rgba(185, 160, 255, .2); }
-.lv, .rs-opt:is(*, #kw#kw) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 48px; margin: 0; padding: 5px 2px; border: 0; border-radius: 12px; background: none; box-shadow: none; text-shadow: none; transform: none; color: #a99fd2; font: 800 1.02rem/1 var(--ui, sans-serif); cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; transition: background .16s, color .16s, scale .12s; }
-.lv[hidden] { display: none; }
-.lv > input:is(*, #kw#kw) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.lv > b { font: inherit; }
-.lv.kana > b { font: 800 1.12rem/1 var(--jp, sans-serif); }
-.lv.kana > span { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; font: 700 .64rem/1.1 var(--ui, sans-serif); opacity: .85; }
-.lv:hover:not(.on, .locked), .rs-opt:hover:not(.on, :disabled):is(*, #kw#kw) { background: rgba(185, 160, 255, .1); color: #e9e3ff; }
-.lv:active:not(.locked), .rs-opt:active:not(:disabled) { scale: .95; }
-.lv.on, .rs-opt.on:is(*, #kw#kw) { background: #7a5af0; color: #fff; }
-.lv:has(> input:focus-visible), .rs-opt:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
-.lv.locked { opacity: .4; cursor: not-allowed; }
-.lv:has(> input:disabled):not(.locked), .rs-opt:disabled:is(*, #kw#kw) { cursor: default; opacity: 1; }
+.lvcell, .rs-opt:is(*, #kw#kw) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 48px; margin: 0; padding: 5px 2px; border: 0; border-radius: 12px; background: none; box-shadow: none; text-shadow: none; transform: none; color: #a99fd2; font: 800 1.02rem/1 var(--ui, sans-serif); cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; transition: background .16s, color .16s, scale .12s; }
+.lvcell[hidden] { display: none; }
+.lvcell > input:is(*, #kw#kw) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.lvcell > b { font: inherit; }
+/* (round 13: in a narrow panel - a room on a computer - "Hiragana" and "Katakana" were cut off: those two take the width their word needs) */
+.lvbar { display: flex; }
+.lvcell { flex: 1 1 0; }
+.lvcell.kana { min-width: max-content; }
+.lvcell.kana > b { font: 800 1.12rem/1 var(--jp, sans-serif); }
+.lvcell.kana > span { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; font: 700 .64rem/1.1 var(--ui, sans-serif); opacity: .85; }
+.lvcell:hover:not(.on, .locked), .rs-opt:hover:not(.on, :disabled):is(*, #kw#kw) { background: rgba(185, 160, 255, .1); color: #e9e3ff; }
+.lvcell:active:not(.locked), .rs-opt:active:not(:disabled) { scale: .95; }
+.lvcell.on, .rs-opt.on:is(*, #kw#kw) { background: #7a5af0; color: #fff; }
+.lvcell:has(> input:focus-visible), .rs-opt:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.lvcell.locked { opacity: .4; cursor: not-allowed; }
+.lvcell:has(> input:disabled):not(.locked), .rs-opt:disabled:is(*, #kw#kw) { cursor: default; opacity: 1; }
 /* (the last chosen one stays: it shakes its head) */
-.lv.stay { animation: lvStay .32s ease-in-out; }
+.lvcell.stay { animation: lvStay .32s ease-in-out; }
 @keyframes lvStay { 25% { transform: translateX(-4px); } 60% { transform: translateX(3px); } }
 /* (a hairline between the two alphabets and the JLPT levels) */
-.lvbar.both > .lv.kana + .lv:not(.kana) { margin-left: 9px; }
-.lvbar.both > .lv.kana + .lv:not(.kana)::before { content: ""; position: absolute; left: -7px; top: 22%; bottom: 22%; width: 1px; background: rgba(185, 160, 255, .28); }
+.lvbar.both > .lvcell.kana + .lvcell:not(.kana) { margin-left: 9px; }
+.lvbar.both > .lvcell.kana + .lvcell:not(.kana)::before { content: ""; position: absolute; left: -7px; top: 22%; bottom: 22%; width: 1px; background: rgba(185, 160, 255, .28); }
 .q-levels-row { display: block; width: min(100%, 620px); margin-inline: auto; }
 .p-set-row > .lvpick { flex: 1 1 300px; max-width: 560px; }
 #levelChips + .hint { margin-top: 10px; }
@@ -10346,12 +10351,12 @@ body:has(#kanjiDay:not([hidden]) .kd-lock) .audio-ctl .lock-btn:is(*, #kw#kw) { 
 .rs-lbl { min-width: 0; }
 .rs-opt { white-space: nowrap; font-size: .98rem; }
 :root[data-theme="light"] :is(.lvbar, .rs-seg) { background: #ece6ff; border-color: rgba(107, 63, 214, .2); }
-:root[data-theme="light"] .lv, :root[data-theme="light"] .rs-opt:is(*, #kw#kw) { color: #574c86; }
-:root[data-theme="light"] .lv:hover:not(.on, .locked), :root[data-theme="light"] .rs-opt:hover:not(.on, :disabled):is(*, #kw#kw) { background: rgba(107, 63, 214, .1); color: #2a1f52; }
-:root[data-theme="light"] .lv.on, :root[data-theme="light"] .rs-opt.on:is(*, #kw#kw) { background: #6b3fd6; color: #fff; }
+:root[data-theme="light"] .lvcell, :root[data-theme="light"] .rs-opt:is(*, #kw#kw) { color: #574c86; }
+:root[data-theme="light"] .lvcell:hover:not(.on, .locked), :root[data-theme="light"] .rs-opt:hover:not(.on, :disabled):is(*, #kw#kw) { background: rgba(107, 63, 214, .1); color: #2a1f52; }
+:root[data-theme="light"] .lvcell.on, :root[data-theme="light"] .rs-opt.on:is(*, #kw#kw) { background: #6b3fd6; color: #fff; }
 :root[data-theme="light"] :is(.lv-title, .rs-lbl) { color: #3b3165; }
 :root[data-theme="light"] .lv-all:is(*, #kw#kw) { color: #6b3fd6; }
-:root[data-theme="light"] .lvbar.both > .lv.kana + .lv:not(.kana)::before { background: rgba(107, 63, 214, .25); }
+:root[data-theme="light"] .lvbar.both > .lvcell.kana + .lvcell:not(.kana)::before { background: rgba(107, 63, 214, .25); }
 /* (round 12) a phone's lobby: the mode's name starts under Leave room, not behind it */
 @media (max-width: 900px) { #lobby .lobby-mode { margin-top: 16px; } }
 /* (round 12) Grammar Clash stays where it starts, whatever the phase (zoom.ts no longer centres it) */
