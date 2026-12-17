@@ -835,8 +835,8 @@
         <div class="sp-head"><div id="songTitle" class="song-title"></div><span id="songPart" class="sp-part"></span></div>
         <!-- 0.9.9.9.9.8 (round 3): the line in Japanese, on the cover under the title (no furigana) -->
         <p id="songJpStage" class="sp-jp" lang="ja"></p>
-        <!-- 0.9.9.9.9.8: the score so far, rising from 0 as you sing, with its mark -->
-        <div id="songLive" class="sp-live" aria-live="off"><span id="songLiveGrade" class="spl-grade g-f">F</span><b id="songLiveScore">0</b><small>/ 100</small></div>
+        <!-- 0.9.9.9.9.8: the result so far, rising from 0 as you sing (0.9.9.9.9.9 round 13: the letters right, in percent) -->
+        <div id="songLive" class="sp-live" aria-live="off"><b id="songLiveScore">0</b><small>%</small></div>
       </div>
       <div class="sp-bar">
         <div class="sp-progress"><b id="songCount">0 / 0</b><div class="song-track"><i id="songBar"></i></div></div>
@@ -856,7 +856,6 @@
       <div class="sp-swap">
         <div class="sp-words">
         <div id="songLine" class="song-line"></div>
-        <p id="songWait" class="song-wait" hidden>The song waits for you - type the missing words</p>
         </div>
         <!-- 0.9.9.9.9.7 (round 6): while nothing is to be typed, the words and the box step aside for the music -->
         <div class="sp-gapbox" aria-live="polite"><canvas id="songViz" class="sp-viz" aria-hidden="true"></canvas><p id="songGapNote" class="sp-gapnote"></p></div>
@@ -875,7 +874,7 @@
         <button id="songShowTr" class="pill sp-switch" type="button" aria-pressed="true">Translation</button>
         <span id="songScore" class="hint song-score"></span>
       </div>
-      <div id="songDone" class="song-done" hidden><b>Song finished!</b><div class="sd-result"><div id="songDoneGrade" class="sd-medal"></div><div class="sd-side"><div class="sd-scorebox"><span id="songDoneScore" class="sd-score">0</span><small>/ 100</small></div><span id="songDoneNote" class="sd-note"></span><span id="songDoneFriend" class="sd-note sd-friend" hidden></span><div id="songDoneStats" class="sd-stats"></div></div></div><div id="songRecap" class="sd-recap" hidden></div><div class="song-done-btns"><button id="songAgain" class="big" type="button">Sing again</button><button id="songBackList" class="pill" type="button">Other songs</button></div></div>
+      <div id="songDone" class="song-done" hidden><b>Song finished!</b><div class="sd-result"><div id="songDoneRing" class="sd-ring"></div><div class="sd-side"><b id="songDoneCount" class="sd-count"></b><span id="songDoneNote" class="sd-note"></span><span id="songDoneFriend" class="sd-note sd-friend" hidden></span><div id="songDoneStats" class="sd-stats"></div></div></div><div id="songRecap" class="sd-recap" hidden></div><div class="song-done-btns"><button id="songAgain" class="big" type="button">Sing again</button><button id="songBackList" class="pill" type="button">Other songs</button></div></div>
     </div>
   </section>
   <!-- 0.9.9.9.9.8 (round 10): Quizzes → Grammar quiz -->

@@ -2,7 +2,7 @@ import type { QuizStats } from '../shared/quizstats';
 import type { GrammarLevel } from '../shared/grammar'; // 0.9.9.9.9.9 (round 6)
 import type { DictRaw } from '../shared/dict'; // 0.9.9.9.9.9 (round 9)
 /** 0.9.9.9.9.7 (round 8): one play of a song (server/songstore.ts) */
-export interface SongPlay { at: number; mode: 'easy' | 'hard' | 'pick'; score: number; right: number; total: number; typos: number; waited: number }
+export interface SongPlay { at: number; mode: 'easy' | 'hard' | 'pick'; score: number; right: number; total: number; typos: number; letters?: boolean }
 import type { DmView, PlayerStatus } from '../shared/protocol';
 /** 0.9.9.9.6: one conversation of the messenger */
 export interface Conversation { id: string; name: string; pic: string | null; online: boolean; support: boolean; last: DmView; unread: number; friend: boolean; muted?: boolean;
@@ -242,7 +242,7 @@ export const api = {
   songs: () => call<{ best: Record<string, { easy?: number; hard?: number; pick?: number }>; timing: Record<string, { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[]; at: number }>; history?: Record<string, SongPlay[]>; hidden?: string[] }>('GET', '/api/songs'),
   /** 0.9.9.9.9.8 (round 4): your friends' best score on each song */
   songFriends: () => call<{ friends: Array<{ id: string; name: string; best: Record<string, { easy?: number; hard?: number; pick?: number }> }> }>('GET', '/api/songs/friends'),
-  songScore: (id: string, mode: string, score: number, stats?: { right: number; total: number; typos: number; waited: number }) => call<{ best: Record<string, { easy?: number; hard?: number; pick?: number }>; history?: Record<string, SongPlay[]>; achievements?: string[] }>('POST', '/api/songs/score', { id, mode, score, stats }),
+  songScore: (id: string, mode: string, score: number, stats?: { right: number; total: number; typos: number; letters: boolean }) => call<{ best: Record<string, { easy?: number; hard?: number; pick?: number }>; history?: Record<string, SongPlay[]>; achievements?: string[] }>('POST', '/api/songs/score', { id, mode, score, stats }),
   /** 0.9.9.9.9.8 (round 8): an admin turns a song off for everyone, or on again */
   songHidden: (id: string, off: boolean) => call<{ hidden: string[] }>('PUT', `/api/admin/songs/${id}/hidden`, { off }),
   /** 0.9.9.9.9.8 (round 8): the admin's AI players tab */

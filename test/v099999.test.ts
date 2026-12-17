@@ -50,9 +50,8 @@ test('0.9.9.9.9.9 Song lyrics, Easy: no wait after a wrong pick; "Your picks" be
   assert.ok(css.includes('.sc-choice { container-type: inline-size; min-width: 0; }') && css.includes('.sc-choice b { font-size: min(1.75rem, calc(90cqi / var(--len, 3))); }') && css.includes('.sp2.pick > .song-choices.sc-long { grid-template-columns: repeat(2, minmax(0, 1fr)); }'));
   assert.ok(css.lastIndexOf('.sc-choice b { font-size: min(1.75rem') > css.lastIndexOf('.sc-choice b { font-size: 1.75rem; }'), 'after the old size, so it wins');
   // the wait on Easy asks for a pick
-  assert.ok(c.includes("tr(m === 'pick' ? 'The song waits for you - pick the missing words' : 'The song waits for you - type the missing words')"));
   const ru = src('src/client/i18n.ts');
-  for (const s of ['"Your picks": "Ваши выборы",', '"The song waits for you - pick the missing words": "Песня ждёт вас — выберите пропущенные слова",']) assert.ok(ru.includes(s), s);
+  for (const s of ['"Your picks": "Ваши выборы",']) assert.ok(ru.includes(s), s);
 });
 
 test('0.9.9.9.9.9 Song lyrics: the background moves on its page; each level\'s medal in the list; the preview from the cover only', () => {
@@ -1803,4 +1802,39 @@ test('0.9.9.9.9.9 round 13 checking a report: admins only, said in the report wi
   assert.ok(p.includes('the team may look at your messages to check the report') && p.includes('команда может посмотреть ваши сообщения, чтобы проверить жалобу') && !/30 days|30 дней/.test(p));
   const pg = src('src/server/db/PgStore.ts');
   for (const f of ['sweepReplays', 'trimReplays']) assert.ok(new RegExp(`async ${f}.*kw_reports p where p.kind = 'report' and not p.done`).test(pg), f);
+});
+
+test('0.9.9.9.9.9 round 13 Song lyrics: each letter green or red and on to the next; any common spelling; one slip costs one letter; the result is the letters right out of all', async () => {
+  const { typeLetter, endWord, songPct, SONGS, lineWords } = await import('../src/shared/songs');
+  const run = (words: readonly string[], keys: string) => {
+    const m = words.map(() => ''); let i = 0;
+    for (const c of keys) for (;;) { if (i >= words.length) break; const r = typeLetter(words[i], m[i], c); m[i] = r.marks; if (r.marks.length >= words[i].length) i++; if (r.used) break; }
+    return m.join(' ');
+  };
+  // the owner: "even if 1st letter is wrong but the 2nd is right, it should make the 2nd green and it should keep going"
+  assert.equal(run(['kimi'], 'ximi'), 'bggg'); assert.equal(run(['kimi', 'no'], 'zzzzno'), 'bbbb gg');
+  assert.deepEqual([run(['kimi'], 'kkimi'), run(['kimi'], 'kmi'), run(['kimi'], 'xkimi')], ['gbgg', 'gbgg', 'bggg'], 'a letter too many, one left out, the right one after a wrong one: one letter each');
+  for (const [w, k] of [['shizuka', 'siduka'], ['tsuki', 'tuki'], ['chikai', 'tikai'], ['cha', 'tya'], ['fune', 'hune'], ['ja', 'zya'], ['macchi', 'matchi'], ['yuuyake', 'yuyake'], ['yuyake', 'yuuyake'], ['toori', 'touri'], ['kanji', 'kannji']] as const) assert.match(run([w], k), /^g+$/, `${w} typed ${k}`);
+  assert.equal(run(['kou', 'wa', 'wo', 'e'], 'kohaohe'), 'ggg gg gg g', 'a last long vowel left out; は を へ as they are written');
+  const ime = (w: string) => w.replace(/shi/g, 'si').replace(/sh/g, 'sy').replace(/chi/g, 'ti').replace(/ch/g, 'ty').replace(/tsu/g, 'tu').replace(/ji/g, 'zi').replace(/j/g, 'zy').replace(/fu/g, 'hu');
+  for (const s of SONGS) for (const l of s.lines) { const w = lineWords(l).filter((x) => /^[a-z]+$/.test(x)); for (const f of [(x: string) => x, ime]) assert.equal(run(w, w.map(f).join('')), w.map((x) => 'g'.repeat(x.length)).join(' '), `${s.id}: ${w.join(' ')}`); }
+  assert.deepEqual([endWord('kimi', 'gb'), endWord('kou', 'gg'), endWord('kimi', '', 'h')], ['gbmm', 'ggg', 'hhhh'], 'the rest is missed, or shown');
+  assert.deepEqual([songPct(0, 0), songPct(0, 200), songPct(50, 200), songPct(199, 200), songPct(200, 200)], [0, 0, 25, 99, 100], '100 only when every letter is right');
+});
+
+test('0.9.9.9.9.9 round 13 Song lyrics: the music never stops, no marks from S to F, nothing taken off; the server keeps the letters', async () => {
+  const c = src('src/client/songs.ts'), html = src('public/index.html'), css = src('public/style.css');
+  assert.ok(!/waiting|waitedMs|songWait/.test(c) && !html.includes('songWait') && !css.includes('song-wait'), 'no waiting song');
+  const lp = c.slice(c.indexOf('function loop() {'), c.indexOf('function drawLive('));
+  assert.ok(!lp.includes('.pause()'), 'the loop never pauses it');
+  assert.ok(lp.includes('closeLine(li);') && c.includes('Math.max(due, lines[i].end)'), 'a line with words left goes as the next one is due, the rest missed');
+  assert.ok(!/songGrade|gradeMedal|SONG_GRADES/.test(c + src('src/shared/songs.ts')) && !/\.spl-grade|\.sd-medal|\.medal/.test(css));
+  assert.ok(c.includes('const score = songPct(right, total);') && c.includes("tr(mode === 'pick' ? '{r} of {n} words' : '{r} of {n} letters')"));
+  const { MemoryStore } = await import('../src/server/db/Store'), { SongStore } = await import('../src/server/songstore');
+  const ss = new SongStore(new MemoryStore(), () => 5);
+  await ss.score('u', 'shiroi-tegami', 'hard', 92, { right: 1203, total: 1310, typos: 40, letters: true });
+  assert.deepEqual((await ss.history('u'))['shiroi-tegami'][0], { at: 5, mode: 'hard', score: 92, right: 1203, total: 1310, typos: 40, letters: true });
+  const { cleanSongState } = await import('../src/server/SongHub');
+  const st = cleanSongState({ song: 'x', t: 3, li: 1, states: ['miss'], typed: ['k-'], marks: ['gbmm'], score: 12, right: 24, total: 200, typos: 3 }, () => true)!;
+  assert.deepEqual([st.marks, st.right, st.total], [['gbmm'], 24, 200], 'a friend watching sees each letter as it went');
 });

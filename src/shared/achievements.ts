@@ -79,9 +79,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   // Song lyrics
   { id: 'first-song', name: 'First Song', how: 'Finish a song in Song lyrics.', icon: 'note', color: '#ff9ec7', tier: 1 },
   { id: 'setlist', name: 'Setlist', how: 'Finish 5 different songs.', icon: 'note', color: '#7fd1ff', tier: 2 },
-  { id: 'gold-record', name: 'Gold Record', how: 'Score S (95 or more) on a song.', icon: 'disc', color: '#ffd479', tier: 2 },
-  { id: 'virtuoso', name: 'Virtuoso', how: 'Score S on a song in Hard.', icon: 'disc', color: '#ff6b98', tier: 3 },
-  { id: 'platinum-album', name: 'Platinum Album', how: 'Score S in Hard on all 10 songs.', icon: 'disc', color: '#e8f4ff', tier: 5 },
+  { id: 'gold-record', name: 'Gold Record', how: 'Get 95% or more on a song on Medium or Hard.', icon: 'disc', color: '#ffd479', tier: 2 },
+  { id: 'virtuoso', name: 'Virtuoso', how: 'Get 95% or more on a song on Hard.', icon: 'disc', color: '#ff6b98', tier: 3 },
+  { id: 'platinum-album', name: 'Platinum Album', how: 'Get 95% or more on Hard on all 10 songs.', icon: 'disc', color: '#e8f4ff', tier: 5 },
   // Grammar and Grammar Clash
   { id: 'first-lesson', name: 'First Lesson', how: 'Pass a grammar lesson.', icon: 'bookmark', color: '#8be37a', tier: 1 },
   { id: 'grammarian', name: 'Grammarian', how: 'Pass 50 grammar lessons.', icon: 'tome', color: '#4dd6c8', tier: 2 },

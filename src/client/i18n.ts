@@ -806,7 +806,6 @@ const RU: Record<string, string> = {
   '✓ やま - your first spell!': '✓ やま — ваше первое заклинание!',
   'Almost - type yama (or やま)': 'Почти — напечатайте yama (или やま)',
   // 0.9.9.9.9.7 (round 2): Song lyrics
-  "A song plays and its words show - type the hidden ones in romaji as it sings. If a line ends before you have typed it, the song waits for you. Study a song's words and grammar first - each song lists them.": "Играет песня, и видны её слова — печатайте скрытые ромадзи, пока она звучит. Если строка закончилась раньше, чем вы её напечатали, песня подождёт. Сначала выучите слова и грамматику песни — у каждой песни есть список.",
   "Easy - every other word": "Легко — каждое второе слово",
   "Hard - every word": "Сложно — все слова",
   "Waiting for you - type the missing words": "Ждём вас — напечатайте пропущенные слова",
@@ -847,12 +846,10 @@ const RU: Record<string, string> = {
   "Your best": "Ваш рекорд",
   "Plays": "Попыток",
   "Average": "Средний",
-  "Fewest typos": "Меньше всего опечаток",
-  "No plays yet - sing it once and your scores show here": "Пока ни одной попытки — спойте песню, и здесь появятся ваши результаты",
+  
   "Words to know": "Слова",
   "Sing": "Петь",
   "{n} lines": "Строк: {n}",
-  "{n} typos": "опечаток: {n}",
   "Not played yet": "Ещё не играли",
   "Your scores": "Ваши результаты",
   "What to study first": "Что выучить сначала",
@@ -866,12 +863,11 @@ const RU: Record<string, string> = {
   "A new Music deck": "Новая колода «Музыка»",
   "Open in the dictionary": "Открыть в словаре",
   "Lesson passed": "Урок пройден",
-  "How scoring works": "Как считаются очки",
-  "Your score is out of 100: the share of the hidden words you typed right, less:": "Оценка — из 100: доля скрытых слов, напечатанных верно, минус:",
-  "the time the song waited for you, past the first second at each line - 3 points a second, at most 40 (on Hard 1 point, at most 20)": "время, которое песня вас ждала, сверх первой секунды на каждой строке, — 3 очка в секунду, не больше 40 (на «Сложно» 1 очко, не больше 20)", // (0.9.9.9.9.8 round 17)
-  "words you asked to see (the hint, or Esc) - 4 points each, at most 30": "слова, которые вы попросили показать (подсказка или Esc), — по 4 очка, не больше 30",
-  "typos past one in five words - 0.6 points each, at most 15": "опечатки сверх одной на пять слов — по 0,6 очка, не больше 15",
-  "Score {n} on Easy to open Hard for that song. Your score counts up as you sing, so you always see where you stand.": "Наберите {n} на «Легко», чтобы открыть «Сложно» для этой песни. Счёт растёт прямо во время пения — всегда видно, где вы сейчас.",
+  
+  
+  // (0.9.9.9.9.8 round 17)
+  
+  
   "{n} of this song's words aren't in your decks yet.": "Слов этой песни ещё нет в ваших колодах: {n}.",
   "your friend": "ваш друг",
   "Waiting for their song…": "Ждём их песню…",
@@ -886,24 +882,19 @@ const RU: Record<string, string> = {
   "Tap a song to pick it and hear its chorus. Tap it again to stop the music. Easier songs are at the top.": "Нажмите на песню, чтобы выбрать её и услышать припев. Нажмите ещё раз — музыка остановится. Лёгкие песни сверху.",
   "The song's words, N5 first. Tap one to add it to a deck. Words you are already learning are green.": "Слова песни, начиная с N5. Нажмите на слово, чтобы добавить его в колоду. Слова, которые вы уже учите, — зелёные.",
   "The grammar the song uses, with its level. Lesson opens it, and Back brings you here again.": "Грамматика песни с уровнем. «Урок» открывает урок, а «Назад» возвращает сюда.",
-  "Your best on Easy, Medium and Hard, and every time you sang this song. How scoring works explains the grades, SS to F.": "Ваш рекорд на уровнях «Легко», «Средне» и «Трудно» и каждая попытка с этой песней. «Как считаются очки» объясняет оценки от SS до F.",
-  "Grades": "Оценки",
-  "A score out of 100: the words you typed right, less the time the song waited for you, hints, and typos past one in five words. SS is a perfect 100.": "Оценка из 100: верно напечатанные слова минус время ожидания песни, подсказки и опечатки сверх одной на пять слов. SS — идеальные 100.",
+  
+  
   "Easy, Medium or Hard": "Легко, Средне или Трудно",
-  "Easy hides words written with kanji: each one's reading shows in red, and you choose how it is written from four. Medium hides about half the words - the song's words to know first - and you type them in romaji. Hard hides every word but the last one or two of each line - it opens once you score 80 on Medium.": "«Легко» прячет слова, написанные кандзи: чтение каждого показано красным, а вы выбираете, как оно пишется, из четырёх вариантов. «Средне» прячет примерно половину слов — сначала слова песни из списка — и вы печатаете их ромадзи. «Трудно» прячет все слова, кроме одного-двух последних в строке, и открывается, когда наберёте 80 на «Средне».",
   "Start the song. Before the first time, you can put its new words in a deck and see its lessons.": "Начать песню. Перед первым разом можно добавить её новые слова в колоду и посмотреть уроки.",
   "The line": "Строка",
-  "Dots are the words to type. Each letter turns green or red as you type it.": "Точки — слова, которые нужно напечатать. Каждая буква становится зелёной или красной.",
   "Type here": "Печатайте здесь",
-  "Type the hidden words in romaji as they are sung. Space or Enter moves to the next word.": "Печатайте скрытые слова ромадзи, пока их поют. Пробел или Enter — к следующему слову.",
-  "Your score": "Ваш счёт",
-  "It starts at 0 and climbs with every word you get right. Waiting, hints and many typos take points off.": "Он начинается с 0 и растёт с каждым верным словом. Ожидание, подсказки и много опечаток отнимают очки.",
+  
+  
   "Controls": "Управление",
-  "Back a line, pause, hear the line again, next line, and a hint (a hint costs points).": "Строка назад, пауза, послушать строку ещё раз, следующая строка и подсказка (подсказка стоит очков).",
+  
   // 0.9.9.9.9.7 (round 7)
   "Grade": "Оценка",
-  "Typos": "Опечатки",
-  "Waited": "Ожидание",
+  
   "Ctrl+Z: undo · Ctrl+Y: redo": "Ctrl+Z: отменить · Ctrl+Y: вернуть",
   "Nothing to undo": "Нечего отменять",
   "Nothing to redo": "Нечего возвращать",
@@ -912,7 +903,6 @@ const RU: Record<string, string> = {
   "Listen to the chorus": "Послушать припев",
   "The song could not be loaded": "Не удалось загрузить песню",
   "Every word but the last one or two of each line": "Все слова, кроме одного-двух последних в строке",
-  "Score {n} on Medium to unlock Hard": "Наберите {n} на «Средне», чтобы открыть «Трудно»",
   "Edit timing": "Разметка",
   "Before you sing": "Перед песней",
   "{n} of this song's words aren't in your Music deck yet.": "Слов этой песни ещё нет в вашей колоде «Музыка»: {n}.",
@@ -924,7 +914,6 @@ const RU: Record<string, string> = {
   "Next line in {s}": "Следующая строка через {s}",
   "Get ready": "Приготовьтесь",
   "Listen to the end": "Дослушайте до конца",
-  "waited {s} s": "ожидание {s} с",
   "Great! Hard is open for this song": "Отлично! Для этой песни открыт уровень «Сложно»",
   "A new best!": "Новый рекорд!",
   "Typed": "Печатать",
@@ -954,9 +943,8 @@ const RU: Record<string, string> = {
   "Pick the kanji": "Выберите кандзи",
   "Choose how the red word is written - tap it, or press 1 to 4. The wrong ones look alike: look closely.": "Выберите, как пишется красное слово, — нажмите на него или клавишу от 1 до 4. Неверные похожи на него: смотрите внимательно.",
   "Take away two wrong answers": "Убрать два неверных ответа",
-  "Fewest wrong picks": "Меньше всего неверных выборов",
   "{n} wrong": "неверно: {n}",
-  "Wrong picks": "Неверные выборы",
+  
   // 0.9.9.9.9.8 (round 18): the main menu's kanji of the day
   "Kanji of the day": "Кандзи дня",
   "Learn it": "Изучить",
@@ -1012,11 +1000,9 @@ const RU: Record<string, string> = {
   // 0.9.9.9.9.9: the lock-screen row where it can't be used; Song lyrics' picks, its wait on Easy, the cover's preview
   "Android app only": "Только в приложении для Android",
   "Needs the newest app": "Нужна новая версия приложения",
-  "The song waits for you - pick the missing words": "Песня ждёт вас — выберите пропущенные слова",
   "Your picks": "Ваши выборы",
   "Your pick": "Ваш выбор",
-  "on Easy, a wrong pick - it shows the word, and counts as one you asked to see (so does the hint there, which takes two wrong answers away)": "на «Легко» — неверный выбор: слово показывается и считается подсмотренным (как и подсказка там — она убирает два неверных ответа)",
-  "The song waits for you - type the missing words": "Песня ждёт вас — напечатайте пропущенные слова",
+  
   "Show the word (Esc)": "Показать слово (Esc)",
   "Japanese": "Японский",
   "Song controls": "Управление песней",
@@ -1024,8 +1010,7 @@ const RU: Record<string, string> = {
   "Hear this line again (Tab)": "Прослушать строку ещё раз (Tab)",
   // 0.9.9.9.9.8 (round 3): starting a song again while you sing
   // 0.9.9.9.9.8 (round 4): the words of the song after it, a 30-second quiz, friends' scores
-  "{name} got {grade} on {song} - can you beat {n}?": "{name} получил(а) {grade} в {song} — сможете больше {n}?", "You passed {name} ({n})!": "Вы обошли {name} ({n})!",
-  "{name} has {n} on this song - {d} more to pass": "У {name} {n} в этой песне — ещё {d}, чтобы обойти", "The best of your friends on this song!": "Лучший результат среди друзей в этой песне!",
+  "The best of your friends on this song!": "Лучший результат среди друзей в этой песне!",
   "+ Add the {n} missed to…": "+ Добавить {n} пропущенных в…", "Added {n} to {deck}": "Добавлено в «{deck}»: {n}", "30-second quiz": "Тест на 30 секунд",
   "You typed these - the amber ones need another look": "Вы напечатали эти слова — к жёлтым стоит вернуться", "You typed these - every one clean": "Вы напечатали эти слова — все без ошибок",
   "{r} of {n} right": "Верно: {r} из {n}", "What does it mean?": "Что это значит?",
@@ -1039,7 +1024,7 @@ const RU: Record<string, string> = {
   "Delete this report?": "Удалить это обращение?", "It is removed for good.": "Оно будет удалено навсегда.",
   "No plays on {mode} yet": "На «{mode}» вы ещё не пели",
   "Could not turn notifications off": "Не удалось отключить уведомления",
-  "Restart the song": "Начать песню заново", "Start the song again?": "Начать песню заново?", "Your score so far starts again from 0.": "Счёт снова начнётся с 0.", "Restart": "Заново", "Keep singing": "Петь дальше",
+  "Restart the song": "Начать песню заново", "Start the song again?": "Начать песню заново?", "Restart": "Заново", "Keep singing": "Петь дальше",
   // 0.9.9.9.9.8 (round 7): the AI players
   "An AI player - it plays at its own hours and never writes": "ИИ-игрок: играет в свои часы и никогда не пишет",
   "An AI player: it plays at its own hours, takes a seat in the online queue when nobody else is there, plays the Daily challenge and accepts friend requests - but it never writes. Games against it are never ranked.": "ИИ-игрок: играет в свои часы, садится за стол в онлайн-очереди, когда больше никого нет, проходит ежедневное испытание и принимает заявки в друзья — но никогда не пишет. Игры с ним не идут в рейтинг.",
@@ -1176,6 +1161,39 @@ const RU: Record<string, string> = {
   "Nothing was said between them, or in the rooms they were in that day.": "Ни в их переписке, ни в комнатах, где игрок был в тот день, ничего не писали.",
   "Replays are kept for a week; the ones from before this report stay until it is done. Look for answers that are always fast and never wrong.": "Повторы хранятся неделю; те, что были до жалобы, останутся, пока она не закрыта. Обратите внимание на ответы, которые всегда быстрые и без единой ошибки.",
   "The team reads every report, and may look at the player’s messages and replays to check it. They aren’t told who reported them.": "Команда читает каждую жалобу и может посмотреть сообщения и повторы игрока, чтобы её проверить. Игроку не сообщают, кто пожаловался.",
+  // 0.9.9.9.9.9 (round 13): Song lyrics - the music never stops, the result is the letters right
+  "Get 95% or more on a song on Medium or Hard.": "Наберите 95% или больше в песне на «Средне» или «Трудно».",
+  "Get 95% or more on a song on Hard.": "Наберите 95% или больше в песне на «Трудно».",
+  "Get 95% or more on Hard on all 10 songs.": "Наберите 95% или больше на «Трудно» во всех 10 песнях.",
+  "Your results": "Ваши результаты",
+  "Your best on Easy, Medium and Hard, and every time you sang this song.": "Ваш лучший результат на «Легко», «Средне» и «Трудно» и все ваши попытки в этой песне.",
+  "The result": "Результат",
+  "How many letters you got right, out of all the hidden ones. Nothing else counts.": "Сколько букв вы ввели верно из всех скрытых. Больше ничего не учитывается.",
+  "Easy hides words written with kanji: each one's reading shows in red, and you choose how it is written from four. Medium hides about half the words - the song's words to know first - and you type them in romaji. Hard hides every word but the last one or two of each line - it opens once you get 80% on Medium.": "На «Легко» скрыты слова с кандзи: их чтение показано красным, а запись вы выбираете из четырёх. На «Средне» скрыта примерно половина слов, сначала слова из списка песни, и вы печатаете их на ромадзи. На «Трудно» скрыты все слова, кроме одного-двух последних в строке; он откроется, когда вы наберёте 80% на «Средне».",
+  "Dots are the letters to type. Each one turns green or red, and you go on with the next. The music never stops: what you did not type in time is missed.": "Точки — это буквы, которые нужно напечатать. Каждая становится зелёной или красной, и вы печатаете дальше. Музыка не останавливается: что не успели напечатать, то пропущено.",
+  "Type the hidden words in romaji as they are sung. Lost in a word? Space or Enter moves to the next one.": "Печатайте скрытые слова на ромадзи, пока их поют. Запутались в слове? Пробел или Enter — к следующему.",
+  "Your result": "Ваш результат",
+  "It starts at 0 and climbs with every letter you get right.": "Он начинается с 0 и растёт с каждой верной буквой.",
+  "Back a line, pause, hear the line again, next line, and a hint (what it shows you is not counted as right).": "На строку назад, пауза, послушать строку ещё раз, следующая строка и подсказка (то, что она показала, не засчитывается).",
+  "No plays yet - sing it once and your results show here": "Вы ещё не пели эту песню. Спойте, и результаты появятся здесь",
+  "How the result works": "Как считается результат",
+  "Your result is how many letters you got right, out of all the hidden ones.": "Результат — это сколько букв вы ввели верно из всех скрытых.",
+  "The music never stops. A letter turns green or red as you type it, and you go on with the next one.": "Музыка не останавливается. Буква становится зелёной или красной, и вы печатаете следующую.",
+  "Each line waits for your letters until the next line is sung. What you did not type by then is missed.": "Строку можно печатать, пока не запоют следующую. Что не успели, то пропущено.",
+  "Any common spelling is right: shi or si, tsu or tu, a long vowel written or not.": "Верно любое привычное написание: shi или si, tsu или tu, долгая гласная или без неё.",
+  "Letters shown to you (the hint, or Esc) are not counted as right.": "Буквы, которые вам показали (подсказка или Esc), не засчитываются.",
+  "On Easy you pick words, so there it is the words you picked right, out of all.": "На «Легко» вы выбираете слова, поэтому там считаются верно выбранные слова.",
+  "Get {n}% on Medium to open Hard for that song.": "Наберите {n}% на «Средне», чтобы открыть «Трудно» для этой песни.",
+  "Get {n}% on Medium to unlock Hard": "Наберите {n}% на «Средне», чтобы открыть «Трудно»",
+  "Right": "Верно",
+  "Wrong": "Неверно",
+  "Missed": "Пропущено",
+  "Your result so far starts again from 0.": "Результат начнётся снова с 0.",
+  "{r} of {n} letters": "Букв: {r} из {n}",
+  "{r} of {n} words": "Слов: {r} из {n}",
+  "{name} got {n}% on {song} - can you beat it?": "{name}: {n}% в песне {song}. Сможете лучше?",
+  "You passed {name} ({n}%)!": "Вы обошли игрока {name} ({n}%)!",
+  "{name} has {n}% on this song - {d}% more to pass": "У игрока {name} {n}% в этой песне. До него ещё {d}%",
   // 0.9.9.9.9.9 (round 13): the spell books
   "Apprentice Primer": "Букварь ученика", "Azure Codex": "Лазурный кодекс", "Tome of Earth": "Том земли", "Stone Folio": "Каменный фолиант", "Scripture of Heaven": "Небесное писание",
   "A worn leather primer. Its first spell is a beam of light, straight from the palm.": "Потёртый кожаный букварь. Его первое заклинание - луч света прямо из ладони.",
@@ -1220,9 +1238,9 @@ const RU: Record<string, string> = {
   // 0.9.9.9.9.8 (round 8): the new achievements
   "First Song": "Первая песня", "Finish a song in Song lyrics.": "Допойте песню в «Словах песен».",
   "Setlist": "Сет-лист", "Finish 5 different songs.": "Допойте 5 разных песен.",
-  "Gold Record": "Золотой диск", "Score S (95 or more) on a song.": "Получите S (95 и больше) в песне.",
-  "Virtuoso": "Виртуоз", "Score S on a song in Hard.": "Получите S в песне на сложном уровне.",
-  "Platinum Album": "Платиновый альбом", "Score S in Hard on all 10 songs.": "Получите S на сложном уровне во всех 10 песнях.",
+  "Gold Record": "Золотой диск", 
+  "Virtuoso": "Виртуоз", 
+  "Platinum Album": "Платиновый альбом", 
   "First Lesson": "Первый урок", "Pass a grammar lesson.": "Пройдите урок грамматики.",
   "Grammarian": "Грамматист", "Pass 50 grammar lessons.": "Пройдите 50 уроков грамматики.",
   "Grammar Sage": "Мудрец грамматики", "Pass every grammar lesson, N5 to N1.": "Пройдите все уроки грамматики, от N5 до N1.",
@@ -2401,9 +2419,7 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^(\d+) online now · (\d+) accounts · (\d+) banned$/, 'Сейчас в сети: $1 · аккаунтов: $2 · заблокировано: $3'],
   [/^(\d+) cards today - impressive! Give your brain a rest: how about a game of Kanji chess or Grammar Clash\?$/, '$1 карточек за сегодня — впечатляет! Дай мозгу отдохнуть: как насчёт партии в Шахматы кандзи или Грамматическую битву?'],
   [/^(\d+) of (\d+) words$/, '$1 из $2 слов'],
-  [/^(\d+) mistyped$/, 'ошибок: $1'], // (0.9.9.9.9.7 round 4)
   [/^(\d+) wrong$/, 'неверно: $1'], // (0.9.9.9.9.8 round 18: Pick)
-  [/^(\d+) of (\d+) words · (\d+) mistyped$/, '$1 из $2 слов · ошибок: $3'],
   [/^last day: (.+)$/, 'последний день: $1'],
   [/^(\d+) learned today · (\d+) learned in total$/, 'выучено сегодня: $1 · всего: $2'],
 ];
