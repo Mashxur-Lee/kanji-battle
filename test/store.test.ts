@@ -324,3 +324,26 @@ for (const [name, make] of stores) {
     await s.close?.();
   });
 }
+
+for (const [name, make] of stores) {
+  test(`store: an open player report holds its replays, and a deleted account goes from the reports (0.9.9.9.9.9 round 13, ${name})`, async () => {
+    const s = make();
+    await s.init();
+    const tag = `${name[0]}${Date.now().toString(36)}`, mk = (n: string) => s.create({ username: `${n}${tag}`.slice(0, 16), passwordHash: 'h', role: 'user' });
+    const a = await mk('ra'), b = await mk('rb'), held = `held${tag}`.padEnd(16, '0').slice(0, 16), loose = `loos${tag}`.padEnd(16, '0').slice(0, 16);
+    await s.saveReplay(held, 1000, Buffer.from('x')); await s.saveReplay(loose, 1000, Buffer.from('x'));
+    const line = (from: string, text: string) => ({ id: text, from, text, at: 1 });
+    await s.addReport({ kind: 'report', userId: a.id, username: a.username, text: tag, at: 5, meta: JSON.stringify({ target: b.id, evidence: { chat: [line(a.id, 'from-a'), line(b.id, 'from-b')], rooms: [], replays: [held] } }) });
+    const mine = async () => (await s.reports(500)).find((r) => r.text === tag);
+    await s.sweepReplays(2000); await s.trimReplays(0);
+    assert.deepEqual([!!(await s.replay(held)), !!(await s.replay(loose))], [true, false]);
+    await s.deleteUser(a.id);
+    assert.ok((await mine())!.meta.includes('from-b') && !(await mine())!.meta.includes('from-a'));
+    await s.setReportDone((await mine())!.id, true);
+    await s.sweepReplays(2000);
+    assert.equal(await s.replay(held), null, 'done: the replay goes with the others');
+    await s.deleteUser(b.id);
+    assert.equal(await mine(), undefined);
+    await s.close?.();
+  });
+}
