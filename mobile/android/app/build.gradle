@@ -35,7 +35,10 @@ android {
         targetSdk 36
         versionCode((project.findProperty('versionCode') ?: '1') as int)
         versionName((project.findProperty('versionName') ?: '0.9.9.4') as String)
-        buildConfigField 'String', 'SERVER', '"' + (project.findProperty('server') ?: 'https://kanji-battle-ev0o.onrender.com') + '"'
+        buildConfigField 'String', 'SERVER', '"' + (project.findProperty('server') ?: 'https://kanjiwizards.me') + '"'
+        // 0.9.9.9.9.9 (round 13): the address before it. An app updated from before the move opens it once more: the page
+        // there brings the sign-in and the settings along (a WebView keeps them per address). "" = nothing to move
+        buildConfigField 'String', 'OLD_SERVER', '"' + (project.findProperty('oldServer') ?: (project.findProperty('server') ? '' : 'https://kanji-battle-ev0o.onrender.com')) + '"'
         buildConfigField 'boolean', 'PUSH', fb ? 'true' : 'false'
         if (fb) {
             resValue 'string', 'google_app_id', fb.appId

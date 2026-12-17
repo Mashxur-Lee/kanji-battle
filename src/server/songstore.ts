@@ -7,7 +7,8 @@ import { SONGS } from '../shared/songs';
 // (0.9.9.9.9.8 round 18: and Pick — the readings chosen, not typed)
 export type SongBest = Record<string, { easy?: number; hard?: number; pick?: number }>;
 /** 0.9.9.9.9.7 (round 8): one play of a song, for your history on its page ('songplays:<user>': the last 12 per song) */
-export interface SongPlay { at: number; mode: 'easy' | 'hard' | 'pick'; score: number; right: number; total: number; typos: number; waited: number }
+// (0.9.9.9.9.9 round 13: `letters` - right and total are letters; without it they are words, as on Easy and in the plays from before)
+export interface SongPlay { at: number; mode: 'easy' | 'hard' | 'pick'; score: number; right: number; total: number; typos: number; letters?: boolean }
 export type SongHistory = Record<string, SongPlay[]>;
 export const HISTORY_PER_SONG = 12;
 export interface SongTiming { times: Array<number | null>; ends: Array<number | null>; unsure: boolean[]; at: number }
@@ -36,8 +37,8 @@ export class SongStore {
     if (stats) {
       const n = (k: string, max: number) => { const v = Number(stats[k]); return Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v * 10) / 10)) : 0; };
       const h = await this.history(userId);
-      const total = Math.round(n('total', 999));
-      const play: SongPlay = { at: this.now(), mode: m, score: sc, right: Math.min(total, Math.round(n('right', 999))), total, typos: Math.round(n('typos', 9999)), waited: n('waited', 3600) };
+      const total = Math.round(n('total', 9999));
+      const play: SongPlay = { at: this.now(), mode: m, score: sc, right: Math.min(total, Math.round(n('right', 9999))), total, typos: Math.round(n('typos', 9999)), ...(stats.letters === true ? { letters: true } : {}) };
       h[song.id] = [play, ...(h[song.id] ?? [])].slice(0, HISTORY_PER_SONG);
       await this.store.setValue(`songplays:${userId}`, JSON.stringify(h));
     }

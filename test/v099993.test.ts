@@ -18,7 +18,7 @@ test('0.9.9.9.9.3 the navigation: on the pages you browse, not the menu, games o
   const nav = src('src/client/nav.ts');
   assert.match(nav, /export const NAV_SCREENS = new Set\(\['games', 'queue', 'private', 'modes', 'kana', 'progress', 'daily', 'friends', 'history', 'dict', 'study', 'inbox', 'quizzes', 'customize', 'admin', 'grammar', 'gquiz'\]\);/); // (0.9.9.9.9.6 round 4: and Grammar; 0.9.9.9.9.8 round 10: the Grammar quiz)
   for (const s of ['menu', 'battle', 'deck', 'prep', 'review', 'quiz', 'passage', 'kanaplay', 'results', 'lobby', 'auth']) assert.ok(!new RegExp(`'${s}'`).test(nav.slice(nav.indexOf('NAV_SCREENS'), nav.indexOf('NAV_SCREENS') + 300)), `${s}: no nav`);
-  assert.match(nav, /leaveCurrent\(!!it\.btn\);\n\s+if \(it\.btn\) document\.getElementById\(it\.btn\)\?\.click\(\);/, 'a tab leaves the page as its own back button does');
+  assert.match(nav, /leaveCurrent\(!!it\.btn\);[\s\S]{0,460}\n\s+if \(it\.btn\) document\.getElementById\(it\.btn\)\?\.click\(\);/, 'a tab leaves the page as its own back button does');
   const ui = src('src/client/ui.ts');
   assert.match(ui, /export const onScreen = \(fn: \(s: Screen\) => void\) => \{ screenListeners\.push\(fn\); \};/);
   assert.match(ui, /for \(const fn of screenListeners\) fn\(screen\);/);
@@ -61,7 +61,7 @@ test('0.9.9.9.9.3 search engines and AI assistants: a description, structured da
   assert.match(html, /<script type="application\/ld\+json">\{"@context":"https:\/\/schema\.org","@type":"VideoGame","name":"Kanji Wizards"/);
   assert.match(html, /<meta property="og:title"/);
   assert.match(src('public/robots.txt'), /User-agent: \*\nAllow: \/\nDisallow: \/api\//);
-  assert.match(src('public/sitemap.xml'), /<loc>https:\/\/kanji-battle-ev0o\.onrender\.com\/<\/loc>/);
+  assert.match(src('public/sitemap.xml'), /<loc>https:\/\/kanjiwizards\.me\/<\/loc>/);
   assert.match(src('public/llms.txt'), /^# Kanji Wizards\n/);
   // the structured data is valid JSON
   const ld = /<script type="application\/ld\+json">(.+?)<\/script>/.exec(html)![1];

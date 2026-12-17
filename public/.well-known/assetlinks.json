@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.kanjiwizards.app",
+      "sha256_cert_fingerprints": [
+        "F0:77:02:8A:CC:31:D7:0C:6E:61:94:44:E6:5D:94:9E:C1:69:99:4B:AA:86:49:55:69:F3:A8:39:CD:BE:35:0C"
+      ]
+    }
+  }
+]

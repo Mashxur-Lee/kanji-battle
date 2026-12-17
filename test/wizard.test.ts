@@ -6,7 +6,7 @@ import { STAFFS } from '../src/shared/progress';
 // 0.9.9.3: the 2D art is vector paintings (art2d.ts) instead of pixel maps
 
 const wellFormed = (svg: string) => {
-  assert.match(svg, /^<svg viewBox="0 0 \d+ \d+"/);
+  assert.match(svg, /^<svg viewBox="-?\d+ -?\d+ \d+ \d+"/);
   assert.ok(svg.endsWith('</svg>'));
   assert.ok(!/NaN|undefined/.test(svg), 'no broken numbers or colours');
   // every gradient / clip used is defined in the same picture

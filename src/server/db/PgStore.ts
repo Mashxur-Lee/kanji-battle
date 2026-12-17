@@ -6,7 +6,8 @@ import type { Level, MatchDetail, MatchSummary, Role } from '../../shared/protoc
 import type { BackgroundId, FlameId, StaffId } from '../../shared/progress';
 import { deckOf, type CardState, type CustomWord, type DeckId, type SrsCard } from '../../shared/srs';
 import { createHash, randomUUID } from 'node:crypto';
-import { MATCH_HISTORY_LIMIT, REPORTS_KEPT, UsernameTakenError, EmailTakenError, type AchStats, type ActivityDelta, type GameEventRow, type Report, type DirectMessage, type ConversationRow, type MessagePatch, type ChatGroup, type GroupMember, type GroupRole, type MediaFile, DEFAULT_PERMS, type AvatarImage, type DailyResult, type DayActivity, type DailyPlan, type FriendLink, type NewUser, type SavedReplay, type Store, type UserPatch, type UserRecord } from './Store';
+import { checkObjects, type Objects } from '../objects';
+import { forgetInReport, MATCH_HISTORY_LIMIT, REPORTS_KEPT, UsernameTakenError, EmailTakenError, type AchStats, type ActivityDelta, type GameEventRow, type Report, type DirectMessage, type ConversationRow, type MessagePatch, type ChatGroup, type GroupMember, type GroupRole, type MediaFile, DEFAULT_PERMS, type AvatarImage, type DailyResult, type DayActivity, type DailyPlan, type FriendLink, type NewUser, type SavedReplay, type Store, type UserPatch, type UserRecord } from './Store';
 
 /**
  * Postgres store (Neon, or any Postgres). Set DATABASE_URL. Tables are created on first start.
@@ -71,7 +72,8 @@ export class PgStore implements Store {
   readonly name = 'postgres';
   private readonly sql: postgres.Sql;
 
-  constructor(rawUrl: string) {
+  /** `objects`: where pictures are kept (round 13: Cloudflare R2); null - in the database */
+  constructor(rawUrl: string, private readonly objects: Objects | null = null) {
     const url = cleanUrl(rawUrl);
     const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
     this.sql = postgres(url, { ssl: local ? false : 'require', max: 5, idle_timeout: 20, onnotice: () => {} });
@@ -266,6 +268,10 @@ export class PgStore implements Store {
         at bigint not null
       )`;
     await this.sql`create index if not exists kw_media_owner on kw_media (owner_id, at)`;
+    // 0.9.9.9.9.9 (round 13): a picture kept in R2 - its name there (its bytes are not here then: `data` is empty), and how big it is
+    await this.sql`alter table kw_avatars add column if not exists obj text`;
+    await this.sql`alter table kw_media add column if not exists obj text`;
+    await this.sql`alter table kw_media add column if not exists size integer`;
     await this.sql`
       create table if not exists kw_events (
         user_id uuid references kw_users(id) on delete cascade,
@@ -376,9 +382,16 @@ export class PgStore implements Store {
   async usersWithPushToken(token: string) { return (await this.sql<UserRow[]>`select * from kw_users where push_tokens @> ${this.sql.json([token])}`).map(toUser); }
   async deleteUser(id: string) {
     // every other table refers to kw_users with "on delete cascade" (reports: set null)
+    const pics = await this.sql<{ obj: string }[]>`select obj from kw_avatars where user_id = ${id} and obj is not null union all select obj from kw_media where owner_id = ${id} and obj is not null`;
     const r = await this.sql`delete from kw_users where id = ${id}`;
+    if (r.count > 0) await this.dropObjects(pics.map((p) => p.obj)); // (round 13: their pictures in R2)
     if (r.count > 0) await this.sql`delete from kw_messages where from_id = ${id} or to_id = ${id}`;
     if (r.count > 0) await this.sql`delete from kw_values where key = ${`udecks:${id}`}`; // (0.9.9.9.9.6: their own decks)
+    // 0.9.9.9.9.9 (round 13): …and what the player reports kept of them
+    if (r.count > 0) for (const p of await this.sql<{ id: string; meta: string }[]>`select id, meta from kw_reports where kind = 'report' and position(${id} in meta) > 0`) {
+      const meta = forgetInReport(p.meta, id);
+      if (meta === null) await this.sql`delete from kw_reports where id = ${p.id}`; else await this.sql`update kw_reports set meta = ${meta} where id = ${p.id}`;
+    }
     return r.count > 0;
   }
   async update(id: string, patch: UserPatch) {
@@ -465,23 +478,65 @@ export class PgStore implements Store {
     if (outcome === 'win') await this.sql`update kw_users set wins = wins + 1 where id = ${id}`;
     else if (outcome === 'loss') await this.sql`update kw_users set losses = losses + 1 where id = ${id}`;
   }
+  // ── 0.9.9.9.9.9 (round 13): pictures in R2 (src/server/objects.ts) ──
+  /** (for the server's log) */
+  /** where pictures go, for the server's log - R2 is tried first, so a wrong key shows there at once */
+  async picturesIn(): Promise<string> {
+    if (!this.objects) return 'in the database (R2 is not set up - docs/SETUP.md)';
+    const bad = await checkObjects(this.objects);
+    return bad ? `R2 is set up but does NOT work: ${bad}. New pictures go into the database until it does` : 'Cloudflare R2 works (a test file was written, read back and deleted)';
+  }
+  /** keeps a picture in R2; null: it goes into the database (no R2, or it did not take it) */
+  private async keep(kind: 'avatars' | 'media', data: Buffer, mime: string): Promise<string | null> {
+    if (!this.objects) return null;
+    const key = `${kind}/${randomUUID()}`; // (a new name each time: a picture never changes under its name)
+    try { await this.objects.put(key, data, mime); return key; } catch (e) { console.error('[pictures] kept in the database instead -', String((e as Error)?.message ?? e)); return null; }
+  }
+  private async bytes(data: Buffer, obj: string | null): Promise<Buffer | null> { return obj ? (await this.objects?.get(obj)) ?? null : Buffer.from(data); }
+  private async dropObjects(keys: Array<string | null | undefined>) {
+    for (const k of keys) if (k) await this.objects?.del(k).catch((e) => console.error('[pictures] not deleted from R2 -', String((e as Error)?.message ?? e)));
+  }
+  /** the pictures still in the database go to R2, one at a time (at start, once R2 is set up); how many went */
+  async moveImages(): Promise<number> {
+    let n = 0;
+    for (const kind of this.objects ? (['avatars', 'media'] as const) : []) {
+      const table = this.sql(kind === 'avatars' ? 'kw_avatars' : 'kw_media'), col = this.sql(kind === 'avatars' ? 'user_id' : 'id');
+      for (const { id } of await this.sql<{ id: string }[]>`select ${col}::text as id from ${table} where obj is null`) {
+        const [p] = await this.sql<{ mime: string; data: Buffer }[]>`select mime, data from ${table} where ${col} = ${id} and obj is null`;
+        if (!p) continue;
+        const key = await this.keep(kind, Buffer.from(p.data), p.mime);
+        if (!key) return n; // (R2 does not answer: the next start goes on)
+        const empty = Buffer.alloc(0);
+        // (only if it is still the same picture: a new one may have been uploaded meanwhile)
+        const r = kind === 'avatars' ? await this.sql`update kw_avatars set obj = ${key}, data = ${empty} where user_id = ${id} and obj is null and data = ${p.data}`
+          : await this.sql`update kw_media set obj = ${key}, size = octet_length(data), data = ${empty} where id = ${id} and obj is null`;
+        if (r.count) n++; else await this.dropObjects([key]);
+      }
+    }
+    return n;
+  }
   async setAvatar(id: string, img: AvatarImage | null) {
+    const [old] = await this.sql<{ obj: string | null }[]>`select obj from kw_avatars where user_id = ${id}`;
     if (!img) {
       await this.sql`delete from kw_avatars where user_id = ${id}`;
+      await this.dropObjects([old?.obj]);
       // 0.9.9.9.2: the version is kept (negative = no picture). Back to 0, the next picture got version 1 again —
       // the same address as your very first one, which the browser had kept: removing and uploading showed that old one
       await this.sql`update kw_users set avatar_v = -abs(avatar_v) where id = ${id}`;
       return 0;
     }
-    await this.sql`insert into kw_avatars (user_id, mime, data) values (${id}, ${img.mime}, ${img.data})
-      on conflict (user_id) do update set mime = excluded.mime, data = excluded.data`;
+    const obj = await this.keep('avatars', img.data, img.mime);
+    await this.sql`insert into kw_avatars (user_id, mime, data, obj) values (${id}, ${img.mime}, ${obj ? Buffer.alloc(0) : img.data}, ${obj})
+      on conflict (user_id) do update set mime = excluded.mime, data = excluded.data, obj = excluded.obj`;
+    await this.dropObjects([old?.obj]);
     const [r] = await this.sql<{ avatar_v: number }[]>`update kw_users set avatar_v = greatest(abs(avatar_v) + 1, ${Math.floor(Date.now() / 1000)}) where id = ${id} returning avatar_v`;
     return r?.avatar_v ?? 0;
   }
   async getAvatar(id: string) {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-    const [r] = await this.sql<{ mime: AvatarImage['mime']; data: Buffer }[]>`select mime, data from kw_avatars where user_id = ${id}`;
-    return r ? { mime: r.mime, data: Buffer.from(r.data) } : null;
+    const [r] = await this.sql<{ mime: AvatarImage['mime']; data: Buffer; obj: string | null }[]>`select mime, data, obj from kw_avatars where user_id = ${id}`;
+    const data = r && await this.bytes(r.data, r.obj);
+    return data ? { mime: r.mime, data } : null;
   }
   async addMatch(userId: string, m: Omit<MatchDetail, 'id'>) {
     await this.sql`insert into kw_matches (user_id, played_at, data) values (${userId}, ${m.at}, ${this.sql.json(m as never)})`;
@@ -686,25 +741,31 @@ export class PgStore implements Store {
     if (patch.lastRead !== undefined) await this.sql`update kw_group_members set last_read = greatest(last_read, ${patch.lastRead}) where group_id = ${groupId} and user_id = ${userId}`;
   }
   async removeGroupMember(groupId: string, userId: string) { await this.sql`delete from kw_group_members where group_id = ${groupId} and user_id = ${userId}`; }
-  async addMedia(m: MediaFile) { await this.sql`insert into kw_media (id, owner_id, mime, data, at) values (${m.id}, ${m.ownerId}, ${m.mime}, ${m.data}, ${m.at})`; }
+  async addMedia(m: MediaFile) {
+    const obj = await this.keep('media', m.data, m.mime);
+    await this.sql`insert into kw_media (id, owner_id, mime, data, at, obj, size) values (${m.id}, ${m.ownerId}, ${m.mime}, ${obj ? Buffer.alloc(0) : m.data}, ${m.at}, ${obj}, ${m.data.length})`;
+  }
   async media(id: string): Promise<MediaFile | null> {
-    const [r] = await this.sql<Array<{ id: string; owner_id: string; mime: string; data: Buffer; at: string }>>`select * from kw_media where id = ${id}`;
-    return r ? { id: r.id, ownerId: r.owner_id, mime: r.mime, data: Buffer.from(r.data), at: Number(r.at) } : null;
+    const [r] = await this.sql<Array<{ id: string; owner_id: string; mime: string; data: Buffer; at: string; obj: string | null }>>`select * from kw_media where id = ${id}`;
+    const data = r && await this.bytes(r.data, r.obj);
+    return data ? { id: r.id, ownerId: r.owner_id, mime: r.mime, data, at: Number(r.at) } : null;
   }
   async mediaCountSince(ownerId: string, since: number) {
     const [r] = await this.sql<Array<{ n: number }>>`select count(*)::int as n from kw_media where owner_id = ${ownerId} and at >= ${since}`;
     return Number(r?.n ?? 0);
   }
   async mediaBytesSince(ownerId: string, since: number) {
-    const [r] = await this.sql<Array<{ n: string | null }>>`select sum(octet_length(data)) as n from kw_media where owner_id = ${ownerId} and at >= ${since}`;
+    const [r] = await this.sql<Array<{ n: string | null }>>`select sum(coalesce(size, octet_length(data))) as n from kw_media where owner_id = ${ownerId} and at >= ${since}`;
     return Number(r?.n ?? 0);
   }
   async sweepMedia(before: number) {
-    const r = await this.sql`
+    const r = await this.sql<{ obj: string | null }[]>`
       delete from kw_media m where m.at < ${before}
         and not exists (select 1 from kw_messages x where x.media = m.id and not x.deleted)
-        and not exists (select 1 from kw_groups g where g.pic = m.id)`;
-    return r.count;
+        and not exists (select 1 from kw_groups g where g.pic = m.id)
+      returning m.obj`;
+    await this.dropObjects(r.map((x) => x.obj));
+    return r.length;
   }
   // 0.9.9.9.9: the ladder and replays
   async ladder(limit: number, minGames: number) {
@@ -725,8 +786,8 @@ export class PgStore implements Store {
   }
   async saveReplay(id: string, at: number, data: Buffer) { await this.sql`insert into kw_replays (id, at, data) values (${id}, ${at}, ${data}) on conflict (id) do nothing`; }
   async replay(id: string) { const [r] = await this.sql<Array<{ data: Buffer }>>`select data from kw_replays where id = ${id}`; return r ? Buffer.from(r.data) : null; }
-  async sweepReplays(before: number) { return (await this.sql`delete from kw_replays r where r.at < ${before} and not exists (select 1 from kw_saved_replays s where s.replay_id = r.id)`).count; }
-  async trimReplays(keep: number) { return (await this.sql`delete from kw_replays where id in (select r.id from kw_replays r where not exists (select 1 from kw_saved_replays s where s.replay_id = r.id) order by r.at desc offset ${Math.max(0, keep)})`).count; }
+  async sweepReplays(before: number) { return (await this.sql`delete from kw_replays r where r.at < ${before} and not exists (select 1 from kw_saved_replays s where s.replay_id = r.id) and not exists (select 1 from kw_reports p where p.kind = 'report' and not p.done and position(r.id in p.meta) > 0)`).count; }
+  async trimReplays(keep: number) { return (await this.sql`delete from kw_replays where id in (select r.id from kw_replays r where not exists (select 1 from kw_saved_replays s where s.replay_id = r.id) and not exists (select 1 from kw_reports p where p.kind = 'report' and not p.done and position(r.id in p.meta) > 0) /* (0.9.9.9.9.9 round 13: an open report's evidence) */ order by r.at desc offset ${Math.max(0, keep)})`).count; }
   // 0.9.9.9.9.5: replays saved to accounts
   async savedReplays(userId: string) {
     const rows = await this.sql<Array<{ replay_id: string; saved_at: string; at: string; mode: string; label: string }>>`select replay_id, saved_at, at, mode, label from kw_saved_replays where user_id = ${userId} order by saved_at desc`;

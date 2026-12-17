@@ -16,6 +16,7 @@ import { isDeck, type DeckId } from '../shared/srs';
 import type { Role } from '../shared/protocol';
 import { DailyError, type DailyService } from './study/DailyService';
 import { SocialError, type SocialService } from './study/SocialService';
+import { ReviewError, ReviewService, withoutEvidence } from './study/ReviewService';
 import { playerDay } from './study/ProgressService';
 import { now as clockNow } from './now';
 import { isStoryLevel, StoryService } from './study/StoryService';
@@ -98,6 +99,8 @@ export interface ApiExtras {
   /** 0.9.9.9.9.6 (round 7): the automated tests' server (npm run test:e2e) makes many accounts — index.ts sets this only
    *  with KW_E2E=1 and no database (a local file), never in production */
   testLimits?: boolean;
+  /** 0.9.9.9.9.9 (round 13): from the old address to the new one (server only) */
+  moves?: { put(data: unknown): string | null; take(code: unknown): Record<string, string> | null };
   /** 0.9.9.9.9.7 (round 7): one new guest per network a day (server only — see guestgate.ts) */
   guestGate?: { check(ip: string): Promise<void>; made(ip: string): Promise<void> };
 }
@@ -106,6 +109,7 @@ export interface ApiExtras {
 export function createApiRouter(auth: AuthService, study: StudyService, extras: ApiExtras = {}) {
   const { presence, daily, social, strokes, insights, onlineCount, onError, stories, dict, dictMore, inviteDecline, pushOn, messages, ranked, recognize, readApkg, gifs, mnemonics } = extras;
   const limiter = new RateLimiter(extras.testLimits ? 100_000 : 20, 60_000);
+  const review = new ReviewService(auth.store);
   const errorLimiter = new RateLimiter(30, 60_000); // browser error reports per IP
   const signupLimiter = new RateLimiter(extras.testLimits ? 100_000 : 10, 3600_000);
   const loginFails = new Strikes(20, 60_000); // 0.9.9.9.7.1: wrong passwords per address
@@ -137,6 +141,16 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
       if (r.method !== 'GET' && GUEST_BLOCKED.test(url) && r.token) {
         const g = await auth.authenticate(r.token).catch(() => null);
         if (g && isGuest(g)) throw new AuthError('Save your account first (it takes a moment) - then you can message and add friends', 403);
+      }
+      // 0.9.9.9.9.9 (round 13): what this browser kept at the old address, for the new one (MoveBox.ts, client/move.ts)
+      if (extras.moves && r.method === 'POST' && (url === '/api/move' || url === '/api/move/take')) {
+        if (!limiter.allow(`mv:${ip}`)) throw new AuthError('Too many attempts - wait a minute', 429);
+        if (url === '/api/move') {
+          const code = extras.moves.put((await r.json(512 * 1024)).data);
+          return code ? res(200, { code }) : res(400, { error: 'Nothing to move' });
+        }
+        const data = extras.moves.take((await r.json()).code);
+        return data ? res(200, { data }) : res(404, { error: 'This code was used already, or it is too old' });
       }
       if (r.method === 'POST' && url === '/api/guest') {
         // 0.9.9.9.6.9: play at once, no account
@@ -260,7 +274,13 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         return res(200, { ok: true });
       } else if (r.method === 'GET' && url === '/api/admin/inbox') {
         await auth.requireAdmin(r.token);
-        return res(200, { reports: insights ? await auth.store.reports(300) : [] });
+        return res(200, { reports: insights ? (await auth.store.reports(300)).map(withoutEvidence) : [] });
+      } else if (r.method === 'GET' && /^\/api\/admin\/reports\/[\w-]+(\/chat)?$/.test(url)) {
+        // 0.9.9.9.9.9 (round 13): a player report opened - its evidence, the player's chats and matches
+        await auth.requireAdmin(r.token);
+        const [, , , , id, what] = url.split('/');
+        if (what === 'chat') return res(200, await review.chat(id, query.get('with') ?? '', Number(query.get('before')) || undefined));
+        return res(200, { review: await review.open(id) });
       } else if (r.method === 'POST' && /^\/api\/admin\/inbox\/[\w-]+$/.test(url)) {
         await auth.requireAdmin(r.token);
         await auth.store.setReportDone(url.split('/')[4], (await r.json()).done === true);
@@ -821,7 +841,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         return res(404, { error: 'Not found' });
       }
     } catch (e) {
-      if (e instanceof AuthError || e instanceof StudyError || e instanceof DailyError || e instanceof SocialError || e instanceof InsightsError || e instanceof MessageError) return res(e.status, { error: e.message });
+      if (e instanceof AuthError || e instanceof StudyError || e instanceof DailyError || e instanceof SocialError || e instanceof ReviewError || e instanceof InsightsError || e instanceof MessageError) return res(e.status, { error: e.message });
       if (isTransientDbError(e)) {
         if (canRetry) return RETRY;
         // still not reachable (or not a GET): one "database unreachable" row in the Inbox, counted, not one per URL

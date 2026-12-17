@@ -30,7 +30,7 @@ async function genuine(u, r) {
   return true;
 }
 const CORE = ['/index.html', '/app.js', '/style.css'];
-const LEGAL = new Set(['/privacy.html', '/terms.html']); // (0.9.9.9.9.5)
+const LEGAL = new Set(['/privacy.html', '/terms.html', '/move.html', '/about.html', '/about-ru.html']); // (0.9.9.9.9.5; round 13: the move to kanjiwizards.me, About)
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

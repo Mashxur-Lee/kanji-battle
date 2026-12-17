@@ -172,7 +172,69 @@ function swordBody(pic: Pic, id: string) {
   // the Celestial's stars round the blade
   if (d.kind === 'crescent') for (const [x, y, r] of [[12, 40, 2.2], [39, 28, 1.8], [36, 64, 1.6]] as const) pic.p(star(x, y, r), d.glow, 'opacity=".85"');
 }
+/**
+ * 0.9.9.9.9.9 (round 13): the spell books in 2D, from the 3D ones (books3d.ts: a file of the arena's, so its colours are here again):
+ * shut, the spine at the left, the cover to you, held at its foot (y = 100). The light is the cover's jewel (`.orb`).
+ */
+interface Book2D { cover: string; metal: string; line: string; glow: string; page: string; w: number; h: number; bands: number }
+const BOOK2D: Record<string, Book2D> = {
+  primer: { cover: '#7a4a2a', metal: '#4f2f1c', line: '#e0b070', glow: '#ffb48a', page: '#efe2c4', w: 33, h: 45, bands: 0 },
+  codex: { cover: '#2450a8', metal: '#cfd9ea', line: '#c4d6f8', glow: '#46b8ff', page: '#f0ead8', w: 34, h: 47, bands: 3 },
+  earthtome: { cover: '#7d5a38', metal: '#b98245', line: '#f0b45a', glow: '#ffb84a', page: '#e2cfa4', w: 36, h: 50, bands: 4 },
+  stonetome: { cover: '#667080', metal: '#333943', line: '#2b313b', glow: '#7dffc9', page: '#dcdccf', w: 37, h: 52, bands: 3 },
+  heaventome: { cover: '#f4eddf', metal: '#e7bf55', line: '#c9962e', glow: '#ffe08a', page: '#fff8e6', w: 40, h: 56, bands: 4 },
+};
+/** how much of the 50 × 200 a book fills when it is pictured alone */
+const BOOK_BOX = '-4 38 58 76';
+function bookBody(pic: Pic, id: string) {
+  const d = BOOK2D[id], f = (n: number) => n.toFixed(1), x0 = 25 - d.w / 2, x1 = 25 + d.w / 2, y1 = 106, y0 = y1 - d.h, sp = d.w * 0.19; // (sp: the spine)
+  const cx = (x0 + sp + x1 - 1.6) / 2, cy = (y0 + y1) / 2, box = (a: number, b: number, c: number, e: number, r: number) => `M${f(a + r)} ${f(b)} L${f(c - r)} ${f(b)} Q${f(c)} ${f(b)} ${f(c)} ${f(b + r)} L${f(c)} ${f(e - r)} Q${f(c)} ${f(e)} ${f(c - r)} ${f(e)} L${f(a + r)} ${f(e)} Q${f(a)} ${f(e)} ${f(a)} ${f(e - r)} L${f(a)} ${f(b + r)} Q${f(a)} ${f(b)} ${f(a + r)} ${f(b)} Z`;
+  pic.e(cx, cy, d.w * 0.82, d.h * 0.66, pic.radial([[0, d.glow, 0.5], [0.5, d.glow, 0.22], [1, d.glow, 0]]), 'class="orb-glow"');
+  if (id === 'heaventome') { // its halo
+    pic.e(25, cy, 27, 32, 'none', `stroke="${d.glow}" stroke-width=".8" opacity=".9"`);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), l = i % 2 ? 1.6 : 3.4; pic.s(`M${f(25 + c * 27)} ${f(cy + s * 32)} L${f(25 + c * (27 + l))} ${f(cy + s * (32 + l))}`, d.glow, 0.8); }
+  }
+  // the ribbon, the back cover and the pages seen past the front one, the front cover, its spine
+  if (id !== 'primer') pic.s(`M${f(x0 + sp)} ${y1 - 1} q1.6 4 -.6 8`, id === 'heaventome' ? '#b3203a' : d.glow, 1.7);
+  pic.p(box(x0 + 1, y0 - 1.6, x1 + 2, y1 - 1.4, 1.6), dk(d.cover, 0.45));
+  pic.p(box(x0 + 2, y0 - 0.8, x1 + 1, y1 - 0.8, 1), pic.lit(d.page, 'v', 0.2));
+  pic.p(box(x0, y0, x1, y1, 1.8), pic.lit(d.cover, 'd', id === 'heaventome' ? 0.14 : 0.32));
+  pic.p(box(x0, y0, x0 + sp, y1, 1.8), pic.linear([[0, dk(d.cover, 0.35)], [0.45, lt(d.cover, 0.12)], [1, dk(d.cover, 0.4)]], 1, 0));
+  for (let i = 0; i < d.bands; i++) { const y = y0 + d.h * (d.bands === 1 ? 0.5 : 0.12 + (0.76 * i) / (d.bands - 1)); pic.p(`M${f(x0 - 0.4)} ${f(y - 1.1)} h${f(sp + 0.4)} v2.2 h-${f(sp + 0.4)} Z`, pic.lit(d.metal, 'v', 0.35)); }
+  const L = x0 + sp + 1.6, R = x1 - 1.6, T = y0 + 1.8, B = y1 - 1.8;
+  const corner = (k: number, fill: string) => { for (const [x, y, a, b] of [[R + 1.4, T - 1.6, -1, 1], [R + 1.4, B + 1.6, -1, -1], [L - 1.2, T - 1.6, 1, 1], [L - 1.2, B + 1.6, 1, -1]]) pic.p(`M${f(x)} ${f(y)} l${f(a * k)} 0 l${f(-a * k)} ${f(b * k)} Z`, fill); };
+  const jewel = (r: number) => pic.e(cx, cy, r, r * 1.08, pic.radial([[0, '#ffffff'], [0.38, lt(d.glow, 0.35)], [1, d.glow]], 0.36, 0.32, 0.7), 'class="orb"');
+  if (id === 'primer') {
+    pic.p(box(L, T, R, B, 1.2), 'none', `stroke="${d.line}" stroke-width=".6" stroke-dasharray="1.8 1.3" opacity=".9"`);
+    pic.p(box(cx - 5.4, y0 + 7, cx + 5.4, y0 + 23.5, 0.6), d.page, `stroke="${d.metal}" stroke-width=".6"`);
+    pic.raw(`<text x="${f(cx)}" y="${f(y0 + 14)}" font-size="6.6" text-anchor="middle" fill="#2a1a10" font-family="serif" font-weight="700">漢</text><text x="${f(cx)}" y="${f(y0 + 21.4)}" font-size="6.6" text-anchor="middle" fill="#2a1a10" font-family="serif" font-weight="700">字</text>`);
+    pic.e(cx, y1 - 10.5, 2.1, 2.2, pic.radial([[0, '#ffffff'], [0.4, d.glow], [1, '#d9733f']], 0.36, 0.32, 0.7), 'class="orb"');
+  } else if (id === 'codex') {
+    pic.p(box(L + 0.6, T + 0.4, R - 0.4, B - 0.4, 1), 'none', `stroke="${d.line}" stroke-width=".8"`); corner(6.2, pic.lit(d.metal, 'd', 0.3));
+    pic.e(cx, cy, 8.2, 8.2, 'none', `stroke="${d.line}" stroke-width=".7"`);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, l = i % 2 ? 10 : 12; pic.s(`M${f(cx + Math.cos(a) * 8.2)} ${f(cy + Math.sin(a) * 8.2)} L${f(cx + Math.cos(a) * l)} ${f(cy + Math.sin(a) * l)}`, d.line, 0.9); }
+    pic.e(cx, cy, 5.2, 5.4, d.metal); jewel(4);
+  } else if (id === 'earthtome') {
+    for (const c of [`M${f(cx - 4)} ${f(cy - 3)} L${f(L + 3)} ${f(cy - 9)} L${f(L)} ${f(T + 8)}`, `M${f(cx + 3)} ${f(cy - 4)} L${f(cx + 6)} ${f(cy - 13)} L${f(cx + 3)} ${f(T)}`, `M${f(cx + 4)} ${f(cy + 2)} L${f(R - 2)} ${f(cy + 6)} L${f(R + 1)} ${f(cy + 14)}`, `M${f(cx - 2)} ${f(cy + 4)} L${f(cx - 5)} ${f(cy + 13)} L${f(cx - 2)} ${f(B)}`]) { pic.s(c, dk(d.cover, 0.55), 1.7); pic.s(c, d.line, 0.8); }
+    for (const [x, y, r] of [[L + 2, T + 2, 3], [R - 3, B - 3, 3.4], [R - 1, T + 5, 2.2], [L + 3, B - 5, 2.4]]) pic.e(x, y, r * 1.2, r, '#5f7f34', 'opacity=".85"');
+    corner(5.4, pic.lit(d.metal, 'd', 0.35));
+    for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.3; pic.s(`M${f(cx + Math.cos(a) * 4)} ${f(cy + Math.sin(a) * 4)} Q${f(cx + Math.cos(a + 0.3) * 7)} ${f(cy + Math.sin(a + 0.3) * 7)} ${f(cx + Math.cos(a) * 9)} ${f(cy + Math.sin(a) * 9)}`, dk(d.cover, 0.45), 1.6); }
+    jewel(4.4);
+  } else if (id === 'stonetome') {
+    const row = (B - T) / 5; for (let i = 1; i < 5; i++) pic.s(`M${f(L - 1)} ${f(T + row * i)} L${f(R + 1)} ${f(T + row * i)}`, d.line, 0.8);
+    for (let i = 0; i < 5; i++) { const x = L + (R - L) * (i % 2 ? 0.34 : 0.64); pic.s(`M${f(x)} ${f(T + row * i)} L${f(x)} ${f(T + row * (i + 1))}`, d.line, 0.8); }
+    for (const y of [T + 3.4, B - 3.4]) { pic.p(`M${f(x0)} ${f(y - 2)} H${f(x1 + 0.6)} v4 H${f(x0)} Z`, pic.lit(d.metal, 'v', 0.4)); for (let i = 0; i < 4; i++) pic.e(L + 2 + i * ((R - L - 4) / 3), y, 0.8, 0.8, lt(d.metal, 0.4)); }
+    pic.e(cx, cy, 8.4, 9.4, 'none', `stroke="${d.glow}" stroke-width=".8" opacity=".9"`);
+    pic.p(`M${f(cx - 5)} ${f(cy - 3)} L${f(cx)} ${f(cy - 7)} L${f(cx + 5)} ${f(cy - 3)} L${f(cx + 5)} ${f(cy + 3)} L${f(cx)} ${f(cy + 7)} L${f(cx - 5)} ${f(cy + 3)} Z`, d.metal); jewel(4);
+  } else {
+    pic.p(box(L + 0.4, T, R, B, 1), 'none', `stroke="${d.line}" stroke-width=".8"`); pic.p(box(L + 2, T + 1.6, R - 1.6, B - 1.6, 1), 'none', `stroke="${d.metal}" stroke-width=".5"`);
+    corner(7.6, pic.lit(d.metal, 'd', 0.3));
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, l = i % 2 ? 8 : 11, b = 0.16; pic.p(`M${f(cx + Math.cos(a - b) * 5)} ${f(cy + Math.sin(a - b) * 5)} L${f(cx + Math.cos(a) * l)} ${f(cy + Math.sin(a) * l)} L${f(cx + Math.cos(a + b) * 5)} ${f(cy + Math.sin(a + b) * 5)} Z`, d.line); }
+    pic.e(cx, cy, 5.8, 6, pic.lit(d.metal, 'd', 0.3)); jewel(4.3);
+  }
+}
 function staffBody(pic: Pic, id: string) {
+  if (BOOK2D[id]) { bookBody(pic, id); return; } // (round 13)
   if (SWORD2D[id]) { swordBody(pic, id); return; } // (0.9.9.9.9.5)
   const { shape, pal } = staffPal(id);
   const shaft = pic.lit(pal.wood, 'h', 0.45);
@@ -226,6 +288,7 @@ function staffBody(pic: Pic, id: string) {
 export function staffSvg(id: string | null | undefined): string {
   const pic = new Pic();
   staffBody(pic, id ?? 'verdant');
+  if (id && BOOK2D[id]) return pic.svg(STAFF_VW, STAFF_VH, 'art staff-art book-art').replace(`0 0 ${STAFF_VW} ${STAFF_VH}`, BOOK_BOX); // (round 13: a book is short and wide)
   return pic.svg(STAFF_VW, STAFF_VH, 'art staff-art');
 }
 /** The staff drawn into a character: the grip at (hx, hy), `s` = scale. */

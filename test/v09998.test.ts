@@ -59,7 +59,7 @@ test('0.9.9.9.8 every staff has a cast sound of its own (a seasonal one at least
   // played on a right answer in a battle, with your staff — and in Customize when you tap one
   // (0.9.9.9.9: the staff of the player whose side you see — yours, or the player you watch)
   assert.match(src('src/client/main.ts'), /castSoundAfter\(voice\.speakWord\(kana\), msg\.combo\)/); // (0.9.9.9.9.5: myStaff(); a sword's slash plays with the swing)
-  assert.match(src('src/client/main.ts'), /audio\.sfx\.cast\(myStaff\(\), combo\)/); // (0.9.9.9.9.9 round 10: when the spell lands, not before)
+  assert.match(src('src/client/main.ts'), /audio\.sfx\.cast\(.*myStaff\(\), combo\)/); // (0.9.9.9.9.9 round 10: when the spell lands, not before)
   assert.match(src('src/client/main.ts'), /const myStaff = \(\) => players\.find\(\(p\) => p\.id === you\)\?\.staff \?\? profile\?\.staff;/);
   assert.match(src('src/client/study.ts'), /if \(custTab === 'staff'\) audio\.sfx\.cast\(shownColour\(it\.id, profile\)\.id, 1\);/); // (0.9.9.9.9.1: the colour on show)
 });
@@ -143,7 +143,7 @@ test('0.9.9.9.8 the live connection only from the game\'s own pages; other sites
 
 test('0.9.9.9.8 the apps open only the game\'s exact address (a look-alike address got in before)', () => {
   const desk = src('desktop/main.js');
-  assert.match(desk, /const ours = \(url\) => \{ try \{ return new URL\(url\)\.origin === ORIGIN; \}/);
+  assert.ok(desk.includes('const ours = (url) => { const o = originOf(url); return !!o && (o === ORIGIN || o === OLD_ORIGIN); };'), 'the exact address (0.9.9.9.9.9 round 13: kanjiwizards.me, or the one before it)');
   assert.ok(!/startsWith\(ORIGIN\)/.test(desk), 'no check of how the address starts');
   assert.match(desk, /if \(ours\(url\) \|\| offlinePage\(url\)\) return;/, 'of the files on the computer, only the offline page');
   assert.match(desk, /cb\(ours\(wc\.getURL\(\)\) &&/, 'the microphone and notifications only for the game');

@@ -6,15 +6,18 @@
 export interface SongLiveState {
   song: string;
   mode: 'easy' | 'hard' | 'pick';
-  /** where the song is (s), and whether it is waiting for the player */
+  /** where the song is (s) */
   t: number;
-  waiting: boolean;
   /** the line on screen: its index, its words' states and what has been typed in each */
   li: number;
   states: string[];
   typed: string[];
-  /** the score so far (0–100) and the typos */
+  /** 0.9.9.9.9.9 (round 13): each letter of those words: g right, b wrong, h shown, m missed */
+  marks: string[];
+  /** the result so far (percent), the letters right and all, and the wrong ones */
   score: number;
+  right: number;
+  total: number;
   typos: number;
 }
 interface Live { state: SongLiveState; at: number; name: string; watchers: Set<string> }
@@ -35,9 +38,9 @@ export function cleanSongState(raw: unknown, isSong: (id: string) => boolean): S
   const list = (v: unknown, max: number) => (Array.isArray(v) ? v.slice(0, 40).map((x) => str(x, max)) : []);
   return {
     song, mode: r.mode === 'hard' || r.mode === 'pick' ? r.mode : 'easy', // (0.9.9.9.9.8 round 18: Pick too)
-    t: Math.round(num(r.t, 0, 3600) * 100) / 100, waiting: r.waiting === true,
-    li: Math.round(num(r.li, 0, 500)), states: list(r.states, 8), typed: list(r.typed, 40),
-    score: Math.round(num(r.score, 0, 100)), typos: Math.round(num(r.typos, 0, 99_999)),
+    t: Math.round(num(r.t, 0, 3600) * 100) / 100,
+    li: Math.round(num(r.li, 0, 500)), states: list(r.states, 8), typed: list(r.typed, 40), marks: list(r.marks, 40), // (0.9.9.9.9.9 round 13: each letter right, wrong, shown or missed)
+    score: Math.round(num(r.score, 0, 100)), right: Math.round(num(r.right, 0, 9999)), total: Math.round(num(r.total, 0, 9999)), typos: Math.round(num(r.typos, 0, 99_999)),
   };
 }
 

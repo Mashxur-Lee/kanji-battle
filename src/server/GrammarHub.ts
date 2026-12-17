@@ -14,6 +14,7 @@ import { GRAMMAR, shuffled, type GrammarLevel, type GrammarPoint, type GrammarQu
 import { clashLevels, cleanClashLevel } from '../shared/clashlevels';
 import { starQuestions, type GqQuestion } from '../shared/grammarquiz';
 import type { ClashView, ClientMessage, ServerMessage } from '../shared/protocol';
+import { talkLog } from './TalkLog';
 
 export interface ClashPlayer { id: string; name: string; avatar: string; staff: string; /** (0.9.9.9.9.7 round 2) an AI player: its level */ bot?: BotLevel; /** (0.9.9.9.9.7) Customize → Omnipotence: the colour of their flames */ flame?: string; guest?: boolean }
 export interface ClashHooks {
@@ -262,6 +263,7 @@ export class GrammarHub {
   private say(r: Room, from: ClashPlayer | null, text: string, about?: ClashPlayer) {
     r.chat.push({ from: from?.id ?? '', name: from?.name ?? about?.name ?? '', text, at: this.now() });
     if (r.chat.length > 40) r.chat.splice(0, r.chat.length - 40);
+    if (from) talkLog.add(`clash:${r.id}`, 'Grammar Clash', { from: from.id, name: from.name, text, at: this.now() }); // (0.9.9.9.9.9 round 13)
   }
 
   // ── the queue: 2–8 players gathered, then the game starts by itself ──

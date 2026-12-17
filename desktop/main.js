@@ -6,11 +6,20 @@ const { app, BrowserWindow, shell, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SERVER = process.env.KW_SERVER || 'https://kanji-battle-ev0o.onrender.com';
+const SERVER = process.env.KW_SERVER || 'https://kanjiwizards.me';
 const ORIGIN = new URL(SERVER).origin;
+// 0.9.9.9.9.9 (round 13): the address before kanjiwizards.me. An app updated from before the move opens it once more: the
+// page there brings the sign-in and the settings along (they are kept per address); then this app starts at the new one
+const OLD = process.env.KW_SERVER ? (process.env.KW_OLD_SERVER || '') : 'https://kanji-battle-ev0o.onrender.com';
+const OLD_ORIGIN = OLD ? new URL(OLD).origin : '';
+const movedFile = () => path.join(app.getPath('userData'), 'moved');
+const setMoved = () => { try { fs.writeFileSync(movedFile(), '1'); } catch { /* read-only disk */ } };
+const moved = () => !OLD || fs.existsSync(movedFile());
+const home = () => (moved() ? SERVER : OLD);
 // 0.9.9.9.8: the game's own pages are the ones on exactly its address. A check of how the address starts let
 // "https://<the game's address>.another-site.com" in too: it opened inside the app and was allowed the microphone.
-const ours = (url) => { try { return new URL(url).origin === ORIGIN; } catch { return false; } };
+const originOf = (url) => { try { return new URL(url).origin; } catch { return ''; } };
+const ours = (url) => { const o = originOf(url); return !!o && (o === ORIGIN || o === OLD_ORIGIN); };
 const OFFLINE = require('node:url').pathToFileURL(path.join(__dirname, 'offline.html')).href;
 const offlinePage = (url) => String(url).split(/[?#]/)[0] === OFFLINE;
 
@@ -26,7 +35,7 @@ const saveBounds = () => {
 };
 
 function showOffline() {
-  win.loadFile(path.join(__dirname, 'offline.html'), { query: { server: SERVER } });
+  win.loadFile(path.join(__dirname, 'offline.html'), { query: { server: home() } });
 }
 
 function createWindow() {
@@ -47,7 +56,7 @@ function createWindow() {
   // show at once if the page is slow (the server may be waking up) — the window's dark background, not white
   win.once('ready-to-show', () => win?.show());
   setTimeout(() => { if (win && !win.isVisible()) win.show(); }, 1500);
-  const ua = `${win.webContents.getUserAgent()} KanjiWizardsDesktop/${app.getVersion()}`;
+  const ua = `${win.webContents.getUserAgent()} KanjiWizardsDesktop/${app.getVersion()} KanjiWizardsMove/1`;
   win.webContents.setUserAgent(ua);
 
   // the game's own pages stay in the app; any other link opens in the browser
@@ -73,7 +82,14 @@ function createWindow() {
   for (const ev of ['resize', 'move', 'close']) win.on(ev, saveBounds);
   win.on('closed', () => { win = null; });
 
-  void win.loadURL(SERVER);
+  win.webContents.on('did-finish-load', () => {
+    const u = win?.webContents.getURL() ?? '';
+    if (!moved() && originOf(u) === ORIGIN && new URL(u).pathname !== '/move.html') setMoved();
+  });
+  // (the old address is gone for good one day: then there is nothing to bring along)
+  win.webContents.on('did-navigate', (_e, url, status) => { if (status === 404 && originOf(url) === OLD_ORIGIN && originOf(url) !== ORIGIN) { setMoved(); void win.loadURL(SERVER); } });
+  if (!b && !moved()) setMoved(); // (no window remembered: installed just now, nothing was ever saved at the old address)
+  void win.loadURL(home());
 }
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });

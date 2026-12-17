@@ -98,7 +98,7 @@ test('0.9.9.9.6.9 keep awake: asks its own public address every 10 minutes on Re
   const asked: string[] = [];
   const k = keepAwake({ RENDER_EXTERNAL_URL: 'https://x.onrender.com' }, 20, async (u) => { asked.push(u); })!;
   assert.equal(k.url, 'https://x.onrender.com/api/online');
-  await new Promise((r) => setTimeout(r, 75));
+  for (let i = 0; i < 100 && asked.length < 2; i++) await new Promise((r) => setTimeout(r, 20)); // (0.9.9.9.9.9 round 13: a busy computer took longer than 75 ms)
   k.stop();
   assert.ok(asked.length >= 2 && asked.every((u) => u === k.url));
   assert.match(src('src/server/index.ts'), /const awake = keepAwake\(\);/);
@@ -141,9 +141,9 @@ test('0.9.9.9.6.9 Today: the streak tasks in order, then one battle; each press 
   assert.match(main, /case 'game_over': \{\n      if \(!watching\(\)\) noteBattle\(\);/); // (0.9.9.9.9: watching a battle isn't playing one)
 });
 
-test('0.9.9.9.6.9 the 3D arena: a fly-in, an impact shot for big spells, a victory orbit; the opponent closer; the HUD lower', () => {
+test('0.9.9.9.6.9 the 3D arena: an impact shot for big spells, a victory orbit; the opponent closer; the HUD lower', () => {
   const a3 = src('src/client/arena3d.ts');
-  assert.match(a3, /introPending = true; lastImpact = -1e9;/, 'every battle opens with the fly-in');
+  assert.ok(!/introPending|kind: 'intro'/.test(a3), 'no fly-in any more (0.9.9.9.9.9 round 13: the eyes close and open)');
   assert.match(a3, /\(o\.crit \|\| myFlame\) && !cine && performance\.now\(\) - lastImpact > 9000/, 'big spells only, now and then');
   assert.match(a3, /startCine\(\{ kind: 'victory'/);
   assert.match(a3, /localStorage\.getItem\('kb:cinema'\) !== 'off'/, 'can be turned off');

@@ -144,13 +144,13 @@ test('0.9.9.9.9.5 the swords: five, each grander than the last, the rewards of t
   assert.equal(staffUnlocked('dragonfang', 0, ['dleague:N1']), true, 'past N2');
   assert.equal(staffUnlocked('saber', 0, ['staff:saber']), true, 'kept from before (the level it had)');
   assert.equal(staffUnlocked('verdant', 0, [], 0), true, 'the staffs as before');
-  assert.ok(src('src/server/study/StudyService.ts').includes('staffUnlocked(s, u.bestStreak ?? 0, u.unlocks, u.xp ?? 0)'));
+  assert.ok(src('src/server/study/StudyService.ts').includes('staffUnlocked(s, u.bestStreak ?? 0, u.unlocks, u.xp ?? 0,'));
 });
 
 test('0.9.9.9.9.5 the swords in the arena: their own model, a tremor (no ∞), a slash and its wave, a cut on the target, their own sound, 2D art', () => {
   assert.ok(src('src/client/staffs3d.ts').includes('if (isSword(id)) return buildSword(id!, glowTex);'));
   const a3 = src('src/client/arena3d.ts');
-  assert.ok(a3.includes('eightAmp += ((charge > 0.05 && !still && !swordMe ?'), 'no figure-eight with a sword');
+  assert.ok(a3.includes('eightAmp += ((charge > 0.05 && !still && !swordMe &&'), 'no figure-eight with a sword');
   assert.ok(a3.includes('const SWINGS = ['), 'three slashes');
   assert.ok(a3.includes(": (swingNo + 1 + Math.floor(Math.random() * 2)) % SWINGS.length;"), 'a different slash each time'); // (round 6: a filming hook may pick one)
   assert.ok(a3.includes("from === 'me' && swordCast ? SWINGS[swingNo].tilt : undefined"), 'the wave flies at the angle of the cut');
@@ -161,12 +161,12 @@ test('0.9.9.9.9.5 the swords in the arena: their own model, a tremor (no ∞), a
   assert.ok(a3.includes('const SWING_MS = 900;') && a3.includes('fp.rotation.z = at(2); // the forearm rolls with it'), 'a full swing of the arm, not the wrist');
   assert.ok(a3.includes('const shoulder = new THREE.Vector3(fpBase.x + 0.55, fpBase.y - 0.95, fpBase.z + 0.6);'), 'the forearm reaches back to the shoulder');
   assert.ok(a3.includes('channelShown = 0; channelLevel = 0;'), 'a miss drops the charge: the blade stops shaking and its light goes');
-  assert.ok(src('src/client/main.ts').includes("if (caster === 'me' && !quiet && isSwordId(myStaff())) audio.sfx.cast(myStaff(), lastCombo);"), 'the slash sound with the swing');
+  assert.ok(src('src/client/main.ts').includes("if (caster === 'me' && !quiet && withSwing()) setTimeout(() => {"), 'the slash sound with the swing');
   const sw = src('src/client/swords3d.ts');
   assert.ok(sw.includes('glow.visible = false; // (no light at the tip: the blade itself fills with it)'));
   assert.ok(sw.includes('p.m.color.copy(p.rest).lerp(p.full, c);'), 'the blade fills with its colour as you write'); // (0.9.9.9.9.7 round 5: grey steel at rest)
   assert.ok(a3.includes("const swordCast = layout !== 'deck' && from !== 'boss' && isSword(staffIdOf(from));"), 'the wave instead of the orb');
-  assert.ok(a3.includes('const inf = key === \'me\' || swordF ? 0 :'));
+  assert.ok(a3.includes('const inf = key === \'me\' || swordF || bookF ? 0 :'));
   assert.ok(src('src/client/staffhits.ts').includes('if (isSword(kind)) slash(h);'));
   const sfx = src('src/client/staffsfx.ts');
   assert.ok(sfx.includes("isSword(staff) ? 'sword' : 'verdant'"));

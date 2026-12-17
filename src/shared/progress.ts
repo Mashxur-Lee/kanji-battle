@@ -218,7 +218,9 @@ export function flameShades(f: string | null | undefined): [string, string, stri
 
 // ── magic staffs: by best login streak, or a month's reward (a recoloured classic staff) ──────────
 /** 0.9.9.9.9.5: `sword` — a blade, the reward for passing a Daily challenge `league` (it fills with light as you write and casts a slash wave) */
-export interface StaffDef { id: string; name: string; streak: number; gem: string; blurb: string; season?: number; base?: string; tint?: string; sword?: boolean; league?: string }
+export interface StaffDef { id: string; name: string; streak: number; gem: string; blurb: string; season?: number; base?: string; tint?: string; sword?: boolean; league?: string;
+  /** 0.9.9.9.9.9 (round 13): a spell book, opened while you write - yours once you have learned that many spells */
+  book?: boolean; learned?: number }
 export const STAFFS: readonly StaffDef[] = [
   { id: 'verdant', name: 'Verdant Staff', streak: 0, gem: '#6dff6a', blurb: 'Carved from an ancient tree. It channels the natural energy of the earth and life.' },
   { id: 'ember', name: 'Ember Staff', streak: 3, gem: '#ff7a1a', blurb: 'Forged from volcanic rock and blessed by fire spirits.' },
@@ -237,20 +239,30 @@ export const STAFFS: readonly StaffDef[] = [
   { id: 'saber', name: 'Amethyst Saber', streak: 0, sword: true, league: 'N4', gem: '#b46cff', blurb: 'A violet blade with a horned guard and a ribbon of light winding up it.' },
   { id: 'katana', name: 'Halo Blade', streak: 0, sword: true, league: 'N3', gem: '#7fefff', blurb: 'A pale moonlit blade with a glowing hamon. Its slash is silver and cyan.' },
   { id: 'dragonfang', name: 'Celestial Blade', streak: 0, sword: true, league: 'N2', gem: '#b48cff', blurb: 'A wavy blade, a crescent-moon guard inlaid with enamel and gold, and stars. The grandest blade of all.' }, // (0.9.9.9.9.7 round 9: the crescent guard of round 6/7)
+  // 0.9.9.9.9.9 (round 13, the owner: "lets make a new gun types, a spell books, so there will be 5 thick books, from the simplest
+  // design one to the big well designed book with aura"): by the spells you have learned - a book fills with what you know
+  { id: 'primer', name: 'Apprentice Primer', streak: 0, book: true, learned: 25, gem: '#ff9a6b', blurb: 'A worn leather primer. Its first spell is a beam of light, straight from the palm.' },
+  { id: 'codex', name: 'Azure Codex', streak: 0, book: true, learned: 75, gem: '#46b8ff', blurb: 'Blue cloth, silver corners and a sapphire. Two ribbons of light wind round its beam.' },
+  { id: 'earthtome', name: 'Tome of Earth', streak: 0, book: true, learned: 150, gem: '#e0a04a', blurb: 'Bound in clay and moss. The ground rises, closes round the enemy in thick layers, and bursts.' },
+  { id: 'stonetome', name: 'Stone Folio', streak: 0, book: true, learned: 300, gem: '#7dffc9', blurb: 'Covers of carved slate, banded with iron. Boulders bury the enemy, and the light inside breaks them apart.' },
+  { id: 'heaventome', name: 'Scripture of Heaven', streak: 0, book: true, learned: 500, gem: '#ffe08a', blurb: 'Ivory and gold, with a light of its own. It calls a pillar of light down from the sky.' },
 ];
 export type StaffId = string;
 export const isStaff = (x: unknown): x is StaffId => STAFFS.some((s) => s.id === x);
 /** Classic staffs unlock by your best login streak (a broken streak never takes one away); seasonal ones by monthly goals. */
-export const staffUnlocked = (s: StaffId, bestStreak: number, unlocks: readonly string[] = [], xp = 0) => {
+export const staffUnlocked = (s: StaffId, bestStreak: number, unlocks: readonly string[] = [], xp = 0, learned = 0) => {
   const d = STAFFS.find((x) => x.id === s);
   if (!d) return false;
   if (beta.open) return true;
   if (d.league) return leagueReached(d.league, unlocks) || unlocks.includes(`staff:${d.id}`); // (0.9.9.9.9.5: the swords — a league's; or kept from before. round 7: reaching it)
   void xp;
+  if (d.book) return learned >= (d.learned ?? Infinity) || unlocks.includes(`staff:${d.id}`); // (0.9.9.9.9.9 round 13: the spell books)
   return d.season ? unlocks.includes(`staff:${d.id}`) : (bestStreak ?? 0) >= d.streak;
 };
 /** 0.9.9.9.9.5: a sword, not a staff (no three.js needed to ask) */
 export const isSwordId = (s: string | null | undefined) => !!s && !!STAFFS.find((x) => x.id === s)?.sword;
+/** 0.9.9.9.9.9 (round 13): a spell book, not a staff */
+export const isBookId = (s: string | null | undefined) => !!s && !!STAFFS.find((x) => x.id === s)?.book;
 export const staffOf = (s: string | null | undefined) => STAFFS.find((x) => x.id === s) ?? STAFFS[0];
 
 // ── gradual unlocks: new players start with Reading and Rapid ──────────────────────────────────

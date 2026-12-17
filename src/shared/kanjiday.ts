@@ -30,3 +30,29 @@ export function kanjiOfDayTen(keys: readonly string[], day: number, count = 10):
   for (let j = 0; got.length < Math.min(count, n); j++) { const k = keys[(first + j * apart) % n]; if (!got.includes(k)) got.push(k); else if (j > n) break; }
   return got;
 }
+
+/** a word of the game's list, as far as this needs it */
+export interface DayVocab { id: string; kanji: string; reading: string; meaning: string; level: string; jlpt?: string }
+const LV = ['N5', 'N4', 'N3', 'N2', 'N1'];
+const HAN = /[\u3400-\u9fff\uf900-\ufaff々]/u;
+/** the most characters a day's word has */
+export const DAY_CELLS = 4;
+/**
+ * 0.9.9.9.9.9 (round 13, the owner: "it shows the 1st kanji of the kanjis that contain 2-3 kanji, which makes it a bit confusing,
+ * and it also shows the main kanjis of verbs, so it either should show the main noun kanjis only, or show them fully, if its
+ * verb then show the full verb"): the day's kanji as a word you can use - the kanji alone where it is a word (山), else the
+ * verb or adjective written with it (会う, 高い), else the easiest word it is in (会社). null: in none of the game's words
+ */
+export function dayWord(ch: string, words: readonly DayVocab[]): DayVocab | null {
+  let best: DayVocab | null = null, score = Infinity;
+  for (const w of words) {
+    if (!w.kanji.includes(ch)) continue;
+    const cs = [...w.kanji];
+    if (cs.length > DAY_CELLS || cs.some((c) => !HAN.test(c) && !/[\u3041-\u3096]/u.test(c))) continue;
+    const kind = w.kanji === ch ? 0 : cs[0] === ch && cs.slice(1).every((c) => !HAN.test(c)) ? 1 : 2;
+    const lv = LV.indexOf(w.jlpt ?? w.level);
+    const s = kind * 1000 + (lv < 0 ? 9 : lv) * 10 + cs.length + (cs[0] === ch ? 0 : 0.5);
+    if (s < score) { score = s; best = w; }
+  }
+  return best;
+}

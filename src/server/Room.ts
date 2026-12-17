@@ -12,6 +12,7 @@ import { VOCAB } from './vocab';
 import { pickPool, pickPoolFrom, shuffle } from './VocabPool';
 import { toRomaji } from '../shared/kana';
 import type { PlayerStats, RatingChange } from '../shared/protocol';
+import { talkLog } from './TalkLog';
 
 /** Transport-agnostic: Room only needs something it can send messages to. */
 /** a game against the AI waits this long for you when the app is in the background (0.9.9.9.2) */
@@ -411,6 +412,7 @@ export class Room {
     this.chatLog.push(msg);
     if (this.chatLog.length > 50) this.chatLog.shift();
     this.broadcast({ type: 'chat', messages: [msg] });
+    talkLog.add(`room:${this.code}`, 'Deck Duel', { from: id, name: m.name, text, at: now }); // (0.9.9.9.9.9 round 13: for a report)
   }
 
   /** Ready / Not ready in the lobby (0.9.9.7.1: every mode, not only Deck Duel). Starts once everyone is ready. */

@@ -8,7 +8,7 @@ spaced-repetition flashcards, climb the Daily challenge leagues from Kana to N1,
 on the web, on Android or on Windows.
 
 <p align="center">
-  <a href="https://kanji-battle-ev0o.onrender.com/"><b>Play in the browser</b></a> ·
+  <a href="https://kanjiwizards.me/"><b>Play in the browser</b></a> ·
   <a href="https://github.com/Mashxur-Lee/kanji-battle/releases/latest/download/KanjiWizards.apk">Android app</a> ·
   <a href="https://github.com/Mashxur-Lee/kanji-battle/releases/latest/download/KanjiWizards-Setup.exe">Windows app</a>
 </p>

@@ -13,6 +13,7 @@ import { WebSocketServer } from 'ws';
 import { AuthService } from './auth/AuthService';
 import { TokenSigner } from './auth/tokens';
 import { PgStore } from './db/PgStore';
+import { objectsFrom } from './objects';
 import { FileStore, type Store } from './db/Store';
 import { createWritingJudge, isWritable } from './handwriting/judge';
 import { Recognizer } from './handwriting/recognizer';
@@ -24,6 +25,8 @@ import { ChessHub } from './ChessHub';
 import { MnemonicPictures } from './mnemonics';
 import { createJudgePool } from './handwriting/pool';
 import { byteRange, createApiHandler } from './http';
+import { MoveBox } from './MoveBox';
+import { movedPage } from './oldSite';
 import { StudyService } from './study/StudyService';
 import { DailyService, secretSeed } from './study/DailyService';
 import { SocialService } from './study/SocialService';
@@ -67,7 +70,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 // ── accounts ──────────────────────────────────────────────────────────────────
 /** Neon / any Postgres when DATABASE_URL is set; otherwise a local JSON file (wiped on Render's free disk!). */
 function makeStore(): Store {
-  if (process.env.DATABASE_URL) return new PgStore(process.env.DATABASE_URL);
+  if (process.env.DATABASE_URL) return new PgStore(process.env.DATABASE_URL, objectsFrom());
   return new FileStore(process.env.USERS_FILE ?? path.resolve(__dirname, '../../.data/users.json'));
 }
 const store = makeStore();
@@ -217,7 +220,7 @@ const resetMail = async (m: ResetMail) => {
 };
 const ranked = new RankedService(store); // 0.9.9.9.9: the ladder and replays
 const dictMore = new DictMore();
-const api = createApiHandler(auth, study, { presence: (id) => hub.presence(id), daily, social, strokes: (ch) => strokeData.strokes(ch) ?? recognizer.strokes(ch) /* (0.9.9.9.9.9 round 11: KanjiVG's, for every character) */, recognize: (s) => (lookup ??= new Lookup(recognizer.refs, undefined, recognizer)).find(s, 12) /* (0.9.9.9.9.9 round 5: the device's way, for an app that can't run it) */, readApkg: (b64) => readApkg(Buffer.from(b64, 'base64')), ...(process.env.GIPHY_API_KEY ? { gifs: new Gifs(process.env.GIPHY_API_KEY) } : {}), ...(process.env.MNEMONIC_IMAGE_KEY ? { mnemonics: new MnemonicPictures(store, { key: process.env.MNEMONIC_IMAGE_KEY, model: process.env.MNEMONIC_IMAGE_MODEL || undefined, dailyCap: Number(process.env.MNEMONIC_DAILY_CAP) || 60, story: kanjiStory }) } : {}), insights, onlineCount: () => hub.onlineCount, aiOnline: () => aiPlayers.onlineNow(), aiAdmin: { list: () => aiPlayers.list(), setOff: (id, off) => aiPlayers.setOff(id, off) }, stories, dict: new DictService(), dictMore, inviteDecline: (id, name, fromId) => hub.decline(id, name, fromId), pushOn: () => push.enabled, messages, resetMail, ranked });
+const api = createApiHandler(auth, study, { moves: new MoveBox() /* (round 13) */, presence: (id) => hub.presence(id), daily, social, strokes: (ch) => strokeData.strokes(ch) ?? recognizer.strokes(ch) /* (0.9.9.9.9.9 round 11: KanjiVG's, for every character) */, recognize: (s) => (lookup ??= new Lookup(recognizer.refs, undefined, recognizer)).find(s, 12) /* (0.9.9.9.9.9 round 5: the device's way, for an app that can't run it) */, readApkg: (b64) => readApkg(Buffer.from(b64, 'base64')), ...(process.env.GIPHY_API_KEY ? { gifs: new Gifs(process.env.GIPHY_API_KEY) } : {}), ...(process.env.MNEMONIC_IMAGE_KEY ? { mnemonics: new MnemonicPictures(store, { key: process.env.MNEMONIC_IMAGE_KEY, model: process.env.MNEMONIC_IMAGE_MODEL || undefined, dailyCap: Number(process.env.MNEMONIC_DAILY_CAP) || 60, story: kanjiStory }) } : {}), insights, onlineCount: () => hub.onlineCount, aiOnline: () => aiPlayers.onlineNow(), aiAdmin: { list: () => aiPlayers.list(), setOff: (id, off) => aiPlayers.setOff(id, off) }, stories, dict: new DictService(), dictMore, inviteDecline: (id, name, fromId) => hub.decline(id, name, fromId), pushOn: () => push.enabled, messages, resetMail, ranked });
 
 // ── game ──────────────────────────────────────────────────────────────────────
 const judges = createJudgePool({
@@ -277,6 +280,9 @@ let pageHashesFor = -1;
 const server = createServer(async (req, res) => {
   if (await api(req, res)) return;
   const pathOnly = (req.url ?? '/').split('?')[0];
+  // 0.9.9.9.9.9 (round 13): the old address, for search engines and link previews: moved for good
+  const moved = movedPage(req.headers.host, req.headers['user-agent'], req.method, pathOnly);
+  if (moved) { res.writeHead(301, { Location: moved, 'Cache-Control': 'public, max-age=86400' }).end(); return; }
   // 0.9.9.9.9.9 (round 12): the rest of JMdict, for a device that keeps the dictionary (client/dictpack.ts)
   if (pathOnly === '/dict-more') { dictMore.send(String(req.headers['accept-encoding'] ?? ''), res); return; }
   if (pathOnly === '/download/KanjiWizards.apk') {
@@ -414,6 +420,12 @@ store.init().then(() => auth.seed([
     const sweep = () => auth.sweepGuests().then((n) => { if (n) console.log(`Removed ${n} guest${n === 1 ? '' : 's'} not seen for a week`); }).catch((e) => console.error('[guests]', e));
     setTimeout(sweep, 60_000).unref(); setInterval(sweep, 86_400_000).unref();
     // 0.9.9.9.7.3: photos nothing uses any more (a deleted message's, one uploaded and never sent) — a day after upload
+    // 0.9.9.9.9.9 (round 13): pictures in Cloudflare R2 once it is set up - those still in the database move there, at start
+    if (store instanceof PgStore) {
+      const pg = store;
+      void pg.picturesIn().then((x) => console.log(`Pictures: ${x}`));
+      setTimeout(() => { void pg.moveImages().then((n) => { if (n) console.log(`Pictures: ${n} moved from the database to R2`); }).catch((e) => console.error('[pictures]', e)); }, 30_000).unref();
+    }
     const sweepPhotos = () => store.sweepMedia(Date.now() - 86_400_000).then((n) => { if (n) console.log(`Removed ${n} unused photo${n === 1 ? '' : 's'}`); }).catch((e) => console.error('[photos]', e));
     setTimeout(sweepPhotos, 120_000).unref(); setInterval(sweepPhotos, 6 * 3_600_000).unref();
     // 0.9.9.9.9: replays are kept a week (0.9.9.9.9.5; saved ones for good)

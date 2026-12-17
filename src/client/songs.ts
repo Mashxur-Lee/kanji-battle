@@ -1,5 +1,6 @@
 // 0.9.9.9.9.7 (round 2): Song lyrics — a song plays, its line shows with some words hidden, and you type them in
-// romaji as it is sung. If a line ends before you have typed its words, the song waits for you.
+// romaji as it is sung. The music never stops for you (0.9.9.9.9.9 round 13; it waited at a line's end): each letter turns
+// green or red and you go on, and the result is how many letters were right out of all.
 // Round 3: the owner's own songs (shared/songs.ts), from easy to hard, each with what to study first.
 // Round 4: played like the owner's reference — one row of letter slots, each letter green or red as you type.
 // Round 6 (the owner's list):
@@ -9,13 +10,12 @@
 //     the stage is gone.
 //   · Easy hides a random half of a line's words each time — real words, not の・に・は — and never the line's last one
 //     (it is sung while you finish the others).
-//   · Stars for the difficulty; a score out of 100 at the end (how long the song had to wait for you, mistypes, words
-//     shown), your best beside each song; Hard opens for a song once you score 80 on its Easy.
+//   · Stars for the difficulty; your best beside each song; Hard opens for a song once you get 80% on its Medium.
 //   · Before a song: its words you haven't studied can go into a deck called Music, and its grammar lessons are offered.
 //   · An editor for admins: each line's start and end set while the song plays (or nudged), a line made "nothing to
 //     type", saved on the server for everyone (shared/songs.ts stays the default).
 // The game's own music is silent on this page (main.ts).
-import { isStudyWord, lineWords, sameWord, SONGS, songTimeline, startsWord, studyForms, type Song, type StudyWord, type StudyGrammar, type TimedLine, pickHidden, songScore, songGrade, UNLOCK_SCORE, SONG_GRADES, waitCost, kanjiChoices, wordSpans, type KanjiTable, type SongMode, type WordSpan } from '../shared/songs';
+import { endWord, isStudyWord, lineWords, SONGS, songPct, songTimeline, studyForms, typeLetter, type LetterMarks, type Song, type StudyWord, type StudyGrammar, type TimedLine, pickHidden, UNLOCK_SCORE, kanjiChoices, wordSpans, type KanjiTable, type SongMode, type WordSpan } from '../shared/songs';
 import { jpLine, openGrammarLesson, patternEl } from './grammarui';
 import { parseLine } from '../shared/chesslines';
 import { loadKanji } from './kanjihelp';
@@ -52,48 +52,26 @@ export function setSongVolume(v: number) {
   try { localStorage.setItem(SONG_VOL, String(songVol)); } catch { /* private mode */ }
   if (player && !player.paused) player.volume = songVol; // (heard at once; a fade at a line's end takes it from here)
 }
-/** the song stops this long after a line's end when its words aren't typed yet, fading out over FADE */
-const END_GRACE = 0.18, FADE = 0.25;
 /** a line shows (and can be typed) this long before it is sung */
 const LEAD = 0.5;
-/** Hard opens for a song at this score on its Easy */
-/** words that are never hidden in Easy (particles and the like — typing の again and again teaches nothing) */
 
 type Mode = SongMode; // (0.9.9.9.9.8 round 18: and 'pick')
 /** a mode's name on the screen */
 // (round 19, the owner: "make the pick difficulity easy, easy where you write should be medium and hard stays as hard"): the
 // levels' names — Pick is Easy, typing half the words is Medium (the ids stay: the scores kept on the server are theirs)
 const modeName = (m: Mode) => tr(m === 'hard' ? 'Hard' : m === 'pick' ? 'Easy' : 'Medium');
-type WordState = 'shown' | 'todo' | 'ok' | 'hint';
-export { pickHidden, songScore, UNLOCK_SCORE };
-interface LineState { words: string[]; state: WordState[]; typed: string[]; hinted: boolean[]; /** (round 4) a wrong letter on it */ wrong: boolean[]; /** (round 18) Pick: each hidden word's four choices and the right one (round 19: four writings) */ choices: Array<{ choices: string[]; right: number } | null>; /** (round 19) Pick: where each word is in the line as written */ spans: Array<WordSpan | null> }
+/** shown: not hidden · todo: to type or pick · ok: right · hint: shown to you, or (Easy) a wrong pick · miss: typed with a wrong letter, or not in time */
+type WordState = 'shown' | 'todo' | 'ok' | 'hint' | 'miss';
+export { pickHidden, UNLOCK_SCORE };
+interface LineState { words: string[]; state: WordState[]; /** (round 13) each word's letters as they were typed (shared/songs.ts typeLetter) */ marks: LetterMarks[]; /** Easy: the hint was asked for, the pick was wrong */ hinted: boolean[]; wrong: boolean[]; /** (round 18) Pick: each hidden word's four choices and the right one (round 19: four writings) */ choices: Array<{ choices: string[]; right: number } | null>; /** (round 19) Pick: where each word is in the line as written */ spans: Array<WordSpan | null> }
 let song: Song | null = null;
 let lines: TimedLine[] = [];
 let ls: LineState[] = [];
 let li = 0;
 /** (round 6) a line heard again after Back: shown with its words, until the next one is due */
 let review = -1;
-let mistakes = 0, waitedMs = 0, waitFrom = 0;
-// 0.9.9.9.9.8 (round 17, the owner: "the wait starts from 0 every line, and if its less than 1 second there is no penalty"):
-// the song's wait at each line, counted on its own (a line can be waited at more than once: a pause in between); waitedMs is
-// what counts for the score — the part past each line's first second
-const waitedAt = new Map<number, number>();
-let waitLine = 0;
-/** what the wait going on now (at waitLine) adds to waitedMs, in ms */
-function waitAdds(): number {
-  if (!waiting) return 0;
-  const had = waitedAt.get(waitLine) ?? 0, cur = performance.now() - waitFrom;
-  return (waitCost((had + cur) / 1000) - waitCost(had / 1000)) * 1000;
-}
-function endWait() {
-  if (!waiting) return;
-  waitedMs += waitAdds();
-  waitedAt.set(waitLine, (waitedAt.get(waitLine) ?? 0) + performance.now() - waitFrom);
-  waiting = false;
-}
 let player: HTMLAudioElement | null = null;
 let raf = 0;
-let waiting = false;
 let mode: Mode = 'easy';
 let admin = false;
 let showJp = true, showTr = true;
@@ -206,8 +184,8 @@ function drawSelect(first: boolean) {
 function cardMedal(s: Song): HTMLElement | null {
   const v = best[s.id]?.[selMode];
   if (v === undefined) return null;
-  const m = h('span', 'ssc-medal', undefined, { title: `${tr('Best')} (${modeName(selMode)}): ${v}` });
-  m.innerHTML = gradeMedal(v, 'mini');
+  const m = h('span', 'ssc-medal', undefined, { title: `${tr('Best')} (${modeName(selMode)}): ${v}%` });
+  m.innerHTML = ring(v);
   return m;
 }
 /** the level the list's medals show (they change with it) */
@@ -291,8 +269,8 @@ function drawPicked(s: Song) {
     const box = h('div', `ssl-best ${m}${m === 'hard' && !hardOpen(s) ? ' locked' : ''}`);
     const v = my[m];
     const pic = h('span', 'ssl-medal');
-    if (v !== undefined) pic.innerHTML = gradeMedal(v); else pic.append(m === 'hard' && !hardOpen(s) ? lockIcon() : h('span', 'ssl-none', '—'));
-    box.append(pic, h('small', '', modeName(m)), h('b', '', v !== undefined ? String(v) : m === 'hard' && !hardOpen(s) ? tr('Score {n} on Medium to unlock Hard').replace('{n}', String(UNLOCK_SCORE)) : tr('Not played yet')));
+    if (v !== undefined) pic.innerHTML = ring(v); else pic.append(m === 'hard' && !hardOpen(s) ? lockIcon() : h('span', 'ssl-none', '—'));
+    box.append(pic, h('small', '', modeName(m)), h('b', '', v !== undefined ? '' : m === 'hard' && !hardOpen(s) ? tr('Get {n}% on Medium to unlock Hard').replace('{n}', String(UNLOCK_SCORE)) : tr('Not played yet')));
     bests.append(box);
   }
   // (0.9.9.9.9.8 round 5, the owner: "the hard and easy results should be separate, because if someone plays a lot they can
@@ -303,25 +281,25 @@ function drawPicked(s: Song) {
   const stat = (label: string, value: string) => { const x = h('span', 'ssl-stat'); x.append(h('b', '', value), h('small', '', label)); return x; };
   const stats = h('div', 'ssl-stats');
   const avg = plays.length ? Math.round(plays.reduce((a, p) => a + p.score, 0) / plays.length) : null;
-  const fewest = plays.length ? Math.min(...plays.map((p) => p.typos)) : null;
-  stats.append(stat(tr('Plays'), String(plays.length)), stat(tr('Average'), avg === null ? '—' : String(avg)), stat(tr(selMode === 'pick' ? 'Fewest wrong picks' : 'Fewest typos'), fewest === null ? '—' : String(fewest)));
+  stats.append(stat(tr('Plays'), String(plays.length)), stat(tr('Average'), avg === null ? '—' : `${avg}%`));
   const list = h('ol', 'ssl-history');
-  if (!plays.length) list.append(h('li', 'ssl-empty', allPlays.length ? tr('No plays on {mode} yet').replace('{mode}', selName) : tr('No plays yet - sing it once and your scores show here')));
+  if (!plays.length) list.append(h('li', 'ssl-empty', allPlays.length ? tr('No plays on {mode} yet').replace('{mode}', selName) : tr('No plays yet - sing it once and your results show here')));
   plays.forEach((p, i) => {
     const row = h('li', `ssl-play${i === 0 && justPlayedAt && p.at >= justPlayedAt ? ' new' : ''}`);
-    const pic = h('span', 'ssl-mini'); pic.innerHTML = gradeMedal(p.score, 'mini');
+    const pic = h('span', 'ssl-mini'); pic.innerHTML = ring(p.score);
     const main = h('span', 'ssl-main');
-    main.append(h('b', '', String(p.score)), h('i', `ssl-mode ${p.mode}`, modeName(p.mode)));
-    const sub = h('span', 'ssl-sub', `${p.right}/${p.total} · ${tr(p.mode === 'pick' ? '{n} wrong' : '{n} typos').replace('{n}', String(p.typos))} · ${tr('waited {s} s').replace('{s}', p.waited.toFixed(1))}`);
+    main.append(h('b', '', `${p.score}%`), h('i', `ssl-mode ${p.mode}`, modeName(p.mode)));
+    // (round 13: letters; a play from before it counted words)
+    const sub = h('span', 'ssl-sub', tr(p.letters ? '{r} of {n} letters' : '{r} of {n} words').replace('{r}', String(p.right)).replace('{n}', String(p.total)));
     const when = h('time', 'ssl-when', new Date(p.at).toLocaleDateString(lang() === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short' }), { datetime: new Date(p.at).toISOString() });
     row.append(pic, main, when, sub);
     list.append(row);
   });
-  const how = h('button', 'ssl-how', tr('How scoring works'), { type: 'button' }) as HTMLButtonElement; // (0.9.9.9.9.8)
+  const how = h('button', 'ssl-how', tr('How the result works'), { type: 'button' }) as HTMLButtonElement; // (0.9.9.9.9.8)
   how.onclick = () => scoringGuide();
   const bestHead = h('div', 'ssl-headrow');
   bestHead.append(h('h3', 'ssl-h', tr('Your best')), how);
-  // (round 4, the owner agreed: "per-song leaderboards … 'Your friend Ann got S on 白い手紙. Beat her?'"): your friends' best on
+  // (round 4, the owner agreed: "per-song leaderboards … 'Your friend Ann got S on 白い手紙. Beat her?'"): (round 13: {name} got 92%) your friends' best on
   // this song and mode, the best first, and the one to beat
   const fr = friendBest.map((f) => ({ name: f.name, v: f.best[s.id]?.[selMode] })).filter((x): x is { name: string; v: number } => x.v !== undefined).sort((a, b) => b.v - a.v);
   const friends: HTMLElement[] = [];
@@ -330,12 +308,12 @@ function drawPicked(s: Song) {
     const fl = h('ol', 'ssl-friends');
     for (const f of fr.slice(0, 5)) {
       const row = h('li', `ssl-friend${f.v > mine ? ' ahead' : ''}`);
-      const pic = h('span', 'ssl-mini'); pic.innerHTML = gradeMedal(f.v, 'mini');
-      row.append(pic, h('span', 'ssl-fname', f.name), h('b', '', String(f.v)));
+      const pic = h('span', 'ssl-mini'); pic.innerHTML = ring(f.v);
+      row.append(pic, h('span', 'ssl-fname', f.name), h('b', '', `${f.v}%`));
       fl.append(row);
     }
     friends.push(h('h3', 'ssl-h', tr('Friends')));
-    if (top.v > mine) friends.push(h('p', 'ssl-beat', tr('{name} got {grade} on {song} - can you beat {n}?').replace('{name}', top.name).replace('{grade}', songGrade(top.v)).replace('{song}', s.title.jp).replace('{n}', String(top.v))));
+    if (top.v > mine) friends.push(h('p', 'ssl-beat', tr('{name} got {n}% on {song} - can you beat it?').replace('{name}', top.name).replace('{song}', s.title.jp).replace('{n}', String(top.v))));
     friends.push(fl);
   }
   left.replaceChildren(bestHead, bests, ...friends, h('h3', 'ssl-h', `${tr('History')} · ${selName}`), stats, list);
@@ -369,7 +347,7 @@ function drawPicked(s: Song) {
   const easyB = $<HTMLButtonElement>('ssEasy'), hardB = $<HTMLButtonElement>('ssHard');
   for (const [b, m] of [[easyB, 'easy'], [$<HTMLButtonElement>('ssPick'), 'pick'], [hardB, 'hard']] as const) { b.classList.toggle('on', selMode === m); b.setAttribute('aria-pressed', String(selMode === m)); }
   hardB.classList.toggle('locked', !hardOpen(s));
-  hardB.title = hardOpen(s) ? tr('Every word but the last one or two of each line') : tr('Score {n} on Medium to unlock Hard').replace('{n}', String(UNLOCK_SCORE));
+  hardB.title = hardOpen(s) ? tr('Every word but the last one or two of each line') : tr('Get {n}% on Medium to unlock Hard').replace('{n}', String(UNLOCK_SCORE));
   const singB = $<HTMLButtonElement>('ssSing');
   singB.disabled = !ok;
   $('ssSingText').textContent = ok ? tr('Sing') : tr(s.lines.length ? 'Coming soon' : 'Lyrics coming soon');
@@ -425,25 +403,21 @@ function wordCard(w: StudyWord) {
   d.showModal();
 }
 
-/** 0.9.9.9.9.8 (the owner: "we need a tutorial for the song lyrics, especially how the grading works"): the scoring, in full */
+/** 0.9.9.9.9.8 (the owner: "we need a tutorial for the song lyrics"): what the result is (round 13: the letters right, no more) */
 function scoringGuide() {
   const d = h('dialog', 'friend-dialog ssg-dialog') as HTMLDialogElement;
   const box = h('div', 'ssg');
-  box.append(h('h3', '', tr('How scoring works')));
-  box.append(h('p', '', tr('Your score is out of 100: the share of the hidden words you typed right, less:')));
+  box.append(h('h3', '', tr('How the result works')));
+  box.append(h('p', 'ssg-lead', tr('Your result is how many letters you got right, out of all the hidden ones.')));
   const ul = h('ul', 'ssg-list');
-  for (const line of ['the time the song waited for you, past the first second at each line - 3 points a second, at most 40 (on Hard 1 point, at most 20)', 'words you asked to see (the hint, or Esc) - 4 points each, at most 30', 'typos past one in five words - 0.6 points each, at most 15',
-    // (round 18)
-    'on Easy, a wrong pick - it shows the word, and counts as one you asked to see (so does the hint there, which takes two wrong answers away)']) ul.append(h('li', '', tr(line)));
-  box.append(ul);
-  const grades = h('div', 'ssg-grades');
-  for (const [g, min] of SONG_GRADES) {
-    const c = h('div', 'ssg-grade');
-    const pic = h('span', 'ssg-medal'); pic.innerHTML = gradeMedal(Math.max(min, g === 'F' ? 20 : min), 'mini');
-    c.append(pic, h('b', '', g), h('small', '', g === 'SS' ? '100' : g === 'F' ? `< 40` : `${min}+`));
-    grades.append(c);
-  }
-  box.append(grades, h('p', 'ssg-note', tr('Score {n} on Easy to open Hard for that song. Your score counts up as you sing, so you always see where you stand.').replace('{n}', String(UNLOCK_SCORE))));
+  for (const line of [
+    'The music never stops. A letter turns green or red as you type it, and you go on with the next one.',
+    'Each line waits for your letters until the next line is sung. What you did not type by then is missed.',
+    'Any common spelling is right: shi or si, tsu or tu, a long vowel written or not.',
+    'Letters shown to you (the hint, or Esc) are not counted as right.',
+    'On Easy you pick words, so there it is the words you picked right, out of all.',
+  ]) ul.append(h('li', '', tr(line)));
+  box.append(ul, h('p', 'ssg-note', tr('Get {n}% on Medium to open Hard for that song.').replace('{n}', String(UNLOCK_SCORE))));
   const ok = h('button', 'big', tr('Got it'), { type: 'button' }) as HTMLButtonElement;
   ok.onclick = () => d.close();
   box.append(ok);
@@ -459,30 +433,12 @@ function stars(n: number, cls = 'sc-stars') {
   for (let i = 1; i <= 5; i++) { const st = h('i', i <= n ? 'on' : ''); st.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2.6l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.9 6.2 20.1l1.4-6.4L2.7 9.3l6.5-.7z" fill="currentColor"/></svg>'; s.append(st); }
   return s;
 }
-// ── 0.9.9.9.9.7 (round 7, the owner: "make the scoring and grade more visible … give them design, colors, and shapes"):
-// a medal for a score — its mark's own shape (S a star, A a hexagon, B a shield, C a circle, D a diamond, F a square)
-// in its own colours, the letter on it, and a ring round it filled to the score ──
-const GRADE_COL: Record<string, [string, string]> = { SS: ['#ffffff', '#62d8ff'], S: ['#fff0a0', '#ff7ad9'], A: ['#8ff7ea', '#22a99c'], B: ['#b5d0ff', '#4a72f0'], C: ['#e2ceff', '#9461f5'], D: ['#ffdca8', '#ec8420'], F: ['#ffb0ba', '#d93a55'] };
-const STAR = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 25 : 35; return `${(50 + Math.cos(a) * rr).toFixed(1)} ${(50 + Math.sin(a) * rr).toFixed(1)}`; });
-const HEX = Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2 - Math.PI / 2; return `${(50 + Math.cos(a) * 32).toFixed(1)} ${(50 + Math.sin(a) * 32).toFixed(1)}`; });
-const STAR16 = Array.from({ length: 32 }, (_, i) => { const a = (i / 32) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 28 : 37; return `${(50 + Math.cos(a) * rr).toFixed(1)} ${(50 + Math.sin(a) * rr).toFixed(1)}`; });
-const GRADE_SHAPE: Record<string, string> = {
-  SS: `M${STAR16.join(' L')} Z`, // (round 8: a perfect 100 — a sixteen-pointed star, white and ice blue)
-  S: `M${STAR.join(' L')} Z`,
-  A: `M${HEX.join(' L')} Z`,
-  B: 'M50 17 L77 26 V49 C77 66 65 77 50 84 C35 77 23 66 23 49 V26 Z',
-  C: 'M50 19 A31 31 0 1 1 49.9 19 Z',
-  D: 'M50 15 L84 50 L50 85 L16 50 Z',
-  F: 'M29 22 H71 Q78 22 78 29 V71 Q78 78 71 78 H29 Q22 78 22 71 V29 Q22 22 29 22 Z',
-};
-const RING = 2 * Math.PI * 45;
-let medalN = 0;
-/** a score's medal as SVG; `fill`: the ring's share (0..1) — the end screen starts it at 0 and fills it */
-export function gradeMedal(score: number, cls = '', fill = score / 100) {
-  const g = songGrade(score), [a, b] = GRADE_COL[g], id = `gm${++medalN}`;
-  return `<svg class="medal ${cls} g-${g.toLowerCase()}" viewBox="0 0 100 100" role="img" aria-label="${g} · ${score}/100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
-    + `<circle class="md-track" cx="50" cy="50" r="45"/><circle class="md-arc" cx="50" cy="50" r="45" stroke="url(#${id})" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="${(RING * (1 - fill)).toFixed(2)}" transform="rotate(-90 50 50)"/>`
-    + `<path class="md-shape" d="${GRADE_SHAPE[g]}" fill="url(#${id})"/><path class="md-shine" d="${GRADE_SHAPE[g]}"/><text class="md-letter" x="50" y="52"${g.length > 1 ? ' font-size="27" letter-spacing="-1"' : ''}>${g}</text></svg>`;
+// ── 0.9.9.9.9.9 (round 13, the owner: "desmiss the current grading system, the final result should be how many of the letters
+// are correct out of all"): a result is a ring filled to its percent, the number in it (it was a medal from S to F) ──
+const RING = 2 * Math.PI * 43;
+/** `fill`: the ring's share (0..1) — the end screen starts it at 0 and fills it */
+export function ring(pct: number, fill = pct / 100) {
+  return `<svg class="sring${pct >= 100 ? ' full' : ''}" viewBox="0 0 100 100" role="img" aria-label="${pct}%"><circle class="sr-track" cx="50" cy="50" r="43"/><circle class="sr-arc" cx="50" cy="50" r="43" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="${(RING * (1 - fill)).toFixed(2)}" transform="rotate(-90 50 50)"/><text class="sr-n" x="50" y="52">${pct}</text></svg>`;
 }
 /** the song just played, lit in the list when you come back to it */
 let justPlayed = '', justPlayedAt = 0;
@@ -619,7 +575,7 @@ function start(s0: Song, m: Mode) {
   if (m === 'pick' && !kanjiTable) { void loadKanji().then((t) => { kanjiTable = t; if (ui.currentScreen() === 'songs') start(s0, m); }); return; } // (a start not through Sing)
   stop();
   const s = timed(s0);
-  song = s; mode = m; lines = songTimeline(s); li = 0; review = -1; mistakes = 0; waitedMs = 0; waitedAt.clear(); waiting = false; gap = false;
+  song = s; mode = m; lines = songTimeline(s); li = 0; review = -1; slipUntil = 0; boxWas = ''; gap = false;
   // (0.9.9.9.9.8 round 3: Easy hides the song's words to know first — the ones you type are the ones you learn)
   const forms = studyForms(s.words);
   ls = lines.map((l) => {
@@ -627,12 +583,10 @@ function start(s0: Song, m: Mode) {
     // (round 18) Pick: each hidden word's four choices, made once for the play (round 19: its writing and three look-alikes)
     const spans = m === 'pick' ? wordSpans(words, l.jp) : [];
     const choices = words.map((_, i) => { const sp = spans[i]; return m === 'pick' && state[i] === 'todo' && sp ? kanjiChoices(sp.surface, kanjiTable ?? {}, Math.random) : null; });
-    return { words, state, typed: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false), choices, spans };
+    return { words, state, marks: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false), choices, spans };
   });
   $('songPlay').classList.toggle('pick', m === 'pick'); pickGone = [];
   $('songChoices').classList.remove('flash-ok', 'flash-bad'); $('songPickList').replaceChildren(); $('songPicks').classList.remove('has'); // (0.9.9.9.9.9)
-  // (0.9.9.9.9.9: on Easy the song waits for a pick, not for typing)
-  $('songWait').textContent = tr(m === 'pick' ? 'The song waits for you - pick the missing words' : 'The song waits for you - type the missing words');
   const hintB = $('songHint'), hintT = tr(m === 'pick' ? 'Take away two wrong answers' : 'Show the next letter');
   hintB.title = hintT; hintB.setAttribute('aria-label', hintT);
   $('songList').hidden = true;
@@ -663,16 +617,16 @@ function start(s0: Song, m: Mode) {
 
 /**
  * 0.9.9.9.9.8 (round 3, the owner: "restart button in song lyrics while playing"): the song from the top, a fresh score —
- * asked first once you have sung something (the song waits while you decide)
+ * asked first once you have sung something (the song is paused while you decide)
  */
 async function restart() {
   if (!song || watch) return;
   const input = $<HTMLInputElement>('songInput');
-  if (countRight() + countShown() + mistakes > 0) {
+  if (ls.some((x) => x.marks.some((m) => m !== '') || x.state.some((v) => v !== 'shown' && v !== 'todo'))) {
     const was = !!player && !player.paused;
     player?.pause();
-    const ok = await ui.confirmBox('Start the song again?', 'Your score so far starts again from 0.', 'Restart', 'Keep singing', false);
-    if (!ok) { if (was && player && !waiting) void player.play().catch(() => {}); input.focus(); return; }
+    const ok = await ui.confirmBox('Start the song again?', 'Your result so far starts again from 0.', 'Restart', 'Keep singing', false);
+    if (!ok) { if (was && player) void player.play().catch(() => {}); input.focus(); return; }
     if (!song) return;
   }
   start(SONGS.find((x) => x.id === song!.id) ?? song, mode);
@@ -680,7 +634,7 @@ async function restart() {
 
 // ── 0.9.9.9.9.8 (round 4, the owner agreed: "Nothing makes the words stick after the song … a short recap at the end: 'You
 // typed 雨, 消える, 涙', with one button to add the missed ones to your review deck and a 30-second quiz on them") ──
-/** the song's words you had to type this time: clean (typed right, no wrong letter, no help) or to look at again */
+/** the song's words you had to type this time: clean (every letter right, no help) or to look at again */
 function recapWords(): Array<{ w: StudyWord; clean: boolean }> {
   if (!song) return [];
   const per = song.words.map((w) => ({ w, f: studyForms([w]) }));
@@ -689,7 +643,7 @@ function recapWords(): Array<{ w: StudyWord; clean: boolean }> {
     if (s.state[i] === 'shown') return;
     const hit = per.find((p) => isStudyWord(word, p.f));
     if (!hit) return;
-    const clean = s.state[i] === 'ok' && !s.wrong[i] && !s.hinted[i];
+    const clean = s.state[i] === 'ok' && !s.hinted[i];
     out.set(hit.w.w, { w: hit.w, clean: (out.get(hit.w.w)?.clean ?? true) && clean });
   });
   return [...out.values()].sort((a, b) => Number(a.clean) - Number(b.clean));
@@ -821,7 +775,18 @@ let gap = false;
 
 /** (round 13) what the bar, the clock and the gap's note show now */
 let shownBar = '', shownClock = '', shownNote = '';
-/** each frame: the song waits at a line's end until its words are typed; the bar, the clock, the visualizer */
+/**
+ * 0.9.9.9.9.9 (round 13): when line `i` gives way to the next: typed, as the next one is due; not typed, at its own end (an
+ * end set past the next line's start leaves that much more time for it) — the music goes on either way
+ */
+const leavesAt = (i: number) => { const due = lines[i + 1].start - LEAD; return lineDone(i) ? due : Math.max(due, lines[i].end); };
+/** the line's time is up: what isn't typed or picked is missed */
+function closeLine(i: number) {
+  const x = ls[i];
+  if (!x || lineDone(i)) return;
+  x.state.forEach((st, k) => { if (st === 'todo') endTheWord(i, k, 'm'); });
+}
+/** each frame: the line gives way to the next when its time is up; the bar, the clock, the visualizer */
 function loop() {
   raf = requestAnimationFrame(loop);
   if (!player || !song) return;
@@ -829,22 +794,18 @@ function loop() {
   // a line heard again after Back: back to the line being typed once the next one is due
   if (review >= 0 && now >= (lines[review + 1]?.start ?? Infinity) - LEAD) { review = -1; draw(); }
   // 0.9.9.9.9.8 (the owner: "in 運命を叩き起こせ … only the first line plays till the end unless you manually press next
-  // line. Same with 限界の先へ"): a line with nothing (left) to type — a one-word line Easy never hides, a line not heard
-  // clearly — gives way to the next once that one is due. Only typing moved on, so such a first line held the screen
+  // line. Same with 限界の先へ"): a line with nothing (left) to type gives way to the next once that one is due
+  // (round 13: and so does one with words left — "the music doesnt stop, it keeps going")
   if (review < 0 && !watch) {
     let moved = false;
-    while (li < lines.length - 1 && lineDone(li) && now >= lines[li + 1].start - LEAD) { li++; moved = true; }
+    while (li < lines.length - 1 && now >= leavesAt(li)) {
+      if (!lineDone(li)) { closeLine(li); slipUntil = performance.now() + SLIP_MS; clearBox(); }
+      li++; moved = true;
+    }
     if (moved) draw();
   }
   const l = lines[li];
-  const stopAt = l ? l.end + END_GRACE : 0;
-  if (l && review < 0 && !watch && !lineDone(li) && !player.paused) {
-    if (now >= stopAt) {
-      player.pause(); player.volume = songVol;
-      waiting = true; waitFrom = performance.now(); waitLine = li;
-      $('songWait').hidden = false;
-    } else player.volume = now > stopAt - FADE ? songVol * Math.max(0, (stopAt - now) / FADE) : songVol;
-  } else if (player.volume !== songVol) player.volume = songVol;
+  if (player.volume !== songVol) player.volume = songVol;
   // (0.9.9.9.9.8 round 13, the owner: "song lyrics lagging": the bar, the clock and the note written only when they change —
   // each write had the page laid out again, every frame)
   const bar = `${Math.min(100, (now / dur) * 100).toFixed(1)}%`;
@@ -862,31 +823,21 @@ function loop() {
   viz.draw(g);
   stageJp(); revealTr(); // (round 3: the Japanese appears as it is sung; round 4: the line the music is on)
   // (0.9.9.9.9.8) the score so far, counting up to where you stand; your song, for friends who watch
-  if (!watch) liveTarget = liveScore();
+  if (!watch) liveTarget = songPct(countRight(), countHidden());
   drawLive(false);
   pushLive(false);
 }
 
-// ── 0.9.9.9.9.8 (the owner: "there should be live evaluation as you sing, make it rise from 0"): the score as you sing —
-// the same sum as the end's, over what you have done so far (so it starts at 0 and climbs), its mark beside it ──
+// ── 0.9.9.9.9.8 (the owner: "there should be live evaluation as you sing, make it rise from 0"): the letters right so far,
+// out of all the song's (round 13): it starts at 0 and climbs to the result ──
 let liveShown = 0, liveTarget = 0, liveDrawn = -1;
-function liveScore(): number {
-  const total = countHidden();
-  if (!total) return 0;
-  const waited = waitedMs + waitAdds();
-  return songScore({ total, right: countRight(), shown: countShown(), mistakes: mode === 'pick' ? 0 : mistakes, waitedS: waited / 1000, hard: mode === 'hard' });
-}
 function drawLive(now: boolean) {
   liveShown = now ? liveTarget : liveShown + (liveTarget - liveShown) * 0.12;
   if (Math.abs(liveTarget - liveShown) < 0.5) liveShown = liveTarget;
   const v = Math.round(liveShown);
   if (v === liveDrawn && !now) return;
   liveDrawn = v;
-  const g = songGrade(v);
   $('songLiveScore').textContent = String(v);
-  const gEl = $('songLiveGrade');
-  gEl.textContent = g;
-  gEl.className = `spl-grade g-${g.toLowerCase()}`;
 }
 
 // ── 0.9.9.9.9.8: your song, live, for friends who watch (main.ts hands over the socket) ──
@@ -897,8 +848,10 @@ function pushLive(force: boolean) {
   if (!sendLink || !song || !liveOn || watch) return;
   if (!force && performance.now() - liveSentAt < 250) return; // (round 13: nothing built at all between two sends)
   const l = ls[li];
-  const state = { song: song.id, mode, t: Math.round((player?.currentTime ?? 0) * 100) / 100, waiting, li, states: l?.state ?? [], typed: l?.typed ?? [], score: Math.round(liveTarget), typos: mistakes };
-  const sig = JSON.stringify([state.li, state.states, state.typed, state.score, state.waiting, state.typos, song.id]);
+  const state = { song: song.id, mode, t: Math.round((player?.currentTime ?? 0) * 100) / 100, li, states: l?.state ?? [], marks: l?.marks ?? [],
+    // (a friend still on the version before: the letters themselves, a wrong one as a dash)
+    typed: l?.marks.map((m, i) => [...m].map((x, k) => (x === 'g' || x === 'h' ? l.words[i][k] : '-')).join('')) ?? [], score: Math.round(liveTarget), right: countRight(), total: countHidden(), typos: countWrong() };
+  const sig = JSON.stringify([state.li, state.states, state.marks, state.score, state.typos, song.id]);
   const at = performance.now();
   if (!force && (at - liveSentAt < 250 || (sig === liveSig && at - liveSentAt < 3000))) return;
   liveSig = sig; liveSentAt = at;
@@ -907,7 +860,9 @@ function pushLive(force: boolean) {
 
 // ── 0.9.9.9.9.8: watching a friend sing — the same song plays here, in time with theirs; their line, their letters as they
 // type them, their score; nothing to type, no controls ──
-interface WatchState { song: string; mode: Mode; t: number; waiting: boolean; li: number; states: string[]; typed: string[]; score: number; typos: number }
+interface WatchState { song: string; mode: Mode; t: number; li: number; states: string[]; marks?: string[]; score: number; right?: number; total?: number; typos: number }
+/** (round 13) their letters so far: right, all, wrong */
+let theirs = { right: 0, total: 0, wrong: 0 };
 let watch: { friend: string; name: string; leave: () => void } | null = null;
 export const songWatching = () => !!watch;
 export function watchSong(friend: string, name: string, leave: () => void) {
@@ -934,8 +889,8 @@ export function songLive(m: { from: string; name: string; state: unknown; score?
     if (player) { player.pause(); player = null; }
     cancelAnimationFrame(raf); raf = 0;
     const s = timed(s0);
-    song = s; mode = st.mode === 'hard' || st.mode === 'pick' ? st.mode : 'easy'; lines = songTimeline(s); li = 0; review = -1; mistakes = 0; waiting = false; gap = false;
-    ls = lines.map((l) => { const words = lineWords(l); return { words, state: words.map(() => 'shown' as WordState), typed: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false), choices: words.map(() => null), spans: [] }; });
+    song = s; mode = st.mode === 'hard' || st.mode === 'pick' ? st.mode : 'easy'; lines = songTimeline(s); li = 0; review = -1; gap = false;
+    ls = lines.map((l) => { const words = lineWords(l); return { words, state: words.map(() => 'shown' as WordState), marks: words.map(() => ''), hinted: words.map(() => false), wrong: words.map(() => false), choices: words.map(() => null), spans: [] }; });
     $('songPlay').classList.toggle('pick', mode === 'pick');
     $('songDone').hidden = true;
     $('songTitle').replaceChildren(h('b', '', s.title.jp, { lang: 'ja' }), h('span', '', `${s.title.romaji} · ${modeName(mode)}`));
@@ -950,33 +905,24 @@ export function songLive(m: { from: string; name: string; state: unknown; score?
   li = Math.max(0, Math.min(lines.length - 1, st.li));
   const cur = ls[li];
   if (cur && st.states.length === cur.words.length) {
-    cur.state = st.states.map((x) => (['shown', 'todo', 'ok', 'hint'].includes(x) ? x : 'shown') as WordState);
-    cur.typed = cur.words.map((_, i) => st.typed[i] ?? '');
+    cur.state = st.states.map((x) => (['shown', 'todo', 'ok', 'hint', 'miss'].includes(x) ? x : 'shown') as WordState);
+    cur.marks = cur.words.map((w, i) => (st.marks?.[i] ?? '').replace(/[^gbhm]/g, '').slice(0, w.length));
   }
   for (let i = 0; i < li; i++) ls[i].state = ls[i].state.map((x) => (x === 'todo' ? 'ok' : x)); // (lines behind: done)
-  mistakes = st.typos;
+  theirs = { right: st.right ?? 0, total: st.total ?? 0, wrong: st.typos };
   liveTarget = st.score;
-  waiting = st.waiting;
-  $('songWait').hidden = !st.waiting;
-  // in time with theirs: waiting with them, caught up if more than a moment apart
-  if (player) {
-    if (st.waiting) { if (!player.paused) player.pause(); if (Math.abs(player.currentTime - st.t) > 0.3) player.currentTime = st.t; }
-    else { if (Math.abs(player.currentTime - st.t) > 0.8) player.currentTime = st.t; if (player.paused) void player.play().catch(() => {}); }
-  }
+  // in time with theirs: caught up if more than a moment apart
+  if (player) { if (Math.abs(player.currentTime - st.t) > 0.8) player.currentTime = st.t; if (player.paused) void player.play().catch(() => {}); }
   draw();
 }
 function watchEnded(score: number | null) {
   if (!watch) return;
   if (player) player.pause();
-  $('songWait').hidden = true;
   $('songDone').hidden = false;
   $('songPlay').classList.remove('gap');
   const v = score ?? Math.round(liveTarget);
-  const medal = $('songDoneGrade');
-  medal.className = `sd-medal g-${songGrade(v).toLowerCase()}`;
-  medal.innerHTML = gradeMedal(v, 'big');
-  $('songDoneScore').textContent = String(v);
-  $('songDoneScore').className = `sd-score g-${songGrade(v).toLowerCase()}`;
+  $('songDoneRing').innerHTML = ring(v);
+  $('songDoneCount').textContent = theirs.total ? countText(theirs.right, theirs.total) : `${v}%`;
   $('songDoneNote').textContent = score === null ? tr('{name} left the song').replace('{name}', watch.name) : tr('{name} finished the song').replace('{name}', watch.name);
   $('songDoneNote').classList.remove('hot');
   $('songDoneStats').replaceChildren();
@@ -993,40 +939,43 @@ export function unwatchSong() {
 }
 const clock = (s: number) => { const x = Math.max(0, Math.floor(s)); return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
 
-/** a word as a row of letter slots: hidden letters are dots, typed letters fill them — right ones green, wrong red */
+/**
+ * a word as a row of letter slots: hidden letters are dots; a letter typed right is green; a wrong one (round 13) shows the
+ * letter it should have been, in red, and the next slot is judged on its own; one not typed in time is amber
+ */
 function wordEl(lsi: LineState, i: number, current: boolean): HTMLElement {
   const word = lsi.words[i], st = lsi.state[i];
   const el = h('span', `sw sw-${st}${current ? ' cur' : ''}`);
   // (round 19) Pick: a blank shows its reading in red, and once chosen (or shown) the word as the line writes it
   const sp = mode === 'pick' ? lsi.spans[i] : null;
-  if (st !== 'todo') { if (sp && st !== 'shown') { el.classList.add('sw-kj'); el.lang = 'ja'; el.textContent = sp.surface; } else el.textContent = word; return el; }
-  if (mode === 'pick') { el.classList.add('sw-q'); el.lang = 'ja'; el.append(h('i', `sl${current ? ' at' : ''}`, sp?.reading ?? '?')); return el; }
-  const typed = lsi.typed[i];
-  const n = Math.max(word.length, typed.length);
-  for (let k = 0; k < n; k++) {
-    const ch = typed[k];
-    if (ch === undefined) { el.append(h('i', `sl${current && k === typed.length ? ' at' : ''}`, '•')); continue; }
-    const good = (k < word.length && ch === word[k] && typed.slice(0, k) === word.slice(0, k)) || startsWord(typed.slice(0, k + 1), word);
-    el.append(h('i', `sl ${good ? 'good' : 'bad'}`, ch));
+  if (mode === 'pick') {
+    if (st === 'todo') { el.classList.add('sw-q'); el.lang = 'ja'; el.append(h('i', `sl${current ? ' at' : ''}`, sp?.reading ?? '?')); return el; }
+    if (sp && st !== 'shown') { el.classList.add('sw-kj'); el.lang = 'ja'; el.textContent = sp.surface; return el; }
+    el.textContent = word; return el;
   }
-  if (current && typed.length >= word.length) el.append(h('i', 'sl at', ' '));
+  if (st === 'shown') { el.textContent = word; return el; }
+  const marks = lsi.marks[i];
+  for (let k = 0; k < word.length; k++) {
+    const m = marks[k];
+    el.append(m ? h('i', `sl ${MARK_CLASS[m] ?? 'miss'}`, word[k]) : h('i', `sl${current && k === marks.length ? ' at' : ''}`, '•'));
+  }
   return el;
 }
+const MARK_CLASS: Record<string, string> = { g: 'good', b: 'bad', h: 'help', m: 'miss' };
 
 /**
  * 0.9.9.9.9.8 (round 3, the owner: "make the lyrics in japanese pop up as they say, not full line from the bat, to prevent
  * them typing beforehand"): the line in Japanese on the cover, each character appearing as the song reaches it (spread over
- * the line's time) — a line the song waits at is shown whole
+ * the line's time)
  * (round 4, the owner: "the japanese lyrics … disappear when you finish writing the line, they should be independent from
  * you finishing and should switch along the line with the music"): the line on the cover is the one the music is on — the
- * last one started by the song's clock — not the one being typed (typing a line early moved it on to the next, still
+ * last one started by the song's clock - not the one being typed (typing a line early moved it on to the next, still
  * unsung, so the cover went blank); it stays whole after it is sung until the next one starts
  */
 let jpChars: HTMLElement[] = [], jpFor = -1, jpShown = -1, jpKey = '';
 /** the line the music is on: the last one whose start the song has reached (-1 before the first) */
 function sungLine(): number {
   if (!player) return -1;
-  if (waiting && li < lines.length) return li; // (the song waits for this line's words: it stays on the cover, whole)
   const now = player.currentTime + 0.05;
   let k = -1;
   for (let i = 0; i < lines.length && lines[i].start <= now; i++) k = i;
@@ -1085,7 +1034,8 @@ function draw() {
   stageJp();
   // (0.9.9.9.9.8 round 13: counted before the end's early return — the last word typed, the line said "51 of 52 words"
   // under the "Song finished!" that counted 52 of 52)
-  $('songScore').textContent = tr(`${countRight()} of ${countHidden()} words`) + (mistakes ? ` · ${tr(mode === 'pick' ? `${mistakes} wrong` : `${mistakes} mistyped`)}` : '');
+  const c = watch ? theirs : { right: countRight(), total: countHidden(), wrong: countWrong() };
+  $('songScore').textContent = (c.total ? countText(c.right, c.total) : '') + (c.wrong ? ` · ${tr('{n} wrong').replace('{n}', String(c.wrong))}` : '');
   drawChoices();
   if (!l) { box.replaceChildren(); return; }
   const s = ls[k], cur = review >= 0 ? -1 : target();
@@ -1097,27 +1047,34 @@ function draw() {
   // (round 4, the owner: "the English translation shows in full from the start, which hints at meaning … it could appear after
   // the line is sung"): it waits — its place kept — until the line has been sung or its words typed (revealTr)
   trEl = showTr ? h('p', 'sl-tr', t(l)) : null; trFor = k;
-  box.replaceChildren(row, ...(trEl ? [trEl] : []));
+  // (round 13: the music doesn't wait, so a line can go before you have seen how it went: the last one stays above, small,
+  // its letters as you typed them and the missed ones filled in)
+  const last = review < 0 ? ls[k - 1] : undefined;
+  const prev = last && last.state.some((x) => x !== 'shown') ? h('p', 'sl-prev', undefined, { 'aria-hidden': 'true' }) : null;
+  if (prev) last!.words.forEach((_, i) => { prev.append(wordEl(last!, i, false)); if (i < last!.words.length - 1) prev.append(' '); });
+  box.replaceChildren(...(prev ? [prev] : []), row, ...(trEl ? [trEl] : []));
   revealTr();
 }
-const countHidden = () => ls.reduce((n, s) => n + s.state.filter((x) => x !== 'shown').length, 0);
-const countRight = () => ls.reduce((n, s) => n + s.state.filter((x) => x === 'ok').length, 0);
-const countShown = () => ls.reduce((n, s) => n + s.state.filter((x) => x === 'hint').length, 0);
+/** what the song asks for, what was right, what was wrong: letters, or on Easy the words picked (round 13) */
+const sumWords = (of: (x: LineState, i: number) => number) => ls.reduce((n, x) => n + x.words.reduce((a, _, i) => a + (x.state[i] === 'shown' ? 0 : of(x, i)), 0), 0);
+const lettersIn = (marks: string, m: string) => { let n = 0; for (const c of marks) if (c === m) n++; return n; };
+const countHidden = () => sumWords((x, i) => (mode === 'pick' ? 1 : x.words[i].length));
+const countRight = () => sumWords((x, i) => (mode === 'pick' ? Number(x.state[i] === 'ok') : lettersIn(x.marks[i], 'g')));
+const countWrong = () => sumWords((x, i) => (mode === 'pick' ? Number(x.wrong[i]) : lettersIn(x.marks[i], 'b')));
+const countText = (right: number, total: number) => tr(mode === 'pick' ? '{r} of {n} words' : '{r} of {n} letters').replace('{r}', String(right)).replace('{n}', String(total));
 
-function resume() { if (waiting && player) { endWait(); $('songWait').hidden = true; void player.play(); } }
-/** the line is typed: on to the next one (the song goes on if it was waiting) */
+/** the line is typed: on to the next one */
 function advance() {
   // (0.9.9.9.9.8: one line on — a following line with nothing to type is shown in its turn, then the loop moves past it;
   // skipping every done line at once hid lines like "Ready, go!" altogether)
   if (li < lines.length && lineDone(li)) li++;
-  resume();
   if (li >= lines.length && player?.ended) finish();
   draw();
 }
 
 // ── 0.9.9.9.9.8 (round 18, the owner: "yes i like your idea with pick the reading, but they should be similar tho otherwise it
 // will be too simple, and dont change the speed, it is already fine"): Pick — the word being sung is chosen from four
-// readings in kana (a tap, or 1-4), the wrong three a sound away from it. The same words as Easy, the same waiting song.
+// readings in kana (a tap, or 1-4), the wrong three a sound away from it. The same words as Easy, the same song.
 // A wrong reading shows the word (it counts as shown); the hint takes two wrong readings away ──
 /** which readings the hint took away, for the word now: [line, word, …the ones gone] */
 let pickGone: number[] = [];
@@ -1153,12 +1110,12 @@ function drawChoices() {
 /** a reading chosen for the word being sung */
 function pickReading(k: number) {
   const i = target();
-  if (mode !== 'pick' || i < 0 || !song || gap || review >= 0 || watch) return;
+  if (mode !== 'pick' || i < 0 || !song || gap || review >= 0 || watch || player?.paused) return;
   const s = ls[li], c = s.choices[i];
   if (!c || !c.choices[k]) return;
   const ok = k === c.right;
   if (ok) s.state[i] = s.hinted[i] ? 'hint' : 'ok';
-  else { s.state[i] = 'hint'; s.wrong[i] = true; mistakes++; audio.sfx.zap(); }
+  else { s.state[i] = 'hint'; s.wrong[i] = true; audio.sfx.zap(); }
   logPick(c.choices[c.right], s.spans[i]?.reading ?? '', ok ? '' : c.choices[k], ok && s.hinted[i]);
   const bar = $('songChoices');
   bar.classList.remove('flash-ok', 'flash-bad');
@@ -1187,44 +1144,73 @@ function pickHint(i: number) {
   drawChoices();
 }
 
-/** what's in the box is the word being typed — every letter is taken, each marked as it lands */
-function typed(raw: string, submit = false) {
-  const i = target();
-  if (i < 0 || !song || gap || review >= 0) { $<HTMLInputElement>('songInput').value = ''; return; }
-  const s = ls[li], word = s.words[i];
-  const v = raw.toLowerCase().replace(/[^a-zāīūēō'-]/g, '');
-  const before = s.typed[i];
-  s.typed[i] = v;
-  if (v.length > before.length && !startsWord(v, word) && !(v.length <= word.length && v === word.slice(0, v.length))) { mistakes++; s.wrong[i] = true; audio.sfx.zap(); }
-  const complete = v === word || (v.length >= word.length && sameWord(v, word)) || (submit && sameWord(v, word));
-  if (complete) {
-    s.state[i] = s.hinted[i] ? 'hint' : 'ok';
-    $<HTMLInputElement>('songInput').value = '';
-    if (lineDone(li)) advance(); else draw();
+// ── 0.9.9.9.9.9 (round 13, the owner: "the user has to type as music goes, if the letter is wrong, it should just make the
+// letter red and thats it, even if 1st letter is wrong but the 2nd is right, it should make the 2nd green and it should keep
+// going"): each letter typed takes the next slot and stays as it landed; the word is over with its last slot ──
+/** for this long after a line went with words left, a wrong letter is the old line's, still in your fingers: not counted */
+const SLIP_MS = 450;
+let slipUntil = 0;
+/** what the box held after the last letter (the new letters are what came after it) */
+let boxWas = '';
+const clearBox = () => { $<HTMLInputElement>('songInput').value = ''; boxWas = ''; };
+/** a word is over: what isn't typed is marked, and how it went */
+function endTheWord(line: number, i: number, mark: 'm' | 'h') {
+  const x = ls[line];
+  if (mode === 'pick') {
+    x.state[i] = mark === 'h' ? 'hint' : 'miss';
+    const c = x.choices[i];
+    if (c) logPick(c.choices[c.right], x.spans[i]?.reading ?? '', '', true);
     return;
   }
-  if (submit && v) { const input = $('songInput'); input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad'); }
+  x.marks[i] = endWord(x.words[i], x.marks[i], mark);
+  x.state[i] = /^g*$/.test(x.marks[i]) ? 'ok' : x.marks[i].includes('h') ? 'hint' : 'miss';
+}
+/** a letter (or a space: on to the next word); true when the word or the line changed */
+function letter(ch: string) {
+  let i = target();
+  if (i < 0 || review >= 0 || !player || player.currentTime < lines[li].start - LEAD) return;
+  const x = ls[li];
+  if (/\s/.test(ch)) { if (x.marks[i]) endTheWord(li, i, 'm'); }
+  else {
+    for (;;) {
+      const r = typeLetter(x.words[i], x.marks[i], ch);
+      if (!x.marks[i] && r.marks === 'b' && performance.now() < slipUntil) return;
+      x.marks[i] = r.marks;
+      if (r.marks.length >= x.words[i].length) endTheWord(li, i, 'm');
+      if (r.used || (i = target()) < 0) break; // (the word was over without it: it is the next word's first)
+    }
+  }
+  if (lineDone(li)) advance();
+}
+/** what's in the box: the letters that are new in it, one by one */
+function typed(raw: string) {
+  const v = raw.toLowerCase();
+  if (target() < 0 || !song || gap || review >= 0 || watch || player?.paused) { clearBox(); return; }
+  let k = 0; while (k < v.length && k < boxWas.length && v[k] === boxWas[k]) k++;
+  const add = v.length > boxWas.length || k < v.length ? v.slice(k).replace(/[^a-z\s]/g, '') : ''; // (a Backspace takes nothing back)
+  boxWas = v;
+  const word = `${li}:${target()}`;
+  for (const ch of add) letter(ch);
+  if (`${li}:${target()}` !== word) clearBox(); // (a word over: the box is empty for the next)
   draw();
 }
-/** the next letter, given (the word then counts as helped) */
+/** the next letter, shown to you (it isn't counted as right) */
 function hint() {
   const i = target();
   if (i < 0 || gap || review >= 0) return;
   if (mode === 'pick') { pickHint(i); return; }
-  const s = ls[li], word = s.words[i];
-  let k = 0; while (k < s.typed[i].length && s.typed[i][k] === word[k]) k++;
-  s.hinted[i] = true;
-  const input = $<HTMLInputElement>('songInput');
-  input.value = word.slice(0, k + 1);
-  typed(input.value);
-  input.focus();
+  const x = ls[li];
+  x.marks[i] += 'h';
+  if (x.marks[i].length >= x.words[i].length) { endTheWord(li, i, 'h'); clearBox(); }
+  if (lineDone(li)) advance(); else draw();
+  $<HTMLInputElement>('songInput').focus();
 }
 /** the word you're stuck on, shown (Esc) */
 function skipWord() {
   const i = target();
   if (i < 0 || gap || review >= 0) return;
-  ls[li].state[i] = 'hint';
-  $<HTMLInputElement>('songInput').value = '';
+  endTheWord(li, i, 'h');
+  clearBox();
   if (lineDone(li)) advance(); else draw();
 }
 
@@ -1233,7 +1219,6 @@ function replayLine() {
   const l = lines[review >= 0 ? review : li] ?? lines[lines.length - 1];
   if (!l || !player || $<HTMLInputElement>('songInput').disabled) return;
   player.currentTime = Math.max(0, l.start - 0.4);
-  resume();
   if (player.paused) void player.play();
 }
 /** back a line: it is heard again, with the words you typed in it (round 6: they were wiped) */
@@ -1243,9 +1228,8 @@ function prevLine() {
   if (k < 0) return replayLine();
   if (lineDone(k)) review = k; // (typed already: shown as it is, nothing to type)
   else { review = -1; li = k; }
-  $<HTMLInputElement>('songInput').value = '';
+  clearBox();
   player.currentTime = Math.max(0, lines[k].start - 0.4);
-  resume();
   if (player.paused) void player.play();
   draw();
 }
@@ -1253,16 +1237,15 @@ function prevLine() {
 function nextLine() {
   if (!player || li >= lines.length) return;
   if (review >= 0) { review = -1; draw(); return; }
-  const s = ls[li];
-  s.state = s.state.map((x) => (x === 'todo' ? 'hint' : x));
-  $<HTMLInputElement>('songInput').value = '';
+  ls[li].state.forEach((x, k) => { if (x === 'todo') endTheWord(li, k, 'h'); });
+  clearBox();
   const next = lines[li + 1];
   if (next && player.currentTime < next.start - 0.4) player.currentTime = next.start - 0.4;
   advance();
 }
 function togglePlay() {
   if (!player) return;
-  if (player.paused) { resume(); void player.play(); } else player.pause();
+  if (player.paused) void player.play(); else player.pause();
 }
 function drawToggle() {
   const playing = !!player && !player.paused;
@@ -1276,57 +1259,49 @@ function drawToggles() {
   $('songShowTr').setAttribute('aria-pressed', String(showTr));
 }
 
-/**
- * the score out of 100: the share of the words you typed yourself, less the time the song had to wait for you (3 a
- * second, at most 40), mistypes (1.5 each, at most 30) and words shown or skipped (4 each, at most 30)
- */
-
+/** the song is over: how many letters were right out of all (round 13), your best, what to look at again */
 function finish() {
   if (!song || watch) return;
   cancelAnimationFrame(raf); raf = 0;
-  endWait();
-  const total = countHidden(), right = countRight(), shown = countShown();
-  const score = songScore({ total, right, shown, mistakes: mode === 'pick' ? 0 : mistakes, waitedS: waitedMs / 1000, hard: mode === 'hard' });
+  for (let i = Math.max(0, li); i < ls.length; i++) closeLine(i);
+  const total = countHidden(), right = countRight(), wrong = countWrong();
+  const score = songPct(right, total);
   const was = best[song.id]?.[mode] ?? -1;
   drawChoices();
   $('songDone').hidden = false;
-  $('songWait').hidden = true;
   $('songPlay').classList.remove('gap');
   $<HTMLInputElement>('songInput').disabled = true;
-  // (round 7) the medal: it appears, its ring fills to the score as the number counts up
-  const g = songGrade(score);
-  $('songDoneScore').className = `sd-score g-${g.toLowerCase()}`;
-  const medal = $('songDoneGrade');
-  medal.className = `sd-medal g-${g.toLowerCase()}`;
-  medal.innerHTML = gradeMedal(score, 'big', 0);
-  const arc = medal.querySelector<SVGCircleElement>('.md-arc');
+  // (round 7: the ring fills to the result as the number counts up)
+  $('songDoneRing').innerHTML = ring(score, 0);
+  const arc = $('songDoneRing').querySelector<SVGCircleElement>('.sr-arc'), num = $('songDoneRing').querySelector<SVGTextElement>('.sr-n');
+  $('songDoneCount').textContent = countText(right, total);
   const t0 = performance.now();
   const count = () => {
     const k = Math.min(1, (performance.now() - t0) / 1300), e = 1 - (1 - k) ** 3;
-    $('songDoneScore').textContent = String(Math.round(score * e));
+    if (num) num.textContent = String(Math.round(score * e));
     arc?.setAttribute('stroke-dashoffset', (RING * (1 - (score / 100) * e)).toFixed(2));
     if (k < 1 && !$('songDone').hidden) requestAnimationFrame(count);
   };
   requestAnimationFrame(count);
   const chip = (label: string, value: string) => { const x = h('span', 'sd-chip'); x.append(h('small', '', label), h('b', '', value)); return x; };
-  $('songDoneStats').replaceChildren(chip(tr('Words'), `${right} / ${total}`), chip(tr(mode === 'pick' ? 'Wrong picks' : 'Typos'), String(mistakes)), chip(tr('Waited'), `${(waitedMs / 1000).toFixed(1)} s`));
+  $('songDoneStats').replaceChildren(chip(tr('Right'), String(right)), chip(tr('Wrong'), String(wrong)), chip(tr('Missed'), String(Math.max(0, total - right - wrong))));
   justPlayed = song.id; justPlayedAt = Date.now() - 60_000;
   if (liveOn) { liveOn = false; sendLink?.({ type: 'song_end', score }); } // (0.9.9.9.9.8: friends watching see the end)
   document.body.classList.remove('song-playing');
   const unlocked = mode === 'easy' && score >= UNLOCK_SCORE && (best[song.id]?.easy ?? 0) < UNLOCK_SCORE;
-  $('songDoneNote').textContent = unlocked ? tr('Great! Hard is open for this song') : score > was ? tr('A new best!') : was >= 0 ? `${tr('Best')}: ${was}` : '';
+  $('songDoneNote').textContent = unlocked ? tr('Great! Hard is open for this song') : score > was ? tr('A new best!') : was >= 0 ? `${tr('Best')}: ${was}%` : '';
   $('songDoneNote').classList.toggle('hot', unlocked || score > was);
   best[song.id] = { ...best[song.id], [mode]: Math.max(score, was) };
   // (round 8) the play goes into your history on the song's page
-  const play: SongPlay = { at: Date.now(), mode, score, right, total, typos: mistakes, waited: Math.round(waitedMs / 100) / 10 };
+  const play: SongPlay = { at: Date.now(), mode, score, right, total, typos: wrong, ...(mode === 'pick' ? {} : { letters: true }) };
   history[song.id] = [play, ...(history[song.id] ?? [])].slice(0, 12);
-  void api.songScore(song.id, mode, score, { right, total, typos: mistakes, waited: play.waited }).then((r) => { best = r.best; if (r.history) history = r.history; for (const a of r.achievements ?? []) celebrate(a); /* (round 8) */ }).catch(() => { /* offline: kept here for now */ });
+  void api.songScore(song.id, mode, score, { right, total, typos: wrong, letters: mode !== 'pick' }).then((r) => { best = r.best; if (r.history) history = r.history; for (const a of r.achievements ?? []) celebrate(a); /* (round 8) */ }).catch(() => { /* offline: kept here for now */ });
   drawRecap();
   // (round 4) where you stand among your friends on this song
   const theirs = friendBest.map((f) => ({ name: f.name, v: f.best[song!.id]?.[mode] })).filter((x): x is { name: string; v: number } => x.v !== undefined);
   const next = theirs.filter((f) => f.v > score).sort((a, b) => a.v - b.v)[0], passed = theirs.filter((f) => f.v < score && f.v >= was).sort((a, b) => b.v - a.v)[0];
   const fn = $('songDoneFriend');
-  fn.textContent = passed ? tr('You passed {name} ({n})!').replace('{name}', passed.name).replace('{n}', String(passed.v)) : next ? tr('{name} has {n} on this song - {d} more to pass').replace('{name}', next.name).replace('{n}', String(next.v)).replace('{d}', String(next.v - score)) : theirs.length ? tr('The best of your friends on this song!') : '';
+  fn.textContent = passed ? tr('You passed {name} ({n}%)!').replace('{name}', passed.name).replace('{n}', String(passed.v)) : next ? tr('{name} has {n}% on this song - {d}% more to pass').replace('{name}', next.name).replace('{n}', String(next.v)).replace('{d}', String(next.v - score)) : theirs.length ? tr('The best of your friends on this song!') : '';
   fn.hidden = !fn.textContent; fn.classList.toggle('hot', !!passed || (!next && theirs.length > 0));
   drawToggle();
   if (score >= UNLOCK_SCORE) audio.sfx.win();
@@ -1568,14 +1543,11 @@ export function initSongs() {
   const keep = (e: Event) => { if ((e.target as Element).closest('button') && document.activeElement === input && !input.disabled) e.preventDefault(); };
   $('songPlay').addEventListener('pointerdown', keep);
   $('songPlay').addEventListener('mousedown', keep);
-  input.addEventListener('input', () => {
-    if (/\s/.test(input.value)) { const v = input.value.replace(/\s+/g, ''); input.value = v; typed(v, true); return; }
-    typed(input.value);
-  });
+  input.addEventListener('input', () => typed(input.value));
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); skipWord(); }
     else if (e.key === 'Tab') { e.preventDefault(); replayLine(); }
-    else if (e.key === 'Enter') { e.preventDefault(); typed(input.value, true); }
+    else if (e.key === 'Enter') { e.preventDefault(); typed(`${input.value} `); } // (Enter, like a space: on to the next word)
   });
   $('songSkip').onclick = () => { skipWord(); input.focus(); };
   $('songShow').onclick = () => { skipWord(); input.focus(); }; // (round 5, the owner: "on mobile there is no such thing" as Esc)
@@ -1594,7 +1566,7 @@ export function initSongs() {
   // (round 8) the song select's bar
   $('ssEasy').onclick = () => { selMode = 'easy'; drawPicked(selected()); };
   $('ssPick').onclick = () => { selMode = 'pick'; drawPicked(selected()); }; // (round 18)
-  $('ssHard').onclick = () => { const x = selected(); if (!hardOpen(x)) { ui.toast(tr('Score {n} on Medium to unlock Hard').replace('{n}', String(UNLOCK_SCORE))); return; } selMode = 'hard'; drawPicked(x); };
+  $('ssHard').onclick = () => { const x = selected(); if (!hardOpen(x)) { ui.toast(tr('Get {n}% on Medium to unlock Hard').replace('{n}', String(UNLOCK_SCORE))); return; } selMode = 'hard'; drawPicked(x); };
   $('ssSing').onclick = () => sing();
   $('ssEdit').onclick = () => openEditor(selected());
   $('songsBack').onclick = () => { if (!$('songPlay').hidden || !$('songTime').hidden) { openSongs(); return; } stop(); ui.show('games'); };

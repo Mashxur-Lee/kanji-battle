@@ -69,7 +69,8 @@ export function aiLook(i: number) {
   const character = pick(CHARACTERS, 5) as CharacterId;
   return {
     character,
-    staff: pick(STAFFS, 7).id,
+    // (0.9.9.9.9.9 round 13: one in five reads from a spell book; the others keep the staff or sword they had)
+    staff: i % 5 === 2 ? pick(STAFFS.filter((s) => s.book), Math.floor(i / 5) * 2).id : pick(STAFFS.filter((s) => !s.book), 7).id,
     flame: pick(FLAMES, 3).id,
     pose: pick(POSES.filter((x) => x !== 'none'), 1),
     border: pick(BORDERS, 11).id,

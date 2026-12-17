@@ -11,6 +11,7 @@
 // It pauses when the app goes to the background (it used to run on there, its sounds too).
 import type { GameMode, PlayerId, ServerMessage } from '../shared/protocol';
 import { tr } from './i18n';
+import { shareBase } from '../shared/site';
 import { setClockSource } from './ui';
 import { clipOf, sidesOf, stateAt, type Clip, type ReplayState, type TapeEntry } from './replayclip';
 
@@ -137,7 +138,7 @@ function end() {
 /** the Exit button (or a leaving button in the game) */
 export function stopWatching() { if (kind) end(); }
 
-export const replayLink = (id: string) => `${location.origin}/?replay=${encodeURIComponent(id)}`;
+export const replayLink = (id: string) => `${shareBase(location.origin)}/?replay=${encodeURIComponent(id)}`;
 
 // ── the bar: the timeline ────────────────────────────────────────────────────────────────────────────────────────
 const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

@@ -15,7 +15,7 @@
 
   <article id="en">
     <h1>Privacy policy</h1>
-    <p class="muted">Last updated: 21 November 2026 · Contact: <a href="mailto:kanjiwizards.game@gmail.com">kanjiwizards.game@gmail.com</a></p>
+    <p class="muted">Last updated: 17 December 2026 · Contact: <a href="mailto:kanjiwizards.game@gmail.com">kanjiwizards.game@gmail.com</a></p>
     <p>Kanji Wizards is a free game for learning Japanese. This page says what it keeps about you, why, and how to remove it. We collect only what the game needs to work. We don't sell data, we don't show ads, and there are no trackers or analytics.</p>
 
     <section class="card">
@@ -26,14 +26,14 @@
           <tr><td>Login, player name, a hashed password (never the password itself)</td><td>So you can sign in and others can see who they play</td></tr>
           <tr><td>Email address (seen only by you and the team)</td><td>To confirm it is yours and to get back in if you forget your password</td></tr>
           <tr><td>Progress, study cards, match history, rating, streaks, unlocks, settings</td><td>The game itself</td></tr>
-          <tr><td>Friends, messages, photos, reactions and groups</td><td>Chat. Only the people in that chat see it</td></tr>
+          <tr><td>Friends, messages, photos, reactions and groups</td><td>Chat. Only the people in that chat see it, unless someone in the game reports you: then the team may look at your messages to check the report</td></tr>
           <tr><td>Profile picture (if you upload one)</td><td>Shown on your card</td></tr>
-          <tr><td>Bug reports, suggestions and player reports you send</td><td>To fix problems and keep the game fair. Errors include your browser type</td></tr>
-          <tr><td>Match replays</td><td>So players can rewatch games. Only the newest few thousand are kept</td></tr>
+          <tr><td>Bug reports, suggestions and player reports you send</td><td>To fix problems and keep the game fair. Errors include your browser type. A player report keeps a copy of the chat as it was when it was sent</td></tr>
+          <tr><td>Match replays</td><td>So players can rewatch games, and the team can check a report of cheating. Kept for a week unless a player saves one</td></tr>
           <tr><td>A notification token (Android app only)</td><td>So invites and messages reach your phone</td></tr>
         </tbody>
       </table>
-      <p>Guest accounts have no email. A guest account that isn't used for 30 days is deleted with everything in it.</p>
+      <p>Guest accounts have no email. A guest account that isn't used for 7 days is deleted with everything in it.</p>
     </section>
 
     <section class="card">
@@ -42,6 +42,7 @@
       <ul>
         <li><b>Render</b>: hosts the server.</li>
         <li><b>Neon</b>: stores the database (Postgres).</li>
+        <li><b>Cloudflare R2</b>: may store the pictures (profile pictures and photos in messages).</li>
         <li><b>Brevo</b> or <b>Resend</b>: sends the emails (codes and password resets only).</li>
         <li><b>Google Firebase Cloud Messaging</b>: delivers notifications to the Android app.</li>
         <li><b>GIPHY</b>: the GIFs in Messages. Our server searches for you, so GIPHY gets only the words you search for, not who you are.</li>
@@ -85,7 +86,7 @@
 
   <article id="ru" lang="ru">
     <h1>Политика конфиденциальности</h1>
-    <p class="muted">Обновлено: 21 ноября 2026 · Связь: <a href="mailto:kanjiwizards.game@gmail.com">kanjiwizards.game@gmail.com</a></p>
+    <p class="muted">Обновлено: 17 декабря 2026 · Связь: <a href="mailto:kanjiwizards.game@gmail.com">kanjiwizards.game@gmail.com</a></p>
     <p>Kanji Wizards — бесплатная игра для изучения японского. Здесь сказано, что игра хранит о вас, зачем и как это удалить. Мы собираем только то, что нужно для работы игры. Мы не продаём данные, не показываем рекламу, у нас нет трекеров и аналитики.</p>
     <section class="card">
       <h2>Что мы храним</h2>
@@ -93,19 +94,20 @@
         <li>Логин, имя игрока, хэш пароля (не сам пароль): чтобы вы могли войти, а другие видели, с кем играют.</li>
         <li>Почту (её видите только вы и команда): чтобы подтвердить, что она ваша, и восстановить доступ.</li>
         <li>Прогресс, карточки, историю матчей, рейтинг, серии, открытия, настройки: это сама игра.</li>
-        <li>Друзей, сообщения, фото, реакции и группы: их видят только участники чата.</li>
+        <li>Друзей, сообщения, фото, реакции и группы: их видят только участники чата. Если на вас пожаловались, команда может посмотреть ваши сообщения, чтобы проверить жалобу.</li>
         <li>Фото профиля, если вы его загрузили.</li>
-        <li>Отчёты об ошибках, предложения и жалобы, которые вы отправили. В ошибках указан тип браузера.</li>
-        <li>Повторы матчей. Хранятся только несколько тысяч последних.</li>
+        <li>Отчёты об ошибках, предложения и жалобы, которые вы отправили. В ошибках указан тип браузера. Жалоба на игрока хранит копию переписки на момент отправки.</li>
+        <li>Повторы матчей: чтобы их можно было пересмотреть, а команда могла проверить жалобу на нечестную игру. Хранятся неделю, если игрок не сохранил повтор.</li>
         <li>Токен уведомлений (только в приложении для Android).</li>
       </ul>
-      <p>У гостевого аккаунта нет почты. Гостевой аккаунт, которым не пользовались 30 дней, удаляется со всеми данными.</p>
+      <p>У гостевого аккаунта нет почты. Гостевой аккаунт, которым не пользовались 7 дней, удаляется со всеми данными.</p>
     </section>
     <section class="card">
       <h2>Кто помогает работе игры</h2>
       <ul>
         <li>Render: сервер.</li>
         <li>Neon: база данных.</li>
+        <li>Cloudflare R2: может хранить картинки (фото профиля и фото из сообщений).</li>
         <li>Brevo или Resend: письма (только коды и сброс пароля).</li>
         <li>Google Firebase: уведомления на Android.</li>
         <li>GIPHY: GIF в сообщениях. Ищет наш сервер, поэтому GIPHY получает только слова поиска, а не данные о вас.</li>

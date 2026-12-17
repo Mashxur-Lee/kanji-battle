@@ -185,7 +185,7 @@ test('0.9.9.9.9.7 round 3: Song lyrics — the owner\'s five songs, easy to hard
   assert.equal(songTimeline({ ...SONGS[3], times: [] }).length, 0, 'no lyrics yet: nothing to play');
   for (const [a, b] of [['daijobu', 'daijoubu'], ['hontoo', 'hontou'], ['tumetai', 'tsumetai'], ['o', 'wo'], ['ha', 'wa'], ['he', 'e'], ['kiree', 'kirei'], ['daijōbu', 'daijoubu']]) assert.ok(sameWord(a, b), `${a} = ${b}`);
   assert.ok(startsWord('ts', 'tsumetai') && startsWord('o', 'wo') && !sameWord('suke', 'sake'));
-  assert.ok(src('src/client/songs.ts').includes('player.pause();') && src('public/index.html').includes('data-go="songsOpen"'), 'the song waits at a line\'s end; the Games tile opens it');
+  assert.ok(src('public/index.html').includes('data-go="songsOpen"'), 'the Games tile opens it'); // (0.9.9.9.9.9 round 13: it no longer waits at a line's end)
   assert.ok(src('src/client/songs.ts').includes('function openEditor(s0: Song)') && src('public/index.html').includes('id="songTime"'), 'admins time a song in the game'); // (round 6: the timing editor)
   assert.ok(!src('public/index.html').includes('VOICEVOX:冥鳴ひまり') && !existsSync(join('scripts', 'songs.mts')), 'the sung public-domain songs are gone');
 });
@@ -270,7 +270,7 @@ test('0.9.9.9.9.7 round 3: Games cards bigger, every kanji in the display font, 
   assert.ok(css.includes('#queue.q-ranked .rank-box.rank-modes, #queue.q-ranked .q-tiles { grid-template-columns: repeat(4, minmax(0, 1fr));'), 'each rank above its mode, in the middle');
 });
 
-test('0.9.9.9.9.7 round 3: Song lyrics replays a line, no chime for a right word (a quiet zap for a wrong letter); Grammar: the dictionary bar, the question read after Fumi; one pointer listener for the guides', () => {
+test('0.9.9.9.9.7 round 3: Song lyrics replays a line, no chime for a right word (a quiet zap for a wrong pick); Grammar: the dictionary bar, the question read after Fumi; one pointer listener for the guides', () => {
   const songs = src('src/client/songs.ts');
   assert.ok(!songs.includes('audio.sfx.correct') && songs.includes('audio.sfx.zap()') && songs.includes('function replayLine()'));
   assert.ok(src('public/index.html').includes('id="songReplay"') && src('src/client/audio.ts').includes('  zap() {'));
@@ -373,7 +373,7 @@ test('0.9.9.9.9.7 round 4: Song lyrics — the words as the recordings sing them
   const last = songTimeline(s).at(-1)!;
   assert.equal(last.end, 84.2);
   const c = src('src/client/songs.ts');
-  assert.ok(c.includes("el.append(h('i', `sl ${good ? 'good' : 'bad'}`, ch));"), 'each letter green or red, in its slot');
+  assert.ok(c.includes("const MARK_CLASS: Record<string, string> = { g: 'good', b: 'bad', h: 'help', m: 'miss' };"), 'each letter green or red, in its slot'); // (0.9.9.9.9.9 round 13: and the ones shown or missed)
   assert.ok(!c.includes('value.slice(0, -1)'), 'a wrong letter isn\'t refused');
   assert.ok(c.includes("$('songPlay').classList.toggle('gap'") && c.includes('createMediaElementSource'), 'the music drawn between lines'); // (round 6: the visualizer takes the words' place)
   const html = src('public/index.html');
@@ -405,7 +405,7 @@ test('0.9.9.9.9.7 round 5: songs can be jumped in (the server sends parts of a f
   const idx = src('src/server/index.ts');
   assert.ok(idx.includes("fresh['Accept-Ranges'] = 'bytes';") && idx.includes("res.writeHead(206, { 'Content-Type': type, 'Content-Range':"), 'audio served in parts — Back / Replay / Next no longer restart the song');
   const songs = src('src/client/songs.ts');
-  assert.ok(songs.includes('const END_GRACE = 0.18, FADE = 0.25;') && songs.includes('const stopAt = l ? l.end + END_GRACE : 0;'), 'the song stops a moment after a line, fading — the last syllable is never cut');
+  assert.ok(!songs.includes('END_GRACE'), 'the song never stops at a line (0.9.9.9.9.9 round 13)');
   const { SONGS } = await import('../src/shared/songs');
   const flash = SONGS.find((s) => s.id === 'unmei-wo-tatakiokose')!;
   assert.deepEqual(flash.ends!.filter((x) => x !== null), [15.4, 82.6], 'no guessed ends that cut a line short');
@@ -420,7 +420,7 @@ test('0.9.9.9.9.7 round 5: the swords — grey steel until you write, each its o
   assert.ok(sw.includes('function streamGeo(d: SwordDef, phase: number)') && sw.includes('new THREE.Vector3(0, gy + 0.005, 0)'), 'the light starts at the guard\'s gem and hugs the blade');
   assert.ok(src('src/client/poses3d.ts').includes("} else if (pose === 'aim' && sword) {"), 'a sword en garde');
   const a3 = src('src/client/arena3d.ts');
-  assert.ok(a3.includes('const pk = pk0 * (1 - smoothstep(0, 1, swingEnv));') && a3.includes('applyPose(m, f.pose, f.poseK * (1 - swingEnv3), time, swordF)'), 'the pose steps aside for the swing');
+  assert.ok(a3.includes('const pk = pk0 * (1 - smoothstep(0, 1, swingEnv));') && a3.includes('f.pose, f.poseK * (1 - swingEnv3), time, swordF)'), 'the pose steps aside for the swing');
   assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 5, 'new pictures in Customize');
 });
 
@@ -463,13 +463,9 @@ test('0.9.9.9.9.7 round 6: Daily — 2/10 or less moves you down a league (never
   assert.ok(src('src/client/dailyui.ts').includes('r.done.demoted'), 'told when moved down');
 });
 
-test('0.9.9.9.9.7 round 6: Song lyrics — scores out of 100 kept per song, Hard opens at 80 on Easy, Easy hides random real words (never the last), the admin timing for everyone', async () => {
-  const { songScore, pickHidden, UNLOCK_SCORE, SONGS } = await import('../src/shared/songs');
+test('0.9.9.9.9.7 round 6: Song lyrics — the best kept per song, Hard opens at 80, Easy hides random real words (never the last), the admin timing for everyone', async () => {
+  const { pickHidden, UNLOCK_SCORE, SONGS } = await import('../src/shared/songs');
   assert.equal(UNLOCK_SCORE, 80);
-  assert.equal(songScore({ total: 10, right: 10, shown: 0, mistakes: 0, waitedS: 0 }), 100);
-  assert.ok(songScore({ total: 10, right: 10, shown: 0, mistakes: 0, waitedS: 5 }) < 100, 'the song waiting costs');
-  assert.ok(songScore({ total: 10, right: 10, shown: 0, mistakes: 8, waitedS: 0 }) < 100, 'wrong letters cost');
-  assert.equal(songScore({ total: 10, right: 0, shown: 10, mistakes: 99, waitedS: 99 }), 0, 'never below 0');
   const words = ['kimi', 'no', 'koe', 'ga', 'kikoeta', 'yoru', 'ni'];
   const seen = new Set<string>();
   for (let r = 0; r < 40; r++) {
@@ -584,14 +580,9 @@ test('0.9.9.9.9.7 round 7: one new guest per network a day — kept in the datab
   assert.ok(src('src/client/i18n.ts').includes('"A guest account was already made on this network today. Log in, or sign up - it takes a moment."'));
 });
 
-test('0.9.9.9.9.7 round 7: Song lyrics — typos cost less, marks S to F, the preview starts on the chorus, the words and the visualizer cross-fade, the editor moves one line at a time', async () => {
-  const { songScore, songGrade, SONGS } = await import('../src/shared/songs');
-  assert.equal(songScore({ total: 20, right: 20, shown: 0, mistakes: 4, waitedS: 0 }), 100, 'one typo in five words is free');
-  assert.equal(songScore({ total: 20, right: 20, shown: 0, mistakes: 14, waitedS: 0 }), 94, 'then 0.6 each');
-  assert.equal(songScore({ total: 20, right: 20, shown: 0, mistakes: 200, waitedS: 0 }), 85, 'at most 15');
-  assert.deepEqual([100, 99, 95, 94, 85, 70, 55, 40, 39, 0].map(songGrade), ['SS', 'S', 'S', 'A', 'A', 'B', 'C', 'D', 'F', 'F']); // (round 8: SS for 100)
+test('0.9.9.9.9.7 round 7: Song lyrics — the preview starts on the chorus, the words and the visualizer cross-fade, the editor moves one line at a time', async () => {
+  const { SONGS } = await import('../src/shared/songs');
   const c = src('src/client/songs.ts'), html = src('public/index.html'), css = src('public/style.css');
-  assert.ok(c.includes('export function gradeMedal(score: number') && html.includes('id="songDoneGrade" class="sd-medal"') && c.includes("gradeMedal(v, 'mini')"), 'a medal at the end and on the song\'s card'); // (round 8: the song select; 0.9.9.9.9.9: the level picked)
   assert.equal(SONGS.find((s) => s.id === 'hakoniwa-no-honoo')!.preview, 37.9, '箱庭の炎 starts on the chorus\'s first word'); // (0.9.9.9.9.8: 37.9)
   assert.ok(c.includes("if (typeof s.preview === 'number') return s.preview;") && c.includes('at - 0.08'));
   assert.ok(html.includes('<div class="sp-swap">') && css.includes('.sp2.gap .sp-words { opacity: 0;') && !css.includes('.sp2.gap .song-line, .sp2.gap .song-input, .sp2.gap .song-wait { display: none; }'), 'a cross-fade, not a snap');
@@ -611,12 +602,12 @@ test("0.9.9.9.9.7 round 7: swords — the edge turned away from you, light only 
   assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 7, 'new pictures in Customize');
 });
 
-test('0.9.9.9.9.7 round 7: the score as a medal (its own shape and colours per mark), your best on the cover; Ctrl+Z in the timing editor; the phone tab bar fits in Russian', () => {
+test('0.9.9.9.9.7 round 7: your best on the card of the song; Ctrl+Z in the timing editor; the phone tab bar fits in Russian', () => {
   const c = src('src/client/songs.ts'), css = src('public/style.css'), html = src('public/index.html');
-  for (const g of ['S', 'A', 'B', 'C', 'D', 'F']) assert.ok(new RegExp(`\\b${g}: (\\[|'|\`)`).test(c), `${g}: a shape and colours`);
-  assert.ok(c.includes("medal.innerHTML = gradeMedal(score, 'big', 0);") && c.includes("arc?.setAttribute('stroke-dashoffset'"), 'the ring fills as the score counts up');
-  assert.ok(html.includes('id="songDoneStats"') && c.includes("chip(tr(mode === 'pick' ? 'Wrong picks' : 'Typos'), String(mistakes))"), 'the numbers as chips (0.9.9.9.9.8 round 18: wrong picks on Pick)');
-  assert.ok(c.includes("const m = h('span', 'ssc-medal'"), 'your best, a medal on the song\'s card'); // (round 8: the song select)
+  // (0.9.9.9.9.9 round 13: a ring filled to the percent, no more marks from S to F)
+  assert.ok(c.includes("$('songDoneRing').innerHTML = ring(score, 0);") && c.includes("arc?.setAttribute('stroke-dashoffset'"), 'the ring fills as the result counts up');
+  assert.ok(html.includes('id="songDoneStats"') && c.includes("chip(tr('Right'), String(right)), chip(tr('Wrong'), String(wrong)), chip(tr('Missed'),"), 'the numbers as chips');
+  assert.ok(c.includes("const m = h('span', 'ssc-medal'"), 'your best on the song\'s card'); // (round 8: the song select)
   assert.ok(c.includes('if (justPlayed) selId = justPlayed;'), 'back in the list, the song just played is picked and its new play lit');
   assert.ok(!/^\.g-f \{ background/m.test(css) && !css.includes('.g-a { background: #4fd1c5; }'), 'no stray mark colours painting squares');
   assert.ok(c.includes('const edSnap = () =>') && c.includes("edUndo((k === 'z' || k === 'я') && !e.shiftKey)") && (c.match(/edSnap\(\);/g) ?? []).length >= 4, 'every change can be undone (Ctrl+Z) and redone (Ctrl+Y)');
@@ -648,14 +639,12 @@ test('0.9.9.9.9.7 round 8: five more songs, their words as sung — each timed, 
   assert.equal(sung('genkai-wo-waraitobase').filter((j) => j.startsWith('{今|いま}しか')).length, 2, '今しかない, as many times as it is sung');
 });
 
-test('0.9.9.9.9.7 round 8: lyrics fixed to what is sung (運命を叩き起こせ, 箱庭の炎); SS for 100; holding + / − in the editor speeds up', async () => {
-  const { SONGS, songTimeline, songGrade } = await import('../src/shared/songs');
+test('0.9.9.9.9.7 round 8: lyrics fixed to what is sung (運命を叩き起こせ, 箱庭の炎); holding + / − in the editor speeds up', async () => {
+  const { SONGS, songTimeline } = await import('../src/shared/songs');
   const unmei = songTimeline(SONGS.find((x) => x.id === 'unmei-wo-tatakiokose')!).map((l) => l.romaji);
   for (const r of ['saa kono te de tsukamu mirai ga aru', 'mou koe wa kesasenai', 'mou moeagare']) assert.ok(unmei.includes(r), r);
   const hk = songTimeline(SONGS.find((x) => x.id === 'hakoniwa-no-honoo')!)[7];
   assert.equal(hk.romaji, 'moyashite moyashite kono mune wo', 'この胸 once — the second was cut from the recording (0.9.9.9.9.8)');
-  assert.equal(songGrade(100), 'SS');
-  assert.equal(songGrade(99), 'S');
   const c = src('src/client/songs.ts');
   assert.ok(c.includes('const size = n > 16 ? 0.5 : n > 7 ? 0.2 : 0.1;') && c.includes('btn.onpointerdown') && c.includes('function drawTimeline()'), 'held, it repeats faster and further');
 });

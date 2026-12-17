@@ -1,6 +1,6 @@
 // 0.9.9.9.9.7 (round 3): Song lyrics — the owner's own five songs (made by the owner, with their lyrics; the files and
 // the words the owner sent: MUSIC in the resources folder). A song plays, its line shows with some words hidden, and you
-// type them in romaji as it is sung; the song waits for you at a line's end. Sorted from easy to hard; each says what to
+// type them in romaji as it is sung (round 13 of 0.9.9.9.9.9: it never waits for you). Sorted from easy to hard; each says what to
 // study first (its words, and its grammar with the lesson that teaches it).
 //
 // The recordings are short cuts ("TV size", about 90 s) of longer lyrics, so not every line is sung. `times` says where
@@ -29,7 +29,7 @@ export interface Song {
   lines: SongLine[];
   /** each line's start in the recording (s), null when the cut doesn't sing it; absent: not timed yet */
   times?: Array<number | null>;
-  /** (round 4) where each line's singing ends (s): the song waits there, and the wave line shows until the next line */
+  /** (round 4) where each line's singing ends (s): its words can be typed until then at least, and the visualizer shows until the next line */
   ends?: Array<number | null>;
   /** the recording's length (s) */
   length: number;
@@ -677,8 +677,8 @@ export function songTimeline(song: Song): TimedLine[] {
   // (round 4: its own end when known — then a gap to the next line; else until the next line starts)
   // 0.9.9.9.9.8 (round 16, the owner: "i put the lines right on their starting time, and i did one on top of another … even
   // if the song already sung the line, there should be a little of time for you to write down the words of the previous
-  // line"): an end past the next line's start is kept — the line can still be typed while the next one is sung, and the
-  // song waits only there (it was cut to the next start: the song stopped just as the next line began)
+  // line"): an end past the next line's start is kept — the line can still be typed while the next one is sung
+  // (it was cut to the next start)
   return sung.map((l, k) => { const next = Math.min(song.length, sung[k + 1]?.start ?? song.length); const own = song.ends?.[l.i]; return { ...l, end: own && own > l.start ? Math.min(own, song.length) : next }; });
 }
 
@@ -702,7 +702,7 @@ export const sameWord = (typed: string, word: string) => canon(typed) === canon(
 export const startsWord = (typed: string, word: string) => canon(word).startsWith(canon(typed)) || (word in PARTICLE && canon(PARTICLE[word]).startsWith(canon(typed)));
 
 // ── 0.9.9.9.9.7 (round 6): playing a song (shared, so the tests can reach them) ──
-/** a song's Hard opens with this score on its Easy */
+/** a song's Hard opens with this result (in percent) on its Medium */
 export const UNLOCK_SCORE = 80;
 /** small words Easy never hides (particles and such: Easy hid mostly "no", "ni", "wa") */
 // (0.9.9.9.9.8 round 3, the owner: "not the words like kono, wa, made, no": the pointing words — この, それ, ここ… — and
@@ -908,25 +908,59 @@ export function kanjiChoices(surface: string, t: KanjiTable, rnd: () => number =
   return { choices: all, right: all.indexOf(surface) };
 }
 
+// ── 0.9.9.9.9.9 (round 13, the owner: "in song lyrics , we need to make the so that the music doesnt stop, it keeps going, and
+// the user has to type as music goes, if the letter is wrong, it should just make the letter red and thats it, even if 1st
+// letter is wrong but the 2nd is right, it should make the 2nd green and it should keep going, and desmiss the current grading
+// system, the final result should be how many of the letters are correct out of all"): no more waiting song, no points taken
+// off, no marks from S to F — a song's result is the letters right out of all the hidden ones ──
+/** a result in percent (100 only when every one is right) */
+export const songPct = (right: number, total: number) => (total <= 0 ? 0 : right >= total ? 100 : Math.min(99, Math.round((100 * Math.max(0, right)) / total)));
+
+/** a typed word's letters so far, one mark each: g right · b wrong · h shown to you · m not typed in time */
+export type LetterMarks = string;
+const VOWEL = /[aiueo]/;
+/** the letter that only makes the vowel before it long (kou, yuu, sensei): may be left out, or written another way */
+const lengthens = (want: string | undefined, was: string | undefined) => !!want && !!was && VOWEL.test(want) && (want === was || (was === 'o' && want === 'u') || (was === 'e' && want === 'i'));
 /**
- * 0.9.9.9.9.8 (round 17, the owner: "make the wait in song lyrics a bit more forgiving, lets say the wait starts from 0 every
- * line, and if its less than 1 second there is no penalty"): the song's wait at each line is counted on its own, its first
- * second free. Only what goes past it is the waited time the score loses points for.
+ * one letter typed in `word`, whose first letters have `marks`: the marks now. Each letter takes the next place, right or
+ * wrong, and the next one is judged on its own. Any common spelling is right (si, tu, ti, hu, zi, zya, は as ha, を as o, a
+ * long vowel written or not, nn for ん). One slip costs one letter, not the rest of the word: a letter too many, or the right
+ * one typed after a wrong one, isn't counted again; a letter left out is the only one marked.
+ * `used` false: the word was over already (a last long vowel left out) — the letter is the next word's
  */
-export const WAIT_FREE_S = 1;
-export const waitCost = (lineWaitS: number) => Math.max(0, lineWaitS - WAIT_FREE_S);
-/** a finished song's score out of 100: the words typed, less the time the song waited, the wrong letters and the words shown */
-// (round 4, the owner: "the waited time should penalize less" on Hard — typing every word is slower than the singing):
-// on Hard the song waiting costs 1 point a second, at most 20 (Easy: 3, at most 40)
-export function songScore(o: { total: number; right: number; shown: number; mistakes: number; waitedS: number; hard?: boolean }) {
-  if (!o.total) return 100;
-  const base = 100 * (o.right / o.total);
-  // (round 7, the owner: "the typos are too harsh, it is common for a player to mistype": one typo in five words is
-  // free, each one past that costs 0.6, at most 15 — it was 1.5 each, up to 30)
-  const typos = Math.max(0, o.mistakes - Math.ceil(o.total / 5));
-  return Math.max(0, Math.min(100, Math.round(base - (o.hard ? Math.min(20, o.waitedS) : Math.min(40, o.waitedS * 3)) - Math.min(15, typos * 0.6) - Math.min(30, o.shown * 4))));
+export function typeLetter(word: string, marks: LetterMarks, ch: string): { marks: LetterMarks; used: boolean } {
+  const k = marks.length, want = word[k], next = word[k + 1], was = word[k - 1];
+  const good = (n = 1) => ({ marks: marks + 'g'.repeat(n), used: true }), same = { marks, used: true };
+  if (!want) return { marks, used: false };
+  if (ch === want) return good();
+  // the same kana written another way
+  if (ch === 'h' && want === 'f') return good();                                   // hu
+  if ((ch === 'z' || ch === 'd') && want === 'j') return good();                   // zi, zya, di
+  if (ch === 'y' && was === 'j' && /[auo]/.test(want)) return same;                 // zya, jya
+  if (ch === 'd' && want === 'z') return good();                                   // du
+  if (ch === 't' && want === 'c') return good();                                   // ti, tya, matchi
+  if (want === 'h' && (was === 's' || was === 'c')) {
+    if (ch === 'y' && next !== 'i') return good();                                 // sya, tya
+    if (ch === 'i' && next === 'i') return good(2);                                // si, ti
+  }
+  if (ch === 'u' && want === 's' && was === 't' && next === 'u') return good(2);    // tu
+  if (k === 0 && word === 'wa' && ch === 'h') return good();                        // は
+  if (k === 0 && word === 'wo' && ch === 'o') return good(2);                       // を
+  if (k === 0 && ((word === 'o' && ch === 'w') || (word === 'e' && ch === 'h'))) return same; // を, へ
+  if (ch === 'n' && was === 'n') return same;                                       // nn
+  if (lengthens(want, was)) {
+    if (lengthens(ch, was)) return good();                                         // oo for ou
+    if (!next) return { marks: marks + 'g', used: false };                         // ko for kou: the letter is the next word's
+    if (ch === next) return good(2);                                               // yuyake for yuuyake
+  }
+  if (/g$/.test(marks) && lengthens(ch, was)) return same;                          // yuuyake for yuyake
+  // a slip: the right letter after a wrong one, or a letter left out
+  if (/bg?$/.test(marks) && ch === was) return same;
+  if (ch === next && !/b$/.test(marks)) return { marks: marks + 'bg', used: true };
+  return { marks: marks + 'b', used: true };
 }
-/** 0.9.9.9.9.7 (round 7): a score's mark, S (the best) to F */
-// (round 8: SS for a perfect 100)
-export const SONG_GRADES = [['SS', 100], ['S', 95], ['A', 85], ['B', 70], ['C', 55], ['D', 40], ['F', 0]] as const;
-export const songGrade = (score: number) => SONG_GRADES.find(([, min]) => score >= min)![0];
+/** the word left as it is (the song went on, a space): what wasn't typed is missed — but not a last long vowel */
+export function endWord(word: string, marks: LetterMarks, mark: 'm' | 'h' = 'm'): LetterMarks {
+  const left = word.length - marks.length;
+  return left === 1 && /g$/.test(marks) && lengthens(word[word.length - 1], word[word.length - 2]) ? marks + 'g' : marks + mark.repeat(Math.max(0, left));
+}

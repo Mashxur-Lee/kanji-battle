@@ -10,6 +10,7 @@ export interface FriendHub {
 import { levelOf } from '../../shared/progress';
 import { picUrl } from './StudyService';
 import { isAiId } from '../AiPlayers';
+import { gatherEvidence } from './ReviewService';
 
 export class SocialError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -104,10 +105,13 @@ export class SocialService {
       const seen = m && m.fromId === otherId && (m.toId === u.id || (m.toId.startsWith('g:') && (await this.store.groupMembers(m.toId.slice(2))).some((x) => x.userId === u.id)));
       if (seen) quoted = m.deleted ? '(deleted)' : m.text.slice(0, 1000);
     }
+    const msg = typeof messageId === 'string' && quoted ? messageId : null;
+    // (0.9.9.9.9.9 round 13: what there is to check it with, as it is now - ReviewService.ts)
+    const evidence = await gatherEvidence(this.store, u.id, otherId, msg).catch(() => undefined);
     await this.store.addReport({
       kind: 'report', userId: u.id, username: u.username,
       text: `Report on @${other.username}: ${REPORT_LABEL[why]}${note ? ` - ${note}` : ''}${quoted ? `\nThe message: “${quoted}”` : ''}`,
-      meta: JSON.stringify({ target: other.id, targetLogin: other.username, reason: why, message: typeof messageId === 'string' ? messageId : null }),
+      meta: JSON.stringify({ target: other.id, targetLogin: other.username, reason: why, message: msg, evidence }),
       at: Date.now(),
     });
   }

@@ -6,6 +6,7 @@ import { api, type AdminAi, type AdminReport, type AdminStats, type Profile } fr
 import { tr } from './i18n';
 import { confirmBox, dateTime } from './ui';
 import * as ui from './ui';
+import { openReview, resumeReview } from './review';
 
 const $ = ui.$;
 const el = (tag: string, cls = '', text?: string | number) => {
@@ -82,6 +83,9 @@ async function loadInbox() {
   renderInbox();
 }
 
+/** 0.9.9.9.9.9 (round 13): a report's replay was watched to the end or left - the report again */
+export function backToReport() { setAdminTab('inbox'); resumeReview(() => void loadInbox()); }
+
 const KIND_LABEL: Record<AdminReport['kind'], string> = { bug: 'Bug report', suggestion: 'Suggestion', error: 'Error', report: 'Player report' }; // (0.9.9.9.7.4: + reports)
 function renderInbox() {
   const kind = document.querySelector<HTMLInputElement>('input[name="inboxKind"]:checked')?.value ?? 'all';
@@ -100,9 +104,15 @@ function renderInbox() {
       if (!(await confirmBox('Delete this report?', 'It is removed for good.', 'Delete', 'Keep'))) return; // (0.9.9.9.9.8 round 6)
       await api.inboxDelete(r.id); reports = reports.filter((x) => x.id !== r.id); renderInbox(); void refreshInboxBadge(); };
     head.append(el('span', 'ii-sp'));
+    // 0.9.9.9.9.9 (round 13): a report about a player - their chats and replays, to see if it is true
+    if (r.kind === 'report') {
+      const check = el('button', 'pill primary', 'Check') as HTMLButtonElement;
+      check.onclick = async () => { check.disabled = true; await openReview(r.id, () => void loadInbox()); check.disabled = false; };
+      head.append(check);
+    }
     // 0.9.9.9.6: answer the player — in their conversation with the team (Messages)
     if (r.userId && r.kind !== 'error') {
-      const reply = el('button', 'pill primary', 'Reply') as HTMLButtonElement;
+      const reply = el('button', r.kind === 'report' ? 'pill' : 'pill primary', 'Reply') as HTMLButtonElement;
       const uid = r.userId;
       reply.onclick = () => void openInbox(uid, true, r.text); // (0.9.9.9.6.1: quoting what they wrote)
       head.append(reply);

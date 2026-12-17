@@ -4,6 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { checkObjects, objectsFrom, R2Bucket, signS3 } from '../src/server/objects';
+import { MoveBox } from '../src/server/MoveBox';
+import { movedPage } from '../src/server/oldSite';
+import { OLD_SITE, SITE } from '../src/shared/site';
+import { dayWord } from '../src/shared/kanjiday';
 import { APP_NEEDS, VERSION } from '../src/shared/version';
 
 const src = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -16,8 +22,14 @@ test('0.9.9.9.9.9 version and patch notes; older Android apps are told to update
   for (const f of ['package.json', 'README.md']) assert.ok(src(f).includes('0.9.9.9.9.9'), f);
   const lock = JSON.parse(src('package-lock.json')) as { version: string; packages: Record<string, { version?: string }> };
   assert.equal(lock.version, '0.9.9.9.9.9'); assert.equal(lock.packages['']?.version, '0.9.9.9.9.9');
-  for (const k of ['Settings now says where it works', 'a wrong pick no longer holds you up', 'long words no longer run into each other', 'the background moves again', "a song's medal in the list is your best on the level picked", 'the preview plays only when you tap a song\'s cover']) assert.ok(wn.includes(k), k);
-  for (const k of ['теперь в настройках видно, где это работает', 'неверный выбор больше не задерживает', 'длинные слова больше не налезают друг на друга', 'фон снова движется', 'медаль песни в списке', 'отрывок играет, только когда вы нажимаете на обложку']) assert.ok(wn.includes(k), k);
+  for (const k of ['Settings now says where it works', 'a wrong pick no longer holds you up', 'long words no longer run into each other', 'the background moves again', "a song's result in the list is your best on the level picked", 'the preview plays only when you tap a song\'s cover']) assert.ok(wn.includes(k), k);
+  for (const k of ['теперь в настройках видно, где это работает', 'неверный выбор больше не задерживает', 'длинные слова больше не налезают друг на друга', 'фон снова движется', 'результат песни в списке', 'отрывок играет, только когда вы нажимаете на обложку']) assert.ok(wn.includes(k), k);
+  // (round 13: the domain, the books and the rest; what it undid is no longer said: the intro's camera, the song that waits)
+  for (const k of ['The game has its own address: kanjiwizards.me', 'Five spell books', 'the music never stops', 'У игры свой адрес: kanjiwizards.me', 'Пять книг заклинаний', 'музыка больше не останавливается']) assert.ok(wn.includes(k), k);
+  const now = wn.slice(wn.indexOf("v: '0.9.9.9.9.9'"), wn.indexOf("v: '0.9.9.9.9.8'"));
+  for (const k of ['the camera comes down from high above', 'When the song waits', 'камера спускается с высоты', 'Когда песня ждёт']) assert.ok(!now.includes(k), k);
+  // (what the team may look at after a report is said wherever the game speaks of privacy)
+  assert.ok(src('public/index.html').includes('and by our team if someone reports you') && src('src/client/i18n.ts').includes('а если на вас пожалуются, то и наша команда'));
 });
 
 test('0.9.9.9.9.9 Settings: the lock-screen row everywhere - "Android app only" on a computer, "Needs the newest app" in an older app', () => {
@@ -50,9 +62,8 @@ test('0.9.9.9.9.9 Song lyrics, Easy: no wait after a wrong pick; "Your picks" be
   assert.ok(css.includes('.sc-choice { container-type: inline-size; min-width: 0; }') && css.includes('.sc-choice b { font-size: min(1.75rem, calc(90cqi / var(--len, 3))); }') && css.includes('.sp2.pick > .song-choices.sc-long { grid-template-columns: repeat(2, minmax(0, 1fr)); }'));
   assert.ok(css.lastIndexOf('.sc-choice b { font-size: min(1.75rem') > css.lastIndexOf('.sc-choice b { font-size: 1.75rem; }'), 'after the old size, so it wins');
   // the wait on Easy asks for a pick
-  assert.ok(c.includes("tr(m === 'pick' ? 'The song waits for you - pick the missing words' : 'The song waits for you - type the missing words')"));
   const ru = src('src/client/i18n.ts');
-  for (const s of ['"Your picks": "Ваши выборы",', '"The song waits for you - pick the missing words": "Песня ждёт вас — выберите пропущенные слова",']) assert.ok(ru.includes(s), s);
+  for (const s of ['"Your picks": "Ваши выборы",']) assert.ok(ru.includes(s), s);
 });
 
 test('0.9.9.9.9.9 Song lyrics: the background moves on its page; each level\'s medal in the list; the preview from the cover only', () => {
@@ -443,7 +454,7 @@ test('0.9.9.9.9.9 round 4 lock screen: written quicker and smoother, the seal in
   assert.ok(l.includes('return rus ? "Из следующих дней" : "From the days ahead";'), 'the coming days\' kanji say so');
   // the game sends the levels and the choice
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes("items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji(it.ch) }))") /* (round 5: ten a day when it changes with the screen) */ && k.includes('level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch)'));
+  assert.ok(k.includes("items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji([...it.ch].find((c) => HAN.test(c)) ?? it.ch) }))") /* (round 5: ten a day when it changes with the screen) */ && k.includes('level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch)'));
   // (round 7: the window's own "When it changes" - Each time the screen turns on)
   assert.ok(k.includes("turn: wake ? 'wake' : ''") && k.includes("choice('Each time the screen turns on', "));
   const ru = src('src/client/i18n.ts');
@@ -1529,7 +1540,7 @@ test('0.9.9.9.9.9 round 11 every choice of several looks the same: a box that ti
 
 test('0.9.9.9.9.9 round 11 the menu: the kanji of the day on a phone too, the links in one line, Admin at the top, four quiet icons', () => {
   const html = src('public/index.html'), css = src('public/style.css'), kd = src('src/client/kanjiday.ts');
-  assert.ok(kd.includes('NEED_PHONE = 132') && kd.includes('box.hidden = room < (phone() ? NEED_PHONE : NEED);'));
+  assert.ok(kd.includes('NEED_PHONE = 104') && kd.includes('box.hidden = room < (phone() ? NEED_PHONE : NEED);'));
   assert.ok(kd.includes("import { brushOutline"), 'written with the lock screen\'s brush');
   assert.ok(css.includes('#menu .menu-foot:is(*, #kw) { flex-wrap: nowrap; gap: 6px; }') && !css.includes('#menu .menu-foot:is(*, #kw) { flex-wrap: nowrap; gap: 6px; margin-top: 10px; }'), 'one line, still at the bottom');
   assert.ok(html.indexOf('id="adminBtn"') > html.indexOf('class="audio-ctl') && !html.slice(html.indexOf('class="menu-foot'), html.indexOf('class="menu-foot') + 2000).includes('id="adminBtn"'));
@@ -1566,12 +1577,8 @@ test('0.9.9.9.9.9 round 11 Grammar Clash: a head with pips, place and everyone; 
   assert.ok(css.includes('#clash > #clashBack[hidden] { display: none !important; }'));
 });
 
-test('0.9.9.9.9.9 round 11 the 3D: the intro comes down from the sky turning, eyes shut and open; levitation hovers; the left hand from below; Customize opens on its picture', () => {
+test('0.9.9.9.9.9 round 11 the 3D: levitation hovers; the left hand from below; Customize opens on its picture', () => {
   const a = src('src/client/arena3d.ts'), css = src('public/style.css'), st = src('src/client/study.ts'), sw = src('src/client/sw.js');
-  const intro = a.slice(a.indexOf("if (cine.kind === 'intro') {"), a.indexOf("const f = cine.who ? fighters.get(cine.who) : undefined;"));
-  assert.ok(intro.includes('const pos = new THREE.Vector3(0, hgt, 0);') && intro.includes('setLids(lid * (1 - out));') && intro.includes('if (tt >= shutAt) return { pos: CAM.clone(), look: LOOK.clone(), w: 0 };'));
-  assert.ok(a.includes("lids.className = 'intro-lids';") && a.includes('canvas.after(lids);') && a.includes('else { cancelAnimationFrame(raf); setLids(0); endFinisher(); }'));
-  assert.ok(css.includes('.intro-lids { position: fixed; inset: 0; z-index: 0;'), 'under the battle\'s screen: the 3-2-1 stays on top');
   assert.ok(!/@media[^{]*prefers-reduced-motion\s*:\s*reduce/.test(css));
   assert.ok(a.includes('const floatLift = (t: number) => 0.34 + Math.sin(t * 1.25) * 0.075;') && a.includes("if (myPose === 'float') camera.position.y += floatLift(time) * myPoseK;"), 'the corner view hovers too');
   assert.ok(!a.includes('fpLeft.scale.setScalar(Math.max(0.01, pk));'), 'no hand out of nothing');
@@ -1714,5 +1721,232 @@ test('0.9.9.9.9.9 round 12 every kana on the lock screen is written with the bru
   assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/Brush.java').includes('if (e.kind == RING) return (len < 8 * width ? 0.52 : 0.95)') && src('src/shared/brush.ts').includes("if (e.kind === 'ring') return (len < 8 * width ? 0.52 : 0.95)"), 'the same on the phone');
   const s = src('src/client/strokes.ts'), l = src('src/client/lockkanji.ts');
   assert.ok(s.includes('} catch { return false; }') && s.includes("if (!(await load(some))) throw"), 'not fetched is not "has none"');
-  assert.ok(/const PREF_V = 3;/.test(l), 'saved words sent again once');
+  assert.ok(/const PREF_V = 4;/.test(l), 'saved words sent again once');
+});
+
+// 0.9.9.9.9.9 (round 13): the game at kanjiwizards.me, five spell books, the eyes closing on the study phase, and the owner's two lists
+test('0.9.9.9.9.9 round 13 spell books: five, by spells learned (the server checks it too), each with its look, its spell and its sounds', async () => {
+  const { STAFFS, isBookId, isSwordId, staffUnlocked } = await import('../src/shared/progress');
+  const { spellsOf, STAFF_FAMILIES } = await import('../src/client/staffsfx');
+  const books = STAFFS.filter((s) => s.book);
+  assert.deepEqual(books.map((b) => [b.id, b.learned]), [['primer', 25], ['codex', 75], ['earthtome', 150], ['stonetome', 300], ['heaventome', 500]]);
+  const b3 = src('src/client/books3d.ts'), fx = src('src/client/bookfx.ts'), d2 = src('src/client/art2d.ts');
+  for (const b of books) {
+    assert.ok(isBookId(b.id) && !isSwordId(b.id));
+    assert.ok(!staffUnlocked(b.id, 99, [], 1e9, b.learned! - 1) && staffUnlocked(b.id, 0, [], 0, b.learned!), b.id);
+    assert.ok(b3.includes(`${b.id}: { id: '${b.id}'`) && d2.includes(`  ${b.id}: { cover:`), `${b.id} in 3D and in 2D`);
+    assert.ok(new RegExp(`BOOK_LANDS[^\\n]*${b.id}: [\\d.]+`).test(fx), `${b.id}'s spell`);
+    assert.ok(STAFF_FAMILIES.includes(b.id) && spellsOf(b.id) === 3, `${b.id}'s sounds`);
+  }
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { StudyService } = await import('../src/server/study/StudyService');
+  const store = new MemoryStore(), study = new StudyService(store);
+  const me = await store.create({ username: 'ann', passwordHash: 'scrypt$x$y', role: 'user', email: 'ann@example.com' });
+  await assert.rejects(study.setStaff(me, 'primer'), /Unlocks when you have learned 25 spells/);
+  const admin = await store.create({ username: 'boss', passwordHash: 'scrypt$x$y', role: 'admin' });
+  await study.setStaff(admin, 'heaventome');
+  assert.equal((await store.findById(admin.id))!.staff, 'heaventome');
+});
+
+test('0.9.9.9.9.9 round 13 a book\'s sound goes with its spell (the ball bursts, the pillar lands), not after the word is said', () => {
+  const m = src('src/client/main.ts'), s = src('src/client/staffsfx.ts'), fx = src('src/client/bookfx.ts');
+  const lands = (id: string) => Number(new RegExp(`BOOK_LANDS[^\\n]*${id}: ([\\d.]+)`).exec(fx)![1]);
+  assert.ok(s.includes(`at = stone ? ${lands('stonetome')} : ${lands('earthtome')}`) && s.includes(`at = ${lands('heaventome')}`), 'timed to what you see');
+  assert.ok(m.includes("isBookId(myStaff()) && mode !== 'deck' && !!arena()") && m.includes('fin ? fin.castIn : 0'));
+  // no part of a book without a normal: its pixels were "not a number", and the glow spread them over the whole view
+  assert.ok(src('src/client/books3d.ts').includes('keep.length < n.count'));
+});
+
+test('0.9.9.9.9.9 round 13 a report can be checked: the chat and the rooms as they stood, the conversations, the matches - admins only, by the report', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store'), { SocialService } = await import('../src/server/study/SocialService'), { SessionHub } = await import('../src/server/Session');
+  const { ReviewService, withoutEvidence, REPLAY_MS } = await import('../src/server/study/ReviewService');
+  const { talkLog, TalkLog } = await import('../src/server/TalkLog'), { REPLAY_DAYS } = await import('../src/server/study/RankedService');
+  assert.equal(REPLAY_MS, REPLAY_DAYS * 86_400_000);
+  const store = new MemoryStore();
+  const mk = (username: string) => store.create({ username, passwordHash: 'x', role: 'player' } as never);
+  const ann = await mk('annrv'), bob = await mk('bobrv'), cat = await mk('catrv');
+  const social = new SocialService(store, new SessionHub(() => {})), say = (from: string, to: string, text: string, at: number) => store.addMessage({ fromId: from, toId: to, text, at } as never);
+  const now = Date.now();
+  await say(ann.id, bob.id, 'good game', now - 5000); await say(bob.id, ann.id, 'an insult', now - 4000); await say(bob.id, cat.id, 'to somebody else', now - 3000);
+  talkLog.add('chess:1', 'Kanji chess', { from: bob.id, name: 'bobrv', text: 'said in the room', at: now }); talkLog.add('chess:1', 'Kanji chess', { from: ann.id, name: 'annrv', text: 'hey', at: now });
+  talkLog.add('chess:2', 'Kanji chess', { from: cat.id, name: 'catrv', text: 'a room bob was not in', at: now });
+  await store.saveReplay('r'.repeat(16), now - 30 * 86_400_000, Buffer.from('x')); await store.saveReplay('q'.repeat(16), now - 30 * 86_400_000, Buffer.from('x'));
+  await store.addMatch(bob.id, { mode: 'reading', outcome: 'win', character: 'wizard', at: now - 30 * 86_400_000, opponents: [], replay: 'r'.repeat(16), you: bob.id, players: [], winnerId: bob.id, teamWon: null, reason: 'ko', stats: { [bob.id]: { damageDealt: 1, attempts: 20, correct: 20, accuracy: 1, avgResponseMs: 300, bestCombo: 20, words: [], struggled: [] } } } as never);
+  const msgs = await store.messagesBetween(ann.id, bob.id, 10), insult = msgs.find((m) => m.text === 'an insult')!;
+  await social.report(ann, bob.id, 'rude', 'he was rude', insult.id);
+  const [rep] = (await store.reports(10)).filter((r) => r.kind === 'report');
+  assert.ok(rep.meta.includes('said in the room') && !withoutEvidence(rep).meta.includes('said in the room'), 'the inbox lists it without the evidence');
+  // deleted afterwards: still there, and marked
+  await store.updateMessage(insult.id, { deleted: true, text: '' });
+  const review = new ReviewService(store), r = await review.open(rep.id);
+  assert.equal(r.target.login, 'bobrv'); assert.equal(r.by.name, 'annrv'); assert.equal(r.message, insult.id); assert.equal(r.target.reports, 1);
+  const line = r.evidence.chat.find((l) => l.id === insult.id)!;
+  assert.equal(line.text, 'an insult'); assert.equal((line as { gone?: boolean }).gone, true);
+  assert.deepEqual(r.evidence.rooms.map((x) => x.lines.map((l) => l.text)), [['said in the room', 'hey']], 'only the rooms they wrote in');
+  assert.deepEqual(r.chats.map((c) => [c.name, c.reporter]), [['annrv', true], ['catrv', false]], 'the reporter first');
+  assert.deepEqual((await review.chat(rep.id, cat.id)).lines.map((l) => [l.name, l.text]), [['bobrv', 'to somebody else']]);
+  // the match: how they answered, and its replay held until the report is done
+  assert.deepEqual([r.matches[0].accuracy, r.matches[0].avgMs, r.matches[0].replay], [1, 300, 'r'.repeat(16)]);
+  assert.equal(await store.sweepReplays(now - 7 * 86_400_000), 1, 'the other old replay goes'); assert.ok(await store.replay('r'.repeat(16)));
+  await store.setReportDone(rep.id, true);
+  assert.equal((await review.open(rep.id)).matches[0].replay, undefined);
+  assert.equal(await store.sweepReplays(now - 7 * 86_400_000), 1); assert.equal(await store.replay('r'.repeat(16)), null);
+  // no way in without a report; an account deleted goes from the evidence, and a report about it too
+  await assert.rejects(review.open('nope'), /No such report/);
+  await assert.rejects(review.chat(rep.id, 'g:somegroup'), /not in that group/);
+  await store.deleteUser(ann.id);
+  const kept = (await store.reports(10)).find((x) => x.id === rep.id)!;
+  assert.ok(kept.meta.includes('an insult') && !kept.meta.includes('good game'));
+  await store.deleteUser(bob.id);
+  assert.equal((await store.reports(10)).some((x) => x.id === rep.id), false);
+  // the room log: the last lines, a day
+  let t = 0; const log = new TalkLog(() => t);
+  for (let i = 0; i < 80; i++) log.add('a', 'Deck Duel', { from: 'u', name: 'u', text: String(i), at: t });
+  assert.equal(log.of('u')[0].lines.length, 60); assert.equal(log.of('u')[0].lines.at(-1)!.text, '79');
+  t = 25 * 3_600_000; assert.deepEqual(log.of('u'), []);
+});
+
+test('0.9.9.9.9.9 round 13 checking a report: admins only, said in the report window and on the privacy page', () => {
+  const r = src('src/server/router.ts'), at = r.indexOf("a player report opened - its evidence"), part = r.slice(at, at + 400);
+  assert.ok(at > 0 && part.indexOf('await auth.requireAdmin(r.token);') < part.indexOf('review.'), 'the admin is checked before anything is read');
+  assert.ok(src('src/client/account.ts').includes('may look at the player’s messages and replays to check it'));
+  const p = src('public/privacy.html');
+  assert.ok(p.includes('the team may look at your messages to check the report') && p.includes('команда может посмотреть ваши сообщения, чтобы проверить жалобу') && !/30 days|30 дней/.test(p));
+  const pg = src('src/server/db/PgStore.ts');
+  for (const f of ['sweepReplays', 'trimReplays']) assert.ok(new RegExp(`async ${f}.*kw_reports p where p.kind = 'report' and not p.done`).test(pg), f);
+});
+
+test('0.9.9.9.9.9 round 13 Song lyrics: each letter green or red and on to the next; any common spelling; one slip costs one letter; the result is the letters right out of all', async () => {
+  const { typeLetter, endWord, songPct, SONGS, lineWords } = await import('../src/shared/songs');
+  const run = (words: readonly string[], keys: string) => {
+    const m = words.map(() => ''); let i = 0;
+    for (const c of keys) for (;;) { if (i >= words.length) break; const r = typeLetter(words[i], m[i], c); m[i] = r.marks; if (r.marks.length >= words[i].length) i++; if (r.used) break; }
+    return m.join(' ');
+  };
+  // the owner: "even if 1st letter is wrong but the 2nd is right, it should make the 2nd green and it should keep going"
+  assert.equal(run(['kimi'], 'ximi'), 'bggg'); assert.equal(run(['kimi', 'no'], 'zzzzno'), 'bbbb gg');
+  assert.deepEqual([run(['kimi'], 'kkimi'), run(['kimi'], 'kmi'), run(['kimi'], 'xkimi')], ['gbgg', 'gbgg', 'bggg'], 'a letter too many, one left out, the right one after a wrong one: one letter each');
+  for (const [w, k] of [['shizuka', 'siduka'], ['tsuki', 'tuki'], ['chikai', 'tikai'], ['cha', 'tya'], ['fune', 'hune'], ['ja', 'zya'], ['macchi', 'matchi'], ['yuuyake', 'yuyake'], ['yuyake', 'yuuyake'], ['toori', 'touri'], ['kanji', 'kannji']] as const) assert.match(run([w], k), /^g+$/, `${w} typed ${k}`);
+  assert.equal(run(['kou', 'wa', 'wo', 'e'], 'kohaohe'), 'ggg gg gg g', 'a last long vowel left out; は を へ as they are written');
+  const ime = (w: string) => w.replace(/shi/g, 'si').replace(/sh/g, 'sy').replace(/chi/g, 'ti').replace(/ch/g, 'ty').replace(/tsu/g, 'tu').replace(/ji/g, 'zi').replace(/j/g, 'zy').replace(/fu/g, 'hu');
+  for (const s of SONGS) for (const l of s.lines) { const w = lineWords(l).filter((x) => /^[a-z]+$/.test(x)); for (const f of [(x: string) => x, ime]) assert.equal(run(w, w.map(f).join('')), w.map((x) => 'g'.repeat(x.length)).join(' '), `${s.id}: ${w.join(' ')}`); }
+  assert.deepEqual([endWord('kimi', 'gb'), endWord('kou', 'gg'), endWord('kimi', '', 'h')], ['gbmm', 'ggg', 'hhhh'], 'the rest is missed, or shown');
+  assert.deepEqual([songPct(0, 0), songPct(0, 200), songPct(50, 200), songPct(199, 200), songPct(200, 200)], [0, 0, 25, 99, 100], '100 only when every letter is right');
+});
+
+test('0.9.9.9.9.9 round 13 Song lyrics: the music never stops, no marks from S to F, nothing taken off; the server keeps the letters', async () => {
+  const c = src('src/client/songs.ts'), html = src('public/index.html'), css = src('public/style.css');
+  assert.ok(!/waiting|waitedMs|songWait/.test(c) && !html.includes('songWait') && !css.includes('song-wait'), 'no waiting song');
+  const lp = c.slice(c.indexOf('function loop() {'), c.indexOf('function drawLive('));
+  assert.ok(!lp.includes('.pause()'), 'the loop never pauses it');
+  assert.ok(lp.includes('closeLine(li);') && c.includes('Math.max(due, lines[i].end)'), 'a line with words left goes as the next one is due, the rest missed');
+  assert.ok(!/songGrade|gradeMedal|SONG_GRADES/.test(c + src('src/shared/songs.ts')) && !/\.spl-grade|\.sd-medal|\.medal/.test(css));
+  assert.ok(c.includes('const score = songPct(right, total);') && c.includes("tr(mode === 'pick' ? '{r} of {n} words' : '{r} of {n} letters')"));
+  const { MemoryStore } = await import('../src/server/db/Store'), { SongStore } = await import('../src/server/songstore');
+  const ss = new SongStore(new MemoryStore(), () => 5);
+  await ss.score('u', 'shiroi-tegami', 'hard', 92, { right: 1203, total: 1310, typos: 40, letters: true });
+  assert.deepEqual((await ss.history('u'))['shiroi-tegami'][0], { at: 5, mode: 'hard', score: 92, right: 1203, total: 1310, typos: 40, letters: true });
+  const { cleanSongState } = await import('../src/server/SongHub');
+  const st = cleanSongState({ song: 'x', t: 3, li: 1, states: ['miss'], typed: ['k-'], marks: ['gbmm'], score: 12, right: 24, total: 200, typos: 3 }, () => true)!;
+  assert.deepEqual([st.marks, st.right, st.total], [['gbmm'], 24, 200], 'a friend watching sees each letter as it went');
+});
+
+// 0.9.9.9.9.9 (round 13): the dictionary's badges were stretched ("fix the issue with this screenshot as well") - the level picker's cell style was on every .lv tag
+test('round 13: the level picker styles only its own cells, not every small level tag', () => {
+  const css = readFileSync('public/style.css', 'utf8');
+  for (const m of css.matchAll(/^\.lv \{([^}]*)\}/gm)) assert.ok(!/min-height|user-select/.test(m[1]), 'a plain .lv rule with the picker\'s size');
+  assert.match(css, /^\.lvcell, \.rs-opt/m);
+  assert.match(readFileSync('src/client/levelbar.ts', 'utf8'), /className = 'lvcell'/);
+  assert.match(css, /\.dw-tags \{ display: flex; align-items: center;/);
+});
+
+// ── 0.9.9.9.9.9 (round 13): pictures in Cloudflare R2 ("storing images in a database is a poor decision no?") ──
+test('round 13: an S3 request is signed the way Amazon\'s own example is', () => {
+  // (AWS docs, "Signature Calculations for the Authorization Header": GET Bucket Lifecycle)
+  const h = signS3('GET', new URL('https://examplebucket.s3.amazonaws.com/?lifecycle='), '', { id: 'AKIAIOSFODNN7EXAMPLE', secret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY' }, new Date('2013-05-24T00:00:00Z'), 'us-east-1');
+  assert.match(h.Authorization, /Signature=fea454ca298b7da1c68078a5d1bdbfbbe0d65c699e0f91ac7a200a0136783543$/);
+  assert.equal(h['x-amz-date'], '20130524T000000Z');
+});
+test('round 13: a picture goes to the bucket, comes back, and is deleted; a refused key is an error, a missing file is not', async () => {
+  const files = new Map<string, Buffer>(); const seen: string[] = [];
+  const s = createServer((q, r) => {
+    const parts: Buffer[] = []; q.on('data', (d) => parts.push(d));
+    q.on('end', () => {
+      const body = Buffer.concat(parts); seen.push(`${q.method} ${q.url}`);
+      const want = signS3(q.method!, new URL(`http://${q.headers.host}${q.url}`), body, { id: 'k', secret: 's' }, new Date(String(q.headers['x-amz-date']).replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/, '$1-$2-$3T$4:$5:$6Z')));
+      if (q.headers.authorization !== want.Authorization) { r.writeHead(403); r.end('<Error><Code>SignatureDoesNotMatch</Code></Error>'); return; }
+      if (q.method === 'PUT') { files.set(q.url!, body); r.end(); } else if (q.method === 'DELETE') { files.delete(q.url!); r.writeHead(204); r.end(); }
+      else if (files.has(q.url!)) r.end(files.get(q.url!)); else { r.writeHead(404); r.end('<Error><Code>NoSuchKey</Code></Error>'); }
+    });
+  });
+  await new Promise<void>((ok) => s.listen(0, ok));
+  try {
+    const base = `http://localhost:${(s.address() as { port: number }).port}/pictures`, b = new R2Bucket(base, { id: 'k', secret: 's' });
+    await b.put('media/one', Buffer.from([1, 2, 3]), 'image/webp');
+    assert.deepEqual([...(await b.get('media/one'))!], [1, 2, 3]);
+    await b.del('media/one'); assert.equal(await b.get('media/one'), null);
+    assert.equal(seen[0], 'PUT /pictures/media/one');
+    await assert.rejects(new R2Bucket(base, { id: 'k', secret: 'wrong' }).put('a', Buffer.from([1]), 'image/png'), /403 SignatureDoesNotMatch/);
+    // (the server tries it at start and says in its log whether the keys work)
+    assert.equal(await checkObjects(b), null); assert.equal(files.size, 0, 'the test file is gone again');
+    assert.match((await checkObjects(new R2Bucket(base, { id: 'k', secret: 'wrong' })))!, /SignatureDoesNotMatch \(check that R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY were copied whole\)/);
+    const says = (why: string) => checkObjects({ put: async () => { throw new Error(why); }, get: async () => null, del: async () => {} });
+    assert.match((await says('R2 PUT: 403 AccessDenied'))!, /Object Read & Write for this bucket/);
+    assert.match((await says('R2 PUT: 401 Unauthorized'))!, /copied whole/);
+    assert.match((await says('fetch failed'))!, /check R2_URL/);
+    assert.equal(await says('R2 PUT: no such bucket (check R2_URL)'), 'R2 PUT: no such bucket (check R2_URL)');
+  } finally { s.close(); }
+});
+test('round 13: R2 is used only once all three of its settings are there', () => {
+  const warn = console.warn; const said: string[] = []; console.warn = (m: string) => { said.push(m); };
+  try {
+    assert.equal(objectsFrom({}), null); assert.equal(said.length, 0);
+    assert.equal(objectsFrom({ R2_URL: 'https://x.r2.cloudflarestorage.com/pics' }), null); assert.equal(said.length, 1);
+    assert.equal(objectsFrom({ R2_URL: 'https://x.r2.cloudflarestorage.com', R2_ACCESS_KEY_ID: 'a', R2_SECRET_ACCESS_KEY: 'b' }), null, 'the bucket\'s name is missing');
+    assert.ok(objectsFrom({ R2_URL: 'https://x.r2.cloudflarestorage.com/pics/', R2_ACCESS_KEY_ID: 'a', R2_SECRET_ACCESS_KEY: 'b' }) instanceof R2Bucket);
+  } finally { console.warn = warn; }
+});
+
+// ── 0.9.9.9.9.9 (round 13): the owner's lists ──
+test('round 13: in a group an admin can delete anyone\'s message, a member only their own', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store'), { MessageService } = await import('../src/server/study/MessageService');
+  const store = new MemoryStore(), ms = new MessageService(store, { deliver: () => {}, online: () => false });
+  const mk = async (n: string) => (await store.findById((await store.create({ username: n, passwordHash: 'x', role: 'user' } as never)).id))!;
+  const own = await mk('gowner'), adm = await mk('gadmin'), mem = await mk('gmember');
+  for (const x of [adm, mem]) { await store.requestFriend(own.id, x.id); await store.acceptFriend(x.id, own.id); }
+  const key = (await ms.createGroup(own, 'Study', [adm.id, mem.id])).id.replace(/^(g:)?/, 'g:');
+  await ms.setRole(own, key, adm.id, 'admin');
+  const byOwner = await ms.send(own, key, 'from the owner'), byMember = await ms.send(mem, key, 'from a member'), again = await ms.send(own, key, 'stays');
+  await assert.rejects(ms.remove(mem, again.id), /your own/);
+  assert.equal((await ms.remove(adm, byMember.id)).deleted, true);
+  assert.equal((await ms.remove(adm, byOwner.id)).deleted, true, 'the owner\'s too: the menu offers it');
+  assert.deepEqual((await ms.thread(mem, key)).messages.filter((m) => !m.deleted && m.text).map((m) => m.text).slice(-1), ['stays']);
+});
+test('round 13: the sign-in moves to the new address under a code that works once, for two minutes', () => {
+  let t = 0; const b = new MoveBox(() => t);
+  const c = b.put({ 'kb:token': 'mine', 'kb:lang': 'ru', bad: 5 })!;
+  assert.deepEqual(b.take(c), { 'kb:token': 'mine', 'kb:lang': 'ru' }); assert.equal(b.take(c), null, 'once');
+  const late = b.put({ a: 'b' })!; t = 120_001; assert.equal(b.take(late), null, 'two minutes');
+  assert.equal(b.put({ a: 'x'.repeat(300_001) }), null); assert.equal(b.put(['a']), null); assert.equal(b.put(null), null);
+});
+test('round 13: the old address: search engines and plain pages go to the new one, a person\'s browser gets the page that brings the sign-in, an old app stays', () => {
+  const old = new URL(OLD_SITE).host, web = 'Mozilla/5.0 (Windows NT 10.0) Chrome/140', app = `${web} KanjiWizardsAndroid/7`;
+  assert.equal(movedPage(old, 'Googlebot/2.1', 'GET', '/'), `${SITE}/`); assert.equal(movedPage(old, web, 'GET', '/privacy.html'), `${SITE}/privacy.html`);
+  assert.equal(movedPage(old, web, 'GET', '/'), null); assert.equal(movedPage(old, app, 'GET', '/privacy.html'), null); assert.equal(movedPage(old, 'Googlebot/2.1', 'GET', '/api/me'), null);
+  assert.equal(movedPage(new URL(SITE).host, 'Googlebot/2.1', 'GET', '/'), null, 'the new address sends nobody on');
+  // what search engines read: the game's own address, and no "waking up" text in the page
+  for (const f of ['public/index.html', 'public/about.html', 'public/about-ru.html', 'public/sitemap.xml', 'public/robots.txt', 'public/llms.txt']) { assert.ok(!src(f).replace(/<script>[^]*?<\/script>/g, '' /* (the one that moves a browser on) */).includes('onrender.com'), f); assert.ok(src(f).includes('https://kanjiwizards.me'), f); }
+  assert.ok(!/asleep|waking up/i.test(src('public/index.html')));
+  assert.match(src('public/index.html'), /<link rel="canonical" href="https:\/\/kanjiwizards\.me\/">/);
+  for (const f of ['public/about.html', 'public/about-ru.html']) assert.ok(!src(f).includes('<script src'), 'readable without JavaScript');
+});
+test('round 13: the kanji of the day is a whole word: a noun, or the verb in full', () => {
+  const w = (kanji: string, level: string) => ({ id: kanji, kanji, reading: '', meaning: '', level });
+  const words = [w('会社', 'N5'), w('会う', 'N4'), w('山', 'N5'), w('山道', 'N5'), w('社会人', 'N3'), w('食べ物', 'N5'), w('食べる', 'N5')];
+  assert.equal(dayWord('山', words)!.kanji, '山'); assert.equal(dayWord('会', words)!.kanji, '会う'); assert.equal(dayWord('食', words)!.kanji, '食べる'); assert.equal(dayWord('社', words)!.kanji, '会社');
+  assert.equal(dayWord('水', words), null);
+});
+test('round 13: Home goes to the main menu wherever you are; a download icon stays in the dictionary after "Not now"', () => {
+  assert.ok(src('src/client/nav.ts').includes("if (it.id === 'home' && ui.currentScreen() !== 'menu') ui.show('menu');"));
+  assert.match(src('public/index.html'), /id="dictRailSave"[^>]*hidden/);
 });

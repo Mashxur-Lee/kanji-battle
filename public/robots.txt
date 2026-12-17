@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://kanji-battle-ev0o.onrender.com/sitemap.xml
+Sitemap: https://kanjiwizards.me/sitemap.xml

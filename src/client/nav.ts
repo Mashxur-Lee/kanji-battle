@@ -120,6 +120,9 @@ export function initNav() {
       const s = ui.currentScreen() ?? '';
       if (it.screens.includes(s) && it.id !== 'play') return; // (already here)
       leaveCurrent(!!it.btn);
+      // 0.9.9.9.9.9 (round 13, the owner: "press home … it just goes back, so home button should take you to the very main menu
+      // regardless of where you are"): a page opened from Games closes to Games - Home goes on to the menu
+      if (it.id === 'home' && ui.currentScreen() !== 'menu') ui.show('menu');
       if (it.btn) document.getElementById(it.btn)?.click();
     };
     nav.append(b);

@@ -5,6 +5,7 @@
 // match history, how long each move took.
 import { findMove, makeMove, outcome, parseFen, posKey, START_FEN, type Position } from '../shared/chess';
 import type { ChessRoomView, ServerMessage } from '../shared/protocol';
+import { talkLog } from './TalkLog';
 
 /** (0.9.9.9.9.7 round 6: a player from a room brings their character and staff — the opponent is drawn as them) */
 interface Player { id: string; name: string; avatar?: string; staff?: string }
@@ -260,6 +261,7 @@ export class ChessHub {
   private say(r: Room, from: Player | null, text: string, about?: Player) {
     r.chat.push({ from: from?.id ?? '', name: from?.name ?? about?.name ?? '', text, at: this.now() });
     if (r.chat.length > 40) r.chat.splice(0, r.chat.length - 40);
+    if (from) talkLog.add(`chess:${r.id}`, 'Kanji chess', { from: from.id, name: from.name, text, at: this.now() }); // (0.9.9.9.9.9 round 13)
   }
   private close(r: Room, why: string, by?: string) {
     if (r.timer) clearTimeout(r.timer);

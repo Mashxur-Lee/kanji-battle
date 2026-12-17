@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { staffOf } from '../shared/progress';
 import { buildSword, isSword } from './swords3d';
+import { buildBook, isBook } from './books3d'; // 0.9.9.9.9.9 (round 13)
 import { Batch, Tube, crystalGeo, helix, interp, mergeGeos, noiseTex, ringGeo, seeded, sheetGeo, spow, tubeGeo, veinTex, wave, clamp01, type P3, type Rng } from './geokit';
 
 export const GEM_Y = 1.13;
@@ -573,6 +574,7 @@ const SEEDS: Record<string, number> = { verdant: 7, ember: 8, tide: 9, storm: 10
 
 export function buildStaff(id: string | null | undefined, glowTex: THREE.Texture): Staff {
   if (isSword(id)) return buildSword(id!, glowTex); // (0.9.9.9.9.5)
+  if (isBook(id)) return buildBook(id!, glowTex); // (0.9.9.9.9.9 round 13)
   const skin = staffOf(id);
   const kind = BUILDERS[skin.base ?? skin.id] ? (skin.base ?? skin.id) : 'verdant';
   const group = new THREE.Group();

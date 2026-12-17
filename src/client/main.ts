@@ -14,7 +14,7 @@ import { initTasks, noteBattle, renderTasks, taskActions, tasksAtLogin, tasksCha
 import { checkRewards } from './rewards';
 import { initWhatsNew } from './whatsnew';
 initWhatsNew();
-import { adminTab, onAdminSelfTest, refreshInboxBadge, setAdminTab } from './adminui';
+import { adminTab, backToReport, onAdminSelfTest, refreshInboxBadge, setAdminTab } from './adminui';
 import { gameKbAvailable, gameKbPref, gameKbReset, setGameKb, setGameKbPref } from './gamekb';
 import { celebrate, celebrateNew, comboMilestone } from './achievements';
 import { knownFriends, railScreen, refreshRail, setRailMe, setRailUser } from './friendrail';
@@ -38,7 +38,7 @@ import * as voice from './voice';
 import { setPlayAi, initQueue, onQueue, openQueue, resetQueue, searchOnly } from './queue';
 import { brushCursor } from './cursor';
 import { VERSION } from '../shared/version';
-import { STUDY_LOCK, isSwordId } from '../shared/progress';
+import { STUDY_LOCK, isBookId, isSwordId } from '../shared/progress';
 import { arena, arenaLook, arenaTyping, arenaQuality, arenaScreen, arenaSupported, hasWebgl, preloadArena, primeArena, setArenaBackground, setArenaQuality, type ArenaQuality } from './arena';
 import { LEVELS, MODE_LABEL, type ClientMessage, type DrawnChar, type GameMode, type Level, type PlayerId, type PlayerView, type PublicProfile, type PublicUser, type ServerMessage } from '../shared/protocol';
 import { api, ApiError, getToken, setToken, type Friend, type Profile } from './api';
@@ -57,6 +57,8 @@ import { openProgress } from './progressui';
 import { dailyPending, openDaily } from './dailyui';
 import { closeRematchAsk, initFriends, onFriendEvent, onFriendPresence, onInvite, onInviteDeclined, onRematchAsk, refreshFriendsBadge, renderLobbyInvites } from './friendsui';
 import { alertsOn, pushSignedOut, registerPush, setAlerts } from './push';
+import { blink, eyesForget, eyesNow } from './eyelids'; // 0.9.9.9.9.9 (round 13)
+import { initReview, reviewWaits } from './review';
 import { initWatch, LEAVING, liveEnded, liveStarted, mayWhileWatching, playReplay, stopWatching, watching, type ReplayState } from './watch';
 import { renderRankBox } from './ladder';
 import { canPlay, resetPageTours, initTutorial, inTutorialBattle, lockText, setModeAccess, startTutorial, tutorialChallenge, tutorialScreen, tutorialTouring } from './tutorial';
@@ -427,7 +429,7 @@ async function wakeServer(): Promise<'up' | 'offline' | 'gave-up'> {
   const net = (navigator as Navigator & { connection?: { effectiveType?: string; rtt?: number; downlink?: number } }).connection;
   const slow = !!net && (/^(slow-2g|2g|3g)$/.test(net.effectiveType ?? '') || (net.rtt ?? 0) > 700 || (net.downlink ?? 10) < 0.6);
   scr.querySelector('.wake-title')!.textContent = tr(slow ? 'Slow internet - connecting…' : 'Connecting to the server…');
-  scr.querySelector('.wake-why')!.textContent = tr(slow ? 'Your connection is slow right now - this can take a while.' : 'If the server was asleep it takes about a minute to start.');
+  scr.querySelector('.wake-why')!.textContent = tr(slow ? 'Your connection is slow right now - this can take a while.' : 'If the game has just been updated, the server takes about a minute to start.');
   scr.hidden = false;
   off.hidden = !(await offline.canGoOffline());
   const t0 = Date.now();
@@ -512,6 +514,7 @@ function logout(message = '') {
 }
 
 function backToMenu() {
+  eyesForget(); // (round 13: left while the eyes were closing)
   if (watching()) stopWatching(); // (0.9.9.9.9.1: a replay doesn't play on behind the menu)
   stopOver();
   ui.setWatchers(0); // (0.9.9.9.9)
@@ -529,7 +532,10 @@ function backToMenu() {
 }
 
 // ── server messages ──────────────────────────────────────────────────────────
+/** (0.9.9.9.9.9 round 13) what needs the battle on the screen: the eyes closing over the study phase don't hold it up */
+const IN_BATTLE = new Set(['challenge', 'answer_result', 'battle_update', 'battle_start', 'game_over', 'prep', 'lobby']);
 function onMessage(msg: ServerMessage) {
+  if (IN_BATTLE.has(msg.type)) eyesNow();
   switch (msg.type) {
     case 'queue':
       onQueue(msg);
@@ -712,6 +718,10 @@ function onMessage(msg: ServerMessage) {
       if ((ui.currentScreen() === 'chess' || ui.currentScreen() === 'clash') && !roomLobbyNow) { pendingRoomLobby = msg; break; }
       roomLobbyNow = false;
       ui.showLobby(code, msg.mode, msg.players, you, msg.hostId, msg.maxPlayers, msg.minPlayers, msg.open === true, msg.settings);
+      // 0.9.9.9.9.9 (round 13): Rapid has no study phase to build its arena in - it is built here, once the opponent is in the room
+      // (it was built as the battle began: the eyes stayed shut for 3 s, over the first word too)
+      clearTimeout(rapidPrime);
+      if (msg.mode === 'rapid' && msg.players.length >= msg.minPlayers) rapidPrime = window.setTimeout(() => { if (mode === 'rapid' && ui.currentScreen() === 'lobby') primeArena(mode, players, you); }, 250);
       // 0.9.9.9.4: the room's chat, once somebody else (a person) is here — or has already written
       if (msg.players.filter((p) => !p.bot).length > 1 || ui.$('lobbyChatLog').childElementCount) ui.$('lobbyChat').hidden = false;
       void renderLobbyInvites(true, msg.players.map((p) => p.id));
@@ -744,11 +754,16 @@ function onMessage(msg: ServerMessage) {
       if (msg.resume && ui.currentScreen() === 'battle') { ui.resumeBattle(players, msg.boss, you, msg.durationMs); break; }
       pendingMissed = null;
       if (watching() !== 'live') ui.setWatchers(0); // (0.9.9.9.9: a new battle: the count comes again if anyone watches)
-      ui.showBattle(msg.mode, players, msg.boss, you, msg.countdownMs, msg.durationMs, (n) => { if (!quiet) { if (n > 0) audio.sfx.tick(); else audio.sfx.go(); } });
+      {
+        const at = performance.now(), start = msg;
+        const go = () => ui.showBattle(start.mode, players, start.boss, you, start.countdownMs > 0 ? Math.max(1, start.countdownMs - (performance.now() - at)) : 0, start.durationMs,
+          (n) => { if (!quiet) { if (n > 0) audio.sfx.tick(); else audio.sfx.go(); } });
+        // 0.9.9.9.9.9 (round 13): your eyes close on the study phase and open in the battle (a replay, or a battle come back to, opens at once)
+        if (!quiet && !watching() && !start.resume && start.countdownMs >= 2000 && ui.currentScreen() !== 'battle') void blink(go); else go();
+      }
       break;
     case 'challenge':
       challengeId = msg.id;
-      arena()?.endIntro(); // 0.9.9.9.7.3: your word is up — no more fly-in (the AI could cast while you were still in it)
       arena()?.channel(0);
       ui.showChallenge({ kanji: msg.kanji, answer: msg.answer, timeLimitMs: msg.timeLimitMs, meaning: msg.meaning, reading: msg.reading, charCount: msg.charCount, flashMs: msg.flashMs, from: msg.from, hint: msg.hint, leftMs: msg.leftMs });
       tutorialChallenge(); // 0.9.9.9.6: the first word of the tutorial's battle: the tour of the battle screen
@@ -778,8 +793,8 @@ function onMessage(msg: ServerMessage) {
         // (0.9.9.9.8: the sound of your staff — each has its own; 0.9.9.9.9.1: the enemy's HP decides how fierce)
         lastCombo = msg.combo;
         // (0.9.9.9.9.7 round 4: in your character's own voice — its recording — when there is one)
-        if (!isSwordId(myStaff())) void castSoundAfter(voice.speakWord(kana), msg.combo);
-        else void voice.speakWord(kana); // (the sword's slash plays with the swing)
+        if (!withSwing()) void castSoundAfter(voice.speakWord(kana), msg.combo);
+        else void voice.speakWord(kana); // (the sword's slash plays with the swing, a book's spell with what it does)
         if (mode !== 'deck') comboMilestone(msg.combo, profile?.unlocks); // "On Fire" / "Inferno" / "Unstoppable" right away
       } else { audio.sfx.wrong(); arena()?.fizzle('me'); }
       break;
@@ -866,13 +881,16 @@ function onMessage(msg: ServerMessage) {
  * answer and the hit come in either order (Rapid sends the hit first); a hit that never comes doesn't hold it for long.
  */
 let myLanding: { at: number; done: Promise<void> } = { at: -1e9, done: Promise.resolve() };
+/** (round 13) a weapon heard as it strikes - a sword's slash, a book's spell - not after the word is said */
+const withSwing = () => isSwordId(myStaff()) || (isBookId(myStaff()) && mode !== 'deck' && !!arena());
 async function castSoundAfter(said: Promise<void>, combo: number) {
   const since = performance.now();
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   await said;
   for (let i = 0; i < 6 && myLanding.at < since - 500; i++) await wait(50); // (its hit, if it hasn't come yet)
   if (myLanding.at >= since - 500) await Promise.race([myLanding.done, wait(finisherUntil ? 3500 : 2000)]);
-  if (!quiet && ui.currentScreen() === 'battle') audio.sfx.cast(myStaff(), combo); // (round 12: not over the results, when the finisher is skipped)
+  // (round 13: a book without its spell - Deck Duel, 2D - sounds as a beam: the ball's and the pillar's are timed to what you see)
+  if (!quiet && ui.currentScreen() === 'battle') audio.sfx.cast(isBookId(myStaff()) && myStaff() !== 'primer' ? 'codex' : myStaff(), combo); // (round 12: not over the results, when the finisher is skipped)
 }
 
 function onBattleEvent(msg: Extract<ServerMessage, { type: 'battle_update' }>) {
@@ -884,9 +902,9 @@ function onBattleEvent(msg: Extract<ServerMessage, { type: 'battle_update' }>) {
       const target = actorOf(e.targetId);
       const friendly = caster !== 'opp';
       // 0.9.9.9.9.5: a sword's slash is heard as it swings (a staff's cast sound follows the word being said)
-      if (caster === 'me' && !quiet && isSwordId(myStaff())) audio.sfx.cast(myStaff(), lastCombo);
       // (round 12: the one that ends it is the finisher, when the 3D arena can play it)
       const fin = !quiet && lastHit(msg) ? ui.finisher(caster, target, e.kanji, e.damage, !!e.crit) : null;
+      if (caster === 'me' && !quiet && withSwing()) setTimeout(() => { if (ui.currentScreen() === 'battle') audio.sfx.cast(myStaff(), lastCombo); }, fin ? fin.castIn : 0); // (round 13: in the finisher, as it is cast)
       if (fin) { finisherUntil = performance.now() + fin.ms; audio.sfx.finisher(); setGameKb(false); (document.activeElement as HTMLElement | null)?.blur?.(); } // (the whole screen for it: no keyboard)
       const landed = (fin ? fin.hit : ui.castSpell(caster, target, e.kanji, e.damage, friendly, !!e.crit)).then(() => {
         render(); // HP bars update when the spell lands
@@ -1601,6 +1619,7 @@ initDeck({
 // ── results ──────────────────────────────────────────────────────────────────
 ui.$('rematch').onclick = () => socket.send({ type: 'rematch' });
 // results → back to this room's lobby (same players, pick the next mode together)
+let rapidPrime = 0;
 let lobbyRequested = false;
 let pendingLobby: Extract<ServerMessage, { type: 'lobby' }> | null = null;
 ui.$('resultLobby').onclick = () => {
@@ -1746,7 +1765,6 @@ function restoreReplay(s: ReplayState) {
     stopOver();
     ui.stopCountdown();
     onMessage(s.start); // the battle screen, the arena and the clocks as they were then
-    if (s.start.countdownMs <= 0) arena()?.endIntro();
     players = s.players;
     ui.renderFighters(players, you, s.boss);
     if (mode === 'boss') for (const p of players) if (p.hp <= 0) ui.knockOut(actorOf(p.id));
@@ -1764,10 +1782,12 @@ function replayFromLink(): boolean {
   void openReplay(id);
   return true;
 }
+initReview({ watch: async (id, side) => { await openReplay(id, side); return !!watching(); } });
 initWatch({
   feed: (m) => onMessage(m),
   restore: restoreReplay,
-  leave: () => { backToMenu(); if (!user) showAuth(); },
+  // (0.9.9.9.9.9 round 13: a replay watched from a report goes back to the report)
+  leave: () => { backToMenu(); if (!user) showAuth(); else if (reviewWaits()) { backToReport(); void openAdmin(); } },
   unwatch: () => { watchedFriend = ''; socket.send({ type: 'unwatch' }); },
   toast: (s) => ui.toast(s, 3000),
 });

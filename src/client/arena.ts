@@ -176,17 +176,18 @@ function configure(s: Omit<ArenaSetup, 'bgSvg' | 'bgKey' | 'time'>) {
 }
 
 /** Reading / Writing / Rapid / Boss: you, the opponent (or the dragon and your party). */
-export function arenaForBattle(mode: GameMode, players: PlayerView[], you: PlayerId) {
+export function arenaForBattle(mode: GameMode, players: PlayerView[], you: PlayerId) { configure(battleSetup(mode, players, you)); }
+function battleSetup(mode: GameMode, players: PlayerView[], you: PlayerId): Omit<ArenaSetup, 'bgSvg' | 'bgKey' | 'time'> {
   const me = players.find((p) => p.id === you);
   const others = players.filter((p) => p.id !== you);
   const art = (p: PlayerView): FighterArt => ({ id: p.id, name: p.name, character: p.avatar, flame: flameColor(p.flame), staff: p.staff, pose: p.pose, bot: !!p.bot });
-  configure({
+  return {
     layout: 'battle',
     me: me ? art(me) : { id: you, character: 'wizard' },
     opp: mode === 'boss' || !others[0] ? null : art(others[0]),
     allies: mode === 'boss' ? others.map(art) : [],
     boss: mode === 'boss' ? { id: 'boss', svg: dragonSvg() } : null,
-  });
+  };
 }
 
 /**
@@ -195,7 +196,9 @@ export function arenaForBattle(mode: GameMode, players: PlayerView[], you: Playe
  */
 export function primeArena(mode: GameMode, players: PlayerView[], you: PlayerId) {
   if (!wanted() || onScreen) return;
-  arenaForBattle(mode, players, you);
+  const want = battleSetup(mode, players, you), key = setupKey(want);
+  if (primedKey === key || (pending && setupKey(pending) === key)) return; // (round 13: a room says who is in it again and again: built once)
+  configure(want);
   const s = pending;
   void load().then(async (a) => {
     if (!(a && s && !onScreen && pending === s)) return;

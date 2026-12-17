@@ -6,6 +6,7 @@ public/app.js
 public/arena3d.js
 public/chessworker.js
 public/handworker.js
+public/move.js
 public/kanji-patterns.json
 public/sw.js
 .data
