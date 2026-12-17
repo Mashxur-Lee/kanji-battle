@@ -48,8 +48,6 @@ export interface ArenaApi {
   setup(s: ArenaSetup): void;
   /** 0.9.9.9.7.3: build the coming battle's arena now, unseen (the study phase) — its first frames are quick then */
   prime(s: ArenaSetup): Promise<boolean>; // (round 9: whether it built it — not while the arena is in use, or once a battle took over)
-  /** 0.9.9.9.7.3: the first word is up: a fly-in still going glides into your eyes now */
-  endIntro(): void;
   setActive(on: boolean): void;
   cast(from: Who, to: Who, kanji: string, o?: { damage?: number; crit?: boolean; kind?: 'attack' | 'heal' | 'mana'; fx?: SpellFx }): Promise<void>;
   /**
@@ -1151,7 +1149,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     placeHand();
     setStaffSkin(s.me.staff ?? 'verdant');
     meDown = false; fp.visible = true; gemState = 'ready';
-    cine = null; cineW = 0; introPending = true; lastImpact = -1e9; setLids(0); // (0.9.9.9.6.9: each battle opens with the fly-in)
+    cine = null; cineW = 0; lastImpact = -1e9; // (0.9.9.9.9.9 round 13: no fly-in any more - your eyes close in the study phase and open here, eyelids.ts)
     koGen++; koWait.clear(); endFinisher();
     myFlame = null; fireU.uAmount.value = 0; fireBand.visible = false; // a new game starts without last game's flames
     myPose = isPose(s.me.pose) ? s.me.pose : 'none'; myPoseK = 0; myPoseNext = null;
@@ -1320,20 +1318,15 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
 
   // ── the frame loop ─────────────────────────────────────────────────────────
   let active = false, raf = 0, last = performance.now(), time = 0;
-  // ── 0.9.9.9.6.9: the cinematic camera — a fly-in as the battle starts, a short side shot when a big spell of yours
+  // ── 0.9.9.9.6.9: the cinematic camera — a short side shot when a big spell of yours
   // lands (a critical, or on fire), a slow orbit round the fallen foe when you win. Smooth eases only; then back in
   // your eyes. localStorage kb:cinema = off turns it off.
   // (0.9.9.9.7: a shot's time is counted in drawn frames, each at most 1/20 s — the first frames of a battle can take
   // a second each while the arena is built, and on the clock the fly-in was over before anything showed)
-  /**
-   * `end`: 0.9.9.9.7.3 — the intro was cut there (the battle began): it glides back into your eyes in INTRO_OUT_MS of
-   * real time from `endAt` (not counted in frames: on a slow device that took seconds)
-   */
-  type Cine = { kind: 'intro' | 'impact' | 'victory' | 'finisher'; t: number; dur: number; who?: Who; a0?: number; end?: number; endAt?: number };
-  const INTRO_OUT_MS = 400;
+  type Cine = { kind: 'impact' | 'victory' | 'finisher'; t: number; dur: number; who?: Who; a0?: number };
   /** 0.9.9.9.7.3 (?debug3d only, for screenshots): a fighter held at this moment of a hit's reaction */
   let heldHit: { who: string; ms: number } | null = null;
-  let cine: Cine | null = null, cineW = 0, introPending = false, lastImpact = -1e9;
+  let cine: Cine | null = null, cineW = 0, lastImpact = -1e9;
   const cinemaOn = (() => { try { return localStorage.getItem('kb:cinema') !== 'off'; } catch { return true; } })();
   const smooth = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
   const cineTmp = new THREE.PerspectiveCamera(); // (a camera: lookAt points its -Z at the target, like the real one)
@@ -1341,29 +1334,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   function cinePose(): { pos: THREE.Vector3; look: THREE.Vector3; w: number } | null {
     if (!cine) return null;
     const t = cine.t;
-    if (cine.kind === 'intro') {
-      const outMs = cine.endAt !== undefined ? performance.now() - cine.endAt : 0;
-      if (t >= cine.dur || outMs >= INTRO_OUT_MS) { cine = null; setLids(0); return null; }
-      // 0.9.9.9.9.9 (round 11, the owner: "the intro cinematic is kinda weird, i mean the way we float down, how about the camera
-      // comes down from the top of the arena while rotating around itself, and your eyes close, and once they open the match
-      // begins all while the 3 second counter before match plays"): high over the middle of the arena, looking down and
-      // turning; down it comes, round and round, wider as it gets low; your eyes close (lids from the top and the bottom, as
-      // Omnipotence's), the view is yours behind them, and they open as the battle begins. Cut short (the battle began): the
-      // lids open and the view glides back from where it was, quickly.
-      const out = cine.end !== undefined ? smooth(outMs / INTRO_OUT_MS) : 0;
-      const D = cine.dur, tt = Math.min(t, cine.end ?? t);
-      const closeFrom = D * 0.66, shutAt = D * 0.78, openFrom = D * 0.84;
-      const lid = tt < closeFrom ? 0 : tt < shutAt ? smooth((tt - closeFrom) / (shutAt - closeFrom)) : tt < openFrom ? 1 : 1 - smooth((tt - openFrom) / (D - openFrom));
-      setLids(lid * (1 - out));
-      if (tt >= shutAt) return { pos: CAM.clone(), look: LOOK.clone(), w: 0 }; // (behind the lids: in your eyes)
-      // 0.9.9.9.9.9 (round 12, the owner: "the intro cutsene is okay, but it should just rotate and go lower, it should stay at the
-      // epicentre of the arena"): it swung out sideways as it came down. Now it comes straight down over the arena's middle,
-      // only turning; looking at the floor's circle from high up, and up to the horizon as it gets low
-      const u = tt / shutAt, e = 1 - (1 - u) * (1 - u) * (1 - 0.35 * u); // (quick at first, slowing as it comes low)
-      const a = 0.9 + 4.6 * u, tilt = 1.36 - 1.12 * smooth(u * 1.05), hgt = 15.5 - 12 * e; // (it stops over their heads)
-      const pos = new THREE.Vector3(0, hgt, 0);
-      return { pos, look: pos.clone().add(new THREE.Vector3(Math.sin(a) * Math.cos(tilt), -Math.sin(tilt), Math.cos(a) * Math.cos(tilt))), w: 1 - out };
-    }
     if (cine.kind === 'finisher') return finisherPose();
     const f = cine.who ? fighters.get(cine.who) : undefined;
     if (!f) { cine = null; return null; }
@@ -1436,20 +1406,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   /** 0 → 1 → 0: up in `rise` ms, held to `hold`, back by `end` */
   const hitCurve = (ms: number, rise: number, hold: number, end: number) => (ms < 0 || ms > end ? 0 : ms < rise ? smooth(ms / rise) : ms < hold ? 1 : 1 - smooth((ms - hold) / (end - hold)));
   function startCine(c: Cine) { if (!opts.preview && cinemaOn) cine = c; }
-  /** (round 11) the intro's eyelids over the 3D view (under the battle's own screen, so the 3-2-1 stays): 0 open … 1 shut */
-  let lids: HTMLDivElement | null = null;
-  function setLids(k: number) {
-    if (k <= 0.002) { if (lids) lids.hidden = true; return; }
-    if (!lids) {
-      lids = document.createElement('div');
-      lids.className = 'intro-lids';
-      lids.setAttribute('aria-hidden', 'true');
-      lids.append(document.createElement('i'), document.createElement('i'));
-      canvas.after(lids);
-    }
-    lids.hidden = false;
-    lids.style.setProperty('--shut', k.toFixed(3));
-  }
   let focusOn = false, focus = 0;
   // adaptive quality: a slow machine drops to Lite (then lower resolution) by itself, instead of lagging
   let perfFrames = 0, perfTime = 0, perfSkip = 0, perfHeld = 0;
@@ -1709,7 +1665,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       dispatchEvent(new CustomEvent('kw:look', { detail: { yaw: +myLook.yaw.toFixed(3), pitch: +myLook.pitch.toFixed(3) } }));
     }
     // 0.9.9.9.6.9: the cinematic camera (see cinePose)
-    if (introPending && active && !opts.preview) { introPending = false; startCine({ kind: 'intro', t: 0, dur: 3 }); } // (over the 3-2-1)
     if (cine) cine.t += dt;
     const shot = cinePose();
     cineW = shot ? shot.w : 0;
@@ -2300,17 +2255,13 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       });
       return true;
     },
-    endIntro() {
-      introPending = false; // (not started yet: no fly-in into a battle that's on)
-      if (cine?.kind === 'intro' && cine.end === undefined) { cine.end = cine.t; cine.endAt = performance.now(); }
-    },
     setActive(on) {
       if (on === active) return;
       active = on;
       canvas.classList.toggle('on', on);
       if (on && warmedFor !== current) warmUp(); // (round 9: not built in the study phase — compiled now, drawn when ready)
       if (on) { resize(); requestAnimationFrame(() => { if (active && (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH)) resize(); }); last = performance.now(); perfSkip = 0; perfFrames = 0; perfTime = 0; raf = requestAnimationFrame(frame); }
-      else { cancelAnimationFrame(raf); setLids(0); endFinisher(); } // (round 11: no lids left over the menus)
+      else { cancelAnimationFrame(raf); endFinisher(); }
     },
     async cast(from, to, kanji, o = {}) {
       const kind = o.kind ?? 'attack';
@@ -2405,7 +2356,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const A = fighters.get(a), B = fighters.get(b);
       if (opts.preview || !cinemaOn || !active || fin || layout === 'deck' || !A?.model || !A.glb || !B?.glb) return null;
       A.group.visible = true; B.group.visible = true;
-      setLids(0); introPending = false;
       fin = { winner: a, victim: b, t0: performance.now(), landed: false, charge: 0, big: b === 'boss' };
       cine = { kind: 'finisher', t: 0, dur: 0 };
       A.model.smile?.(5);
@@ -2633,7 +2583,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       resize();
     },
     dispose() {
-      lids?.remove(); lids = null;
       api.setActive(false);
       ro?.disconnect();
       removeEventListener('pointermove', onMove);
@@ -2649,7 +2598,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     },
   };
   if (lite) api.setLite(true);
-  if (location.search.includes('debug3d')) (globalThis as unknown as { __arenaDbg: unknown }).__arenaDbg = { get staff() { return staff; }, get gemState() { return gemState; }, /** 0.9.9.9.7.3: the camera shot now (screenshots) */ get cine() { return cine ? { kind: cine.kind, t: cine.t, end: cine.end ?? null, w: cineW } : null; },
+  if (location.search.includes('debug3d')) (globalThis as unknown as { __arenaDbg: unknown }).__arenaDbg = { get staff() { return staff; }, get gemState() { return gemState; }, /** 0.9.9.9.7.3: the camera shot now (screenshots) */ get cine() { return cine ? { kind: cine.kind, t: cine.t, w: cineW } : null; },
     /** 0.9.9.9.7.3: hold a fighter at `ms` into a hit's reaction (null lets go) — screenshots of a moment */
     /** 0.9.9.9.9.7 (round 6): your sword's swing `n` at `u` (0..1) of the way through — with a frozen clock, a picture of a moment */
     swingAt: (n: number, u: number) => { swingNo = n; thrustAt = performance.now() - u * SWING_MS; },

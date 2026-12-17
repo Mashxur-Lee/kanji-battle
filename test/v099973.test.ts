@@ -30,12 +30,10 @@ test('0.9.9.9.7.3 version, patch notes, Russian for the new messages', () => {
 });
 
 // ── the owner's reports: the 3D arena ────────────────────────────────────────────────────────────────────────────
-test('0.9.9.9.7.3 the fly-in: the arena is built while you study, and the fly-in ends when your first word is up', () => {
+test('0.9.9.9.7.3 the arena is built while you study', () => {
   const main = src('src/client/main.ts'), a3 = src('src/client/arena3d.ts');
   assert.match(main, /case 'prep':[\s\S]{0,300}primeArena\(mode, players, you\)/, 'built during the study phase');
-  assert.match(main, /case 'challenge':[\s\S]{0,120}arena\(\)\?\.endIntro\(\)/, 'the word is up: no more fly-in');
   assert.match(a3, /async prime\(s\) \{[\s\S]{0,1600}warmUp\(\(\) => \{[\s\S]{0,400}drawFrame\(\)/, 'shaders and textures ready before the battle'); // (0.9.9.9.9.8 round 9: compiled off the thread; round 15: drawn as the battle draws)
-  assert.match(a3, /endIntro\(\) \{[\s\S]{0,200}cine\.end = cine\.t/);
 });
 
 test('0.9.9.9.7.3 a hit: a step back with one leg (the other one next time); a knock-out kneels without the last hit frozen on it', () => {

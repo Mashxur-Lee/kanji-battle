@@ -443,7 +443,7 @@ test('0.9.9.9.9.9 round 4 lock screen: written quicker and smoother, the seal in
   assert.ok(l.includes('return rus ? "Из следующих дней" : "From the days ahead";'), 'the coming days\' kanji say so');
   // the game sends the levels and the choice
   const k = src('src/client/lockkanji.ts');
-  assert.ok(k.includes("items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji(it.ch) }))") /* (round 5: ten a day when it changes with the screen) */ && k.includes('level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch)'));
+  assert.ok(k.includes("items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji([...it.ch].find((c) => HAN.test(c)) ?? it.ch) }))") /* (round 5: ten a day when it changes with the screen) */ && k.includes('level: lv.ofWord(w.vocabId) || lv.ofKanji(it.ch)'));
   // (round 7: the window's own "When it changes" - Each time the screen turns on)
   assert.ok(k.includes("turn: wake ? 'wake' : ''") && k.includes("choice('Each time the screen turns on', "));
   const ru = src('src/client/i18n.ts');
@@ -1529,7 +1529,7 @@ test('0.9.9.9.9.9 round 11 every choice of several looks the same: a box that ti
 
 test('0.9.9.9.9.9 round 11 the menu: the kanji of the day on a phone too, the links in one line, Admin at the top, four quiet icons', () => {
   const html = src('public/index.html'), css = src('public/style.css'), kd = src('src/client/kanjiday.ts');
-  assert.ok(kd.includes('NEED_PHONE = 132') && kd.includes('box.hidden = room < (phone() ? NEED_PHONE : NEED);'));
+  assert.ok(kd.includes('NEED_PHONE = 104') && kd.includes('box.hidden = room < (phone() ? NEED_PHONE : NEED);'));
   assert.ok(kd.includes("import { brushOutline"), 'written with the lock screen\'s brush');
   assert.ok(css.includes('#menu .menu-foot:is(*, #kw) { flex-wrap: nowrap; gap: 6px; }') && !css.includes('#menu .menu-foot:is(*, #kw) { flex-wrap: nowrap; gap: 6px; margin-top: 10px; }'), 'one line, still at the bottom');
   assert.ok(html.indexOf('id="adminBtn"') > html.indexOf('class="audio-ctl') && !html.slice(html.indexOf('class="menu-foot'), html.indexOf('class="menu-foot') + 2000).includes('id="adminBtn"'));
@@ -1566,12 +1566,8 @@ test('0.9.9.9.9.9 round 11 Grammar Clash: a head with pips, place and everyone; 
   assert.ok(css.includes('#clash > #clashBack[hidden] { display: none !important; }'));
 });
 
-test('0.9.9.9.9.9 round 11 the 3D: the intro comes down from the sky turning, eyes shut and open; levitation hovers; the left hand from below; Customize opens on its picture', () => {
+test('0.9.9.9.9.9 round 11 the 3D: levitation hovers; the left hand from below; Customize opens on its picture', () => {
   const a = src('src/client/arena3d.ts'), css = src('public/style.css'), st = src('src/client/study.ts'), sw = src('src/client/sw.js');
-  const intro = a.slice(a.indexOf("if (cine.kind === 'intro') {"), a.indexOf("const f = cine.who ? fighters.get(cine.who) : undefined;"));
-  assert.ok(intro.includes('const pos = new THREE.Vector3(0, hgt, 0);') && intro.includes('setLids(lid * (1 - out));') && intro.includes('if (tt >= shutAt) return { pos: CAM.clone(), look: LOOK.clone(), w: 0 };'));
-  assert.ok(a.includes("lids.className = 'intro-lids';") && a.includes('canvas.after(lids);') && a.includes('else { cancelAnimationFrame(raf); setLids(0); endFinisher(); }'));
-  assert.ok(css.includes('.intro-lids { position: fixed; inset: 0; z-index: 0;'), 'under the battle\'s screen: the 3-2-1 stays on top');
   assert.ok(!/@media[^{]*prefers-reduced-motion\s*:\s*reduce/.test(css));
   assert.ok(a.includes('const floatLift = (t: number) => 0.34 + Math.sin(t * 1.25) * 0.075;') && a.includes("if (myPose === 'float') camera.position.y += floatLift(time) * myPoseK;"), 'the corner view hovers too');
   assert.ok(!a.includes('fpLeft.scale.setScalar(Math.max(0.01, pk));'), 'no hand out of nothing');
@@ -1714,5 +1710,5 @@ test('0.9.9.9.9.9 round 12 every kana on the lock screen is written with the bru
   assert.ok(src('mobile/android/app/src/main/java/com/kanjiwizards/app/Brush.java').includes('if (e.kind == RING) return (len < 8 * width ? 0.52 : 0.95)') && src('src/shared/brush.ts').includes("if (e.kind === 'ring') return (len < 8 * width ? 0.52 : 0.95)"), 'the same on the phone');
   const s = src('src/client/strokes.ts'), l = src('src/client/lockkanji.ts');
   assert.ok(s.includes('} catch { return false; }') && s.includes("if (!(await load(some))) throw"), 'not fetched is not "has none"');
-  assert.ok(/const PREF_V = 3;/.test(l), 'saved words sent again once');
+  assert.ok(/const PREF_V = 4;/.test(l), 'saved words sent again once');
 });

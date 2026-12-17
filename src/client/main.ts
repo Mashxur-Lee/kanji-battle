@@ -57,6 +57,7 @@ import { openProgress } from './progressui';
 import { dailyPending, openDaily } from './dailyui';
 import { closeRematchAsk, initFriends, onFriendEvent, onFriendPresence, onInvite, onInviteDeclined, onRematchAsk, refreshFriendsBadge, renderLobbyInvites } from './friendsui';
 import { alertsOn, pushSignedOut, registerPush, setAlerts } from './push';
+import { blink, eyesForget, eyesNow } from './eyelids'; // 0.9.9.9.9.9 (round 13)
 import { initWatch, LEAVING, liveEnded, liveStarted, mayWhileWatching, playReplay, stopWatching, watching, type ReplayState } from './watch';
 import { renderRankBox } from './ladder';
 import { canPlay, resetPageTours, initTutorial, inTutorialBattle, lockText, setModeAccess, startTutorial, tutorialChallenge, tutorialScreen, tutorialTouring } from './tutorial';
@@ -512,6 +513,7 @@ function logout(message = '') {
 }
 
 function backToMenu() {
+  eyesForget(); // (round 13: left while the eyes were closing)
   if (watching()) stopWatching(); // (0.9.9.9.9.1: a replay doesn't play on behind the menu)
   stopOver();
   ui.setWatchers(0); // (0.9.9.9.9)
@@ -529,7 +531,10 @@ function backToMenu() {
 }
 
 // ── server messages ──────────────────────────────────────────────────────────
+/** (0.9.9.9.9.9 round 13) what needs the battle on the screen: the eyes closing over the study phase don't hold it up */
+const IN_BATTLE = new Set(['challenge', 'answer_result', 'battle_update', 'battle_start', 'game_over', 'prep', 'lobby']);
 function onMessage(msg: ServerMessage) {
+  if (IN_BATTLE.has(msg.type)) eyesNow();
   switch (msg.type) {
     case 'queue':
       onQueue(msg);
@@ -744,11 +749,16 @@ function onMessage(msg: ServerMessage) {
       if (msg.resume && ui.currentScreen() === 'battle') { ui.resumeBattle(players, msg.boss, you, msg.durationMs); break; }
       pendingMissed = null;
       if (watching() !== 'live') ui.setWatchers(0); // (0.9.9.9.9: a new battle: the count comes again if anyone watches)
-      ui.showBattle(msg.mode, players, msg.boss, you, msg.countdownMs, msg.durationMs, (n) => { if (!quiet) { if (n > 0) audio.sfx.tick(); else audio.sfx.go(); } });
+      {
+        const at = performance.now(), start = msg;
+        const go = () => ui.showBattle(start.mode, players, start.boss, you, start.countdownMs > 0 ? Math.max(1, start.countdownMs - (performance.now() - at)) : 0, start.durationMs,
+          (n) => { if (!quiet) { if (n > 0) audio.sfx.tick(); else audio.sfx.go(); } });
+        // 0.9.9.9.9.9 (round 13): your eyes close on the study phase and open in the battle (a replay, or a battle come back to, opens at once)
+        if (!quiet && !watching() && !start.resume && start.countdownMs >= 2000 && ui.currentScreen() !== 'battle') void blink(go); else go();
+      }
       break;
     case 'challenge':
       challengeId = msg.id;
-      arena()?.endIntro(); // 0.9.9.9.7.3: your word is up — no more fly-in (the AI could cast while you were still in it)
       arena()?.channel(0);
       ui.showChallenge({ kanji: msg.kanji, answer: msg.answer, timeLimitMs: msg.timeLimitMs, meaning: msg.meaning, reading: msg.reading, charCount: msg.charCount, flashMs: msg.flashMs, from: msg.from, hint: msg.hint, leftMs: msg.leftMs });
       tutorialChallenge(); // 0.9.9.9.6: the first word of the tutorial's battle: the tour of the battle screen
@@ -1746,7 +1756,6 @@ function restoreReplay(s: ReplayState) {
     stopOver();
     ui.stopCountdown();
     onMessage(s.start); // the battle screen, the arena and the clocks as they were then
-    if (s.start.countdownMs <= 0) arena()?.endIntro();
     players = s.players;
     ui.renderFighters(players, you, s.boss);
     if (mode === 'boss') for (const p of players) if (p.hp <= 0) ui.knockOut(actorOf(p.id));

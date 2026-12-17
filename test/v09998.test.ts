@@ -143,7 +143,7 @@ test('0.9.9.9.8 the live connection only from the game\'s own pages; other sites
 
 test('0.9.9.9.8 the apps open only the game\'s exact address (a look-alike address got in before)', () => {
   const desk = src('desktop/main.js');
-  assert.match(desk, /const ours = \(url\) => \{ try \{ return new URL\(url\)\.origin === ORIGIN; \}/);
+  assert.ok(desk.includes('const ours = (url) => { const o = originOf(url); return !!o && (o === ORIGIN || o === OLD_ORIGIN); };'), 'the exact address (0.9.9.9.9.9 round 13: kanjiwizards.me, or the one before it)');
   assert.ok(!/startsWith\(ORIGIN\)/.test(desk), 'no check of how the address starts');
   assert.match(desk, /if \(ours\(url\) \|\| offlinePage\(url\)\) return;/, 'of the files on the computer, only the offline page');
   assert.match(desk, /cb\(ours\(wc\.getURL\(\)\) &&/, 'the microphone and notifications only for the game');
