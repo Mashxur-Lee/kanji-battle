@@ -2949,7 +2949,10 @@ body.boot-reveal .screen:not([hidden]) > :nth-child(3), body.boot-reveal #menu .
 body.boot-reveal .screen:not([hidden]) > :nth-child(4), body.boot-reveal #menu .mc-cards > :nth-child(4) { animation-delay: .15s; }
 body.boot-reveal .screen:not([hidden]) > :nth-child(5), body.boot-reveal #menu .mc-cards > :nth-child(5) { animation-delay: .2s; }
 body.boot-reveal .screen:not([hidden]) > :nth-child(n+6), body.boot-reveal #menu .mc-cards > :nth-child(n+6) { animation-delay: .25s; }
-@keyframes bootSettle { from { transform: translateY(26px) scale(.965); } }
+/* (round 13, the owner: "during the transition of the logo to main menu, i can see that the 5 cards that are rollable, are weirdly
+   getting into their positions"): moved with `translate`, beside the cards' own transform (their place in the row) - it was
+   `transform` too, which threw that place away for a second: all five came flying out of one pile */
+@keyframes bootSettle { from { translate: 0 26px; } }
 .cust-chars { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 8px 0 10px; }
 .cust-chars .pill.on { background: linear-gradient(135deg, #8b5cf6, #b993ff); color: #fff; border-color: transparent; }
 .bg-thumb-img { width: 100%; height: 100%; display: block; object-fit: cover; }
@@ -5608,6 +5611,7 @@ body:is([data-screen="battle"], [data-screen="prep"], [data-screen="deck"], [dat
 
 /* 0.9.9.9.6.6: the copyright — under the menu and on the login screen */
 .copyright { margin: 0; font-size: .7rem; color: rgba(255, 255, 255, .45); letter-spacing: .02em; text-align: center; }
+.copyright, .version { -webkit-user-select: none; user-select: none; } /* (0.9.9.9.9.9 round 13, the owner) */
 #menu > .copyright { position: absolute; left: 0; right: 0; bottom: 6px; pointer-events: none; }
 #menu > .menu-foot { bottom: 24px; }
 @media (max-width: 900px) { #menu > .copyright { position: static; margin: 12px 0 64px; } }
@@ -6400,6 +6404,8 @@ body.lowfx .seal.stamp { animation: none; }
 /* the side panel's full-screen and draw buttons; the page's draw button and Exit */
 .dr-head { display: flex; align-items: center; gap: 8px; }
 .dr-head .dr-hbtn { margin-left: auto; }
+.dr-head .dr-save:not([hidden]) + .dr-hbtn { margin-left: 0; }
+.dr-head .dr-save[hidden] { display: none; }
 .dr-qrow { display: flex; gap: 6px; align-items: center; }
 .dr-qrow input { flex: 1; min-width: 0; }
 .dr-hbtn { flex: none; width: 36px; height: 36px; min-width: 0; padding: 0; display: grid; place-items: center; border-radius: 10px; background: var(--field); border: 1px solid var(--line); color: var(--text); box-shadow: none; }
@@ -8923,7 +8929,7 @@ body[data-screen="menu"] .audio-ctl .inbox-btn.settings-btn > svg { width: 22px;
 .kd-glyph { font: 600 70px var(--jp, serif); fill: #f8f3ff; }
 .kd-text { display: grid; justify-items: start; gap: 2px; max-width: 23em; text-align: left; font-size: calc(var(--kd) / 172 * 16px); }
 .kd-lbl { font-size: .8em; font-weight: 800; color: #a49cd6; }
-.kd-mean { margin: 0 0 4px; font: 900 1.9em/1.15 var(--brand); letter-spacing: -.01em; color: #fff; text-shadow: 0 2px 14px rgba(20, 8, 60, .6); }
+.kd-mean { margin: 0 0 4px; font: 400 1.9em/1.15 var(--brand); letter-spacing: -.01em; color: #fff; text-shadow: 0 2px 14px rgba(20, 8, 60, .6); }
 .kd-reads { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .kd-r { display: inline-flex; align-items: baseline; gap: 6px; }
 .kd-r i { font-style: normal; font-size: .72em; font-weight: 800; color: #a49cd6; }
@@ -10411,3 +10417,25 @@ body:has(#kanjiDay:not([hidden]) .kd-lock) .audio-ctl .lock-btn:is(*, #kw#kw) { 
 @media (max-width: 900px) { #clash { padding-top: 104px; } }
 :root[data-theme="light"] .kp-am-tip { background: #fff; border-color: rgba(107, 63, 214, .3); }
 :root[data-theme="light"] .kp-am-h > b { color: #1d1838; }
+
+/* ── 0.9.9.9.9.9 (round 13) ── */
+/* the day's kanji as a whole word: the seal is as tall for one character as before, lower and wider for a longer word */
+.kd-seal { --cells: 1; height: calc(var(--kd) * (1.18 - .18 * var(--cells))); width: auto; aspect-ratio: calc(120 + 76 * (var(--cells) - 1)) / 120; border-radius: 999px; }
+.kd-read { font: 600 1.15em var(--jp, serif); color: #ebe6ff; }
+/* the owner: "on mobile there is no space for daily kanji at the bottom, so can you decrease the length and also decrease the
+   kanji wizards logo size a bit": the logo, the cards and the gaps a little smaller; the kanji of the day one compact row
+   (the opening's logo shrinks on its way up, it lands on this one) */
+@media (max-width: 700px) {
+  #menu .kwlogo { width: clamp(116px, calc(15 * var(--vh)), 138px); }
+  #menu.menu-cards { gap: 8px; }
+  #menu .mc-games { padding: 9px 14px; }
+  #menu .mc-games .mc-glyph { font-size: 2.5rem; }
+  #menu .mc-games .mc-go { margin-top: 3px; padding: 5px 0; }
+  #menu .mc-cards { gap: 8px; }
+  #menu .mc-cards > :is(#kanaBtn, #dailyBtn, #studyBtn, #quizzesBtn) { min-height: 58px; padding: 8px 12px; }
+  #menu .mc-grammar { padding: 7px 14px; }
+  .kanji-day { padding: 0 4px; gap: 14px; }
+  .kanji-day .kd-story { display: none; }
+  .kanji-day .kd-mean { font-size: 1.45em; margin-bottom: 1px; }
+  .kanji-day .kd-acts { margin-top: 5px; }
+}

@@ -17,6 +17,7 @@ const KEEP = new Set(['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby', '+500 XP',
 const note = (s: string, where: string) => {
   const t = s.replace(/\s+/g, ' ').trim();
   if (!/[A-Za-z]{2,}/.test(t) || /^[\w-]+$/.test(t) && !/^[A-Z][a-z]/.test(t)) return; // ids, classes, keys
+  if (/[а-яё]{3}/i.test(t)) return; // (0.9.9.9.9.9 round 13: already Russian - the moving page has its own two languages)
   if (/^(https?:|\/|#|\.|data:|[a-z]+\/[a-z])/.test(t) || /[{}<>=;]|=>/.test(t)) return; // urls, paths, code
   if (/^(N[1-5]|JLPT|AI|XP|OK|GIF|GIPHY|UTC|BPM|VOICEVOX|Kanji Wizards|Android|Windows|Chrome|Edge|APK|Esc|Enter|Tab|Space|Ctrl|Shift)$/.test(t)) return;
   if (tr(t) !== t || KEEP.has(t) || /^Kanji Wizards is a free multiplayer game/.test(t) || t.includes('\\t')) return; // (an import example: words and tabs)

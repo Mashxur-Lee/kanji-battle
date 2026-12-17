@@ -7,7 +7,7 @@
 // learned first, each for ten minutes) — and opens the phone's own screen for setting it: Android lets only the person
 // apply a live wallpaper, so the steps are shown first. A lock screen that takes only pictures (some makers' own) can have a
 // still picture of it instead, which the app puts there itself.
-import { dayNumber, kanjiOfDay, kanjiOfDayTen } from '../shared/kanjiday';
+import { dayNumber, dayWord, kanjiOfDay, kanjiOfDayTen } from '../shared/kanjiday';
 import { sameVersionBehind, updateApp } from './appshell';
 import { kun, loadKanji } from './kanjihelp';
 import { strokesOfAll } from './strokes';
@@ -38,7 +38,7 @@ interface Pref { mode: 'day' | 'deck'; deck: string; at: number; lang: string; t
   /** 0.9.9.9.9.9 (round 10): which words - new, learning, learned, mastered (all when not set) - and the seed of their random order */
   kinds?: WordKind[]; seed?: number }
 /** (0.9.9.9.9.9 round 5: what was sent is sent again once when this goes up - the kanji of the day as ten a day) */
-const PREF_V = 3; // (round 12: 3 - words saved before round 11 had their katakana in the phone's font)
+const PREF_V = 4; // (round 12: 3 - words saved before round 11 had their katakana in the phone's font)
 const PREF = 'kw:lockKanji';
 const readPref = (): Pref => { try { return { mode: 'day', deck: 'all', at: 0, lang: '', ...(JSON.parse(localStorage.getItem(PREF) ?? '{}') as Partial<Pref>) }; } catch { return { mode: 'day', deck: 'all', at: 0, lang: '' }; } };
 const writePref = (p: Pref) => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch { /* private mode */ } };
@@ -85,6 +85,18 @@ async function levels() {
 
 /** each kanji with its first meaning, two readings of each kind and its strokes, fitted as the game's seal draws them */
 async function itemsFor(chars: string[]): Promise<Item[]> {
+  // 0.9.9.9.9.9 (round 13, the owner: "if its verb then show the full verb"): the word each is written in, like the menu's
+  if (wordsOn()) {
+    const { VOCAB, loadVocab } = await import('./offline/vocab');
+    await loadVocab();
+    const words = chars.map((c) => dayWord(c, VOCAB));
+    const ruOfDay = lang() === 'ru' ? await fetch('/meanings-ru.json').then((r) => r.json() as Promise<Record<string, string>>).catch(() => ({} as Record<string, string>)) : {};
+    const [strokes, alone] = await Promise.all([strokesOfAll(words.flatMap((w) => [...(w?.kanji ?? '')])), kanjiItems(chars)]);
+    return words.map((w, i) => (!w ? alone[i] : { kind: 'word', ch: w.kanji, mean: shortMeaning(ruOfDay[w.meaning] ?? w.meaning), on: '', kun: '', wordRead: w.reading, ...wordShape([...w.kanji], (c) => strokes.get(c)) }));
+  }
+  return kanjiItems(chars);
+}
+async function kanjiItems(chars: string[]): Promise<Item[]> {
   const [info, strokes] = await Promise.all([loadKanji(), strokesOfAll(chars)]);
   const ru = lang() === 'ru';
   return chars.map((ch) => {
@@ -105,7 +117,7 @@ async function dayData(wake: boolean, count = 10) {
   // round 7: as many a day as chosen)
   const plan = days.flatMap((d) => dayKanji(keys, d, wake ? count : 1).map((ch) => ({ ch, day: d })));
   const [items, lv] = await Promise.all([itemsFor(plan.map((x) => x.ch)), levels()]);
-  return { mode: 'day', lang: lang(), label: '', items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji(it.ch) }))
+  return { mode: 'day', lang: lang(), label: '', items: items.map((it, i) => ({ ...it, day: plan[i].day, level: lv.ofKanji([...it.ch].find((c) => HAN.test(c)) ?? it.ch) }))
     // (the other nine of a day only with their strokes - 17 of the thousand have none, and would be an empty seal)
     .filter((it, i) => it.pts.length || i === 0 || plan[i - 1].day !== plan[i].day) };
 }
@@ -124,7 +136,7 @@ async function todayData(count: number) {
   const keys = Object.keys(await loadKanji());
   const chars = dayKanji(keys, dayNumber(new Date()), count);
   const [items, lv] = await Promise.all([itemsFor(chars), levels()]);
-  return { mode: 'deck', lang: lang(), label: tr('Kanji of the day'), items: items.filter((it) => it.pts.length).map((it) => ({ ...it, level: lv.ofKanji(it.ch) })) };
+  return { mode: 'deck', lang: lang(), label: tr('Kanji of the day'), items: items.filter((it) => it.pts.length).map((it) => ({ ...it, level: lv.ofKanji([...it.ch].find((c) => HAN.test(c)) ?? it.ch) })) };
 }
 
 /** a deck's words with a kanji in them, at most WORD_CELLS long, as the app writes them */

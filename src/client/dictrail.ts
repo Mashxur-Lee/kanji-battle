@@ -5,7 +5,7 @@
 // Not shown in battles, quizzes or the Daily challenge (0.9.9.8.1: it is in reviews and the reading passage).
 
 import { exactMatch, type DictEntry } from '../shared/dict';
-import { addTo, askOffline, exactFirst, badges, dictionary, headword, openDictionary, openDictWord, openDraw, ruOf, thenMore } from './dictui';
+import { addTo, askOffline, offlineLater, exactFirst, badges, dictionary, headword, openDictionary, openDictWord, openDraw, ruOf, thenMore } from './dictui';
 import { tr } from './i18n';
 import * as ui from './ui';
 import { swallowNextClick } from './taps';
@@ -59,9 +59,21 @@ function setOpen(on: boolean) {
     if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => q.focus(), 60);
     if (!q.value.trim()) drawHint();
     // asked once: keep the whole dictionary on this device? (then it starts loading while you type)
-    void askOffline($('dictRailBody')).then(() => { if (!q.value.trim()) drawHint(); void dictionary().catch(() => { /* said when you search */ }); });
+    void askOffline($('dictRailBody')).then(() => { if (!q.value.trim()) drawHint(); void dictionary().catch(() => { /* said when you search */ }); drawSave(true); });
+    drawSave();
   }
 }
+// 0.9.9.9.9.9 (round 13, the owner: "if you press not now, it should go to the top right beside the full screen button, and be a
+// download icon, and if you press it it should ask whether the user wants to install the words")
+function drawSave(arrive = false) {
+  const b = $('dictRailSave');
+  void offlineLater().then((on) => {
+    const came = arrive && on && b.hidden;
+    b.hidden = !on;
+    if (came) b.animate([{ transform: 'translate(-60px, 90px) scale(2)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  });
+}
+$('dictRailSave').onclick = () => { $('dictRailSave').hidden = true; void askOffline($('dictRailBody'), true).then(() => { const q = $<HTMLInputElement>('dictRailQ').value.trim(); if (q) drawList(q); else drawHint(); drawSave(true); }); };
 const toggle = () => setOpen(!$('dictRail').classList.contains('open'));
 $('dictRailTab').onclick = (e) => { e.stopPropagation(); toggle(); };
 $('dictFab').onclick = (e) => { e.stopPropagation(); toggle(); };

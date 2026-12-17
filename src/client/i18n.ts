@@ -516,7 +516,7 @@ const RU: Record<string, string> = {
   'Daily reminders': 'Ежедневные напоминания',
   'Test reminder': 'Тестовое напоминание',
   'Close settings': 'Закрыть настройки',
-  'Graphics, sound, language': 'Графика, звук, язык',
+  'Graphics, sound': 'Графика, звук',
   'Your last passage': 'Ваш последний текст',
   'Close the dictionary': 'Закрыть словарь',
   'Close friends': 'Закрыть друзей',
@@ -571,7 +571,7 @@ const RU: Record<string, string> = {
   // 0.9.9.9.9.5: deleting your own account; the Terms and the Privacy policy
   'Delete my account': 'Удалить аккаунт', 'Delete for good': 'Удалить навсегда',
   'Your progress, cards, match history, friends, messages and picture are removed for good. This can’t be undone.': 'Прогресс, карточки, история матчей, друзья, сообщения и фото будут удалены навсегда. Это нельзя отменить.',
-  'Your account was deleted.': 'Ваш аккаунт удалён.', 'Terms': 'Условия', 'Privacy policy': 'Политика конфиденциальности', 'and the': 'и', 'By playing you agree to the': 'Играя, вы принимаете',
+  'Your account was deleted.': 'Ваш аккаунт удалён.', 'Terms': 'Условия', 'About the game': 'Об игре', 'Privacy policy': 'Политика конфиденциальности', 'and the': 'и', 'By playing you agree to the': 'Играя, вы принимаете',
   'I am 13 or older (or a parent agrees) and I accept the': 'Мне 13 лет или больше (или родитель согласен), и я принимаю',
   'An admin account can’t be deleted - take away its admin role first': 'Аккаунт администратора нельзя удалить — сначала снимите роль администратора',
   'Play now': 'Играть сейчас', 'No account needed - save your progress whenever you like.': 'Аккаунт не нужен — сохраните прогресс, когда захотите.',

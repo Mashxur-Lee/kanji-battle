@@ -130,10 +130,11 @@ export function exactFirst(hits: DictEntry[], q: string): DictEntry[] {
   return yes.length ? [...yes, ...no] : hits;
 }
 
-/** the first visit: keep the dictionary on this device? */
-/** "Use the dictionary offline?" — asked once (0.9.9.9: in the side panel the first time it opens) */
-export async function askOffline(into: HTMLElement = $('dictBody')): Promise<void> {
-  if (offlinePref() || await storedDict()) return;
+/** (0.9.9.9.9.9 round 13) "Not now" was chosen, and the words aren't on this device: the panel offers them with a small icon */
+export const offlineLater = async () => offlinePref() === 'no' && !(await storedDict());
+/** "Use the dictionary offline?" — asked once, the first time the side panel opens (0.9.9.9); `again`: from that icon */
+export async function askOffline(into: HTMLElement = $('dictBody'), again = false): Promise<void> {
+  if ((offlinePref() && !again) || await storedDict()) return;
   const card = h('div', 'dict-home dict-offline');
   card.append(h('h4', '', tr('Use the dictionary offline?')), h('p', 'hint', tr('Download every word and phrase (about 12 MB) to this device - then the dictionary works without internet, anywhere.')));
   const bar = h('div', 'dl-bar'); const fill = h('i'); bar.append(fill); bar.hidden = true;

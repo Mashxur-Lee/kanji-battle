@@ -2,6 +2,7 @@
 
 > A free multiplayer game for learning Japanese. Wizards duel by reading and writing kanji, words and kana: study 10 words, then cast them at a friend, a bot or a dragon.
 
+About: https://kanjiwizards.me/about.html (English), https://kanjiwizards.me/about-ru.html (Russian)
 Play: https://kanjiwizards.me/ (browser), Android app and Windows app (links in the game: Get the app).
 
 ## What it is

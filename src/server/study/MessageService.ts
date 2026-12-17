@@ -532,12 +532,14 @@ export class MessageService {
 
   async remove(u: UserRecord, id: unknown) {
     const { m, as, group } = await this.visible(u, id);
-    // your own; in a group, its owner and admins can remove anyone's
-    const mod = group && group.me.role !== 'member' && m.fromId !== group.group.ownerId;
+    // your own; in a group, its owner and admins can remove anyone's (0.9.9.9.9.9 round 13, the owner: "admin in groups cant
+    // delete the other people's messages, it says deleted … but then it says you cant": the owner's were refused, while the
+    // menu offered Delete on them)
+    const mod = group && group.me.role !== 'member';
     // 0.9.9.9.9.8 (round 16, the owner: "I as admin cant delete my own messeges sent to players"): the team's messages are
     // an admin's own wherever they show — the copy a message to everyone left in the admin's own chat with the team too
     const team = u.role === 'admin' && m.fromId === SUPPORT_ID && !group;
-    if (m.fromId !== as && !team && !mod && !(group && group.me.role === 'owner')) throw new MessageError('You can delete your own messages', 403);
+    if (m.fromId !== as && !team && !mod) throw new MessageError('You can delete your own messages', 403);
     if (m.deleted) return view(m);
     await this.store.updateMessage(m.id, { deleted: true, text: '', media: null, reactions: null });
     // (and a message to everyone goes from every player's chat: its copies — the same words from the same admin, sent while
