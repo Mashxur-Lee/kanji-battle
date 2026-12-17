@@ -6,6 +6,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { objectsFrom, R2Bucket, signS3 } from '../src/server/objects';
+import { MoveBox } from '../src/server/MoveBox';
+import { movedPage } from '../src/server/oldSite';
+import { OLD_SITE, SITE } from '../src/shared/site';
+import { dayWord } from '../src/shared/kanjiday';
 import { APP_NEEDS, VERSION } from '../src/shared/version';
 
 const src = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -1887,4 +1891,48 @@ test('round 13: R2 is used only once all three of its settings are there', () =>
     assert.equal(objectsFrom({ R2_URL: 'https://x.r2.cloudflarestorage.com', R2_ACCESS_KEY_ID: 'a', R2_SECRET_ACCESS_KEY: 'b' }), null, 'the bucket\'s name is missing');
     assert.ok(objectsFrom({ R2_URL: 'https://x.r2.cloudflarestorage.com/pics/', R2_ACCESS_KEY_ID: 'a', R2_SECRET_ACCESS_KEY: 'b' }) instanceof R2Bucket);
   } finally { console.warn = warn; }
+});
+
+// ── 0.9.9.9.9.9 (round 13): the owner's lists ──
+test('round 13: in a group an admin can delete anyone\'s message, a member only their own', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store'), { MessageService } = await import('../src/server/study/MessageService');
+  const store = new MemoryStore(), ms = new MessageService(store, { deliver: () => {}, online: () => false });
+  const mk = async (n: string) => (await store.findById((await store.create({ username: n, passwordHash: 'x', role: 'user' } as never)).id))!;
+  const own = await mk('gowner'), adm = await mk('gadmin'), mem = await mk('gmember');
+  for (const x of [adm, mem]) { await store.requestFriend(own.id, x.id); await store.acceptFriend(x.id, own.id); }
+  const key = (await ms.createGroup(own, 'Study', [adm.id, mem.id])).id.replace(/^(g:)?/, 'g:');
+  await ms.setRole(own, key, adm.id, 'admin');
+  const byOwner = await ms.send(own, key, 'from the owner'), byMember = await ms.send(mem, key, 'from a member'), again = await ms.send(own, key, 'stays');
+  await assert.rejects(ms.remove(mem, again.id), /your own/);
+  assert.equal((await ms.remove(adm, byMember.id)).deleted, true);
+  assert.equal((await ms.remove(adm, byOwner.id)).deleted, true, 'the owner\'s too: the menu offers it');
+  assert.deepEqual((await ms.thread(mem, key)).messages.filter((m) => !m.deleted && m.text).map((m) => m.text).slice(-1), ['stays']);
+});
+test('round 13: the sign-in moves to the new address under a code that works once, for two minutes', () => {
+  let t = 0; const b = new MoveBox(() => t);
+  const c = b.put({ 'kb:token': 'mine', 'kb:lang': 'ru', bad: 5 })!;
+  assert.deepEqual(b.take(c), { 'kb:token': 'mine', 'kb:lang': 'ru' }); assert.equal(b.take(c), null, 'once');
+  const late = b.put({ a: 'b' })!; t = 120_001; assert.equal(b.take(late), null, 'two minutes');
+  assert.equal(b.put({ a: 'x'.repeat(300_001) }), null); assert.equal(b.put(['a']), null); assert.equal(b.put(null), null);
+});
+test('round 13: the old address: search engines and plain pages go to the new one, a person\'s browser gets the page that brings the sign-in, an old app stays', () => {
+  const old = new URL(OLD_SITE).host, web = 'Mozilla/5.0 (Windows NT 10.0) Chrome/140', app = `${web} KanjiWizardsAndroid/7`;
+  assert.equal(movedPage(old, 'Googlebot/2.1', 'GET', '/'), `${SITE}/`); assert.equal(movedPage(old, web, 'GET', '/privacy.html'), `${SITE}/privacy.html`);
+  assert.equal(movedPage(old, web, 'GET', '/'), null); assert.equal(movedPage(old, app, 'GET', '/privacy.html'), null); assert.equal(movedPage(old, 'Googlebot/2.1', 'GET', '/api/me'), null);
+  assert.equal(movedPage(new URL(SITE).host, 'Googlebot/2.1', 'GET', '/'), null, 'the new address sends nobody on');
+  // what search engines read: the game's own address, and no "waking up" text in the page
+  for (const f of ['public/index.html', 'public/about.html', 'public/about-ru.html', 'public/sitemap.xml', 'public/robots.txt', 'public/llms.txt']) { assert.ok(!src(f).replace(/<script>[^]*?<\/script>/g, '' /* (the one that moves a browser on) */).includes('onrender.com'), f); assert.ok(src(f).includes('https://kanjiwizards.me'), f); }
+  assert.ok(!/asleep|waking up/i.test(src('public/index.html')));
+  assert.match(src('public/index.html'), /<link rel="canonical" href="https:\/\/kanjiwizards\.me\/">/);
+  for (const f of ['public/about.html', 'public/about-ru.html']) assert.ok(!src(f).includes('<script src'), 'readable without JavaScript');
+});
+test('round 13: the kanji of the day is a whole word: a noun, or the verb in full', () => {
+  const w = (kanji: string, level: string) => ({ id: kanji, kanji, reading: '', meaning: '', level });
+  const words = [w('会社', 'N5'), w('会う', 'N4'), w('山', 'N5'), w('山道', 'N5'), w('社会人', 'N3'), w('食べ物', 'N5'), w('食べる', 'N5')];
+  assert.equal(dayWord('山', words)!.kanji, '山'); assert.equal(dayWord('会', words)!.kanji, '会う'); assert.equal(dayWord('食', words)!.kanji, '食べる'); assert.equal(dayWord('社', words)!.kanji, '会社');
+  assert.equal(dayWord('水', words), null);
+});
+test('round 13: Home goes to the main menu wherever you are; a download icon stays in the dictionary after "Not now"', () => {
+  assert.ok(src('src/client/nav.ts').includes("if (it.id === 'home' && ui.currentScreen() !== 'menu') ui.show('menu');"));
+  assert.match(src('public/index.html'), /id="dictRailSave"[^>]*hidden/);
 });
