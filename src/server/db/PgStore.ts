@@ -6,7 +6,7 @@ import type { Level, MatchDetail, MatchSummary, Role } from '../../shared/protoc
 import type { BackgroundId, FlameId, StaffId } from '../../shared/progress';
 import { deckOf, type CardState, type CustomWord, type DeckId, type SrsCard } from '../../shared/srs';
 import { createHash, randomUUID } from 'node:crypto';
-import type { Objects } from '../objects';
+import { checkObjects, type Objects } from '../objects';
 import { forgetInReport, MATCH_HISTORY_LIMIT, REPORTS_KEPT, UsernameTakenError, EmailTakenError, type AchStats, type ActivityDelta, type GameEventRow, type Report, type DirectMessage, type ConversationRow, type MessagePatch, type ChatGroup, type GroupMember, type GroupRole, type MediaFile, DEFAULT_PERMS, type AvatarImage, type DailyResult, type DayActivity, type DailyPlan, type FriendLink, type NewUser, type SavedReplay, type Store, type UserPatch, type UserRecord } from './Store';
 
 /**
@@ -480,7 +480,12 @@ export class PgStore implements Store {
   }
   // ── 0.9.9.9.9.9 (round 13): pictures in R2 (src/server/objects.ts) ──
   /** (for the server's log) */
-  get picturesIn() { return this.objects ? 'Cloudflare R2' : 'in the database (R2 is not set up - docs/SETUP.md)'; }
+  /** where pictures go, for the server's log - R2 is tried first, so a wrong key shows there at once */
+  async picturesIn(): Promise<string> {
+    if (!this.objects) return 'in the database (R2 is not set up - docs/SETUP.md)';
+    const bad = await checkObjects(this.objects);
+    return bad ? `R2 is set up but does NOT work: ${bad}. New pictures go into the database until it does` : 'Cloudflare R2 works (a test file was written, read back and deleted)';
+  }
   /** keeps a picture in R2; null: it goes into the database (no R2, or it did not take it) */
   private async keep(kind: 'avatars' | 'media', data: Buffer, mime: string): Promise<string | null> {
     if (!this.objects) return null;

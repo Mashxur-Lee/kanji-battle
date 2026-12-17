@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { objectsFrom, R2Bucket, signS3 } from '../src/server/objects';
+import { checkObjects, objectsFrom, R2Bucket, signS3 } from '../src/server/objects';
 import { MoveBox } from '../src/server/MoveBox';
 import { movedPage } from '../src/server/oldSite';
 import { OLD_SITE, SITE } from '../src/shared/site';
@@ -1887,6 +1887,14 @@ test('round 13: a picture goes to the bucket, comes back, and is deleted; a refu
     await b.del('media/one'); assert.equal(await b.get('media/one'), null);
     assert.equal(seen[0], 'PUT /pictures/media/one');
     await assert.rejects(new R2Bucket(base, { id: 'k', secret: 'wrong' }).put('a', Buffer.from([1]), 'image/png'), /403 SignatureDoesNotMatch/);
+    // (the server tries it at start and says in its log whether the keys work)
+    assert.equal(await checkObjects(b), null); assert.equal(files.size, 0, 'the test file is gone again');
+    assert.match((await checkObjects(new R2Bucket(base, { id: 'k', secret: 'wrong' })))!, /SignatureDoesNotMatch \(check that R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY were copied whole\)/);
+    const says = (why: string) => checkObjects({ put: async () => { throw new Error(why); }, get: async () => null, del: async () => {} });
+    assert.match((await says('R2 PUT: 403 AccessDenied'))!, /Object Read & Write for this bucket/);
+    assert.match((await says('R2 PUT: 401 Unauthorized'))!, /copied whole/);
+    assert.match((await says('fetch failed'))!, /check R2_URL/);
+    assert.equal(await says('R2 PUT: no such bucket (check R2_URL)'), 'R2 PUT: no such bucket (check R2_URL)');
   } finally { s.close(); }
 });
 test('round 13: R2 is used only once all three of its settings are there', () => {

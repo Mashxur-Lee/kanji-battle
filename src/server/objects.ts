@@ -47,6 +47,23 @@ export class R2Bucket implements Objects {
   async del(key: string) { await (await this.ask('DELETE', key)).arrayBuffer().catch(() => null); }
 }
 
+/** a small file is written, read back and deleted: null = all well, else what is wrong and where to look (for the server's log: a key
+ *  pasted wrong would otherwise show only when someone's picture stays in the database) */
+export async function checkObjects(o: Objects): Promise<string | null> {
+  const key = `check/${createHash('md5').update(String(Date.now())).digest('hex')}`, data = Buffer.from('kanji wizards');
+  try {
+    await o.put(key, data, 'text/plain');
+    const back = await o.get(key);
+    await o.del(key);
+    return back?.equals(data) ? null : 'the test file came back different';
+  } catch (e) {
+    const why = String((e as Error)?.message ?? e);
+    const look = why.includes('no such bucket') ? '' : /: 40[01]|SignatureDoesNotMatch/.test(why) ? ' (check that R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY were copied whole)'
+      : why.includes(': 403') ? ' (the token needs Object Read & Write for this bucket, and R2_URL has to end with the bucket\'s name)' : ' (check R2_URL)';
+    return why + look;
+  }
+}
+
 /** the bucket from the environment; null: pictures stay in the database */
 export function objectsFrom(env: Record<string, string | undefined> = process.env): Objects | null {
   const base = (env.R2_URL ?? '').trim().replace(/\/+$/, ''), id = (env.R2_ACCESS_KEY_ID ?? '').trim(), secret = (env.R2_SECRET_ACCESS_KEY ?? '').trim();

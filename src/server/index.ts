@@ -422,8 +422,8 @@ store.init().then(() => auth.seed([
     // 0.9.9.9.7.3: photos nothing uses any more (a deleted message's, one uploaded and never sent) — a day after upload
     // 0.9.9.9.9.9 (round 13): pictures in Cloudflare R2 once it is set up - those still in the database move there, at start
     if (store instanceof PgStore) {
-      console.log(`Pictures: ${store.picturesIn}`);
       const pg = store;
+      void pg.picturesIn().then((x) => console.log(`Pictures: ${x}`));
       setTimeout(() => { void pg.moveImages().then((n) => { if (n) console.log(`Pictures: ${n} moved from the database to R2`); }).catch((e) => console.error('[pictures]', e)); }, 30_000).unref();
     }
     const sweepPhotos = () => store.sweepMedia(Date.now() - 86_400_000).then((n) => { if (n) console.log(`Removed ${n} unused photo${n === 1 ? '' : 's'}`); }).catch((e) => console.error('[photos]', e));

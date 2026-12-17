@@ -107,14 +107,16 @@ The game lives at `https://kanjiwizards.me` (0.9.9.9.9.9 round 13). DNS is at Na
 Neon's free plan has 1 GB for everything, and once it is full nothing can be saved. R2's free plan has 10 GB a month and
 free downloads, so with R2 set up the pictures (profile pictures, chat photos) go there instead.
 
-1. [dash.cloudflare.com](https://dash.cloudflare.com) → **R2 Object Storage**: turn R2 on (the free plan; Cloudflare may ask
-   for a card, and charges only above the free amounts).
-2. **Create bucket**, e.g. `kanji-wizards-pictures`. Leave public access **off**: the game's server fetches the pictures itself.
-3. The bucket's **Settings** → copy its **S3 API** address (`https://<account>.r2.cloudflarestorage.com/<bucket>`): that is `R2_URL`.
-4. R2 → **Manage API tokens** → create one with **Object Read & Write** for this bucket only. Copy its
-   **Access Key ID** (`R2_ACCESS_KEY_ID`) and **Secret Access Key** (`R2_SECRET_ACCESS_KEY`; it is shown once).
-5. Render → your service → **Environment**: add the three and save. After the restart the **Logs** say
-   `Pictures: Cloudflare R2`, and half a minute later how many pictures moved there from the database.
+1. [dash.cloudflare.com](https://dash.cloudflare.com) → **Storage & databases** → **R2** → **Overview**: go through the checkout that
+   turns R2 on (it costs nothing up to the free amounts; Cloudflare may ask for a card and charges only above them).
+2. **Create bucket**: name `kanji-wizards-pictures`, everything else as it is (Standard storage: the free amounts are only for
+   that). Leave public access **off**: the game's server fetches the pictures itself.
+3. R2 → **Overview** → **Account Details** → **API Tokens** → **Manage** → **Create Account API token**: permission **Object Read & Write**,
+   only for that bucket, no end date. The next page shows, once, the **Access Key ID** (`R2_ACCESS_KEY_ID`), the **Secret Access Key**
+   (`R2_SECRET_ACCESS_KEY`) and the endpoint, `https://<account>.r2.cloudflarestorage.com`.
+4. `R2_URL` is that endpoint with the bucket's name at its end: `https://<account>.r2.cloudflarestorage.com/kanji-wizards-pictures`.
+5. Render → your service → **Environment**: add the three and save. After the next deploy the **Logs** say
+   `Pictures: Cloudflare R2 works (…)`, or what is wrong, and half a minute later how many pictures moved there from the database.
 
 If R2 does not answer, a new picture goes into the database and moves at the next start. Don't take the three settings away
 once pictures have moved: the database only knows where they are. The two keys are passwords: keep them only in Render's environment.
