@@ -1712,3 +1712,36 @@ test('0.9.9.9.9.9 round 12 every kana on the lock screen is written with the bru
   assert.ok(s.includes('} catch { return false; }') && s.includes("if (!(await load(some))) throw"), 'not fetched is not "has none"');
   assert.ok(/const PREF_V = 4;/.test(l), 'saved words sent again once');
 });
+
+// 0.9.9.9.9.9 (round 13): the game at kanjiwizards.me, five spell books, the eyes closing on the study phase, and the owner's two lists
+test('0.9.9.9.9.9 round 13 spell books: five, by spells learned (the server checks it too), each with its look, its spell and its sounds', async () => {
+  const { STAFFS, isBookId, isSwordId, staffUnlocked } = await import('../src/shared/progress');
+  const { spellsOf, STAFF_FAMILIES } = await import('../src/client/staffsfx');
+  const books = STAFFS.filter((s) => s.book);
+  assert.deepEqual(books.map((b) => [b.id, b.learned]), [['primer', 25], ['codex', 75], ['earthtome', 150], ['stonetome', 300], ['heaventome', 500]]);
+  const b3 = src('src/client/books3d.ts'), fx = src('src/client/bookfx.ts'), d2 = src('src/client/art2d.ts');
+  for (const b of books) {
+    assert.ok(isBookId(b.id) && !isSwordId(b.id));
+    assert.ok(!staffUnlocked(b.id, 99, [], 1e9, b.learned! - 1) && staffUnlocked(b.id, 0, [], 0, b.learned!), b.id);
+    assert.ok(b3.includes(`${b.id}: { id: '${b.id}'`) && d2.includes(`  ${b.id}: { cover:`), `${b.id} in 3D and in 2D`);
+    assert.ok(new RegExp(`BOOK_LANDS[^\\n]*${b.id}: [\\d.]+`).test(fx), `${b.id}'s spell`);
+    assert.ok(STAFF_FAMILIES.includes(b.id) && spellsOf(b.id) === 3, `${b.id}'s sounds`);
+  }
+  const { MemoryStore } = await import('../src/server/db/Store');
+  const { StudyService } = await import('../src/server/study/StudyService');
+  const store = new MemoryStore(), study = new StudyService(store);
+  const me = await store.create({ username: 'ann', passwordHash: 'scrypt$x$y', role: 'user', email: 'ann@example.com' });
+  await assert.rejects(study.setStaff(me, 'primer'), /Unlocks when you have learned 25 spells/);
+  const admin = await store.create({ username: 'boss', passwordHash: 'scrypt$x$y', role: 'admin' });
+  await study.setStaff(admin, 'heaventome');
+  assert.equal((await store.findById(admin.id))!.staff, 'heaventome');
+});
+
+test('0.9.9.9.9.9 round 13 a book\'s sound goes with its spell (the ball bursts, the pillar lands), not after the word is said', () => {
+  const m = src('src/client/main.ts'), s = src('src/client/staffsfx.ts'), fx = src('src/client/bookfx.ts');
+  const lands = (id: string) => Number(new RegExp(`BOOK_LANDS[^\\n]*${id}: ([\\d.]+)`).exec(fx)![1]);
+  assert.ok(s.includes(`at = stone ? ${lands('stonetome')} : ${lands('earthtome')}`) && s.includes(`at = ${lands('heaventome')}`), 'timed to what you see');
+  assert.ok(m.includes("isBookId(myStaff()) && mode !== 'deck' && !!arena()") && m.includes('fin ? fin.castIn : 0'));
+  // no part of a book without a normal: its pixels were "not a number", and the glow spread them over the whole view
+  assert.ok(src('src/client/books3d.ts').includes('keep.length < n.count'));
+});

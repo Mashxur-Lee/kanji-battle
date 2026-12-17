@@ -38,7 +38,7 @@ import * as voice from './voice';
 import { setPlayAi, initQueue, onQueue, openQueue, resetQueue, searchOnly } from './queue';
 import { brushCursor } from './cursor';
 import { VERSION } from '../shared/version';
-import { STUDY_LOCK, isSwordId } from '../shared/progress';
+import { STUDY_LOCK, isBookId, isSwordId } from '../shared/progress';
 import { arena, arenaLook, arenaTyping, arenaQuality, arenaScreen, arenaSupported, hasWebgl, preloadArena, primeArena, setArenaBackground, setArenaQuality, type ArenaQuality } from './arena';
 import { LEVELS, MODE_LABEL, type ClientMessage, type DrawnChar, type GameMode, type Level, type PlayerId, type PlayerView, type PublicProfile, type PublicUser, type ServerMessage } from '../shared/protocol';
 import { api, ApiError, getToken, setToken, type Friend, type Profile } from './api';
@@ -788,8 +788,8 @@ function onMessage(msg: ServerMessage) {
         // (0.9.9.9.8: the sound of your staff — each has its own; 0.9.9.9.9.1: the enemy's HP decides how fierce)
         lastCombo = msg.combo;
         // (0.9.9.9.9.7 round 4: in your character's own voice — its recording — when there is one)
-        if (!isSwordId(myStaff())) void castSoundAfter(voice.speakWord(kana), msg.combo);
-        else void voice.speakWord(kana); // (the sword's slash plays with the swing)
+        if (!withSwing()) void castSoundAfter(voice.speakWord(kana), msg.combo);
+        else void voice.speakWord(kana); // (the sword's slash plays with the swing, a book's spell with what it does)
         if (mode !== 'deck') comboMilestone(msg.combo, profile?.unlocks); // "On Fire" / "Inferno" / "Unstoppable" right away
       } else { audio.sfx.wrong(); arena()?.fizzle('me'); }
       break;
@@ -876,13 +876,16 @@ function onMessage(msg: ServerMessage) {
  * answer and the hit come in either order (Rapid sends the hit first); a hit that never comes doesn't hold it for long.
  */
 let myLanding: { at: number; done: Promise<void> } = { at: -1e9, done: Promise.resolve() };
+/** (round 13) a weapon heard as it strikes - a sword's slash, a book's spell - not after the word is said */
+const withSwing = () => isSwordId(myStaff()) || (isBookId(myStaff()) && mode !== 'deck' && !!arena());
 async function castSoundAfter(said: Promise<void>, combo: number) {
   const since = performance.now();
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   await said;
   for (let i = 0; i < 6 && myLanding.at < since - 500; i++) await wait(50); // (its hit, if it hasn't come yet)
   if (myLanding.at >= since - 500) await Promise.race([myLanding.done, wait(finisherUntil ? 3500 : 2000)]);
-  if (!quiet && ui.currentScreen() === 'battle') audio.sfx.cast(myStaff(), combo); // (round 12: not over the results, when the finisher is skipped)
+  // (round 13: a book without its spell - Deck Duel, 2D - sounds as a beam: the ball's and the pillar's are timed to what you see)
+  if (!quiet && ui.currentScreen() === 'battle') audio.sfx.cast(isBookId(myStaff()) && myStaff() !== 'primer' ? 'codex' : myStaff(), combo); // (round 12: not over the results, when the finisher is skipped)
 }
 
 function onBattleEvent(msg: Extract<ServerMessage, { type: 'battle_update' }>) {
@@ -894,9 +897,9 @@ function onBattleEvent(msg: Extract<ServerMessage, { type: 'battle_update' }>) {
       const target = actorOf(e.targetId);
       const friendly = caster !== 'opp';
       // 0.9.9.9.9.5: a sword's slash is heard as it swings (a staff's cast sound follows the word being said)
-      if (caster === 'me' && !quiet && isSwordId(myStaff())) audio.sfx.cast(myStaff(), lastCombo);
       // (round 12: the one that ends it is the finisher, when the 3D arena can play it)
       const fin = !quiet && lastHit(msg) ? ui.finisher(caster, target, e.kanji, e.damage, !!e.crit) : null;
+      if (caster === 'me' && !quiet && withSwing()) setTimeout(() => { if (ui.currentScreen() === 'battle') audio.sfx.cast(myStaff(), lastCombo); }, fin ? fin.castIn : 0); // (round 13: in the finisher, as it is cast)
       if (fin) { finisherUntil = performance.now() + fin.ms; audio.sfx.finisher(); setGameKb(false); (document.activeElement as HTMLElement | null)?.blur?.(); } // (the whole screen for it: no keyboard)
       const landed = (fin ? fin.hit : ui.castSpell(caster, target, e.kanji, e.damage, friendly, !!e.crit)).then(() => {
         render(); // HP bars update when the spell lands

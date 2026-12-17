@@ -1145,6 +1145,13 @@ const RU: Record<string, string> = {
   // 0.9.9.9.9.8 (round 8): what was still in English (scripts/check-ru.mts lists any that are left)
   "Forest": "Лес", "Swamp": "Болото", "Plains": "Равнина", "Castle": "Замок", "World Tree": "Мировое древо",
   "Iron Blade": "Железный клинок", "Crystal Longsword": "Хрустальный длинный меч", "Amethyst Saber": "Аметистовая сабля", "Halo Blade": "Клинок ореола", "Celestial Blade": "Небесный клинок",
+  // 0.9.9.9.9.9 (round 13): the spell books
+  "Apprentice Primer": "Букварь ученика", "Azure Codex": "Лазурный кодекс", "Tome of Earth": "Том земли", "Stone Folio": "Каменный фолиант", "Scripture of Heaven": "Небесное писание",
+  "A worn leather primer. Its first spell is a beam of light, straight from the palm.": "Потёртый кожаный букварь. Его первое заклинание - луч света прямо из ладони.",
+  "Blue cloth, silver corners and a sapphire. Two ribbons of light wind round its beam.": "Синяя ткань, серебряные уголки и сапфир. Две ленты света обвивают его луч.",
+  "Bound in clay and moss. The ground rises, closes round the enemy in thick layers, and bursts.": "Переплёт из глины и мха. Земля поднимается, смыкается вокруг врага толстыми слоями и взрывается.",
+  "Covers of carved slate, banded with iron. Boulders bury the enemy, and the light inside breaks them apart.": "Обложки из резного сланца, окованные железом. Валуны погребают врага, и свет изнутри разрывает их.",
+  "Ivory and gold, with a light of its own. It calls a pillar of light down from the sky.": "Слоновая кость и золото с собственным сиянием. Призывает с неба столп света.",
   "Light blue": "Голубое", "Purple": "Фиолетовое", "Sakura": "Сакура", "Sun": "Солнце", "Thunder": "Гром", "Harvest": "Урожай", "Starlight": "Звёздный свет",
   "Blossom": "Цветение", "Jade": "Нефрит", "Abyss": "Бездна", "Moon": "Луна", "Maple": "Клён", "Beta": "Бета",
   "Smileys": "Смайлики", "People": "Люди", "Animals & nature": "Животные и природа", "Food & drink": "Еда и напитки", "Activities": "Занятия", "Travel & places": "Путешествия и места", "Objects": "Предметы", "Symbols": "Символы", "Recent": "Недавние",
@@ -2153,6 +2160,8 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^Locked · (\d+) spells learned$/, (_, n) => `Закрыто · ${n} изученных заклинаний`],
   [/^Unlocks at (\d+) spells learned$/, (_, n) => `Откроется на ${n} изученных заклинаниях`],
   [/^Learn (\d+) spells to unlock the (.+) pose \(you have (\d+)\)$/, (_, n, p, m) => `Изучите ${n} заклинаний, чтобы открыть позу «${RU[p] ?? p}» (у вас ${m})`],
+  [/^Learn (\d+) spells to unlock the (.+) \(you have (\d+)\)$/, (_, n, p, m) => `Изучите ${n} заклинаний, чтобы открыть: ${RU[p] ?? p} (у вас ${m})`],
+  [/^You learned (\d+) spells$/, (_, n) => `Вы изучили ${n} заклинаний`],
   [/^Unlocks when you have learned (\d+) spells$/, (_, n) => `Откроется, когда вы изучите ${n} заклинаний`],
   [/^(\d+\+?) (match|matches)$/, (_, n) => `Найдено: ${n}`],
   [/^Words with (.):$/, 'Слова с $1:'],

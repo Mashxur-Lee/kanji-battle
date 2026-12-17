@@ -2339,7 +2339,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const swordCast = layout !== 'deck' && from !== 'boss' && isSword(staffIdOf(from));
       if (from === 'me' && swordCast) swingNo = filming && typeof (window as { __kwSwing?: number }).__kwSwing === 'number' ? (window as unknown as { __kwSwing: number }).__kwSwing : (swingNo + 1 + Math.floor(Math.random() * 2)) % SWINGS.length; // (picked here: the wave needs its angle)
       // 0.9.9.9.9.9 (round 13): a spell book - its spell plays itself (bookfx.ts); the flight is only the time until it lands
-      const bookId = layout !== 'deck' && from !== 'boss' && isBook(staffIdOf(from)) ? staffIdOf(from) : null;
+      const bookId = layout !== 'deck' && !o.fx && from !== 'boss' && isBook(staffIdOf(from)) ? staffIdOf(from) : null;
       const flight = fly(start, end, kanji, color, size, bookId ? BOOK_LANDS[bookId] : 0.85, firstPerson, swordCast, from === 'me' && swordCast ? SWINGS[swingNo].tilt : undefined,
         from === 'me' && swordCast ? () => pointOf('me', 'staff') : undefined, from === 'me' && swordCast ? SWING_MS * SW_END * 0.0009 : 0); // (it leaves the blade near the end of the cut)
       // 0.9.9.9.6.9: your big ones (a critical, or while you're on fire) — a side shot as it lands, now and then

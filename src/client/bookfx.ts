@@ -182,7 +182,7 @@ export function createBookFx(d: HitDeps & { kick: (amount: number) => void }) {
       busy: false, root,
       start(cast) {
         c = cast; burst = false; last = 0; covered = false;
-        R = c.firstPerson ? 0.26 * Math.max(0.62, Math.min(1, d.camera.aspect * 1.1)) /* (a phone is narrow) */ : Math.min(2.9, c.height * 0.6);
+        R = c.firstPerson ? 0.26 * Math.max(0.62, Math.min(1, (d.camera as THREE.PerspectiveCamera).aspect * 1.1)) /* (a phone is narrow) */ : Math.min(2.9, c.height * 0.6);
         C.copy(c.firstPerson ? c.chest : c.ground); if (!c.firstPerson) C.y = c.height * 0.53;
         used = c.firstPerson ? Math.round(N * 0.4) : d.lite() ? Math.round(N * 0.62) : N;
         dust.clear(); toCam.copy(d.camera.position).sub(C).setY(0).normalize();

@@ -154,7 +154,59 @@ const spread = (k: number, n: number) => (n > 1 ? (k / (n - 1)) * 1.2 - 0.6 : 0)
 
 /** 0.9.9.9.9.5: a sword's steel: a bright ring with close, beating partials (struck metal, not a bell) */
 const STEEL = [[1, 1, 1.4], [2.76, 0.5, 0.9], [5.4, 0.25, 0.5], [8.93, 0.1, 0.3]] as const;
+// ── 0.9.9.9.9.9 (round 13): the spell books - each sound timed to its spell in the arena (BOOK_LANDS in bookfx.ts: the beams land at
+// 0.15 s, the ball bursts at 1.2 s, the pillar comes down at 0.62 s). The three of each differ in pitch and in what rings over them ──
+const STONE = [[1, 1, 0.07], [1.83, 0.55, 0.05], [3.1, 0.3, 0.035], [5.2, 0.15, 0.02]] as const; // rock on rock: short, dry
+/** a beam of light: the circle's chime, then the beam held - two saws a hair apart, a hiss, a push under them */
+const beam = (rich: boolean, v: number): Sig => (o, t, s) => {
+  const r = (rich ? 45 : 52) + RISE[s] + [0, 5, -2][v], go = t + 0.1, hold = (rich ? 0.6 : 0.46) + s * 0.03;
+  noise(o, t, 0.13, 0.12, { type: 'bandpass', f: 900, to: 6000, q: 2 }, (x) => x ** 2, 0.2);
+  for (const d of [-9, 9]) osc(o, 'sawtooth', midi(r + 12), go, hold + 0.16, 0.05, { to: midi(r + (rich ? 0 : 5)), toAt: hold, detune: d, lp: rich ? 1900 : 2600, attack: 0.012, wet: 0.3, pan: d / 18 });
+  osc(o, 'square', midi(r + 24), go, hold, 0.016, { to: midi(r + 19), detune: 4, lp: 3800, attack: 0.01, wet: 0.4 });
+  noise(o, go, hold + 0.12, rich ? 0.13 : 0.11, { type: 'bandpass', f: 5200, to: 1500, q: 1.1 }, (x) => Math.min(1, x * 14) * (1 - x) ** 0.8, 0.25);
+  thump(o, t + 0.14, rich ? 120 : 150, rich ? 38 : 55, 0.32 + s * 0.05, (rich ? 0.34 : 0.24) + s * 0.02, 0.25);
+  [12, 19, 24].slice(0, 2 + Math.min(1, s)).forEach((n, k) => strike(o, midi(r + 24 + n), t + 0.03 * k, 0.045, CELESTA, 0.8, spread(k, 3)));
+  if (rich) [0, 7, 12, 16, 19].forEach((n, k) => strike(o, midi(r + 36 + n), go + 0.06 + k * 0.07, 0.035, GLASS, 0.85, k % 2 ? 0.5 : -0.5)); // (the ribbons winding round it)
+  if (s >= 2) osc(o, 'sine', midi(r - 12), go, hold + 0.3, 0.12, { attack: 0.02, wet: 0.15 });
+  if (s >= 4) crackle(o, go, 0.5, 260, 0.1, 3200);
+};
+/** the ground torn up, the clods (or boulders) flying in and packing, the strain, and the burst at `at` */
+const tomb = (stone: boolean, v: number): Sig => (o, t, s) => {
+  const at = stone ? 1.25 : 1.2, r = (stone ? 33 : 29) + [0, 3, -2][v] + Math.min(3, s), n = (stone ? 11 : 15) + s * 2;
+  noise(o, t, at + 0.1, 0.34, { type: 'lowpass', f: 90, peakF: stone ? 420 : 300, peakAt: 0.8, to: 160 }, (x) => Math.min(1, x * 5) * (0.5 + 0.5 * x), 0.2, { drive: 2 }); // the ground
+  noise(o, t, 0.22, 0.2, { type: 'lowpass', f: 1400, to: 200 }, (x) => (1 - x) ** 2, 0.1); // it tears
+  crackle(o, t + 0.04, at - 0.1, stone ? 70 : 150, stone ? 0.2 : 0.14, stone ? 1500 : 800, () => 1);
+  for (let i = 0; i < n; i++) { // each one landing on the ball, nearer and nearer together
+    const x = 1 - (1 - i / n) ** 1.6, h = t + 0.24 + x * (at - 0.42) + Math.random() * 0.03, pan = Math.random() * 1.4 - 0.7;
+    osc(o, 'sine', (stone ? 170 : 110) + Math.random() * 60, h, 0.12, 0.15, { to: stone ? 70 : 48, attack: 0.002, pan });
+    if (stone) strike(o, 420 + Math.random() * 620, h, 0.1, STONE, 0.25, pan); else noise(o, h, 0.07, 0.15, { type: 'lowpass', f: 900, to: 250 }, (y) => (1 - y) ** 2, 0.1, { pan });
+  }
+  osc(o, 'sawtooth', midi(r), t + at * 0.62, at * 0.38, 0.07, { to: midi(r + 12), attack: at * 0.3, lp: 900, wet: 0.2 }); // the strain
+  noise(o, t + at * 0.7, at * 0.3, 0.1, { type: 'bandpass', f: 600, to: 4200, q: 1.5 }, (x) => x ** 2.4, 0.3);
+  const go = t + at;
+  noise(o, go, 0.8 + s * 0.1, stone ? 0.15 : 0.17, { type: 'lowpass', f: stone ? 5200 : 3200, to: 200 }, (x) => Math.min(1, x * 60) * (1 - x) ** 1.7, 0.3, { drive: 4 });
+  thump(o, go, 110, 30, 0.9 + s * 0.1, 0.34, 0.3);
+  crackle(o, go + 0.05, 1.1, stone ? 120 : 190, 0.24, stone ? 1300 : 700, (x) => (1 - x) ** 1.3); // what falls back down
+  if (stone) { for (let i = 0; i < 7 + s; i++) strike(o, 380 + Math.random() * 900, go + 0.18 + Math.random() * 0.75, 0.07, STONE, 0.35, Math.random() * 1.6 - 0.8); [0, 7, 12].forEach((k) => strike(o, midi(r + 48 + k), go, 0.05, GLASS, 0.9, spread(k, 13))); }
+  if (s >= 3) osc(o, 'sine', midi(24), go, 1.3, 0.16, { attack: 0.01, wet: 0.2 });
+};
+/** the circles drawn, a run of bells coming down out of the sky, and the light standing there, a choir in it */
+const pillar = (v: number): Sig => (o, t, s) => {
+  const r = 57 + RISE[s] + [0, 3, -4][v], at = 0.62, go = t + at, hold = 1.0;
+  [36, 31, 28, 24, 19, 16, 12].forEach((n, k) => strike(o, midi(r + n), t + k * 0.075, 0.055, CELESTA, 0.9, spread(k, 7)));
+  noise(o, t + 0.1, at - 0.1, 0.16, { type: 'highpass', f: 7000, to: 1200 }, (x) => x ** 2.6, 0.4); // it falls
+  osc(o, 'sine', midi(r + 24), t + 0.2, at - 0.2, 0.05, { to: midi(r - 12), attack: 0.2, wet: 0.5 });
+  thump(o, go, 130, 30, 0.9 + s * 0.1, 0.36, 0.4);
+  noise(o, go, hold + 0.4, 0.1, { type: 'lowpass', f: 5200, to: 700 }, (x) => Math.min(1, x * 40) * (1 - x) ** 1.1, 0.35, { drive: 2 });
+  for (const n of [r - 24, r - 12, r - 5, r]) for (const d of [-6, 6]) osc(o, 'sawtooth', midi(n), go, hold + 0.35, 0.022, { detune: d, lp: 1700, attack: 0.03, wet: 0.5, pan: d / 10 });
+  pad(o, go, [r, r + 4, r + 7, r + 12], hold + 0.7 + s * 0.1, 0.03, 'triangle', 2600, 0.8);
+  osc(o, 'sine', midi(r - 24), go, hold + 0.3, 0.17 + s * 0.02, { attack: 0.02, wet: 0.2 });
+  [24, 28, 31].forEach((n, k) => strike(o, midi(r + n), go + 0.04 * k, 0.06, SOFTBELL, 0.9, spread(k, 3)));
+  if (s >= 2) [36, 40, 43].forEach((n, k) => strike(o, midi(r + n), go + 0.5 + k * 0.09, 0.035, CELESTA, 0.95, spread(k, 3)));
+};
+const three = (f: (v: number) => Sig) => [f(0), f(1), f(2)];
 const SETS: Record<string, Sig[]> = {
+  primer: three((v) => beam(false, v)), codex: three((v) => beam(true, v)), earthtome: three((v) => tomb(false, v)), stonetome: three((v) => tomb(true, v)), heaventome: three(pillar),
   // ── 0.9.9.9.9.5: the swords — the air cut, the steel ringing; with the combo the ring climbs and a deep hit joins ──
   sword: [
     // cut: a fast whoosh sweeping right to left, the edge's ring
@@ -372,7 +424,7 @@ export const STAFF_FAMILIES = Object.keys(SETS);
 export const spellsOf = (family: string) => SETS[family]?.length ?? 0;
 
 /** each spell's level, so they're about as loud as each other (measured: the RMS of a single cast) */
-const TRIM: Record<string, number[]> = { sword: [1.7, 1.7, 1.45], verdant: [1.2, 1.2, 1.4], ember: [0.65, 0.6, 1.12], tide: [1.43, 1.38, 1.25], storm: [1.2, 1.45, 0.9], void: [0.83, 0.89, 0.95] };
+const TRIM: Record<string, number[]> = { primer: [1.9, 1.9, 1.9], codex: [1.5, 1.5, 1.5], earthtome: [1.05, 1.05, 1.05], stonetome: [1, 1, 1], heaventome: [0.95, 0.95, 0.95], sword: [1.7, 1.7, 1.45], verdant: [1.2, 1.2, 1.4], ember: [0.65, 0.6, 1.12], tide: [1.43, 1.38, 1.25], storm: [1.2, 1.45, 0.9], void: [0.83, 0.89, 0.95] };
 
 const lastSpell: Record<string, number> = {};
 /**

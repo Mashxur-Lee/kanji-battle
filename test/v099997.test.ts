@@ -420,7 +420,7 @@ test('0.9.9.9.9.7 round 5: the swords — grey steel until you write, each its o
   assert.ok(sw.includes('function streamGeo(d: SwordDef, phase: number)') && sw.includes('new THREE.Vector3(0, gy + 0.005, 0)'), 'the light starts at the guard\'s gem and hugs the blade');
   assert.ok(src('src/client/poses3d.ts').includes("} else if (pose === 'aim' && sword) {"), 'a sword en garde');
   const a3 = src('src/client/arena3d.ts');
-  assert.ok(a3.includes('const pk = pk0 * (1 - smoothstep(0, 1, swingEnv));') && a3.includes('applyPose(m, f.pose, f.poseK * (1 - swingEnv3), time, swordF)'), 'the pose steps aside for the swing');
+  assert.ok(a3.includes('const pk = pk0 * (1 - smoothstep(0, 1, swingEnv));') && a3.includes('f.pose, f.poseK * (1 - swingEnv3), time, swordF)'), 'the pose steps aside for the swing');
   assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 5, 'new pictures in Customize');
 });
 

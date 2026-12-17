@@ -10440,3 +10440,6 @@ body:has(#kanjiDay:not([hidden]) .kd-lock) .audio-ctl .lock-btn:is(*, #kw#kw) { 
   .kanji-day .kd-mean { font-size: 1.45em; margin-bottom: 1px; }
   .kanji-day .kd-acts { margin-top: 5px; }
 }
+
+/* ── 0.9.9.9.9.9 (round 13): a spell book in 2D is short and wide, not as tall as a staff ── */
+.pixel-staff:has(> .book-art) { aspect-ratio: 58 / 76; }
