@@ -21,6 +21,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -39,6 +40,9 @@ public class MainActivity extends Activity {
     private static final int ASK_NOTIFY = 2;
     private static final int ASK_PHOTOS = 3;
     private static final String SERVER = BuildConfig.SERVER;
+    /** 0.9.9.9.9.9 (round 13): the address before kanjiwizards.me ("" = none) */
+    private static final String OLD = BuildConfig.OLD_SERVER;
+    private static final String MOVED = "moved";
 
     private WebView web;
     private ValueCallback<Uri[]> filePick;
@@ -81,7 +85,7 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setAllowFileAccess(false);
         s.setSupportZoom(false);
-        s.setUserAgentString(s.getUserAgentString() + " KanjiWizardsAndroid/" + BuildConfig.VERSION_NAME);
+        s.setUserAgentString(s.getUserAgentString() + " KanjiWizardsAndroid/" + BuildConfig.VERSION_NAME + " KanjiWizardsMove/1"); // (round 13: "this app knows the new address")
 
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) { ttsInit = true; checkVoice(); }
@@ -94,6 +98,7 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 // (0.9.9.9.8: of the app's own files only its offline page)
+                if (moved() && isOld(u)) { view.loadUrl(here(u)); return true; } // (round 13: a link from before the move)
                 if (isGame(u) || "file:///android_asset/offline.html".equals(u.toString().split("[?#]")[0])) return false;
                 openOutside(u); // other links: the browser
                 return true;
@@ -102,7 +107,19 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 // no internet and nothing saved yet (the first start): a page with "Try again"
-                if (req.isForMainFrame()) view.loadUrl("file:///android_asset/offline.html");
+                if (req.isForMainFrame()) view.loadUrl("file:///android_asset/offline.html#" + home());
+            }
+
+            /** (round 13) the new address opened: from now on the app starts there */
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!moved() && url != null && url.startsWith(SERVER + "/") && !url.startsWith(SERVER + "/move.html")) setMoved();
+            }
+
+            /** (round 13) the old address is gone for good one day: then there is nothing to bring along */
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse res) {
+                if (req.isForMainFrame() && isOld(req.getUrl()) && res.getStatusCode() == 404) { setMoved(); view.loadUrl(SERVER); }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -124,7 +141,14 @@ public class MainActivity extends Activity {
         // intent is the one the app first started with: its notification's link would open that chat once more
         boolean replay = state != null || (getIntent() != null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0);
         Uri link = replay ? null : linkOf(getIntent());
-        web.loadUrl(link != null && isGame(link) ? link.toString() : SERVER);
+        if (!prefs().contains(MOVED)) {
+            // (round 13: installed just now - nothing was ever saved at the old address)
+            try {
+                android.content.pm.PackageInfo me = getPackageManager().getPackageInfo(getPackageName(), 0);
+                if (me.firstInstallTime == me.lastUpdateTime) setMoved();
+            } catch (PackageManager.NameNotFoundException ignored) { /* this app is always there */ }
+        }
+        web.loadUrl(link != null && isGame(link) ? here(link) : home());
     }
 
     /**
@@ -150,8 +174,21 @@ public class MainActivity extends Activity {
         return Uri.parse(SERVER + "/?join=" + Uri.encode(code));
     }
 
-    private static boolean isGame(Uri u) {
-        Uri home = Uri.parse(SERVER);
+    private SharedPreferences prefs() { return getSharedPreferences("kw-app", MODE_PRIVATE); }
+    private boolean moved() { return OLD.isEmpty() || prefs().getBoolean(MOVED, false); }
+    private void setMoved() { prefs().edit().putBoolean(MOVED, true).apply(); }
+    /** the address this app opens: the old one until its sign-in has been brought to the new one */
+    private String home() { return moved() ? SERVER : OLD; }
+    /** a link of the game's, at the address this app opens */
+    private String here(Uri u) {
+        Uri h = Uri.parse(home());
+        return u.buildUpon().scheme(h.getScheme()).encodedAuthority(h.getEncodedAuthority()).build().toString();
+    }
+    private static boolean isOld(Uri u) { return !OLD.isEmpty() && same(OLD, u); }
+    private static boolean isGame(Uri u) { return same(SERVER, u) || isOld(u); }
+
+    private static boolean same(String address, Uri u) {
+        Uri home = Uri.parse(address);
         // 0.9.9.9.8: the same host and the same scheme as the game (https): an http:// link to it could be changed on the way
         return home.getHost() != null && home.getHost().equals(u.getHost()) && home.getScheme() != null && home.getScheme().equals(u.getScheme());
     }
@@ -170,7 +207,7 @@ public class MainActivity extends Activity {
         setIntent(intent); // (0.9.9.9.9.6 round 6: the latest one, its link used up below)
         if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         Uri link = linkOf(intent);
-        if (link != null && isGame(link)) web.loadUrl(link.toString()); // an invite link while the app is open
+        if (link != null && isGame(link)) web.loadUrl(here(link)); // an invite link while the app is open
     }
 
     @Override
@@ -428,7 +465,7 @@ public class MainActivity extends Activity {
          *  this version the app is — one made earlier with the same version number has none (0), and the game offers
          *  "Update the app" while it's under APP_BUILD_NEEDS (src/shared/version.ts). Raise both with a change to the app's code. */
         @JavascriptInterface
-        public int appBuild() { return 7; } // (0.9.9.9.9.9 round 6: 3 - the moving painting, a deck's words whole; round 8: 4 - a deck's days ahead; round 10: 5 - the brush; round 11: 6 - the lanterns rise; round 12: 7 - the one logo, the sky clean where the lanterns hung)
+        public int appBuild() { return 8; } // (round 13: 8 - kanjiwizards.me; 0.9.9.9.9.9 round 6: 3 - the moving painting, a deck's words whole; round 8: 4 - a deck's days ahead; round 10: 5 - the brush; round 11: 6 - the lanterns rise; round 12: 7 - the one logo, the sky clean where the lanterns hung)
 
         /** {"mode", "until", "today", "home", "lock", "still", "live"} */
         @JavascriptInterface

@@ -61,7 +61,7 @@ test('0.9.9.9.9.3 search engines and AI assistants: a description, structured da
   assert.match(html, /<script type="application\/ld\+json">\{"@context":"https:\/\/schema\.org","@type":"VideoGame","name":"Kanji Wizards"/);
   assert.match(html, /<meta property="og:title"/);
   assert.match(src('public/robots.txt'), /User-agent: \*\nAllow: \/\nDisallow: \/api\//);
-  assert.match(src('public/sitemap.xml'), /<loc>https:\/\/kanji-battle-ev0o\.onrender\.com\/<\/loc>/);
+  assert.match(src('public/sitemap.xml'), /<loc>https:\/\/kanjiwizards\.me\/<\/loc>/);
   assert.match(src('public/llms.txt'), /^# Kanji Wizards\n/);
   // the structured data is valid JSON
   const ld = /<script type="application\/ld\+json">(.+?)<\/script>/.exec(html)![1];

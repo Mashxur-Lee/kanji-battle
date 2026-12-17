@@ -40,6 +40,8 @@ await build({ entryPoints: [r('src/client/chessworker.ts')], bundle: true, minif
 // 0.9.9.9.9.9 (round 5): the dictionary's draw-to-search reads a drawing on the device, in a worker of its own, from the
 // recogniser's reference strokes (the server's handwriting code, its file reading swapped out: it's sent the strokes)
 await build({ entryPoints: [r('src/client/handworker.ts')], bundle: true, minify: true, outfile: r('public/handworker.js'), target: 'es2020', plugins: [browserServer], logLevel: 'warning' });
+// 0.9.9.9.9.9 (round 13): /move.html's script - from the old address to kanjiwizards.me
+await build({ entryPoints: [r('src/client/move.ts')], bundle: true, minify: true, outfile: r('public/move.js'), target: 'es2020', logLevel: 'warning' });
 copyFileSync(r('data/kanji-patterns.json'), r('public/kanji-patterns.json'));
 copyFileSync(r('data/vocab.json'), r('public/vocab.json'));
 // 0.9.9.9.8: the page and the stylesheet as they are sent — without the notes written for whoever works on the code
@@ -67,7 +69,7 @@ writeFileSync(r('public/kanji.json'), JSON.stringify(kanjiTable(root)));
 // downloaded again only when the words change). Before, every build made every player download all of it again,
 // the 8 MB dictionary too; the dictionary isn't in here at all now (it comes when you open it, and is kept on the
 // device then — dictui.ts).
-const SHELL = ['/', '/index.html', '/privacy.html', '/terms.html', '/legal.css', '/app.js', '/arena3d.js', '/chessworker.js', '/handworker.js', '/style.css', '/favicon.svg', '/favicon.ico', '/icons/favicon-32.png', '/icons/favicon-64.png', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png',
+const SHELL = ['/', '/index.html', '/privacy.html', '/terms.html', '/legal.css', '/move.html', '/move.js', '/app.js', '/arena3d.js', '/chessworker.js', '/handworker.js', '/style.css', '/favicon.svg', '/favicon.ico', '/icons/favicon-32.png', '/icons/favicon-64.png', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png',
   // 0.9.9.9.9.3: the game's fonts (Latin, Cyrillic and the logo's kana and kanji) — offline too
   ...readdirSync(r('public/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `/fonts/${f}`),
   // 0.9.9.9.9.4: the arenas' surface detail (High)

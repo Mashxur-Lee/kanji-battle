@@ -25,7 +25,8 @@
   <small>If the server was asleep it can take up to a minute to wake up.</small>
 </div>
 <script>
-  const server = 'https://kanji-battle-ev0o.onrender.com/';
+  // (round 13: the app says which address it opens: …/offline.html#https://…)
+  const at = location.hash.slice(1), server = /^https?:/.test(at) ? at : 'https://kanjiwizards.me/';
   document.getElementById('retry').onclick = () => { if (server) location.href = server; };
   addEventListener('online', () => { if (server) location.href = server; });
 </script>

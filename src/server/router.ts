@@ -98,6 +98,8 @@ export interface ApiExtras {
   /** 0.9.9.9.9.6 (round 7): the automated tests' server (npm run test:e2e) makes many accounts — index.ts sets this only
    *  with KW_E2E=1 and no database (a local file), never in production */
   testLimits?: boolean;
+  /** 0.9.9.9.9.9 (round 13): from the old address to the new one (server only) */
+  moves?: { put(data: unknown): string | null; take(code: unknown): Record<string, string> | null };
   /** 0.9.9.9.9.7 (round 7): one new guest per network a day (server only — see guestgate.ts) */
   guestGate?: { check(ip: string): Promise<void>; made(ip: string): Promise<void> };
 }
@@ -137,6 +139,16 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
       if (r.method !== 'GET' && GUEST_BLOCKED.test(url) && r.token) {
         const g = await auth.authenticate(r.token).catch(() => null);
         if (g && isGuest(g)) throw new AuthError('Save your account first (it takes a moment) - then you can message and add friends', 403);
+      }
+      // 0.9.9.9.9.9 (round 13): what this browser kept at the old address, for the new one (MoveBox.ts, client/move.ts)
+      if (extras.moves && r.method === 'POST' && (url === '/api/move' || url === '/api/move/take')) {
+        if (!limiter.allow(`mv:${ip}`)) throw new AuthError('Too many attempts - wait a minute', 429);
+        if (url === '/api/move') {
+          const code = extras.moves.put((await r.json(512 * 1024)).data);
+          return code ? res(200, { code }) : res(400, { error: 'Nothing to move' });
+        }
+        const data = extras.moves.take((await r.json()).code);
+        return data ? res(200, { data }) : res(404, { error: 'This code was used already, or it is too old' });
       }
       if (r.method === 'POST' && url === '/api/guest') {
         // 0.9.9.9.6.9: play at once, no account

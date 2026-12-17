@@ -24,6 +24,8 @@ import { ChessHub } from './ChessHub';
 import { MnemonicPictures } from './mnemonics';
 import { createJudgePool } from './handwriting/pool';
 import { byteRange, createApiHandler } from './http';
+import { MoveBox } from './MoveBox';
+import { movedPage } from './oldSite';
 import { StudyService } from './study/StudyService';
 import { DailyService, secretSeed } from './study/DailyService';
 import { SocialService } from './study/SocialService';
@@ -217,7 +219,7 @@ const resetMail = async (m: ResetMail) => {
 };
 const ranked = new RankedService(store); // 0.9.9.9.9: the ladder and replays
 const dictMore = new DictMore();
-const api = createApiHandler(auth, study, { presence: (id) => hub.presence(id), daily, social, strokes: (ch) => strokeData.strokes(ch) ?? recognizer.strokes(ch) /* (0.9.9.9.9.9 round 11: KanjiVG's, for every character) */, recognize: (s) => (lookup ??= new Lookup(recognizer.refs, undefined, recognizer)).find(s, 12) /* (0.9.9.9.9.9 round 5: the device's way, for an app that can't run it) */, readApkg: (b64) => readApkg(Buffer.from(b64, 'base64')), ...(process.env.GIPHY_API_KEY ? { gifs: new Gifs(process.env.GIPHY_API_KEY) } : {}), ...(process.env.MNEMONIC_IMAGE_KEY ? { mnemonics: new MnemonicPictures(store, { key: process.env.MNEMONIC_IMAGE_KEY, model: process.env.MNEMONIC_IMAGE_MODEL || undefined, dailyCap: Number(process.env.MNEMONIC_DAILY_CAP) || 60, story: kanjiStory }) } : {}), insights, onlineCount: () => hub.onlineCount, aiOnline: () => aiPlayers.onlineNow(), aiAdmin: { list: () => aiPlayers.list(), setOff: (id, off) => aiPlayers.setOff(id, off) }, stories, dict: new DictService(), dictMore, inviteDecline: (id, name, fromId) => hub.decline(id, name, fromId), pushOn: () => push.enabled, messages, resetMail, ranked });
+const api = createApiHandler(auth, study, { moves: new MoveBox() /* (round 13) */, presence: (id) => hub.presence(id), daily, social, strokes: (ch) => strokeData.strokes(ch) ?? recognizer.strokes(ch) /* (0.9.9.9.9.9 round 11: KanjiVG's, for every character) */, recognize: (s) => (lookup ??= new Lookup(recognizer.refs, undefined, recognizer)).find(s, 12) /* (0.9.9.9.9.9 round 5: the device's way, for an app that can't run it) */, readApkg: (b64) => readApkg(Buffer.from(b64, 'base64')), ...(process.env.GIPHY_API_KEY ? { gifs: new Gifs(process.env.GIPHY_API_KEY) } : {}), ...(process.env.MNEMONIC_IMAGE_KEY ? { mnemonics: new MnemonicPictures(store, { key: process.env.MNEMONIC_IMAGE_KEY, model: process.env.MNEMONIC_IMAGE_MODEL || undefined, dailyCap: Number(process.env.MNEMONIC_DAILY_CAP) || 60, story: kanjiStory }) } : {}), insights, onlineCount: () => hub.onlineCount, aiOnline: () => aiPlayers.onlineNow(), aiAdmin: { list: () => aiPlayers.list(), setOff: (id, off) => aiPlayers.setOff(id, off) }, stories, dict: new DictService(), dictMore, inviteDecline: (id, name, fromId) => hub.decline(id, name, fromId), pushOn: () => push.enabled, messages, resetMail, ranked });
 
 // ── game ──────────────────────────────────────────────────────────────────────
 const judges = createJudgePool({
@@ -277,6 +279,9 @@ let pageHashesFor = -1;
 const server = createServer(async (req, res) => {
   if (await api(req, res)) return;
   const pathOnly = (req.url ?? '/').split('?')[0];
+  // 0.9.9.9.9.9 (round 13): the old address, for search engines and link previews: moved for good
+  const moved = movedPage(req.headers.host, req.headers['user-agent'], req.method, pathOnly);
+  if (moved) { res.writeHead(301, { Location: moved, 'Cache-Control': 'public, max-age=86400' }).end(); return; }
   // 0.9.9.9.9.9 (round 12): the rest of JMdict, for a device that keeps the dictionary (client/dictpack.ts)
   if (pathOnly === '/dict-more') { dictMore.send(String(req.headers['accept-encoding'] ?? ''), res); return; }
   if (pathOnly === '/download/KanjiWizards.apk') {

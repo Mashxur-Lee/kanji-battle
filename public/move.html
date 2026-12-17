@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Kanji Wizards</title>
+  <link rel="icon" href="/icons/favicon-32.png?2" type="image/png">
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; place-items: center; background: #0b0920; color: #ece8ff; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; text-align: center; }
+    main { padding: 24px; max-width: 420px; }
+    img { width: 190px; }
+    p { color: #c9c2ea; margin: 18px 0; }
+    button { font: inherit; font-weight: 700; color: #fff; background: #6d4bff; border: 0; border-radius: 12px; padding: 11px 22px; margin: 4px; cursor: pointer; }
+    #mvSkip { background: #2a2258; }
+  </style>
+</head>
+<body>
+<main>
+  <img src="/icons/logo.svg" alt="Kanji Wizards">
+  <p id="mvText" role="status">The game has moved to kanjiwizards.me. Taking you there…</p>
+  <div id="mvBtns" hidden><button id="mvAgain" type="button">Try again</button><button id="mvSkip" type="button">Go on without it</button></div>
+</main>
+<script src="/move.js"></script>
+</body>
+</html>
