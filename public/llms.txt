@@ -13,6 +13,7 @@ Play: https://kanjiwizards.me/ (browser), Android app and Windows app (links in 
 - Ranked 1v1 ladder (Elo), watching friends' games, shareable replays.
 - Languages: English and Russian.
 - Free to play; accounts are optional at first (guest play).
+- Official Instagram: https://www.instagram.com/kanji_wizards/
 
 ## Who it is for
 People learning Japanese who want practice that feels like a game: beginners (kana) to advanced (N1).

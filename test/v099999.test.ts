@@ -1950,3 +1950,11 @@ test('round 13: Home goes to the main menu wherever you are; a download icon sta
   assert.ok(src('src/client/nav.ts').includes("if (it.id === 'home' && ui.currentScreen() !== 'menu') ui.show('menu');"));
   assert.match(src('public/index.html'), /id="dictRailSave"[^>]*hidden/);
 });
+
+// ── 0.9.9.9.9.9 (round 14) ──
+test('round 14: the game\'s own accounts elsewhere are named where search engines read (sameAs), on the About pages and in llms.txt', () => {
+  const ig = 'https://www.instagram.com/kanji_wizards/';
+  const data = [...src('public/index.html').matchAll(/<script type="application\/ld\+json">([^]*?)<\/script>/g)].map((m) => JSON.parse(m[1]) as { '@type': string; sameAs?: string[] });
+  for (const t of ['WebSite', 'VideoGame']) assert.deepEqual(data.find((d) => d['@type'] === t)?.sameAs, [ig], t);
+  for (const f of ['public/about.html', 'public/about-ru.html', 'public/llms.txt']) assert.ok(src(f).includes(ig), f);
+});
