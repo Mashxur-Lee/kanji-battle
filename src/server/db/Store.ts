@@ -694,6 +694,13 @@ export class FileStore extends MemoryStore {
     const daily = Object.fromEntries([...this.dailyResults].map(([day, m]) => [day, Object.fromEntries(m)]));
     const friends = Object.fromEntries([...this.friendLinks].map(([uid, m]) => [uid, Object.fromEntries(m)]));
     writeFileSync(tmp, JSON.stringify({ xpScheme: 2, users: [...this.users.values()], srs, avatars, matches: Object.fromEntries(this.history), activity, daily, friends, reports: this.reportList, events: this.eventLog, messages: this.dms, custom: Object.fromEntries(this.custom), groups: [...this.groups.values()], groupMembers: this.members, media: [...this.mediaFiles.values()].map((m) => ({ id: m.id, ownerId: m.ownerId, mime: m.mime, at: m.at, b64: m.data.toString('base64') })), values: Object.fromEntries(this.values) }));
-    renameSync(tmp, this.file); // atomic replace
+    // atomic replace (0.9.9.9.9.9 round 13: on Windows an antivirus or the search index may hold the file for a moment, and
+    // the request answered "Server error": it is tried again for up to ~0.3 s. Only local and test servers keep a file)
+    for (let i = 0; ; i++) {
+      try { renameSync(tmp, this.file); return; } catch (e) {
+        if (i >= 9 || !['EPERM', 'EACCES', 'EBUSY'].includes((e as { code?: string }).code ?? '')) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30);
+      }
+    }
   }
 }

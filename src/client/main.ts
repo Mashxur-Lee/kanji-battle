@@ -429,7 +429,7 @@ async function wakeServer(): Promise<'up' | 'offline' | 'gave-up'> {
   const net = (navigator as Navigator & { connection?: { effectiveType?: string; rtt?: number; downlink?: number } }).connection;
   const slow = !!net && (/^(slow-2g|2g|3g)$/.test(net.effectiveType ?? '') || (net.rtt ?? 0) > 700 || (net.downlink ?? 10) < 0.6);
   scr.querySelector('.wake-title')!.textContent = tr(slow ? 'Slow internet - connecting…' : 'Connecting to the server…');
-  scr.querySelector('.wake-why')!.textContent = tr(slow ? 'Your connection is slow right now - this can take a while.' : 'If the server was asleep it takes about a minute to start.');
+  scr.querySelector('.wake-why')!.textContent = tr(slow ? 'Your connection is slow right now - this can take a while.' : 'If the game has just been updated, the server takes about a minute to start.');
   scr.hidden = false;
   off.hidden = !(await offline.canGoOffline());
   const t0 = Date.now();

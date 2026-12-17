@@ -2021,7 +2021,7 @@ const RU: Record<string, string> = {
   "Slow internet - connecting…": "Медленный интернет — подключаемся…",
   "Connecting to the server…": "Подключаемся к серверу…",
   "Your connection is slow right now - this can take a while.": "Сейчас медленное соединение — это может занять время.",
-  "If the server was asleep it takes about a minute to start.": "Если сервер спал, он запускается около минуты.",
+  "If the game has just been updated, the server takes about a minute to start.": "Если игру только что обновили, сервер запускается около минуты.",
   "Import into": "Импорт в",
   "Anki (.apkg), Quizlet, a list": "Anki (.apkg), Quizlet, список",
   "Delete the deck": "Удалить колоду",
