@@ -73,8 +73,10 @@ export async function blink(next: () => void): Promise<void> {
   el.hidden = false;
   for (const a of el.getAnimations({ subtree: true })) a.cancel();
   move(el, [[...OPEN, 0, 'cubic-bezier(.3, 0, .8, .8)'], [0.92, 1, 0.42, 'cubic-bezier(.3, .25, .5, 1)'], [0, 1, 1]], SHUT_MS);
-  el.animate([{ background: 'rgba(4, 2, 10, 0)' }, { background: 'rgba(4, 2, 10, .12)', offset: 0.75 }, { background: 'rgba(4, 2, 10, 1)' }], { duration: SHUT_MS, fill: 'forwards' });
-  await sleep(SHUT_MS + 20); // (a timer, not the animation's end: a hidden page never finishes one)
+  const shut = el.animate([{ background: 'rgba(4, 2, 10, 0)' }, { background: 'rgba(4, 2, 10, .12)', offset: 0.75 }, { background: 'rgba(4, 2, 10, 1)' }], { duration: SHUT_MS, fill: 'forwards' });
+  // (shut on the screen, not by the clock: an animation starts with the next picture drawn, and putting up the battle while the
+  // lids were still a slit apart held them there; the clock is for a hidden page, which never finishes one)
+  await Promise.race([shut.finished.then(() => frames(2)).catch(() => {}), sleep(SHUT_MS + 500)]);
   if (mine !== turn) return;
   eyesNow();
   // (the new screen laid out and the arena's first frame drawn, behind them)

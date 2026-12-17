@@ -718,6 +718,10 @@ function onMessage(msg: ServerMessage) {
       if ((ui.currentScreen() === 'chess' || ui.currentScreen() === 'clash') && !roomLobbyNow) { pendingRoomLobby = msg; break; }
       roomLobbyNow = false;
       ui.showLobby(code, msg.mode, msg.players, you, msg.hostId, msg.maxPlayers, msg.minPlayers, msg.open === true, msg.settings);
+      // 0.9.9.9.9.9 (round 13): Rapid has no study phase to build its arena in - it is built here, once the opponent is in the room
+      // (it was built as the battle began: the eyes stayed shut for 3 s, over the first word too)
+      clearTimeout(rapidPrime);
+      if (msg.mode === 'rapid' && msg.players.length >= msg.minPlayers) rapidPrime = window.setTimeout(() => { if (mode === 'rapid' && ui.currentScreen() === 'lobby') primeArena(mode, players, you); }, 250);
       // 0.9.9.9.4: the room's chat, once somebody else (a person) is here — or has already written
       if (msg.players.filter((p) => !p.bot).length > 1 || ui.$('lobbyChatLog').childElementCount) ui.$('lobbyChat').hidden = false;
       void renderLobbyInvites(true, msg.players.map((p) => p.id));
@@ -1615,6 +1619,7 @@ initDeck({
 // ── results ──────────────────────────────────────────────────────────────────
 ui.$('rematch').onclick = () => socket.send({ type: 'rematch' });
 // results → back to this room's lobby (same players, pick the next mode together)
+let rapidPrime = 0;
 let lobbyRequested = false;
 let pendingLobby: Extract<ServerMessage, { type: 'lobby' }> | null = null;
 ui.$('resultLobby').onclick = () => {
