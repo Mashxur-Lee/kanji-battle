@@ -14,7 +14,7 @@ import { initTasks, noteBattle, renderTasks, taskActions, tasksAtLogin, tasksCha
 import { checkRewards } from './rewards';
 import { initWhatsNew } from './whatsnew';
 initWhatsNew();
-import { adminTab, onAdminSelfTest, refreshInboxBadge, setAdminTab } from './adminui';
+import { adminTab, backToReport, onAdminSelfTest, refreshInboxBadge, setAdminTab } from './adminui';
 import { gameKbAvailable, gameKbPref, gameKbReset, setGameKb, setGameKbPref } from './gamekb';
 import { celebrate, celebrateNew, comboMilestone } from './achievements';
 import { knownFriends, railScreen, refreshRail, setRailMe, setRailUser } from './friendrail';
@@ -58,6 +58,7 @@ import { dailyPending, openDaily } from './dailyui';
 import { closeRematchAsk, initFriends, onFriendEvent, onFriendPresence, onInvite, onInviteDeclined, onRematchAsk, refreshFriendsBadge, renderLobbyInvites } from './friendsui';
 import { alertsOn, pushSignedOut, registerPush, setAlerts } from './push';
 import { blink, eyesForget, eyesNow } from './eyelids'; // 0.9.9.9.9.9 (round 13)
+import { initReview, reviewWaits } from './review';
 import { initWatch, LEAVING, liveEnded, liveStarted, mayWhileWatching, playReplay, stopWatching, watching, type ReplayState } from './watch';
 import { renderRankBox } from './ladder';
 import { canPlay, resetPageTours, initTutorial, inTutorialBattle, lockText, setModeAccess, startTutorial, tutorialChallenge, tutorialScreen, tutorialTouring } from './tutorial';
@@ -1776,10 +1777,12 @@ function replayFromLink(): boolean {
   void openReplay(id);
   return true;
 }
+initReview({ watch: async (id, side) => { await openReplay(id, side); return !!watching(); } });
 initWatch({
   feed: (m) => onMessage(m),
   restore: restoreReplay,
-  leave: () => { backToMenu(); if (!user) showAuth(); },
+  // (0.9.9.9.9.9 round 13: a replay watched from a report goes back to the report)
+  leave: () => { backToMenu(); if (!user) showAuth(); else if (reviewWaits()) { backToReport(); void openAdmin(); } },
   unwatch: () => { watchedFriend = ''; socket.send({ type: 'unwatch' }); },
   toast: (s) => ui.toast(s, 3000),
 });

@@ -1745,3 +1745,62 @@ test('0.9.9.9.9.9 round 13 a book\'s sound goes with its spell (the ball bursts,
   // no part of a book without a normal: its pixels were "not a number", and the glow spread them over the whole view
   assert.ok(src('src/client/books3d.ts').includes('keep.length < n.count'));
 });
+
+test('0.9.9.9.9.9 round 13 a report can be checked: the chat and the rooms as they stood, the conversations, the matches - admins only, by the report', async () => {
+  const { MemoryStore } = await import('../src/server/db/Store'), { SocialService } = await import('../src/server/study/SocialService'), { SessionHub } = await import('../src/server/Session');
+  const { ReviewService, withoutEvidence, REPLAY_MS } = await import('../src/server/study/ReviewService');
+  const { talkLog, TalkLog } = await import('../src/server/TalkLog'), { REPLAY_DAYS } = await import('../src/server/study/RankedService');
+  assert.equal(REPLAY_MS, REPLAY_DAYS * 86_400_000);
+  const store = new MemoryStore();
+  const mk = (username: string) => store.create({ username, passwordHash: 'x', role: 'player' } as never);
+  const ann = await mk('annrv'), bob = await mk('bobrv'), cat = await mk('catrv');
+  const social = new SocialService(store, new SessionHub(() => {})), say = (from: string, to: string, text: string, at: number) => store.addMessage({ fromId: from, toId: to, text, at } as never);
+  const now = Date.now();
+  await say(ann.id, bob.id, 'good game', now - 5000); await say(bob.id, ann.id, 'an insult', now - 4000); await say(bob.id, cat.id, 'to somebody else', now - 3000);
+  talkLog.add('chess:1', 'Kanji chess', { from: bob.id, name: 'bobrv', text: 'said in the room', at: now }); talkLog.add('chess:1', 'Kanji chess', { from: ann.id, name: 'annrv', text: 'hey', at: now });
+  talkLog.add('chess:2', 'Kanji chess', { from: cat.id, name: 'catrv', text: 'a room bob was not in', at: now });
+  await store.saveReplay('r'.repeat(16), now - 30 * 86_400_000, Buffer.from('x')); await store.saveReplay('q'.repeat(16), now - 30 * 86_400_000, Buffer.from('x'));
+  await store.addMatch(bob.id, { mode: 'reading', outcome: 'win', character: 'wizard', at: now - 30 * 86_400_000, opponents: [], replay: 'r'.repeat(16), you: bob.id, players: [], winnerId: bob.id, teamWon: null, reason: 'ko', stats: { [bob.id]: { damageDealt: 1, attempts: 20, correct: 20, accuracy: 1, avgResponseMs: 300, bestCombo: 20, words: [], struggled: [] } } } as never);
+  const msgs = await store.messagesBetween(ann.id, bob.id, 10), insult = msgs.find((m) => m.text === 'an insult')!;
+  await social.report(ann, bob.id, 'rude', 'he was rude', insult.id);
+  const [rep] = (await store.reports(10)).filter((r) => r.kind === 'report');
+  assert.ok(rep.meta.includes('said in the room') && !withoutEvidence(rep).meta.includes('said in the room'), 'the inbox lists it without the evidence');
+  // deleted afterwards: still there, and marked
+  await store.updateMessage(insult.id, { deleted: true, text: '' });
+  const review = new ReviewService(store), r = await review.open(rep.id);
+  assert.equal(r.target.login, 'bobrv'); assert.equal(r.by.name, 'annrv'); assert.equal(r.message, insult.id); assert.equal(r.target.reports, 1);
+  const line = r.evidence.chat.find((l) => l.id === insult.id)!;
+  assert.equal(line.text, 'an insult'); assert.equal((line as { gone?: boolean }).gone, true);
+  assert.deepEqual(r.evidence.rooms.map((x) => x.lines.map((l) => l.text)), [['said in the room', 'hey']], 'only the rooms they wrote in');
+  assert.deepEqual(r.chats.map((c) => [c.name, c.reporter]), [['annrv', true], ['catrv', false]], 'the reporter first');
+  assert.deepEqual((await review.chat(rep.id, cat.id)).lines.map((l) => [l.name, l.text]), [['bobrv', 'to somebody else']]);
+  // the match: how they answered, and its replay held until the report is done
+  assert.deepEqual([r.matches[0].accuracy, r.matches[0].avgMs, r.matches[0].replay], [1, 300, 'r'.repeat(16)]);
+  assert.equal(await store.sweepReplays(now - 7 * 86_400_000), 1, 'the other old replay goes'); assert.ok(await store.replay('r'.repeat(16)));
+  await store.setReportDone(rep.id, true);
+  assert.equal((await review.open(rep.id)).matches[0].replay, undefined);
+  assert.equal(await store.sweepReplays(now - 7 * 86_400_000), 1); assert.equal(await store.replay('r'.repeat(16)), null);
+  // no way in without a report; an account deleted goes from the evidence, and a report about it too
+  await assert.rejects(review.open('nope'), /No such report/);
+  await assert.rejects(review.chat(rep.id, 'g:somegroup'), /not in that group/);
+  await store.deleteUser(ann.id);
+  const kept = (await store.reports(10)).find((x) => x.id === rep.id)!;
+  assert.ok(kept.meta.includes('an insult') && !kept.meta.includes('good game'));
+  await store.deleteUser(bob.id);
+  assert.equal((await store.reports(10)).some((x) => x.id === rep.id), false);
+  // the room log: the last lines, a day
+  let t = 0; const log = new TalkLog(() => t);
+  for (let i = 0; i < 80; i++) log.add('a', 'Deck Duel', { from: 'u', name: 'u', text: String(i), at: t });
+  assert.equal(log.of('u')[0].lines.length, 60); assert.equal(log.of('u')[0].lines.at(-1)!.text, '79');
+  t = 25 * 3_600_000; assert.deepEqual(log.of('u'), []);
+});
+
+test('0.9.9.9.9.9 round 13 checking a report: admins only, said in the report window and on the privacy page', () => {
+  const r = src('src/server/router.ts'), at = r.indexOf("a player report opened - its evidence"), part = r.slice(at, at + 400);
+  assert.ok(at > 0 && part.indexOf('await auth.requireAdmin(r.token);') < part.indexOf('review.'), 'the admin is checked before anything is read');
+  assert.ok(src('src/client/account.ts').includes('may look at the player’s messages and replays to check it'));
+  const p = src('public/privacy.html');
+  assert.ok(p.includes('the team may look at your messages to check the report') && p.includes('команда может посмотреть ваши сообщения, чтобы проверить жалобу') && !/30 days|30 дней/.test(p));
+  const pg = src('src/server/db/PgStore.ts');
+  for (const f of ['sweepReplays', 'trimReplays']) assert.ok(new RegExp(`async ${f}.*kw_reports p where p.kind = 'report' and not p.done`).test(pg), f);
+});

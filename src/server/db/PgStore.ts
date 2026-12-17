@@ -6,7 +6,7 @@ import type { Level, MatchDetail, MatchSummary, Role } from '../../shared/protoc
 import type { BackgroundId, FlameId, StaffId } from '../../shared/progress';
 import { deckOf, type CardState, type CustomWord, type DeckId, type SrsCard } from '../../shared/srs';
 import { createHash, randomUUID } from 'node:crypto';
-import { MATCH_HISTORY_LIMIT, REPORTS_KEPT, UsernameTakenError, EmailTakenError, type AchStats, type ActivityDelta, type GameEventRow, type Report, type DirectMessage, type ConversationRow, type MessagePatch, type ChatGroup, type GroupMember, type GroupRole, type MediaFile, DEFAULT_PERMS, type AvatarImage, type DailyResult, type DayActivity, type DailyPlan, type FriendLink, type NewUser, type SavedReplay, type Store, type UserPatch, type UserRecord } from './Store';
+import { forgetInReport, MATCH_HISTORY_LIMIT, REPORTS_KEPT, UsernameTakenError, EmailTakenError, type AchStats, type ActivityDelta, type GameEventRow, type Report, type DirectMessage, type ConversationRow, type MessagePatch, type ChatGroup, type GroupMember, type GroupRole, type MediaFile, DEFAULT_PERMS, type AvatarImage, type DailyResult, type DayActivity, type DailyPlan, type FriendLink, type NewUser, type SavedReplay, type Store, type UserPatch, type UserRecord } from './Store';
 
 /**
  * Postgres store (Neon, or any Postgres). Set DATABASE_URL. Tables are created on first start.
@@ -379,6 +379,11 @@ export class PgStore implements Store {
     const r = await this.sql`delete from kw_users where id = ${id}`;
     if (r.count > 0) await this.sql`delete from kw_messages where from_id = ${id} or to_id = ${id}`;
     if (r.count > 0) await this.sql`delete from kw_values where key = ${`udecks:${id}`}`; // (0.9.9.9.9.6: their own decks)
+    // 0.9.9.9.9.9 (round 13): …and what the player reports kept of them
+    if (r.count > 0) for (const p of await this.sql<{ id: string; meta: string }[]>`select id, meta from kw_reports where kind = 'report' and position(${id} in meta) > 0`) {
+      const meta = forgetInReport(p.meta, id);
+      if (meta === null) await this.sql`delete from kw_reports where id = ${p.id}`; else await this.sql`update kw_reports set meta = ${meta} where id = ${p.id}`;
+    }
     return r.count > 0;
   }
   async update(id: string, patch: UserPatch) {
@@ -725,8 +730,8 @@ export class PgStore implements Store {
   }
   async saveReplay(id: string, at: number, data: Buffer) { await this.sql`insert into kw_replays (id, at, data) values (${id}, ${at}, ${data}) on conflict (id) do nothing`; }
   async replay(id: string) { const [r] = await this.sql<Array<{ data: Buffer }>>`select data from kw_replays where id = ${id}`; return r ? Buffer.from(r.data) : null; }
-  async sweepReplays(before: number) { return (await this.sql`delete from kw_replays r where r.at < ${before} and not exists (select 1 from kw_saved_replays s where s.replay_id = r.id)`).count; }
-  async trimReplays(keep: number) { return (await this.sql`delete from kw_replays where id in (select r.id from kw_replays r where not exists (select 1 from kw_saved_replays s where s.replay_id = r.id) order by r.at desc offset ${Math.max(0, keep)})`).count; }
+  async sweepReplays(before: number) { return (await this.sql`delete from kw_replays r where r.at < ${before} and not exists (select 1 from kw_saved_replays s where s.replay_id = r.id) and not exists (select 1 from kw_reports p where p.kind = 'report' and not p.done and position(r.id in p.meta) > 0)`).count; }
+  async trimReplays(keep: number) { return (await this.sql`delete from kw_replays where id in (select r.id from kw_replays r where not exists (select 1 from kw_saved_replays s where s.replay_id = r.id) and not exists (select 1 from kw_reports p where p.kind = 'report' and not p.done and position(r.id in p.meta) > 0) /* (0.9.9.9.9.9 round 13: an open report's evidence) */ order by r.at desc offset ${Math.max(0, keep)})`).count; }
   // 0.9.9.9.9.5: replays saved to accounts
   async savedReplays(userId: string) {
     const rows = await this.sql<Array<{ replay_id: string; saved_at: string; at: string; mode: string; label: string }>>`select replay_id, saved_at, at, mode, label from kw_saved_replays where user_id = ${userId} order by saved_at desc`;

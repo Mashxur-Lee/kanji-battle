@@ -237,6 +237,21 @@ export const SUPPORT_ID = 'support';
 export interface Report { id: string; kind: ReportKind; userId: string | null; username: string; text: string; meta: string; at: number; done: boolean; count?: number }
 export interface GameEventRow { userId: string | null; name: string; at: number }
 export const REPORTS_KEPT = 500; // the newest; errors beyond that are dropped
+/**
+ * 0.9.9.9.9.9 (round 13): an account is deleted, and "everything in it" means what a player report kept of it too: a report
+ * about them goes (null), and what they wrote goes from the evidence of any other.
+ */
+export function forgetInReport(meta: string, userId: string): string | null {
+  try {
+    const m = JSON.parse(meta) as { target?: string; evidence?: { chat: Array<{ from: string }>; rooms: Array<{ lines: Array<{ from: string }> }> } };
+    if (m.target === userId) return null;
+    if (m.evidence) {
+      m.evidence.chat = m.evidence.chat.filter((l) => l.from !== userId);
+      for (const r of m.evidence.rooms) r.lines = r.lines.filter((l) => l.from !== userId);
+    }
+    return JSON.stringify(m);
+  } catch { return meta; }
+}
 
 export class UsernameTakenError extends Error {}
 /** 0.9.9.9.6.6: that mailbox already has an account */
@@ -264,7 +279,7 @@ export interface Snapshot {
   /** today's daily challenge (UTC day) and your result, if you played it */
   daily: { day: string; result: { correct: number; ms: number; marks?: string } | null } | null;
 }
-const summaryOf = (m: MatchDetail): MatchSummary => ({ id: m.id, mode: m.mode, outcome: m.outcome, character: m.character, at: m.at, opponents: m.opponents });
+const summaryOf = (m: MatchDetail): MatchSummary => ({ id: m.id, mode: m.mode, outcome: m.outcome, character: m.character, at: m.at, opponents: m.opponents, ...(m.replay ? { replay: m.replay } : {}), ...(m.ranked ? { ranked: true } : {}) }); // (0.9.9.9.9.9 round 13: + the replay and Ranked, as PgStore gives them)
 
 const blankProgress = () => ({ dailyNew: 25, newToday: 0, badges: [] as string[], starred: [] as string[], dailyPlan: null as DailyPlan | null, xp: 0, background: 'forest' as BackgroundId, studyLevels: [] as Level[], lastNewDate: null, newNotice: 0, critCount: 0, critExpires: 0, wins: 0, losses: 0, avatarV: 0, flame: 'blue' as FlameId, staff: 'verdant' as StaffId, tutorialDone: true, unlocks: [] as string[], loginDay: null as string | null, streak: 0, streakDay: null as string | null, border: 'none', bestStreak: 0 });
 
@@ -305,6 +320,7 @@ export class MemoryStore implements Store {
     this.members = this.members.filter((m) => m.userId !== id);
     this.dms = this.dms.filter((m) => m.fromId !== id && m.toId !== id);
     this.saved.delete(id);
+    this.reportList = this.reportList.flatMap((r) => { const meta = r.kind === 'report' ? forgetInReport(r.meta, id) : r.meta; return meta === null ? [] : [{ ...r, meta }]; }); // (round 13)
     this.values.delete(`udecks:${id}`); // (0.9.9.9.9.6: their own decks)
     this.persist();
     return true;
@@ -617,7 +633,7 @@ export class MemoryStore implements Store {
   async saveMnemonicPic(ch: string, mime: string, data: Buffer) { this.mnemonicPics.set(ch, { mime, data }); }
   // 0.9.9.9.9.5: replays saved to accounts
   protected saved = new Map<string, SavedReplay[]>();
-  private keptIds() { const s = new Set<string>(); for (const l of this.saved.values()) for (const r of l) s.add(r.id); return s; }
+  private keptIds() { const s = new Set<string>(); for (const l of this.saved.values()) for (const r of l) s.add(r.id); for (const p of this.reportList) if (p.kind === 'report' && !p.done) for (const id of this.replays.keys()) if (p.meta.includes(id)) s.add(id); /* (0.9.9.9.9.9 round 13: an open report's evidence) */ return s; }
   async savedReplays(userId: string) { return [...(this.saved.get(userId) ?? [])].sort((a, b) => b.savedAt - a.savedAt).map((r) => ({ ...r })); }
   async addSavedReplay(userId: string, r: SavedReplay) {
     const l = this.saved.get(userId) ?? [];

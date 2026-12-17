@@ -145,7 +145,7 @@ export function codeDialog(opts: { to: string; ask?: boolean; onDone: (u: Public
 export function reportDialog(target: { id: string; name: string }, onSent: () => void, messageId?: string) {
   const { d, f } = dialog('report-dialog');
   const h3 = el('h3', '', `${tr('Report')} ${target.name}`);
-  const hint = el('p', 'hint', tr('The team reads every report. They aren’t told who reported them.'));
+  const hint = el('p', 'hint', tr('The team reads every report, and may look at the player’s messages and replays to check it. They aren’t told who reported them.'));
   const reasons: Array<[string, string]> = [['rude', 'Rude or hurtful'], ['spam', 'Spam'], ['cheating', 'Cheating'], ['name', 'Inappropriate name or picture'], ['other', 'Something else']];
   const list = el('div', 'report-reasons');
   for (const [v, label] of reasons) {

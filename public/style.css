@@ -10443,3 +10443,73 @@ body:has(#kanjiDay:not([hidden]) .kd-lock) .audio-ctl .lock-btn:is(*, #kw#kw) { 
 
 /* ── 0.9.9.9.9.9 (round 13): a spell book in 2D is short and wide, not as tall as a staff ── */
 .pixel-staff:has(> .book-art) { aspect-ratio: 58 / 76; }
+
+/* ── 0.9.9.9.9.9 (round 13): a player report opened by an admin (src/client/review.ts) ── */
+.review-dialog { width: min(1040px, calc(100vw - 32px)); height: min(860px, calc(100dvh - 48px)); padding: 20px 22px; box-sizing: border-box; overflow: hidden; }
+.review-dialog[open] { display: flex; flex-direction: column; gap: 12px; }
+dialog.kw-win.review-dialog > button.win-x { position: absolute; top: 14px; right: 14px; float: none; margin: 0; }
+dialog.kw-win.review-dialog .win-title { margin: 0; padding-right: 48px; }
+.review-dialog .rv-name { color: #c9b8ff; }
+.review-dialog .rv-facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: -4px 0 0; color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; }
+.review-dialog .rv-banned { color: #ff7a86; font-weight: 800; }
+.review-dialog .rv-about { padding: 10px 14px; border-radius: 14px; background: rgba(255, 120, 130, .09); border: 1px solid rgba(255, 120, 130, .3); }
+.review-dialog .rv-by { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.review-dialog .rv-why { color: #ff9aa4; }
+.review-dialog .rv-text { margin: 6px 0 0; max-height: 7.6em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-dialog .rv-tabs { align-self: flex-start; }
+.review-dialog .rv-tabs > button { display: inline-flex; align-items: center; gap: 7px; }
+.review-dialog .rv-tabs small { opacity: .75; font-variant-numeric: tabular-nums; }
+.review-dialog .rv-body { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.review-dialog .rv-empty { text-align: center; padding: 28px 12px; }
+.review-dialog .rv-sec + .rv-sec { margin-top: 18px; }
+.review-dialog .rv-sec h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 1rem; }
+.review-dialog .rv-line { padding: 7px 12px; border-left: 3px solid rgba(160, 140, 255, .22); }
+.review-dialog .rv-line + .rv-line { margin-top: 2px; }
+.review-dialog .rv-line.them { border-left-color: #ff8a94; background: rgba(255, 120, 130, .06); border-radius: 0 10px 10px 0; }
+.review-dialog .rv-line.reported { background: rgba(255, 120, 130, .17); }
+.review-dialog .rv-lh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; font-size: .86rem; }
+.review-dialog .rv-lh small { color: var(--muted); }
+.review-dialog .rv-line.them .rv-lh > b { color: #ffa9b1; }
+.review-dialog .rv-line p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-dialog .rv-lh em { font-style: normal; font-weight: 700; font-size: .8rem; color: #ffc56e; }
+.review-dialog .rv-photo { display: block; max-width: 220px; max-height: 220px; margin-top: 6px; border-radius: 10px; cursor: zoom-in; }
+.review-dialog .rv-body[data-view="chats"] { overflow: hidden; }
+.review-dialog .rv-chats { display: grid; grid-template-columns: minmax(200px, 290px) minmax(0, 1fr); gap: 14px; height: 100%; }
+.review-dialog .rv-list, .review-dialog .rv-thread { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.review-dialog .rv-list { display: flex; flex-direction: column; gap: 4px; }
+.review-dialog .rv-chat { display: block; flex: none; width: 100%; margin: 0; padding: 9px 12px; text-align: left; border: 1px solid transparent; border-radius: 12px; background: rgba(255, 255, 255, .04); box-shadow: none; color: var(--text); }
+.review-dialog .rv-chat:hover { background: rgba(255, 255, 255, .08); transform: none; filter: none; }
+.review-dialog .rv-chat.on { border-color: rgba(170, 150, 255, .6); background: rgba(140, 115, 255, .2); }
+.review-dialog .rv-cn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; }
+.review-dialog .rv-cn i { font-style: normal; font-size: .76rem; color: var(--muted); }
+.review-dialog .rv-cn i.rep { color: #ffc56e; font-weight: 700; }
+.review-dialog .rv-chat small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.review-dialog .rv-back { display: none; }
+.review-dialog .rv-more { display: block; margin: 0 auto 10px; }
+.review-dialog .rv-more[hidden] { display: none; }
+.review-dialog .rv-note { margin: 0 0 10px; }
+.review-dialog .rv-match { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 12px; background: rgba(255, 255, 255, .04); border-left: 4px solid var(--line); }
+.review-dialog .rv-match + .rv-match { margin-top: 6px; }
+.review-dialog .rv-match.win { border-left-color: #3ddc84; } .review-dialog .rv-match.loss { border-left-color: #ff4d5e; }
+.review-dialog .rv-match.win .rv-res { color: #3ddc84; } .review-dialog .rv-match.loss .rv-res { color: #ff7a86; }
+.review-dialog .rv-mw small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.review-dialog .rv-nums { display: flex; gap: 18px; font-variant-numeric: tabular-nums; }
+.review-dialog .rv-nums span { display: flex; flex-direction: column; align-items: center; min-width: 58px; }
+.review-dialog .rv-nums small { color: var(--muted); font-size: .76rem; }
+.review-dialog .rv-acts { margin-top: 0 !important; }
+.review-dialog .rv-acts [hidden] { display: none; }
+@media (max-width: 759px) {
+  .review-dialog { width: calc(100vw - 16px); height: calc(100dvh - 24px); padding: 16px 14px; }
+  .review-dialog[open] { gap: 10px; }
+  .review-dialog .rv-facts { font-size: .84rem; gap: 2px 12px; }
+  .review-dialog .rv-tabs { align-self: stretch; display: grid; grid-template-columns: auto auto auto; }
+  .review-dialog .rv-tabs > button { justify-content: center; padding: 8px 6px; font-size: .88rem; }
+  .review-dialog .rv-chats { grid-template-columns: minmax(0, 1fr); }
+  .review-dialog .rv-thread { display: none; }
+  .review-dialog .rv-chats.open .rv-list { display: none; }
+  .review-dialog .rv-chats.open .rv-thread { display: block; }
+  .review-dialog .rv-back { display: inline-block; margin: 0 0 8px; }
+  .review-dialog .rv-match { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 8px 10px; padding: 10px; }
+  .review-dialog .rv-nums { grid-column: 1 / 4; grid-row: 2; justify-content: space-around; }
+  .review-dialog .rv-acts > * { flex: 1; min-width: 0 !important; }
+}

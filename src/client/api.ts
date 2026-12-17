@@ -77,6 +77,15 @@ export interface StoryData { title: { ja: string; en: string; ru: string }; line
 export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
 
 export interface AdminReport { id: string; kind: 'bug' | 'suggestion' | 'error' | 'report'; userId: string | null; username: string; text: string; meta: string; at: number; done: boolean; count?: number }
+// 0.9.9.9.9.9 (round 13): a player report opened by an admin (server/study/ReviewService.ts)
+export interface ReviewLine { id: string; from: string; name: string; text: string; at: number; media?: string; photo?: boolean; deleted?: boolean; gone?: boolean }
+export interface ReportReview {
+  id: string; text: string; at: number; done: boolean; reason: string; message: string | null; by: { id: string | null; name: string };
+  target: { id: string; login: string; name: string; level: number; wins: number; losses: number; since: number; banned: boolean; admin: boolean; reports: number };
+  evidence: { chat: ReviewLine[]; rooms: Array<{ where: string; lines: Array<{ from: string; name: string; text: string; at: number }> }> };
+  chats: Array<{ with: string; name: string; group: boolean; reporter: boolean; at: number; last: string }>;
+  matches: Array<MatchSummary & { accuracy: number | null; avgMs: number | null; correct: number }>;
+}
 export interface AdminStats {
   onlineNow: number; players: number; daily: Array<{ day: string; signups: number; active: number }>;
   day1: { players: number; returned: number }; day7: { players: number; returned: number };
@@ -253,6 +262,8 @@ export const api = {
   users: () => call<{ users: AdminUserRow[]; storage: string; persistent: boolean }>('GET', '/api/admin/users'),
   inbox: () => call<{ reports: AdminReport[] }>('GET', '/api/admin/inbox'),
   inboxDone: (id: string, done: boolean) => call<{ ok: boolean }>('POST', `/api/admin/inbox/${encodeURIComponent(id)}`, { done }),
+  reportReview: (id: string) => call<{ review: ReportReview }>('GET', `/api/admin/reports/${encodeURIComponent(id)}`),
+  reviewChat: (id: string, other: string, before?: number) => call<{ lines: ReviewLine[]; more: boolean }>('GET', `/api/admin/reports/${encodeURIComponent(id)}/chat?with=${encodeURIComponent(other)}${before ? `&before=${before}` : ''}`),
   inboxDelete: (id: string) => call<{ ok: boolean }>('DELETE', `/api/admin/inbox/${encodeURIComponent(id)}`),
   adminStats: () => call<AdminStats>('GET', '/api/admin/stats'),
   /** 0.9.9.9.6.3: an admin's own account, for testing — a streak of any length, or the win/loss record wiped */
