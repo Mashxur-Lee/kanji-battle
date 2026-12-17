@@ -84,6 +84,24 @@ the phone's permission, its Firebase token, the server's push, Google's answer �
 ("Push is not switched on on the game's server", "Google refused the push (403 …)", …). A push Google refuses
 also shows in Admin → errors.
 
+## The domain (kanjiwizards.me) and search engines
+
+The game lives at `https://kanjiwizards.me` (0.9.9.9.9.9 round 13). DNS is at Namecheap: `A @ 216.24.57.1` and
+`CNAME www → <service>.onrender.com`; Render makes the certificate.
+
+- **Keep Render's own address on** (Settings → Custom Domains → Render Subdomain). Apps installed before the move and old
+  links still use it: a browser there is taken to the new address with its sign-in and settings (`src/server/oldSite.ts`,
+  `MoveBox.ts`, `public/move.html`), older apps go on working.
+- The domain has to be renewed at Namecheap every year.
+- Found on Google: [Search Console](https://search.google.com/search-console) → Add property → **Domain** → `kanjiwizards.me` →
+  add the TXT record it shows at Namecheap (Advanced DNS, host `@`) → Verify. Then **Sitemaps** → `https://kanjiwizards.me/sitemap.xml`,
+  and **URL inspection** → the address → Request indexing for `/`, `/about.html` and `/about-ru.html`.
+- [Bing Webmaster Tools](https://www.bing.com/webmasters) can take the site over from Search Console in one click (Bing's index also serves
+  DuckDuckGo and some AI assistants); [Yandex Webmaster](https://webmaster.yandex.com) is the one that matters for Russian.
+- `.github/workflows/indexnow.yml` tells Bing and Yandex by itself when the public pages change on `main`.
+- What search engines and assistants read: `public/about.html` and `about-ru.html` (plain pages, no JavaScript), `llms.txt`,
+  `sitemap.xml`, and the description in `index.html`.
+
 ## Pictures in Cloudflare R2 (optional)
 
 Neon's free plan has 1 GB for everything, and once it is full nothing can be saved. R2's free plan has 10 GB a month and

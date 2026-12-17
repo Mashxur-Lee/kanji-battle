@@ -1,0 +1,32 @@
+# 0.9.9.9.9.9 (round 13, the owner: "if i type in kanji wizards on google search our site doesnt pop up ... Is there something you can do?"):
+# tells the search engines that take such notices (Bing, Yandex, Seznam, Naver - and those that use Bing's index) that the game's public
+# pages changed, once the new version is live. Google does not take part: it reads the sitemap (Search Console, docs/SETUP.md).
+# The key is public by design: it only shows that whoever sends the notice can put a file on the site.
+name: Tell search engines
+on:
+  push:
+    branches: [main]
+    paths: ['public/index.html', 'public/about.html', 'public/about-ru.html', 'public/sitemap.xml', 'public/llms.txt']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  indexnow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KEY: 80f9a1f8379065852d36c7c4dcdfe76c
+      SITE: https://kanjiwizards.me
+    steps:
+      - name: Wait for the new version to be live (Render deploys main)
+        run: |
+          sleep 240
+          for i in $(seq 40); do
+            [ "$(curl -s --max-time 20 "$SITE/indexnow-$KEY.txt")" = "$KEY" ] && exit 0
+            sleep 30
+          done
+          echo "The key file is not on the site"; exit 1
+      - name: Send the pages
+        run: |
+          code=$(curl -s -o out.txt -w '%{http_code}' https://api.indexnow.org/indexnow -H 'Content-Type: application/json; charset=utf-8' \
+            -d "{\"host\":\"kanjiwizards.me\",\"key\":\"$KEY\",\"keyLocation\":\"$SITE/indexnow-$KEY.txt\",\"urlList\":[\"$SITE/\",\"$SITE/about.html\",\"$SITE/about-ru.html\"]}")
+          echo "$code"; cat out.txt; [ "$code" = 200 ] || [ "$code" = 202 ]
