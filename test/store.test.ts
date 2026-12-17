@@ -101,6 +101,40 @@ test('admin card stats: study-set size and learned cards per user', async () => 
 });
 
 if (process.env.TEST_DATABASE_URL) {
+  // 0.9.9.9.9.9 (round 13): pictures in Cloudflare R2 (src/server/objects.ts) - a stand-in bucket here
+  test('postgres: pictures are kept in the bucket, the ones already in the database move there, and go with their owner', async () => {
+    const files = new Map<string, Buffer>(); let up = true;
+    const bucket = {
+      put: async (k: string, d: Buffer) => { if (!up) throw new Error('R2 is down'); files.set(k, Buffer.from(d)); },
+      get: async (k: string) => files.get(k) ?? null, del: async (k: string) => { files.delete(k); },
+    };
+    const plain = new PgStore(process.env.TEST_DATABASE_URL!), s = new PgStore(process.env.TEST_DATABASE_URL!, bucket);
+    await plain.init(); await (plain as any).sql`truncate kw_users cascade`; await (plain as any).sql`delete from kw_media`;
+    const u = await plain.create({ username: 'painter', passwordHash: 'h', role: 'user' });
+    const pic = (n: number) => ({ mime: 'image/webp' as const, data: Buffer.from([n, n, n]) });
+    const photo = (id: string, n: number, at = 1000) => ({ id, ownerId: u.id, mime: 'image/webp', data: Buffer.from([n, n, n, n]), at });
+    await plain.setAvatar(u.id, pic(1)); await plain.addMedia(photo('old-photo-1', 2));
+    assert.equal(files.size, 0);
+    // the ones in the database still show, then move
+    assert.deepEqual([...(await s.getAvatar(u.id))!.data], [1, 1, 1]);
+    assert.equal(await s.moveImages(), 2); assert.equal(files.size, 2); assert.equal(await s.moveImages(), 0);
+    assert.deepEqual([...(await s.getAvatar(u.id))!.data], [1, 1, 1]); assert.deepEqual([...(await s.media('old-photo-1'))!.data], [2, 2, 2, 2]);
+    assert.equal(Number((await (s as any).sql`select sum(octet_length(data)) as n from kw_media`)[0].n), 0, 'nothing left in the database');
+    // a new profile picture: the old file goes
+    await s.setAvatar(u.id, pic(3)); assert.equal(files.size, 2); assert.deepEqual([...(await s.getAvatar(u.id))!.data], [3, 3, 3]);
+    await s.addMedia(photo('new-photo-1', 4, 2000)); assert.equal(files.size, 3);
+    assert.equal(await s.mediaBytesSince(u.id, 0), 8, 'the day\'s limit counts their size, wherever they are');
+    // the bucket does not answer: the database keeps it, and it moves later
+    up = false; await s.addMedia(photo('late-photo-1', 5, 3000)); up = true;
+    assert.equal(files.size, 3); assert.deepEqual([...(await s.media('late-photo-1'))!.data], [5, 5, 5, 5]);
+    assert.equal(await s.moveImages(), 1); assert.equal(files.size, 4);
+    // photos nobody uses, a picture taken off, an account deleted: their files go too
+    assert.equal(await s.sweepMedia(2500), 2); assert.equal(files.size, 2);
+    await s.setAvatar(u.id, null); assert.equal(files.size, 1); assert.equal(await s.getAvatar(u.id), null);
+    await s.setAvatar(u.id, pic(6)); assert.equal(files.size, 2);
+    await s.deleteUser(u.id); assert.equal(files.size, 0);
+    await s.close!(); await plain.close!();
+  });
   test('postgres: old XP rows are converted once on start, study cards are kept', async () => {
     const s = new PgStore(process.env.TEST_DATABASE_URL!);
     await s.init();

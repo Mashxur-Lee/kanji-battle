@@ -13,6 +13,7 @@ import { WebSocketServer } from 'ws';
 import { AuthService } from './auth/AuthService';
 import { TokenSigner } from './auth/tokens';
 import { PgStore } from './db/PgStore';
+import { objectsFrom } from './objects';
 import { FileStore, type Store } from './db/Store';
 import { createWritingJudge, isWritable } from './handwriting/judge';
 import { Recognizer } from './handwriting/recognizer';
@@ -69,7 +70,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 // ── accounts ──────────────────────────────────────────────────────────────────
 /** Neon / any Postgres when DATABASE_URL is set; otherwise a local JSON file (wiped on Render's free disk!). */
 function makeStore(): Store {
-  if (process.env.DATABASE_URL) return new PgStore(process.env.DATABASE_URL);
+  if (process.env.DATABASE_URL) return new PgStore(process.env.DATABASE_URL, objectsFrom());
   return new FileStore(process.env.USERS_FILE ?? path.resolve(__dirname, '../../.data/users.json'));
 }
 const store = makeStore();
@@ -419,6 +420,12 @@ store.init().then(() => auth.seed([
     const sweep = () => auth.sweepGuests().then((n) => { if (n) console.log(`Removed ${n} guest${n === 1 ? '' : 's'} not seen for a week`); }).catch((e) => console.error('[guests]', e));
     setTimeout(sweep, 60_000).unref(); setInterval(sweep, 86_400_000).unref();
     // 0.9.9.9.7.3: photos nothing uses any more (a deleted message's, one uploaded and never sent) — a day after upload
+    // 0.9.9.9.9.9 (round 13): pictures in Cloudflare R2 once it is set up - those still in the database move there, at start
+    if (store instanceof PgStore) {
+      console.log(`Pictures: ${store.picturesIn}`);
+      const pg = store;
+      setTimeout(() => { void pg.moveImages().then((n) => { if (n) console.log(`Pictures: ${n} moved from the database to R2`); }).catch((e) => console.error('[pictures]', e)); }, 30_000).unref();
+    }
     const sweepPhotos = () => store.sweepMedia(Date.now() - 86_400_000).then((n) => { if (n) console.log(`Removed ${n} unused photo${n === 1 ? '' : 's'}`); }).catch((e) => console.error('[photos]', e));
     setTimeout(sweepPhotos, 120_000).unref(); setInterval(sweepPhotos, 6 * 3_600_000).unref();
     // 0.9.9.9.9: replays are kept a week (0.9.9.9.9.5; saved ones for good)

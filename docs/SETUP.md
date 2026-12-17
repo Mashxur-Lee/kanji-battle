@@ -38,6 +38,7 @@ password) signs out every other device.
 | `ADMIN_PASSWORD` | **Set this.** The `admin` account's password. |
 | `DAILY_SECRET` | **Set this** (0.9.9.9.7.1). Any random string of 16+ characters. The Daily challenge's words are picked with it — without it anyone with the game's code can work out any day's ten words. It takes effect from the first day no time zone has reached yet (today's words never change halfway). Set it once and keep it: changing it later changes the words of the days since. |
 | `USER_PASSWORD` | Optional: password for the demo `user` account. |
+| `R2_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Optional (0.9.9.9.9.9 round 13): keeps the pictures (profile pictures, chat photos) in a private Cloudflare R2 bucket rather than in the database. See "Pictures in Cloudflare R2" below. |
 | `KEEP_AWAKE` | Optional (0.9.9.9.6.9): on Render the server asks itself (`RENDER_EXTERNAL_URL`, set by Render) every 10 minutes, so the free plan never puts it to sleep and nobody waits on Render's "waking up" page. Awake all month uses about 744 of the free plan's 750 instance hours per workspace — set `KEEP_AWAKE=0` if you run other free services there. `KEEP_AWAKE_URL` points it somewhere else. |
 | `BREVO_API_KEY` | Optional (0.9.9.9.6.6): sends the "Forgot password?" codes through [Brevo](https://www.brevo.com)'s HTTPS API (free: 300 a day). **Use this on Render's free plan** — it blocks the mail ports (25, 465, 587), so `SMTP_URL` can't work there. Needs `MAIL_FROM` = a sender verified in Brevo, e.g. `Kanji Wizards <you@gmail.com>`. |
 | `SMTP_URL` | Optional (0.9.9.9.6.6): sends the "Forgot password?" codes by email. Any mail server over TLS (not on Render's free plan — see above), e.g. Gmail with an [app password](https://myaccount.google.com/apppasswords): `smtps://you%40gmail.com:app-password@smtp.gmail.com:465` (an `@` in the login is written `%40`). |
@@ -82,6 +83,23 @@ gets the data instead and shows the invite card.
 the phone's permission, its Firebase token, the server's push, Google's answer — and says in words where it stops
 ("Push is not switched on on the game's server", "Google refused the push (403 …)", …). A push Google refuses
 also shows in Admin → errors.
+
+## Pictures in Cloudflare R2 (optional)
+
+Neon's free plan has 1 GB for everything, and once it is full nothing can be saved. R2's free plan has 10 GB a month and
+free downloads, so with R2 set up the pictures (profile pictures, chat photos) go there instead.
+
+1. [dash.cloudflare.com](https://dash.cloudflare.com) → **R2 Object Storage**: turn R2 on (the free plan; Cloudflare may ask
+   for a card, and charges only above the free amounts).
+2. **Create bucket**, e.g. `kanji-wizards-pictures`. Leave public access **off**: the game's server fetches the pictures itself.
+3. The bucket's **Settings** → copy its **S3 API** address (`https://<account>.r2.cloudflarestorage.com/<bucket>`): that is `R2_URL`.
+4. R2 → **Manage API tokens** → create one with **Object Read & Write** for this bucket only. Copy its
+   **Access Key ID** (`R2_ACCESS_KEY_ID`) and **Secret Access Key** (`R2_SECRET_ACCESS_KEY`; it is shown once).
+5. Render → your service → **Environment**: add the three and save. After the restart the **Logs** say
+   `Pictures: Cloudflare R2`, and half a minute later how many pictures moved there from the database.
+
+If R2 does not answer, a new picture goes into the database and moves at the next start. Don't take the three settings away
+once pictures have moved: the database only knows where they are. The two keys are passwords: keep them only in Render's environment.
 
 ## Keeping accounts on Render (Neon Postgres)
 

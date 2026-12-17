@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { objectsFrom, R2Bucket, signS3 } from '../src/server/objects';
 import { APP_NEEDS, VERSION } from '../src/shared/version';
 
 const src = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
@@ -1846,4 +1848,43 @@ test('round 13: the level picker styles only its own cells, not every small leve
   assert.match(css, /^\.lvcell, \.rs-opt/m);
   assert.match(readFileSync('src/client/levelbar.ts', 'utf8'), /className = 'lvcell'/);
   assert.match(css, /\.dw-tags \{ display: flex; align-items: center;/);
+});
+
+// ── 0.9.9.9.9.9 (round 13): pictures in Cloudflare R2 ("storing images in a database is a poor decision no?") ──
+test('round 13: an S3 request is signed the way Amazon\'s own example is', () => {
+  // (AWS docs, "Signature Calculations for the Authorization Header": GET Bucket Lifecycle)
+  const h = signS3('GET', new URL('https://examplebucket.s3.amazonaws.com/?lifecycle='), '', { id: 'AKIAIOSFODNN7EXAMPLE', secret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY' }, new Date('2013-05-24T00:00:00Z'), 'us-east-1');
+  assert.match(h.Authorization, /Signature=fea454ca298b7da1c68078a5d1bdbfbbe0d65c699e0f91ac7a200a0136783543$/);
+  assert.equal(h['x-amz-date'], '20130524T000000Z');
+});
+test('round 13: a picture goes to the bucket, comes back, and is deleted; a refused key is an error, a missing file is not', async () => {
+  const files = new Map<string, Buffer>(); const seen: string[] = [];
+  const s = createServer((q, r) => {
+    const parts: Buffer[] = []; q.on('data', (d) => parts.push(d));
+    q.on('end', () => {
+      const body = Buffer.concat(parts); seen.push(`${q.method} ${q.url}`);
+      const want = signS3(q.method!, new URL(`http://${q.headers.host}${q.url}`), body, { id: 'k', secret: 's' }, new Date(String(q.headers['x-amz-date']).replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/, '$1-$2-$3T$4:$5:$6Z')));
+      if (q.headers.authorization !== want.Authorization) { r.writeHead(403); r.end('<Error><Code>SignatureDoesNotMatch</Code></Error>'); return; }
+      if (q.method === 'PUT') { files.set(q.url!, body); r.end(); } else if (q.method === 'DELETE') { files.delete(q.url!); r.writeHead(204); r.end(); }
+      else if (files.has(q.url!)) r.end(files.get(q.url!)); else { r.writeHead(404); r.end('<Error><Code>NoSuchKey</Code></Error>'); }
+    });
+  });
+  await new Promise<void>((ok) => s.listen(0, ok));
+  try {
+    const base = `http://localhost:${(s.address() as { port: number }).port}/pictures`, b = new R2Bucket(base, { id: 'k', secret: 's' });
+    await b.put('media/one', Buffer.from([1, 2, 3]), 'image/webp');
+    assert.deepEqual([...(await b.get('media/one'))!], [1, 2, 3]);
+    await b.del('media/one'); assert.equal(await b.get('media/one'), null);
+    assert.equal(seen[0], 'PUT /pictures/media/one');
+    await assert.rejects(new R2Bucket(base, { id: 'k', secret: 'wrong' }).put('a', Buffer.from([1]), 'image/png'), /403 SignatureDoesNotMatch/);
+  } finally { s.close(); }
+});
+test('round 13: R2 is used only once all three of its settings are there', () => {
+  const warn = console.warn; const said: string[] = []; console.warn = (m: string) => { said.push(m); };
+  try {
+    assert.equal(objectsFrom({}), null); assert.equal(said.length, 0);
+    assert.equal(objectsFrom({ R2_URL: 'https://x.r2.cloudflarestorage.com/pics' }), null); assert.equal(said.length, 1);
+    assert.equal(objectsFrom({ R2_URL: 'https://x.r2.cloudflarestorage.com', R2_ACCESS_KEY_ID: 'a', R2_SECRET_ACCESS_KEY: 'b' }), null, 'the bucket\'s name is missing');
+    assert.ok(objectsFrom({ R2_URL: 'https://x.r2.cloudflarestorage.com/pics/', R2_ACCESS_KEY_ID: 'a', R2_SECRET_ACCESS_KEY: 'b' }) instanceof R2Bucket);
+  } finally { console.warn = warn; }
 });
