@@ -415,6 +415,7 @@ export class PgStore implements Store {
     return r?.xp ?? 0;
   }
   async changeWallet<T>(id: string, change: (w: Wallet) => T): Promise<{ wallet: Wallet; out: T } | null> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null; // (not a uuid: no such user, as in findById)
     const box = await this.sql.begin(async (tx) => {
       const [r] = await tx<{ wallet: Partial<Wallet> | null }[]>`select wallet from kw_users where id = ${id} for update`; // (the row is held until the end)
       if (!r) return null;
