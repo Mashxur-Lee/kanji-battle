@@ -21,6 +21,7 @@ The same list is shown in the game under **About** (main menu).
 | 3D arena | `public/arena3d.js` (bundled) | [three.js](https://threejs.org/) | MIT |
 | 3D staffs and arenas | `src/client/staffs3d.ts`, `src/client/arenas/` | ported from the project's own Blender scripts (made by the game's author) | — |
 | 3D characters (goblin, knight, witch, wizard) and the Black Dragon | `public/models/*.glb` | Made for this game with the project's own low-poly modelling scripts | — |
+| The shape of the hand in your own view (the skin, nails, claws, armour and sleeves are the game's own) | `src/client/handdata.ts` (written by `scripts/hand-mesh.mjs`) | "generic-hand" from the [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles) | MIT, © 2019 Amazon — `data/LICENSE-webxr-input-profiles.txt` |
 | Painted backgrounds (five places, day / sunset / night) and their moving parts | `public/bg/` | Generated with AI image tools for this game by its author, then cut and animated for the game | — |
 | The lock screen and widget paintings (a valley by day, at sunset and at night) | `mobile/android/app/src/main/res/drawable-nodpi/lock_bg_*.webp` | Generated with an AI image tool (ChatGPT) for this game by its author | — |
 | League frames (Kana–N1) and the weekly streak flames | `public/frames/`, `public/flames/` | Generated with AI image and animation tools for this game by its author | — |

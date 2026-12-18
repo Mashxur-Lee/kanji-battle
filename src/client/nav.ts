@@ -178,6 +178,7 @@ export function initNav() {
   }
   // "← Menu" buttons: the nav's Home does that now (where the nav shows)
   for (const b of document.querySelectorAll<HTMLElement>('.screen > .back')) if (/menu|меню/i.test(b.textContent ?? '')) b.classList.add('to-menu');
+  let wasBoard = false;
   ui.onScreen((s) => {
     if (s === 'menu' && jumping) return; // (just passing through: no zoom change, no step in the trail)
     const seal = document.querySelector<HTMLElement>(`#${s} .seal-head .seal`);
@@ -188,7 +189,8 @@ export function initNav() {
     document.body.classList.toggle('has-nav', on);
     // (0.9.9.9.9.5: the pages — and the private room — are drawn at the size chosen in Settings, not smaller)
     const page = on || s === 'lobby' || s === 'results' || s === 'chess' || s === 'clash'; // (0.9.9.9.9.5: and the results; 0.9.9.9.9.6: Kanji chess)
-    if (document.body.classList.contains('page-zoom') !== page) { document.body.classList.toggle('page-zoom', page); applyUiZoom(); }
+    const board = s === 'deck'; // (round 14: Deck Duel's board fills the window, its scale is its own - zoom.ts)
+    if (document.body.classList.contains('page-zoom') !== page || board !== wasBoard) { document.body.classList.toggle('page-zoom', page); wasBoard = board; applyUiZoom(); }
     setMore(false);
     // (0.9.9.9.9.6: the menu and the results are steps too; a battle or a lobby isn't one to go back to — it starts over)
     if (s === 'battle' || s === 'lobby') trail.length = 0;

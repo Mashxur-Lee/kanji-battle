@@ -98,26 +98,25 @@ test('0.9.9.9.9.8 a sword hit cuts along its wave; rain costs less; one button s
   assert.ok(css.includes('body.has-3d #bg * { animation-play-state: paused !important; }') && css.includes('body.has-3d #bg .art-fx { display: none; }'), 'the painted weather stops behind the 3D arena');
   assert.ok(css.includes(':is(button.big, button.alt, button.primary, button.danger, .pill,') && css.includes('button { border-radius: 999px; }'), 'every action button round-ended');
   assert.ok(src('public/index.html').includes('<span class="ss-seal" lang="ja" aria-hidden="true">歌</span>'), 'Sing is our seal');
-  assert.ok(src('src/client/fphands.ts').includes('function sleeveGeo(') && src('src/client/glbchars.ts').includes('function rimLight(m: THREE.MeshStandardMaterial) {')); // (round 11: and the surface's relief; round 13: taken out again)
+  assert.ok(src('src/client/hand3d.ts').includes('sleeveGeo(') && src('src/client/glbchars.ts').includes('function rimLight(m: THREE.MeshStandardMaterial) {')); // (round 11: and the surface's relief; round 13: taken out again)
 });
 
 // ── round 2 ──
 test('0.9.9.9.9.8 (round 2) a hand for each character: four builds, a few draw calls each, the sleeve where the arm stretches it', async () => {
-  const { buildFpHand, FP_WRIST } = await import('../src/client/fphands');
+  const { buildFpHand, FP_WRIST } = await import('../src/client/hand3d');
   const looks = new Set<string>();
   for (const kind of ['wizard', 'witch', 'goblin', 'knight']) {
     const h = buildFpHand(kind);
-    const meshes = (o: { traverse: (f: (x: unknown) => void) => void }) => { let n = 0; o.traverse((x) => { if ((x as { isMesh?: boolean }).isMesh) n++; }); return n; };
-    assert.ok(meshes(h.hand) <= 5 && meshes(h.forearm) <= 6, `${kind}: merged by material (${meshes(h.hand)} + ${meshes(h.forearm)})`);
-    assert.equal(h.sleeve.position.y, -0.6, `${kind}: the sleeve centred where arena3d stretches it`);
-    assert.ok(h.forearm.children.includes(h.sleeve));
-    looks.add(h.hand.children.map((m) => ((m as unknown as { material: { color: { getHexString(): string } } }).material.color.getHexString())).sort().join());
+    // (0.9.9.9.9.9 round 14: the forearm is part of the one mesh; the sleeve stretches where the arm goes)
+    let n = 0; const colours: string[] = [];
+    h.hand.traverse((x) => { const m = x as unknown as { isMesh?: boolean; material: { color?: { getHexString(): string } } }; if (m.isMesh) { n++; colours.push(m.material.color?.getHexString() ?? ''); } });
+    assert.ok(n >= 2 && n <= 14, `${kind}: merged by material (${n})`);
+    looks.add(colours.sort().join());
     h.dispose();
   }
   assert.equal(looks.size, 4, 'four different hands');
-  assert.deepEqual(FP_WRIST.toArray(), [0.072, -0.096, 0.03]);
-  const f = src('src/client/fphands.ts');
-  assert.ok(f.includes("if (kind === 'witch')") && f.includes("m: 'nail'") && f.includes("m: 'vein'") && f.includes('a plate gauntlet') && f.includes('a wide robe sleeve'));
+  assert.ok(FP_WRIST.length() < 0.4 && FP_WRIST.y < 0, 'the wrist under the fist that holds the staff');
+  // (0.9.9.9.9.9 round 14: one hand, one skin, for all four - hand3d.ts; see v099999.test.ts)
   const a = src('src/client/arena3d.ts');
   assert.ok(a.includes("setHand(kindFor(s.me.character ?? 'wizard'));") && a.includes('fpLeftM.scale.x = -1;'), 'built for your character; your left hand is it mirrored');
 });
@@ -980,7 +979,7 @@ test('0.9.9.9.9.8 (round 11) the shader wait can\'t run for ever (the surfaces\'
   assert.ok(!existsSync('src/client/chardetail.ts'));
   const a3 = src('src/client/arena3d.ts'), gl = src('src/client/glbchars.ts');
   assert.ok(!a3.includes('setCharDetail') && !gl.includes('chardetail') && gl.includes("m.customProgramCacheKey = () => 'kw-rim';"));
-  assert.ok(a3.includes('ready = !prog.program || prog.isReady();') && a3.includes('if (!sweep() && performance.now() < until) setTimeout(check, 10); else resolve();') /* (round 12) */);
+  assert.ok(a3.includes('ready = !prog.program || prog.isReady();') && a3.includes('if (!sweep(10) && performance.now() < until) setTimeout(check, 40); else resolve();') /* (round 12; 0.9.9.9.9.9 round 14: a few ms at a time) */);
 });
 
 // ── round 12 ──
@@ -1127,7 +1126,7 @@ test('0.9.9.9.9.8 (round 13) High graphics: the arena draws the screen\'s pixels
   const a = src('src/client/arena3d.ts');
   // the canvas sits in the zoomed page: its own size is the window's ÷ the zoom (2400×1500 for a 1440×900 window at 60%)
   assert.ok(a.includes('const shownScale = () => { const cw = canvas.clientWidth; const k = cw > 0 ? canvas.getBoundingClientRect().width / cw : 1; return k > 0.2 && k < 5 ? k : 1; };'));
-  assert.ok(a.includes('const pixelRatio = () => (lowRes ? 0.75 : lite ? 1 : Math.min(devicePixelRatio || 1, 1.5)) * shownScale();'));
+  assert.ok(a.includes('const pixelRatio = () => (lowRes ? 0.75 : lite ? 1 : Math.min(devicePixelRatio || 1, 1.5) * (softRes ? 0.75 : 1)) * shownScale();'));
   assert.ok(a.includes('if (Math.floor(w * pr) !== had.x || Math.floor(h * pr) !== had.y) renderer.setDrawingBufferSize(w, h, pr);'), 'set again on every resize (round 15: at once, and only when the pixels change)');
   assert.ok(src('src/client/staffpreview.ts').includes('renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * (k > 0.2 && k < 5 ? k : 1));'), 'the staff preview too');
 });

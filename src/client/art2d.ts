@@ -186,7 +186,7 @@ const BOOK2D: Record<string, Book2D> = {
 };
 /** how much of the 50 × 200 a book fills when it is pictured alone */
 const BOOK_BOX = '-4 38 58 76';
-function bookBody(pic: Pic, id: string) {
+function bookBody(pic: Pic, id: string, mirrored = false) {
   const d = BOOK2D[id], f = (n: number) => n.toFixed(1), x0 = 25 - d.w / 2, x1 = 25 + d.w / 2, y1 = 106, y0 = y1 - d.h, sp = d.w * 0.19; // (sp: the spine)
   const cx = (x0 + sp + x1 - 1.6) / 2, cy = (y0 + y1) / 2, box = (a: number, b: number, c: number, e: number, r: number) => `M${f(a + r)} ${f(b)} L${f(c - r)} ${f(b)} Q${f(c)} ${f(b)} ${f(c)} ${f(b + r)} L${f(c)} ${f(e - r)} Q${f(c)} ${f(e)} ${f(c - r)} ${f(e)} L${f(a + r)} ${f(e)} Q${f(a)} ${f(e)} ${f(a)} ${f(e - r)} L${f(a)} ${f(b + r)} Q${f(a)} ${f(b)} ${f(a + r)} ${f(b)} Z`;
   pic.e(cx, cy, d.w * 0.82, d.h * 0.66, pic.radial([[0, d.glow, 0.5], [0.5, d.glow, 0.22], [1, d.glow, 0]]), 'class="orb-glow"');
@@ -207,7 +207,7 @@ function bookBody(pic: Pic, id: string) {
   if (id === 'primer') {
     pic.p(box(L, T, R, B, 1.2), 'none', `stroke="${d.line}" stroke-width=".6" stroke-dasharray="1.8 1.3" opacity=".9"`);
     pic.p(box(cx - 5.4, y0 + 7, cx + 5.4, y0 + 23.5, 0.6), d.page, `stroke="${d.metal}" stroke-width=".6"`);
-    pic.raw(`<text x="${f(cx)}" y="${f(y0 + 14)}" font-size="6.6" text-anchor="middle" fill="#2a1a10" font-family="serif" font-weight="700">漢</text><text x="${f(cx)}" y="${f(y0 + 21.4)}" font-size="6.6" text-anchor="middle" fill="#2a1a10" font-family="serif" font-weight="700">字</text>`);
+    pic.raw(`${mirrored ? `<g transform="translate(${f(cx * 2)} 0) scale(-1 1)">` : ''}<text x="${f(cx)}" y="${f(y0 + 14)}" font-size="6.6" text-anchor="middle" fill="#2a1a10" font-family="serif" font-weight="700">漢</text><text x="${f(cx)}" y="${f(y0 + 21.4)}" font-size="6.6" text-anchor="middle" fill="#2a1a10" font-family="serif" font-weight="700">字</text>${mirrored ? '</g>' : ''}`);
     pic.e(cx, y1 - 10.5, 2.1, 2.2, pic.radial([[0, '#ffffff'], [0.4, d.glow], [1, '#d9733f']], 0.36, 0.32, 0.7), 'class="orb"');
   } else if (id === 'codex') {
     pic.p(box(L + 0.6, T + 0.4, R - 0.4, B - 0.4, 1), 'none', `stroke="${d.line}" stroke-width=".8"`); corner(6.2, pic.lit(d.metal, 'd', 0.3));
@@ -293,6 +293,10 @@ export function staffSvg(id: string | null | undefined): string {
 }
 /** The staff drawn into a character: the grip at (hx, hy), `s` = scale. */
 function placeStaff(pic: Pic, id: string | null | undefined, hx: number, hy: number, s = 0.92, tilt = 4) {
+  // 0.9.9.9.9.9 (round 14, the owner: "in 2d arts of characters the book should be in front"; of the 3D ones: "they are hold by the book
+  // opening spot, and not the book spine"): the sleeve and half the body were painted over it. A book waits for the sleeve (fist() lays
+  // it down, then the fingers over it): before the body, its spine in the hand
+  if (id && BOOK2D[id]) { inHand.set(pic, { id, s: s * 0.94 }); return; }
   const sub = new Pic();
   staffBody(sub, id ?? 'verdant');
   pic.defs.push(...sub.defs);
@@ -344,8 +348,17 @@ function wavyHair(pic: Pic, x: number, y0: number, y1: number, w: number, c: str
   for (let i = 1; i < n; i++) pic.s(`M${x - w * 0.25} ${y0 + step * i - 3} q${w * 0.2} ${step * 0.4} ${w * 0.05} ${step * 0.8}`, dk(c, 0.25), 0.8, 'opacity=".6"');
 }
 
+/** the book a character is about to hold */
+const inHand = new WeakMap<Pic, { id: string; s: number }>();
 /** a hand gripping the staff at (x, y) — drawn over the shaft */
 function fist(pic: Pic, x: number, y: number, c: string, glove?: string) {
+  const b = inHand.get(pic);
+  if (b) {
+    const d = BOOK2D[b.id], sub = new Pic();
+    bookBody(sub, b.id, true);
+    pic.defs.push(...sub.defs); // (mirrored: the spine on the hand's side)
+    pic.raw(`<g transform="translate(${x} ${y}) rotate(-5) scale(${-b.s} ${b.s}) translate(${-(25 - d.w / 2 + 2.5)} ${-(106 - d.h * 0.36)})">${sub.body.join('')}</g>`);
+  }
   const g = glove ?? c;
   pic.p(`M${x - 6} ${y - 6} Q${x - 7} ${y + 6} ${x - 2} ${y + 7} L${x + 6} ${y + 6} Q${x + 8} ${y} ${x + 6} ${y - 6} Q${x} ${y - 9} ${x - 6} ${y - 6}Z`, pic.lit(g, 'h', 0.4));
   for (const k of [-3, 0, 3]) pic.s(`M${x - 4} ${y + k} h7`, dk(g, 0.45), 0.6, 'opacity=".7"');

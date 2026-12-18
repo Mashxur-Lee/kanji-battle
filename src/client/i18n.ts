@@ -384,7 +384,7 @@ const RU: Record<string, string> = {
   'Memorise the readings. They vanish when the battle starts.': 'Запомните чтения. Они исчезнут, когда начнётся бой.', "I'm ready": 'Я готов',
   'Forfeit': 'Сдаться', 'Tap again to forfeit': 'Нажмите ещё раз, чтобы сдаться', 'Chat': 'Чат', 'Send': 'Отправить', 'Say something…': 'Напишите что-нибудь…',
   '↶ Undo': '↶ Отменить', '⌫ Eraser': '⌫ Ластик', 'Handwriting pad': 'Панель для письма',
-  'Eraser: rub over a stroke to remove it (E)': 'Ластик: проведите по черте, чтобы стереть её (E)', '…or type the kanji (Japanese keyboard), Enter': '…или введите кандзи (японская клавиатура), Enter',
+  'Eraser: rub over a stroke to remove it (E)': 'Ластик: проведите по черте, чтобы стереть её (E)', '…or type it in Japanese': '…или введите по-японски',
   'How to write it (S)': 'Как это пишется (S)', 'Hide the kanji and write it (Enter)': 'Скрыть кандзи и написать (Enter)',
   'かな or romaji, then Enter': 'かな или ромадзи, затем Enter', 'romaji, then Enter': 'ромадзи, затем Enter', 'Counts as a miss and shows the answer': 'Засчитывается как промах и показывает ответ',
   'Hiragana spell - answer in romaji': 'Заклинание хираганой — ответ ромадзи', '✗ Not quite - try again!': '✗ Не совсем — попробуйте ещё!',
@@ -1117,6 +1117,7 @@ const RU: Record<string, string> = {
   "To read again": "Прочитать ещё раз",
   "Other settings": "Другие настройки",
   // 0.9.9.9.9.8 (round 10): the AI players' pictures in About
+  'The shape of your hand in the 3D arena: "generic-hand" from the': 'Форма вашей руки на 3D-арене: «generic-hand» из',
   "Rocks and logs in the arenas: scanned models from": "Камни и брёвна на аренах: сканированные модели с", "(CC0) - by Rico Cilliers, Jenelle van Heerden, Dario Barresi, Greg Zaal and Rob Tuytel.": "(CC0) — авторы Rico Cilliers, Jenelle van Heerden, Dario Barresi, Greg Zaal и Rob Tuytel.", // (0.9.9.9.9.8 round 11)
   "AI players' pictures:": "Фото ИИ-игроков:", "- photos and paintings in the public domain or under CC0 (Hokusai's Great Wave among them), with thanks to their authors.": "— фотографии и картины в общественном достоянии или под CC0 (среди них «Большая волна» Хокусая), с благодарностью их авторам.",
   // 0.9.9.9.9.6 (round 7): Grammar Clash's sides and its Match history; the voices' credit
@@ -2299,6 +2300,11 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^Write all (\d+) kanji, left to right$/, 'Напишите все кандзи ($1) слева направо'],
   [/^(.+) \(you\)$/, '$1 (вы)'],
   [/^Click an earned badge to show it under your name \(★ = on your profile, up to (\d+)\)\.$/, 'Нажмите на полученный значок, чтобы показать его под именем (★ — в профиле, до $1).'],
+  // 0.9.9.9.9.9 (round 14): a spell that landed (it stayed in English)
+  [/^✓ CAST! (\d+) damage$/, '✓ Есть! $1 урона'],
+  [/^✦ CRIT! (\d+) damage$/, '✦ КРИТ! $1 урона'],
+  [/^([\d.]+)s · ×(\d+) combo$/, '$1 с · комбо ×$2'],
+  [/^×(\d+) combo$/, 'комбо ×$1'],
   [/^✗ The answer is (.+)$/, '✗ Правильный ответ: $1'],
   [/^(.+) cast for (\d+)( \(CRIT!\))?( \(×\d+\))?:$/, (_, who, n, crit, combo) => `${who} бьёт на ${n}${crit ? ' (КРИТ!)' : ''}${combo ?? ''}:`],
   [/^(Just your picture\.|A plain silver ring\.|A violet ring with four rune studs\.|A golden ring with a star at the top\.|A glowing ring of moving arcane light\.|A platinum ring with a BETA tag - for everyone who finished the tutorial during the beta\.) Round your profile picture - everyone sees it in lobbies, battles and on your profile card\.$/, (_, b) => `${({
@@ -2439,7 +2445,8 @@ function trMeaning(s: string): string | undefined {
   if (!MEANINGS) return undefined;
   const m0 = meaning(s);
   if (m0) return m0;
-  let m = /^— (.+)$/.exec(s);
+  // (0.9.9.9.9.9 round 14: a hyphen too - the writing battle's "reading - meaning", whose reading is an element of its own, stayed in English)
+  let m = /^[—-] (.+)$/.exec(s);
   if (m && meaning(m[1])) return `- ${meaning(m[1])}`;
   m = /^(.+ · .+ · )(.+?)( - read: .+)?$/.exec(s);
   if (m && meaning(m[2])) return `${m[1]}${meaning(m[2])}${m[3] ? m[3].replace(' - read: ', ' — распознано: ') : ''}`;

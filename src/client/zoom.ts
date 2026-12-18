@@ -38,6 +38,16 @@ export function screenFactor(): number {
   return Math.max(0.72, Math.min(2.2, Math.min(innerWidth / REF_W, innerHeight / REF_H)));
 }
 
+/**
+ * 0.9.9.9.9.9 (round 14, the owner: "fix responsiveness, on big monitors the texts are too small"): 80% was chosen for phones and for
+ * Deck Duel's board, and a computer got it too: on a 1920x1080 monitor most of the text was 11-12 pixels, the small print 9, and
+ * on a bigger one the same share of the screen - with a third of every page empty. A computer's screens are drawn a fifth bigger;
+ * Deck Duel, whose board fills the window, stays as it was. The pages with the navigation never shrink with a small window, so on a
+ * laptop they grow less (at 1366x650 not at all: the navigation's last lines went under the edge).
+ */
+const COMPUTER = 1.2;
+const computer = () => innerWidth >= 900 && !matchMedia('(pointer: coarse)').matches;
+const fullBoard = () => document.body?.dataset.screen === 'deck';
 let lastPref = 0;
 /**
  * 0.9.9.9.9.5: the pages with the navigation (Quizzes, History, Study…) scroll — they don't have to fit the window like
@@ -48,7 +58,8 @@ const pageMode = () => document.body?.classList.contains('page-zoom') ?? false; 
 export function applyUiZoom(pref = uiZoomPref()) {
   lastPref = pref;
   const f = screenFactor();
-  const z = Math.round(pref * (pageMode() ? Math.max(1, f) : f) * 1000) / 1000;
+  const more = !computer() || fullBoard() ? 1 : pageMode() ? 1 + (COMPUTER - 1) * Math.max(0, Math.min(1, (f - 0.7) / 0.28)) : COMPUTER;
+  const z = Math.round(pref * more * (pageMode() ? Math.max(1, f) : f) * 1000) / 1000;
   const root = document.documentElement;
   root.style.setProperty('--ui-zoom', String(z));
   root.style.setProperty('--vfix', '1');

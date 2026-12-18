@@ -61,6 +61,8 @@ serves the web game, the Android app (a WebView shell) and the Windows app (Elec
 - `npx tsx scripts/wordvoices.mts --out <kanji-wizards-voices folder>` (VOICEVOX running) records the battle words in
   the four characters' voices for the separate voices site (repo kanji-wizards-voices, GitHub Pages; ~24,600 clips,
   hours): only missing clips, `--levels N5,N4` to do some. Commit and push that repo to publish them.
+- `node scripts/hand-mesh.mjs <right.glb>` (0.9.9.9.9.9 round 14) turns WebXR's "generic-hand" into `src/client/handdata.ts`, the one hand of the first-person view
+  (`hand3d.ts`: its skin, nails, sleeves and the grips; `bookhands.ts`: a spell book's hands).
 - `npm run typecheck` checks the server and client. Locally the three.js typings may be missing; CI has them.
 - `npm run dev` builds the client and runs the server on :3000 (`PORT`); without `DATABASE_URL` it keeps data in a local JSON file.
 

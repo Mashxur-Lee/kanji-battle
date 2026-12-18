@@ -1,4 +1,4 @@
-import { characterOf } from '../shared/progress';
+import { characterOf, poseOf } from '../shared/progress';
 import { prefetchWords, setWordCharacter } from './wordvoice';
 import { knowPlayer, setMentionSelf } from './mentions';
 import { initSongs, openSongs, setSongsAdmin, songsLeft, setSongLink, watchSong, songLive, unwatchSong, songWatching, getSongVolume, setSongVolume } from './songs';
@@ -59,7 +59,7 @@ import { closeRematchAsk, initFriends, onFriendEvent, onFriendPresence, onInvite
 import { alertsOn, pushSignedOut, registerPush, setAlerts } from './push';
 import { blink, eyesForget, eyesNow } from './eyelids'; // 0.9.9.9.9.9 (round 13)
 import { initReview, reviewWaits } from './review';
-import { initWatch, LEAVING, liveEnded, liveStarted, mayWhileWatching, playReplay, stopWatching, watching, type ReplayState } from './watch';
+import { initWatch, LEAVING, liveEnded, liveStarted, mayWhileWatching, playReplay, sceneStarted, stopWatching, watching, type ReplayState } from './watch';
 import { renderRankBox } from './ladder';
 import { canPlay, resetPageTours, initTutorial, inTutorialBattle, lockText, setModeAccess, startTutorial, tutorialChallenge, tutorialScreen, tutorialTouring } from './tutorial';
 import { askNotifyPermission } from './notify';
@@ -539,6 +539,7 @@ function onMessage(msg: ServerMessage) {
   switch (msg.type) {
     case 'queue':
       onQueue(msg);
+      if (msg.state === 'searching' && msg.modes?.some((m) => PRIMED.has(m))) primeMine();
       break;
     case 'ping':
       socket.send({ type: 'pong', t: msg.t });
@@ -721,7 +722,9 @@ function onMessage(msg: ServerMessage) {
       // 0.9.9.9.9.9 (round 13): Rapid has no study phase to build its arena in - it is built here, once the opponent is in the room
       // (it was built as the battle began: the eyes stayed shut for 3 s, over the first word too)
       clearTimeout(rapidPrime);
-      if (msg.mode === 'rapid' && msg.players.length >= msg.minPlayers) rapidPrime = window.setTimeout(() => { if (mode === 'rapid' && ui.currentScreen() === 'lobby') primeArena(mode, players, you); }, 250);
+      // (round 14, the owner: "whenever you start your first battle on 3d arena on high settings, it lags out hardly … happens only first
+      // games": for every battle, not only Rapid - started a second into the study phase, the arena was still being built)
+      if (PRIMED.has(msg.mode) && msg.players.length >= msg.minPlayers) rapidPrime = window.setTimeout(() => { if (PRIMED.has(mode) && ui.currentScreen() === 'lobby') primeArena(mode, players, you); }, msg.mode === 'rapid' ? 250 : 700);
       // 0.9.9.9.4: the room's chat, once somebody else (a person) is here — or has already written
       if (msg.players.filter((p) => !p.bot).length > 1 || ui.$('lobbyChatLog').childElementCount) ui.$('lobbyChat').hidden = false;
       void renderLobbyInvites(true, msg.players.map((p) => p.id));
@@ -905,7 +908,7 @@ function onBattleEvent(msg: Extract<ServerMessage, { type: 'battle_update' }>) {
       // (round 12: the one that ends it is the finisher, when the 3D arena can play it)
       const fin = !quiet && lastHit(msg) ? ui.finisher(caster, target, e.kanji, e.damage, !!e.crit) : null;
       if (caster === 'me' && !quiet && withSwing()) setTimeout(() => { if (ui.currentScreen() === 'battle') audio.sfx.cast(myStaff(), lastCombo); }, fin ? fin.castIn : 0); // (round 13: in the finisher, as it is cast)
-      if (fin) { finisherUntil = performance.now() + fin.ms; audio.sfx.finisher(); setGameKb(false); (document.activeElement as HTMLElement | null)?.blur?.(); } // (the whole screen for it: no keyboard)
+      if (fin) { sceneStarted(fin.ms - 250); /* (round 14: a replay plays on to its end) */ finisherUntil = performance.now() + fin.ms; audio.sfx.finisher(); setGameKb(false); (document.activeElement as HTMLElement | null)?.blur?.(); } // (the whole screen for it: no keyboard)
       const landed = (fin ? fin.hit : ui.castSpell(caster, target, e.kanji, e.damage, friendly, !!e.crit)).then(() => {
         render(); // HP bars update when the spell lands
         if (fin) audio.sfx.finalBlow();
@@ -1620,6 +1623,17 @@ initDeck({
 ui.$('rematch').onclick = () => socket.send({ type: 'rematch' });
 // results → back to this room's lobby (same players, pick the next mode together)
 let rapidPrime = 0;
+/** (0.9.9.9.9.9 round 14) the modes fought in the arena: it is built while their players gather in the room */
+const PRIMED = new Set<string>(['reading', 'writing', 'rapid', 'boss']);
+/** (round 14) while you wait in the queue: your arena, your hand and your weapon - all of the battle but the opponent */
+function primeMine() {
+  clearTimeout(rapidPrime);
+  rapidPrime = window.setTimeout(() => {
+    if (!user || !profile || ui.currentScreen() === 'battle') return;
+    const me = { id: user.id, name: user.username, avatar: characterOf(profile.unlocks), staff: profile.staff, pose: poseOf(profile.unlocks), flame: profile.flame, bot: null } as unknown as PlayerView;
+    primeArena('reading', [me], user.id);
+  }, 700);
+}
 let lobbyRequested = false;
 let pendingLobby: Extract<ServerMessage, { type: 'lobby' }> | null = null;
 ui.$('resultLobby').onclick = () => {

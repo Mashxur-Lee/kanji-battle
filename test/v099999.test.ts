@@ -1992,3 +1992,37 @@ test('round 14: a flood of made-up addresses doesn\'t wipe everybody\'s limits',
   assert.equal(l.allow('me', 3000), false, 'still counted: the oldest went first');
   assert.equal(l.allow('me', 70_000), true, 'a new minute');
 });
+
+test('round 14: one left hand takes a spell book from hold to hold, the right one only points while it casts; the mid-battle close-up is gone', async () => {
+  assert.ok(!existsSync('src/client/fphands.ts'), 'the hand of separate pieces');
+  const b = src('src/client/bookhands.ts'), a = src('src/client/arena3d.ts');
+  assert.ok(b.includes("from './hand3d'") && a.includes("type Cine = { kind: 'victory' | 'finisher'") && !a.includes("kind: 'impact'"));
+  const { buildFpHand } = await import('../src/client/hand3d');
+  for (const k of ['wizard', 'witch', 'goblin', 'knight']) { const h = buildFpHand(k, 'free'); assert.ok(h.hand.children.length > 0, k); h.dispose(); }
+  assert.ok(src('CREDITS.md').includes('WebXR Input Profiles') && existsSync('data/LICENSE-webxr-input-profiles.txt') && src('public/index.html').includes('WebXR Input Profiles'));
+});
+test('round 14: one hitch doesn\'t switch High to Low; Low\'s shaders are built before it is shown; the arena is built in the room and the queue', () => {
+  const a = src('src/client/arena3d.ts'), m = src('src/client/main.ts');
+  assert.ok(a.includes('.slice(0, Math.max(1, perfFrames - 3))') && a.includes('if (++perfSlow < 2) return;') && a.includes('if (!lite && !softRes) { softRes = true;'));
+  assert.ok(a.includes('if (changed && active && current) warmUp();') && a.includes('.then(() => drawInParts(gen))'));
+  assert.ok(m.includes("const PRIMED = new Set<string>(['reading', 'writing', 'rapid', 'boss']);") && m.includes('if (PRIMED.has(msg.mode) && msg.players.length >= msg.minPlayers)') && m.includes('primeMine();'));
+  // the battle began during the unseen warm-up: you don't stand in it
+  assert.ok(a.includes("const me = fighters.get('self'); if (me && !fin) me.group.visible = false; clearEffects();"));
+});
+test('round 14: a replay shows the last scene to its end, with Exit; the preparation\'s words fill a computer\'s screen', () => {
+  const css = src('public/style.css');
+  assert.ok(css.includes('body.finisher[data-watch] #battle #watchExit') && src('src/client/main.ts').includes('sceneStarted(fin.ms - 250);'));
+  assert.match(css, /#prep #studyGrid \{ flex: 1 1 0;[^}]*repeat\(var\(--cols, 5\)/);
+  assert.ok(css.includes('#prep > #prepBack { align-self: flex-start; }'));
+});
+test('round 14: the About pages show the game: every picture is there, both languages have the same parts, and the questions are data too', () => {
+  for (const f of ['public/about.html', 'public/about-ru.html']) {
+    const h = src(f);
+    for (const m of h.matchAll(/(?:src|srcset|href)="(\/(?:about|bg|icons)[^"?]*)/g)) if (/\.\w+$/.test(m[1])) assert.ok(existsSync('public' + m[1]), `${f}: ${m[1]}`);
+    const faq = [...h.matchAll(/<script type="application\/ld\+json">([^]*?)<\/script>/g)].map((m) => JSON.parse(m[1]) as { '@type': string; mainEntity?: unknown[] }).find((d) => d['@type'] === 'FAQPage');
+    assert.equal(faq?.mainEntity?.length, (h.match(/<h3>/g) ?? []).length, f);
+    assert.ok(h.includes('Anki'), 'not to be taken for a deck');
+  }
+  const parts = (f: string) => (src(f).match(/<(section|figure|li|dt|h2|h3|img)\b/g) ?? []).join();
+  assert.equal(parts('public/about.html'), parts('public/about-ru.html'));
+});

@@ -9,6 +9,15 @@ const PATCHES: Patch[] = [
   {
     v: '0.9.9.9.9.9', date: '2026-12',
     en: [
+      // 0.9.9.9.9.9 (round 14)
+      'Your hands in 3D battles are new: one real hand, with its fingers, nails and wrist where they belong, in four versions for the four characters.',
+      'Spell books: you hold the book by its spine, closed and open, in battle and in Customize. The pages no longer go through your thumb, the magic circle is whole, and on the other wizards the book is smaller and held properly. In 2D the book is in front of the character.',
+      'Spell books: at a combo your own left hand lifts the book (there were three hands for a moment), and your right hand comes down again after a spell.',
+      'Battles in 3D: the camera no longer flies up to the opponent in the middle of a battle, and the side cuts of the swords no longer stretch your arm.',
+      'Your first battle on High graphics starts smoothly: the arena is built while you wait in the room or in the queue, and one short hitch no longer switches your graphics to Low.',
+      'On a computer everything is larger: the texts, buttons and cards of every page grow with your screen. Before a battle, the words to learn fill the screen.',
+      'Replays play the last scene to its end, and Exit stays on the screen.',
+      'The loading screen\'s ring keeps its size from start to end.',
       // 0.9.9.9.9.9 (round 13)
       "The game has its own address: kanjiwizards.me. If you open the old one, you are sent here and stay signed in, with your settings. The Android and Windows apps open the new address after their next update.",
       "Five spell books, a new kind of weapon in Customize. While you wait, your wizard shows the closed book; as you type, it opens in the left hand, the right palm faces the opponent and a magic circle appears. The Apprentice Primer and the Azure Codex shoot a beam, the Tome of Earth buries the opponent in a ball of earth that bursts, the Stone Folio does it with boulders, and the Scripture of Heaven calls a pillar of light from the sky. You unlock them by learning spells: 25, 75, 150, 300 and 500.",
@@ -123,6 +132,15 @@ const PATCHES: Patch[] = [
       "The lock screen: words from your decks are a new set every day. Before, it was always the first ones in the deck, so with All spells the same ten came back every day. Now each day takes the next words you haven't had yet, and once every word has had its day it starts again. With the new app the coming days are kept on the phone, so the words change after midnight even if you don't open the game.",
     ],
     ru: [
+      // 0.9.9.9.9.9 (round 14)
+      'Ваши руки в 3D-боях сделаны заново: одна настоящая кисть, где пальцы, ногти и запястье на своих местах, в четырёх вариантах для четырёх персонажей.',
+      'Книги заклинаний: вы держите книгу за корешок - и закрытую, и открытую, в бою и в настройке персонажа. Страницы больше не проходят сквозь большой палец, магический круг целый, а у других волшебников книга меньше, и держат её как следует. В 2D книга - перед персонажем.',
+      'Книги заклинаний: при комбо книгу поднимает ваша же левая рука (на миг рук становилось три), а правая опускается после заклинания.',
+      '3D-бои: камера больше не подлетает к сопернику посреди боя, а при боковом ударе мечом рука больше не вытягивается.',
+      'Первый бой на высокой графике начинается плавно: арена строится, пока вы ждёте в комнате или в очереди, и одна короткая заминка больше не переключает графику на низкую.',
+      'На компьютере всё крупнее: тексты, кнопки и карточки на всех страницах растут вместе с экраном. Перед боем слова для запоминания занимают весь экран.',
+      'Повторы доигрывают последнюю сцену до конца, а кнопка «Выход» остаётся на экране.',
+      'Кольцо на экране загрузки не меняет размер.',
       // 0.9.9.9.9.9 (round 13)
       "У игры свой адрес: kanjiwizards.me. Если открыть старый, вы попадёте сюда и останетесь в своём аккаунте, с вашими настройками. Приложения для Android и Windows откроют новый адрес после следующего обновления.",
       "Пять книг заклинаний - новый вид оружия в разделе «Кастомизация». Пока вы ждёте, волшебник показывает закрытую книгу; когда вы печатаете, она раскрывается в левой руке, правая ладонь обращена к сопернику, и появляется магический круг. Букварь ученика и Лазурный кодекс бьют лучом, Том земли погребает соперника в шаре из земли, который взрывается, Каменный фолиант делает то же из валунов, а Небесное писание призывает с неба столп света. Они открываются за выученные заклинания: 25, 75, 150, 300 и 500.",

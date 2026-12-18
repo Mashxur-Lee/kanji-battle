@@ -41,6 +41,8 @@ export interface BookParts {
   def: BookDef;
   /** the magic circle: faces the caster (+z), the spell leaves along -z. Put it where the casting hand is */
   circle: THREE.Group;
+  /** the halo and the glow of the grandest: behind it (-z), or on its other side for a fighter who shows you that one */
+  behind: THREE.Group;
   /** 0 shut … 1 open */
   open(): number;
   /** the foot of the book, and how far behind it the covers reach: where a hand holds it */
@@ -452,7 +454,7 @@ export function buildBook(id: string, glowTex: THREE.Texture): Book {
     const g = merge(metal); mesh(g, metalMat, front);
     if (style !== 'codex') mesh(unflip(g.clone().scale(1, 1, -1)), metalMat, back); // (the same on the back)
   }
-  if (gems.length) mesh(merge(gems), gemDeco, front);
+  if (gems.length) { const g = merge(gems); mesh(g, gemDeco, front); mesh(unflip(g.clone().scale(1, 1, -1)), gemDeco, back); } // (round 14: on the back too - a fighter holds it by the spine with that side to you)
   if (style !== 'primer') { // the bookmark: a ribbon out of the foot of the pages
     const rib = new THREE.PlaneGeometry(0.016, 0.09, 1, 6), q = rib.attributes.position, k = heaven ? '#b3203a' : d.glow;
     for (let i = 0; i < q.count; i++) q.setZ(i, 0.012 * Math.sin((q.getY(i) + 0.045) * 34));
@@ -471,10 +473,9 @@ export function buildBook(id: string, glowTex: THREE.Texture): Book {
   const pageLight = haze(); pageLight.position.z = 0.06; pageLight.scale.set(w * 2.6, h * 1.5, 1); pageLight.visible = false; root.add(pageLight);
 
   // ── round it: the grandest always has its halo, its motes and its aura; the earth's and the stone's lift bits of their own ──
-  const around: Array<(tm: number, c: number) => void> = [];
+  const around: Array<(tm: number, c: number) => void> = [], behind = new THREE.Group(); group.add(behind);
   if (heaven) {
-    const aura = haze(0.3); aura.position.z = -0.1; group.add(aura);
-    const halo = new THREE.Group(); halo.position.z = -0.1; group.add(halo);
+    const aura = haze(0.3), halo = new THREE.Group(); behind.position.z = -0.1; behind.add(aura, halo);
     const hm = light({ color: glowCol.clone().multiplyScalar(1.1), opacity: 0.6 });
     const rays = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * TAU, l = i % 3 ? 0.022 : 0.06; return put(new THREE.ConeGeometry(0.0052, l, 3), Math.cos(a) * (0.396 + l / 2), Math.sin(a) * (0.396 + l / 2), 0, 0, 0, a - Math.PI / 2); });
     mesh(merge([new THREE.TorusGeometry(0.39, 0.0038, 6, 72), new THREE.TorusGeometry(0.36, 0.0018, 5, 72), ...rays]), hm, halo);
@@ -504,10 +505,10 @@ export function buildBook(id: string, glowTex: THREE.Texture): Book {
   const circle = new THREE.Group(); circle.name = 'spell-circle'; circle.visible = false;
   const SEG = 96, RR = d.r;
   const layer = (geo: THREE.BufferGeometry, part: 0 | 1 | 2, zz: number) => { const m = light({ map: circleTex(id, part), color: d.glow }), o = mesh(geo, m, circle); o.position.z = zz; o.renderOrder = 4; return { o, m }; };
-  // (a ring's triangles run round it, so it can be drawn in part: the writing goes round as the spell grows)
+  // (round 14, the owner: "the hand circle looks like cropped off, why is half of it empty": the rings were drawn in part, the writing going
+  // round as the spell grew - a word half written was a circle half there. They are whole from the start, and come in one after another)
   const outer = layer(new THREE.RingGeometry(RR * 0.72, RR, SEG, 1), 0, 0), star = layer(new THREE.PlaneGeometry(RR * 1.56, RR * 1.56), 1, -0.015), mid = layer(new THREE.PlaneGeometry(RR * 0.62, RR * 0.62), 2, 0.015);
   const far = d.rings > 2 ? layer(new THREE.RingGeometry(RR * 1.06, RR * 1.46, SEG, 1), 0, -0.05) : null; // (a second ring beyond, for the strongest two)
-  const round = (o: THREE.Mesh, k: number) => o.geometry.setDrawRange(0, Math.floor(SEG * clamp01(k)) * 6);
   const disc = haze(); disc.renderOrder = 3; circle.add(disc);
 
   // the "gem" the game knows: an unseen point in the middle of the circle - the spell leaves from there
@@ -531,7 +532,7 @@ export function buildBook(id: string, glowTex: THREE.Texture): Book {
   return {
     group, gem, gemMat, glow, color: glowCol.clone(), materials,
     book: {
-      def: d, circle,
+      def: d, circle, behind,
       open: () => openK,
       hold: () => { const e = smooth(openK); return { x: root.position.x + (w / 2) * (1 - e), y: -h / 2, z: -(t / 2) * (1 - e) - (t * 0.26 + 0.012) * e }; },
       flare: () => { flareT = 0; ring = 1; },
@@ -575,11 +576,11 @@ export function buildBook(id: string, glowTex: THREE.Texture): Book {
       circle.visible = k > 0.02;
       if (!circle.visible) return;
       circle.scale.setScalar(0.62 + 0.38 * smooth(ring) + (fl > 0 ? 0.34 * (1 - fl) : 0));
-      const turn = clock * (0.5 + c * 0.9), show = fl > 0 ? fl * 1.5 : 1, whole = fl > 0 || still;
-      round(outer.o, whole ? 1 : ring * 1.5); outer.o.rotation.z = turn * 0.7; outer.m.opacity = Math.min(1, 0.95 * show * Math.min(1, k * 2));
+      const turn = clock * (0.5 + c * 0.9), show = fl > 0 ? fl * 1.5 : 1;
+      outer.o.rotation.z = turn * 0.7; outer.m.opacity = Math.min(1, 0.95 * show * Math.min(1, k * 2));
       star.o.rotation.z = -turn; star.m.opacity = Math.min(1, show * clamp01((k - 0.3) / 0.35) * 0.9);
       mid.m.opacity = Math.min(1, show * clamp01((k - 0.5) / 0.3)); mid.o.scale.setScalar(1 + 0.06 * pulse);
-      if (far) { round(far.o, whole ? 1 : (ring - 0.45) * 2.2); far.o.rotation.z = -turn * 0.45; far.m.opacity = Math.min(1, 0.6 * show * clamp01((k - 0.45) / 0.3)); }
+      if (far) { far.o.scale.setScalar(0.8 + 0.2 * smooth((k - 0.45) / 0.35)); far.o.rotation.z = -turn * 0.45; far.m.opacity = Math.min(1, 0.6 * show * clamp01((k - 0.45) / 0.3)); }
       disc.scale.setScalar(RR * (2.1 + 2.4 * fl)); disc.material.opacity = 0.1 + 0.16 * ring + 0.75 * fl;
     },
   };

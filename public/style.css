@@ -2874,11 +2874,14 @@ button.dw-phrase:hover { border-color: var(--accent); filter: none; }
    written by scripts/logo.mts. The end is new too: the hat drops onto 子 and makes it 字, and as the ring opens the logo
    flies to its place on the menu (ui.ts) */
 .kwlogo-src { position: absolute; width: 0; height: 0; overflow: hidden; }
-.boot-screen { position: fixed; inset: 0; z-index: 250; display: grid; place-content: center; justify-items: center; overflow: hidden; color: #f7f3ff; }
+/* (round 14, the owner: "in loading screen, the loading circle is big, but mid animation it turns smaller without any transition sometimes":
+   it is up before the app's script, which then set the interface's scale (zoom.ts) - the circle jumped with everything else. It undoes
+   that scale, so nothing changes under it; --bs is its size, from the window) */
+.boot-screen { position: fixed; inset: 0; z-index: 250; display: grid; place-content: center; justify-items: center; overflow: hidden; color: #f7f3ff; zoom: calc(1 / var(--ui-zoom)); --bs: min(62vw, 34vh); }
 .boot-bg { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, rgba(150, 112, 255, .12), transparent 40%), radial-gradient(ellipse 85% 62% at 50% 42%, #1e1550 0%, #120d33 46%, #0a0919 82%); transition: opacity .6s ease .1s; will-change: opacity; }
 .boot-screen.out { pointer-events: none; }
 .boot-screen.out .boot-bg { opacity: 0; }
-.boot-stage { position: relative; width: min(62vw, 280px); aspect-ratio: 1; display: grid; place-items: center; }
+.boot-stage { position: relative; width: var(--bs); aspect-ratio: 1; display: grid; place-items: center; }
 .boot-stage svg, .boot-name svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; fill: currentColor; }
 .boot-stage .lg { fill: #ffd479; }
 /* the ring: two half rings, each turning out of its own window, the second from where the first one ends */
@@ -2918,9 +2921,9 @@ button.dw-phrase:hover { border-color: var(--accent); filter: none; }
 }
 /* (the whole of it once more with its glow, faded in when it is written: a glow over moving parts is drawn again each frame) */
 .boot-stage .boot-glow { opacity: 0; will-change: opacity; filter: drop-shadow(0 0 5px rgba(175, 145, 255, .85)); animation: bootFade .5s ease 1.98s forwards; }
-.boot-name { position: relative; width: calc(min(62vw, 280px) * .7); aspect-ratio: 192 / 16; margin-top: 22px; transform-origin: 0 0; }
+.boot-name { position: relative; width: calc(var(--bs) * .7); aspect-ratio: 192 / 16; margin-top: calc(var(--bs) * .08); transform-origin: 0 0; }
 .boot-name > i { position: absolute; top: 0; bottom: 0; opacity: 0; will-change: transform, opacity; animation: bootRise .7s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(1.5s + var(--i) * .05s); }
-.boot-line { position: relative; width: 112px; height: 2px; margin: 22px auto 0; border-radius: 2px; background: rgba(185, 160, 255, .14); overflow: hidden; opacity: 0;
+.boot-line { position: relative; width: calc(var(--bs) * .4); height: 2px; margin: calc(var(--bs) * .08) auto 0; border-radius: 2px; background: rgba(185, 160, 255, .14); overflow: hidden; opacity: 0;
   animation: bootFade .5s ease 1.9s forwards; transition: opacity .3s ease; }
 .boot-line i { position: absolute; inset: 0 auto 0 0; width: 45%; background: linear-gradient(90deg, transparent, #d4c4ff, transparent); transform: translateX(-100%); animation: bootRun 1.25s cubic-bezier(.45, 0, .55, 1) 1.9s infinite; }
 .boot-screen.out .boot-line { animation: bootOut .3s ease forwards; } /* (its fade-in holds its opacity: only another animation can take it) */
@@ -10037,6 +10040,11 @@ label.chip.on::before { content: none; display: none; }
 .fin-bars > i:last-child { bottom: 0; --from: 101%; }
 @keyframes finBar { from { transform: translateY(var(--from)); } }
 body.finisher :is(#battle, #modeTitle, .topbar, #achPop) { opacity: 0; transition: opacity .22s; pointer-events: none; }
+/* (round 14, the owner: "the exit button dissapears at the end of a replay": someone watching can leave at any moment - Exit stays,
+   alone of the battle's screen) */
+body.finisher[data-watch] #battle { opacity: 1; }
+body.finisher[data-watch] #battle * { visibility: hidden; }
+body.finisher[data-watch] #battle #watchExit, body.finisher[data-watch] #battle #watchExit * { visibility: visible; pointer-events: auto; }
 
 /* ══ 0.9.9.9.9.9 (round 11): Grammar Clash dressed as the duel it is (the owner: "it is okay but it is very simple … the chat
    on pc is very small during round … show who overtakes who with animations … the overall results is plain too") ══ */
@@ -10480,3 +10488,31 @@ dialog.kw-win.review-dialog .win-title { margin: 0; padding-right: 48px; }
 .sl-prev .sw-shown { color: #a9a1d8; }
 @media (max-width: 600px) { .sd-ring { width: 112px; height: 112px; } .song-done .sd-count { font-size: 1.3rem; } .sd-result { gap: 14px; } .sl-prev { font-size: .85rem; } }
 body.kb-up.song-playing #songPlay .sl-prev { font-size: .78rem; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 0.9.9.9.9.9 (round 14, the owner: "in preparation mode, on pc most of the screen is empty and the words are small, they are not even a full
+   row"): on a computer the words of the battle fill the screen, in whole rows, each word as large as its card */
+@media (min-width: 900px) and (min-height: 520px) {
+  #prep:not([hidden]) { display: flex; flex-direction: column; height: calc(100 * var(--dvh)); min-height: 0; padding-bottom: 20px; }
+  #prep > * { flex: none; }
+  #prep > #prepBack { align-self: flex-start; }
+  #prep .prephead h2 { margin-top: 0; }
+  #prep #studyGrid { flex: 1 1 0; min-height: 0; max-height: 900px; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 16px; margin: 4px 0 18px; }
+  #prep #studyGrid .card { container-type: size; display: flex; flex-direction: column; align-items: center; padding: 0 14px; border-radius: 18px; overflow: hidden; }
+  #prep #studyGrid .card :is(.k, .r, .m) { margin: 0; max-width: 100%; }
+  /* (each line at the same height on every card, whether its meaning takes one row or three) */
+  #prep #studyGrid .card .k { flex: none; height: 50cqh; margin-top: 8cqh; display: flex; align-items: center; font-size: min(38cqh, calc(86cqw / var(--kl))); line-height: 1.15; white-space: nowrap; }
+  #prep #studyGrid .card .r { font-size: clamp(1.15rem, min(13cqh, calc(88cqw / var(--rl))), 2.4rem); line-height: 1.25; }
+  #prep #studyGrid .card .m { margin-top: 2cqh; font-size: clamp(.95rem, 8cqh, 1.35rem); line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  #prep #studyGrid .card :is(.lv, .mine-tag) { font-size: .9rem; top: 10px; }
+  #prep #studyGrid .card .lv { right: 14px; } #prep #studyGrid .card .mine-tag { left: 14px; }
+  #prep .prep-foot .sub:empty { display: none; }
+}
+/* (round 14: and the deck duel's heroes - four small cards in the middle of an empty screen) */
+@media (min-width: 900px) {
+  #dkOverlay:has(.char-pick) > h2 { font-size: 2.6rem; margin-bottom: 26px; }
+  .char-pick { grid-template-columns: repeat(4, minmax(0, 330px)); gap: 20px; }
+  .char-card { padding: 24px 20px; }
+  .char-card .ch-av { width: 132px; height: 132px; }
+  .char-card .ch-name { font-size: 1.6rem; }
+  .char-card .ch-power { font-size: 1.25rem; line-height: 1.4; }
+}

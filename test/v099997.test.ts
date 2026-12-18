@@ -670,5 +670,5 @@ test('0.9.9.9.9.7 round 8: the song select — cards with no buttons on the righ
 test('0.9.9.9.9.7 round 8: the side cuts cross the middle of the view — the blade does the crossing, not a long arm', () => {
   const a3 = src('src/client/arena3d.ts');
   assert.ok(a3.includes('plane: 2.36, drop: true') && a3.includes('plane: 1.571, drop: true'), 'a 45° cut and a flat one, each in its plane');
-  assert.ok(a3.includes('to: [-0.95, -0.2, 0.9, -0.3]') && a3.includes('to: [-0.95, 0.5, 1.25, -0.3]'), 'the hand stops right of the middle');
+  assert.ok(a3.includes('to: [-0.5, -0.12, 0.9, -0.1]') && a3.includes('to: [-0.48, 0.32, 1.25, -0.1]'), 'the hand stays on your right (0.9.9.9.9.9 round 14: within an arm\'s reach)');
 });

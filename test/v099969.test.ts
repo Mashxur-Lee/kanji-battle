@@ -141,10 +141,10 @@ test('0.9.9.9.6.9 Today: the streak tasks in order, then one battle; each press 
   assert.match(main, /case 'game_over': \{\n      if \(!watching\(\)\) noteBattle\(\);/); // (0.9.9.9.9: watching a battle isn't playing one)
 });
 
-test('0.9.9.9.6.9 the 3D arena: an impact shot for big spells, a victory orbit; the opponent closer; the HUD lower', () => {
+test('0.9.9.9.6.9 the 3D arena: a victory orbit; the opponent closer; the HUD lower', () => {
   const a3 = src('src/client/arena3d.ts');
   assert.ok(!/introPending|kind: 'intro'/.test(a3), 'no fly-in any more (0.9.9.9.9.9 round 13: the eyes close and open)');
-  assert.match(a3, /\(o\.crit \|\| myFlame\) && !cine && performance\.now\(\) - lastImpact > 9000/, 'big spells only, now and then');
+  assert.ok(!/lastImpact|kind: 'impact'/.test(a3), 'no close-up in the middle of a battle (0.9.9.9.9.9 round 14: the owner took it out)');
   assert.match(a3, /startCine\(\{ kind: 'victory'/);
   assert.match(a3, /localStorage\.getItem\('kb:cinema'\) !== 'off'/, 'can be turned off');
   assert.match(a3, /const oz = s\.layout === 'deck' \? -2\.2 : -0\.9;/);
