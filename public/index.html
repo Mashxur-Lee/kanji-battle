@@ -85,6 +85,8 @@
       </div>
     </div>
   </div>
+  <!-- 0.9.9.9.9.9 (round 14, the owner: "Keys and coins … they should always be on your screen unless you are in a quiz/study mode or battle"): drawn by purse.ts -->
+  <div id="purse" class="purse" role="group" aria-label="Your keys and coins" hidden></div>
   <div id="modeTitle" class="mode-title" aria-live="off" hidden></div>
   <div id="netStatus" class="net-status" role="status" hidden></div>
   <div class="audio-ctl" role="group" aria-label="Settings">
@@ -285,15 +287,14 @@
   <p id="confirmText" class="hint"></p>
   <div class="cf-btns"><button id="confirmNo" class="big alt">Stay</button><button id="confirmYes" class="big danger">Leave</button></div>
 </dialog>
-<dialog id="tasksDialog" class="friend-dialog tasks-dialog" aria-label="Daily streak">
-  <div class="dd-head"><h3 id="tasksTitle">Keep your daily streak</h3></div>
-  <p class="hint">A day counts for your streak when all three tasks are done - and gives +500 XP. Your best streak unlocks magic staffs.</p>
-  <div id="tasksStreak" class="tasks-streak"></div>
-  <div id="tasksStats" class="tasks-stats"></div>
-  <ul id="tasksList" class="tasks-list"></ul>
-  <button id="tasksToday" class="tasks-today" type="button" hidden></button>
+<!-- 0.9.9.9.9.9 (round 14): the day's tasks - the points and their four rewards, the eight tasks, the streak (dailytasks.ts) -->
+<dialog id="tasksDialog" class="friend-dialog tasks-dialog" aria-label="Daily tasks">
+  <h3 id="tasksTitle">Daily tasks</h3>
+  <div id="tasksHave" class="dt-have"></div>
+  <div id="tasksTop" class="dt-top"></div>
+  <ul id="tasksList" class="dt-list"></ul>
+  <div id="tasksStreak" class="dt-streak"></div>
   <label class="tasks-never"><input id="tasksNever" type="checkbox"> Don’t show this when I log in</label>
-  <div class="tasks-foot"><button id="tasksOk" class="big">OK</button></div>
 </dialog>
 <div id="pauseOverlay" class="pause-overlay" role="dialog" aria-modal="true" aria-label="Paused" hidden>
   <div class="pause-box"><h2>Paused</h2><p class="sub">The clock, the bots and the dragon wait for you.</p><button id="resumeBtn" class="big">Resume</button></div>
@@ -386,6 +387,10 @@
       <!-- 0.9.9.9.9.9 (round 11, the owner: "the 4 buttons on the top ... look like an AI slop", then "minimalistic, good looking and
            creative"): four line icons, each with one detail in its colour (class "ac"), and the name - no tiles -->
       <nav class="mc-nav" aria-label="Your wizard">
+        <!-- 0.9.9.9.9.9 (round 14, the owner: "shop and Pull menu banner for now should be on the main menu alongside the 4 buttons at the
+             top … you can make them 2 rows i guess, 3 on each") -->
+        <button id="conveneBtn" class="mc-nav-btn mn-conv" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.4 11.2V9.6c0-2.7 2-4.6 4.6-4.6h8c2.6 0 4.6 1.9 4.6 4.6v1.6"/><path d="M3.4 11.2h6M14.6 11.2h6M3.4 11.2v7.2c0 .7.5 1.2 1.2 1.2h14.8c.7 0 1.2-.5 1.2-1.2v-7.2"/><path class="ac" d="M12 8.4a2.5 2.5 0 0 1 1.2 4.7l.7 2.9h-3.8l.7-2.9A2.5 2.5 0 0 1 12 8.4z"/></svg></span><span class="mn-txt"><b>Convene</b><small>Open chests</small></span></button>
+        <button id="shopBtn" class="mc-nav-btn mn-shop" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.2 3.6h5.6M10 3.6v4.2c0 .8-.4 1.4-1 1.9C6.500 11.600 4.600 13.900 4.600 16.500c0 2.500 1.700 4 4.200 4h6.400c2.500 0 4.200-1.500 4.200-4 0-2.600-1.900-4.900-4.400-6.800-.6-.5-1-1.100-1-1.900V3.600"/><circle class="ac" cx="12" cy="15.4" r="2.500"/></svg></span><span class="mn-txt"><b>Shop</b><small>Flames, poses, arenas</small></span></button>
         <button id="customizeBtn" class="mc-nav-btn mn-cust" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.2 19 10.9 7.4C11.5 5.6 13 4.6 14.8 4.4l2.6-.3-2.8 2.8c-.7.7-.9 1.7-.7 2.7L16.8 19"/><path d="M3.6 18.4c1.9 1.3 5 2 8.4 2s6.5-.7 8.4-2"/><path class="ac" d="m12.1 11.3.75 1.6 1.6.75-1.6.75-.75 1.6-.75-1.6-1.6-.75 1.6-.75z"/></svg></span><span class="mn-txt"><b>Customize</b><small>Look, staff, arena</small></span></button>
         <button id="progressBtn" class="mc-nav-btn mn-prog" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.6 20 9.2 10.4l3.1 4.4 2.3-3L21.4 20z"/><path d="M9.2 10.4V3.6"/><path class="ac" d="M9.2 3.6h5.4l-1.5 1.9 1.5 1.9H9.2z"/></svg></span><span class="mn-txt"><b>Progress</b><small>Stats and badges</small></span></button>
         <button id="historyBtn" class="mc-nav-btn mn-hist" type="button"><span class="mn-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h12M6 20.5h12"/><path d="M7.8 3.5c0 4.2 4.2 5.6 4.2 8.5s-4.2 4.3-4.2 8.5M16.2 3.5c0 4.2-4.2 5.6-4.2 8.5s4.2 4.3 4.2 8.5"/><path class="ac" d="M9.3 19.3c.5-1.8 1.5-2.8 2.7-2.8s2.2 1 2.7 2.8z"/><path class="ac" d="M10 7.3h4c-.55.95-1.2 1.55-2 2.15-.8-.6-1.45-1.2-2-2.15z"/></svg></span><span class="mn-txt"><b>History</b><small>Your recent games</small></span></button>
@@ -583,6 +588,18 @@
   </section>
 
   <!-- MATCH HISTORY -->
+  <!-- 0.9.9.9.9.9 (round 14): Convene (convene.ts) and the shop (shopui.ts) -->
+  <section id="convene" class="screen" hidden>
+    <button id="conveneBack" class="back">← Menu</button>
+    <div class="page-head"><h2>Convene</h2></div>
+    <div id="cvBox" class="cv-box"></div>
+  </section>
+  <section id="shop" class="screen" hidden>
+    <button id="shopBack" class="back">← Menu</button>
+    <div class="page-head"><h2>Shop</h2></div>
+    <p class="sub">Flames, poses and arenas for coins. Coins come from chests, the daily tasks and each month's goals.</p>
+    <div id="shBox"></div>
+  </section>
   <section id="history" class="screen" hidden>
     <button id="historyBack" class="back">← Menu</button>
     <div class="page-head"><h2>Match history</h2></div>

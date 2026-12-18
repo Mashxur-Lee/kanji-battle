@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Staff } from './staffs3d';
+import { addColours, bookTint } from '../shared/tint';
 
 type Style = 'primer' | 'codex' | 'earth' | 'stone' | 'heaven';
 export interface BookDef {
@@ -34,6 +35,7 @@ export const BOOK_LOOKS: Record<string, BookDef> = {
   stonetome: { id: 'stonetome', style: 'stone', sign: '岩', w: 0.34, h: 0.47, t: 0.15, cover: '#596270', metal: '#3c424d', line: '#262b34', page: '#dcdccf', glow: '#7dffc9', r: 0.32, points: 7, rings: 3 },
   heaventome: { id: 'heaventome', style: 'heaven', sign: '天', w: 0.38, h: 0.53, t: 0.172, cover: '#f1eadb', metal: '#e7bf55', line: '#c9962e', page: '#fff8e6', glow: '#ffe08a', r: 0.38, points: 8, rings: 3 },
 };
+addColours(BOOK_LOOKS, 'book', (b, v) => ({ ...b, id: v.id, ...bookTint(b, v) })); // 0.9.9.9.9.9 (round 14): each in three more colours
 export const isBook = (id: string | null | undefined) => !!id && id in BOOK_LOOKS;
 
 /** what only a book has */

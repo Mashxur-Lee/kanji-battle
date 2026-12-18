@@ -3,7 +3,8 @@
 // sprites. Each is one SVG string (no image files). Characters are 160 × 200 and face right (the opponent's
 // copy is mirrored with CSS); feet on y = 197; the staff is held in the hand at the right.
 
-import { staffOf } from '../shared/progress';
+import { staffOf, weaponOf } from '../shared/progress';
+import { addColours, bookTint, mixHex, swordTint } from '../shared/tint';
 
 let uid = 0;
 /** gradient ids must be unique on the page (several characters are drawn at once) */
@@ -93,6 +94,7 @@ const SWORD2D: Record<string, Sword2D> = {
   katana: { blade: '#e1eaf8', edge: '#ffffff', guard: '#2c2f3a', grip: '#1b2140', wrap: '#e8edf8', gem: '#4fdcff', glow: '#8ff0ff', top: 6, w: 3.6, curve: 5, single: true, tip: 0.9, kind: 'tsuba', pommel: 'ring' },
   dragonfang: { blade: '#e3dcff', edge: '#ffffff', guard: '#d8c27a', grip: '#2a1d44', wrap: '#e9d38a', gem: '#a8e2ff', glow: '#d6caff', top: 3, w: 5.2, curve: 0, wave: 0.2, tip: 0.84, kind: 'crescent', pommel: 'gem' },
 };
+addColours(SWORD2D, 'sword', (b, v) => ({ ...b, ...swordTint(b, v), glow: mixHex(v.gem, '#ffffff', 0.45), wrap: mixHex(v.metal ?? b.wrap, v.gem, 0.45) })); // 0.9.9.9.9.9 (round 14)
 /** a four-pointed star centred on (x, y) */
 const star = (x: number, y: number, r: number) => `M${x} ${y - r} L${x + r * 0.28} ${y - r * 0.28} L${x + r} ${y} L${x + r * 0.28} ${y + r * 0.28} L${x} ${y + r} L${x - r * 0.28} ${y + r * 0.28} L${x - r} ${y} L${x - r * 0.28} ${y - r * 0.28} Z`;
 function swordBody(pic: Pic, id: string) {
@@ -120,7 +122,7 @@ function swordBody(pic: Pic, id: string) {
   pic.p(`M${P.map((p) => `${f(p.mid)} ${f(p.y)}`).join(' L')} L${right.join(' L')} Z`, lt(d.blade, 0.18), 'opacity=".55"');
   pic.s(`M${P.slice(0, N).map((p) => `${f(p.r)} ${f(p.y)}`).join(' L')}`, d.edge, 1.1, 'opacity=".95"');
   if (!d.single) pic.s(`M${f(P[1].mid)} ${f(P[1].y)} L${f(at(d.tip * 0.97).mid)} ${f(at(d.tip * 0.97).y)}`, lt(d.blade, 0.45), 0.7, 'opacity=".8"'); // (the ridge)
-  if (id === 'iron') pic.s(`M25 ${G - 4} L25 ${f(G - L * 0.66)}`, dk(d.blade, 0.32), 1.6, 'opacity=".75"'); // (the fuller)
+  if (weaponOf(id) === 'iron') pic.s(`M25 ${G - 4} L25 ${f(G - L * 0.66)}`, dk(d.blade, 0.32), 1.6, 'opacity=".75"'); // (the fuller)
   if (d.kind === 'tsuba') { // the hamon: the wavy line of hard steel along the edge, glowing
     const hm = ts.slice(1, N - 1).map((t, i) => { const p = at(t); return `${f(p.r - 1.3 - 0.6 * Math.sin(i * 1.7))} ${f(p.y)}`; });
     pic.s(`M${hm.join(' L')}`, d.glow, 0.9, 'opacity=".8"');
@@ -155,12 +157,12 @@ function swordBody(pic: Pic, id: string) {
   const gemR = d.kind === 'crescent' ? 4.3 : d.kind === 'tsuba' ? 2 : 2.6;
   pic.e(25, d.kind === 'tsuba' ? G + 1 : G, gemR, gemR * 1.1, pic.radial([[0, '#ffffff'], [0.35, d.glow], [1, d.gem]], 0.35, 0.3, 0.7), 'class="orb"');
   // the grip, its wrap and the pommel
-  const g0 = G + 3, g1 = G + (id === 'katana' ? 38 : 32);
+  const g0 = G + 3, g1 = G + (weaponOf(id) === 'katana' ? 38 : 32);
   pic.p(`M22 ${g0} L28 ${g0} L28.6 ${g1} L21.4 ${g1} Z`, pic.lit(d.grip, 'h', 0.45));
   const n = Math.round((g1 - g0) / 4.4);
   for (let k = 0; k < n; k++) {
     const y = g0 + 1.5 + k * ((g1 - g0 - 3) / n);
-    if (id === 'katana') { pic.s(`M22 ${f(y)} L28 ${f(y + 2.2)}`, d.wrap, 0.9, 'opacity=".85"'); pic.s(`M28 ${f(y)} L22 ${f(y + 2.2)}`, d.wrap, 0.9, 'opacity=".85"'); }
+    if (weaponOf(id) === 'katana') { pic.s(`M22 ${f(y)} L28 ${f(y + 2.2)}`, d.wrap, 0.9, 'opacity=".85"'); pic.s(`M28 ${f(y)} L22 ${f(y + 2.2)}`, d.wrap, 0.9, 'opacity=".85"'); }
     else pic.s(`M22 ${f(y)} L28 ${f(y + 2.4)}`, d.wrap, 1, 'opacity=".8"');
   }
   const py = g1 + 2;
@@ -184,10 +186,11 @@ const BOOK2D: Record<string, Book2D> = {
   stonetome: { cover: '#667080', metal: '#333943', line: '#2b313b', glow: '#7dffc9', page: '#dcdccf', w: 37, h: 52, bands: 3 },
   heaventome: { cover: '#f4eddf', metal: '#e7bf55', line: '#c9962e', glow: '#ffe08a', page: '#fff8e6', w: 40, h: 56, bands: 4 },
 };
+addColours(BOOK2D, 'book', (b, v) => ({ ...b, ...bookTint(b, v) })); // 0.9.9.9.9.9 (round 14)
 /** how much of the 50 × 200 a book fills when it is pictured alone */
 const BOOK_BOX = '-4 38 58 76';
-function bookBody(pic: Pic, id: string, mirrored = false) {
-  const d = BOOK2D[id], f = (n: number) => n.toFixed(1), x0 = 25 - d.w / 2, x1 = 25 + d.w / 2, y1 = 106, y0 = y1 - d.h, sp = d.w * 0.19; // (sp: the spine)
+function bookBody(pic: Pic, colour: string, mirrored = false) {
+  const id = weaponOf(colour), d = BOOK2D[colour], f = (n: number) => n.toFixed(1), x0 = 25 - d.w / 2, x1 = 25 + d.w / 2, y1 = 106, y0 = y1 - d.h, sp = d.w * 0.19; // (sp: the spine)
   const cx = (x0 + sp + x1 - 1.6) / 2, cy = (y0 + y1) / 2, box = (a: number, b: number, c: number, e: number, r: number) => `M${f(a + r)} ${f(b)} L${f(c - r)} ${f(b)} Q${f(c)} ${f(b)} ${f(c)} ${f(b + r)} L${f(c)} ${f(e - r)} Q${f(c)} ${f(e)} ${f(c - r)} ${f(e)} L${f(a + r)} ${f(e)} Q${f(a)} ${f(e)} ${f(a)} ${f(e - r)} L${f(a)} ${f(b + r)} Q${f(a)} ${f(b)} ${f(a + r)} ${f(b)} Z`;
   pic.e(cx, cy, d.w * 0.82, d.h * 0.66, pic.radial([[0, d.glow, 0.5], [0.5, d.glow, 0.22], [1, d.glow, 0]]), 'class="orb-glow"');
   if (id === 'heaventome') { // its halo

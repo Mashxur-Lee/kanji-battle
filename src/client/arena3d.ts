@@ -2285,11 +2285,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const ground = t ? t.group.position.clone().setY(0) : new THREE.Vector3(at.x, 0, at.z);
     const chest = firstPerson ? at.clone().add(new THREE.Vector3(0, 0.2, 0)) : pointOf(to, 'chest');
     const height = t ? t.height * t.group.scale.y : 1.6;
-    hits.impact(kind, { ground, chest, height, main, tint, seasonal: !!def.season, firstPerson, tilt }, lightning);
+    hits.impact(kind, { ground, chest, height, main, tint, seasonal: !!def.base, firstPerson, tilt }, lightning);
     // their body takes the colour of it a moment (burning, frozen) — the staff's colour
     const g = fxGen;
-    if (t && kind === 'ember') { t.burnTint = def.season ? main.clone() : undefined; t.burnUntil = now + 1100; for (let k = 0; k < 4; k++) setTimeout(() => { if (g === fxGen) flames(t, main, 2); }, k * 90); }
-    if (t && kind === 'tide') { t.frostTint = def.season ? tint.clone() : undefined; t.frostUntil = now + 1100; }
+    if (t && kind === 'ember') { t.burnTint = def.base ? main.clone() : undefined; t.burnUntil = now + 1100; for (let k = 0; k < 4; k++) setTimeout(() => { if (g === fxGen) flames(t, main, 2); }, k * 90); }
+    if (t && kind === 'tide') { t.frostTint = def.base ? tint.clone() : undefined; t.frostUntil = now + 1100; }
     if (to === 'me') screenHit(rgb(kind === 'tide' ? tint : main), kind === 'ember' ? 'fire' : kind === 'storm' ? 'bolt' : kind === 'tide' ? 'frost' : kind === 'void' ? 'rift' : 'leaf');
   }
 

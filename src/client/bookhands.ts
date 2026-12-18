@@ -19,6 +19,7 @@ import { bookOf, type BookParts } from './books3d';
 import type { Staff } from './staffs3d';
 import type { Character } from './models3d';
 import { reach } from './poses3d';
+import { weaponOf } from '../shared/progress';
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => { const k = clamp01(x); return k * k * (3 - 2 * k); };
@@ -103,7 +104,7 @@ export function createBookHands() {
     /** put everything where it is this frame (after the book's own update) */
     frame(f: RigFrame) {
       if (!book || !built) return;
-      const def = book.def, g = f.deck ? 'push' : GESTURE[def.id] ?? 'push', bx = f.base.x, by = f.base.y, bz = f.base.z, S = f.size * 1.32, unit = f.size / 0.72;
+      const def = book.def, g = f.deck ? 'push' : GESTURE[weaponOf(def.id)] ?? 'push', bx = f.base.x, by = f.base.y, bz = f.base.z, S = f.size * 1.32, unit = f.size / 0.72;
       const writing = f.charge > 0.03, casting = f.since < (g === 'lift' ? 1450 : g === 'call' ? 900 : 760);
       const duel = f.pose === 'aim' ? f.pk : 0, channel = f.pose === 'twohand' ? f.pk : 0;
       const want = writing || casting ? 1 : 0; // (round 14: not for a pose alone)

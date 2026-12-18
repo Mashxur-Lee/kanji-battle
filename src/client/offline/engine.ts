@@ -8,7 +8,7 @@ import { createApiRouter, type ApiResponse } from '../../server/router';
 import { DailyService } from '../../server/study/DailyService';
 import { picUrl, StudyService } from '../../server/study/StudyService';
 import type { MemberProfile } from '../../server/Room';
-import { poseOf } from '../../shared/progress';
+import { battleLook } from '../../server/study/look';
 import { deckOf } from '../../shared/srs';
 import { loadVocab } from './vocab';
 
@@ -79,7 +79,7 @@ export async function createEngine(s: Snapshot, onChange: () => void): Promise<E
     login: async () => { throw new AuthError(NEEDS_NET, 503); },
     register: async () => { throw new AuthError(NEEDS_NET, 503); },
   } as unknown as AuthService;
-  const route = createApiRouter(auth, study, { daily, onError: (where, e) => console.error('[offline]', where, e) });
+  const route = createApiRouter(auth, study, { offline: true, daily, onError: (where, e) => console.error('[offline]', where, e) });
   return {
     userId: s.user.id,
     async request(method, url, body) {
@@ -92,7 +92,7 @@ export async function createEngine(s: Snapshot, onChange: () => void): Promise<E
     spellIds: async () => new Set((await store.cards(s.user.id)).filter((c) => (c.deck ?? 'all') === 'all').map((c) => c.vocabId)),
     async memberProfile() {
       const rec = await store.findById(s.user.id);
-      return { crit: await study.crit(s.user.id), xp: rec?.xp ?? 0, pic: rec ? picUrl(rec) : null, flame: rec?.flame ?? 'blue', staff: rec?.staff ?? 'verdant', border: rec?.border ?? 'none', pose: poseOf(rec?.unlocks) };
+      return { crit: await study.crit(s.user.id), xp: rec?.xp ?? 0, pic: rec ? picUrl(rec) : null, ...(rec ? battleLook(rec) : { flame: 'blue', staff: 'verdant', border: 'none', pose: 'none' }) }; // (0.9.9.9.9.9 round 14: what they own)
     },
   };
 }

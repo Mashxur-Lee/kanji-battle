@@ -28,6 +28,8 @@ import { byteRange, createApiHandler } from './http';
 import { MoveBox } from './MoveBox';
 import { movedPage } from './oldSite';
 import { StudyService } from './study/StudyService';
+import { playerDay } from './study/ProgressService';
+import type { DayFlag } from '../shared/gacha';
 import { DailyService, secretSeed } from './study/DailyService';
 import { SocialService } from './study/SocialService';
 import { RoomManager } from './RoomManager';
@@ -77,6 +79,9 @@ const store = makeStore();
 const tokens = new TokenSigner();
 const auth = new AuthService(store, tokens);
 const study = new StudyService(store);
+study.progress.wallet.onNews = (id) => { hub.sendTo(id, { type: 'purse' }); }; // 0.9.9.9.9.9 (round 14): keys or coins arrived while they play
+/** (round 14) a task of the day done in a game the battle code doesn't see (chess, Grammar Clash) */
+const dayMark = (id: string, ...flags: DayFlag[]) => { void store.findById(id).then((u) => (u ? study.progress.mark(id, playerDay(u), ...flags) : undefined)).catch(() => { /* not important */ }); };
 /** 0.9.9.9.9.8: a friend in a game — a challenge or an invite would pop up in the middle of it */
 function busyReason(to: string): string | null { return hub.presence(to).activity?.startsWith('Playing') ? 'Your friend is in a game right now - invite them when it\'s over' : null; }
 const hub = new SessionHub((userId, at) => { void store.update(userId, { lastSeen: at }).catch(() => { /* not important */ }); });
@@ -91,7 +96,7 @@ hub.chess = new ChessHub((id, m) => { hub.sendTo(id, m); }, Date.now, Math.rando
   invite: (friendId, from, code) => hub.sendTo(friendId, { type: 'chess_invite', from, code }),
   mayInvite: async (fromId, toId) => (await social.list(fromId)).some((f) => f.id === toId && f.status === 'accepted'),
   busy: (to) => busyReason(to), // (0.9.9.9.9.8)
-  record: (userId, game) => { void study.addChessGame(userId, game).then(() => (game.result === 'win' && !game.vsBot ? study.feat(userId, { chessPeople: 1 }) : null)).catch(() => { /* not important */ }); }, // (round 8: Over the Board)
+  record: (userId, game) => { if (!game.vsBot && game.reason !== 'left' && game.moves.length >= 10) dayMark(userId, 'online', ...(game.result === 'win' ? ['win' as const] : [])); void study.addChessGame(userId, game).then(() => (game.result === 'win' && !game.vsBot ? study.feat(userId, { chessPeople: 1 }) : null)).catch(() => { /* not important */ }); }, // (round 8: Over the Board)
   // (round 5) a ranked game from the online queue moves both ratings (the ladder's 1v1 rule)
   rate: (w, b, winner) => ranked.settle([{ id: w, outcome: winner === null ? 'draw' : winner === 'w' ? 'win' : 'loss', ranked: true }, { id: b, outcome: winner === null ? 'draw' : winner === 'b' ? 'win' : 'loss', ranked: true }] as never, 'chess'),
 });
@@ -100,7 +105,7 @@ const grammarHub = new GrammarHub((id, m) => { hub.sendTo(id, m); }, Date.now, M
   settle: (order) => ranked.settleField(order, 'clash'),
   invite: (friendId, from, code) => hub.sendTo(friendId, { type: 'clash_invite', from, code }),
   busy: (to) => busyReason(to), // (0.9.9.9.9.8)
-  record: (userId, game) => { void study.addClashGame(userId, game).then(() => { const g = game as { place?: number; players?: unknown[] }; return g.place === 1 && (g.players?.length ?? 0) > 1 ? study.feat(userId, { clashWins: 1 }) : null; }).catch(() => { /* not important */ }); }, // (round 7; round 8: Clash Victor)
+  record: (userId, game) => { const c = game as { place?: number; people?: number }; if ((c.people ?? 0) > 1) dayMark(userId, 'online', ...(c.place === 1 ? ['win' as const] : [])); void study.addClashGame(userId, game).then(() => { const g = game as { place?: number; players?: unknown[] }; return g.place === 1 && (g.players?.length ?? 0) > 1 ? study.feat(userId, { clashWins: 1 }) : null; }).catch(() => { /* not important */ }); }, // (round 7; round 8: Clash Victor)
   passed: (userId) => study.grammarPassed(userId), // (0.9.9.9.9.7 round 2)
 });
 hub.grammar = grammarHub;

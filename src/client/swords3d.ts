@@ -17,6 +17,7 @@
 // edge(s) towards ±x (a single-edged blade has its edge at +x and curves back towards -x).
 import * as THREE from 'three';
 import type { Staff } from './staffs3d';
+import { addColours, mixHex, swordTint } from '../shared/tint';
 
 type P2 = readonly [number, number];
 type Guard = 'cross' | 'crystal' | 'knuckle' | 'tsuba' | 'crown';
@@ -31,6 +32,8 @@ export interface SwordDef {
   tip: number; // where the point starts (0–1 of the blade)
   guardKind: Guard; gripLen: number; pommel: 'disc' | 'crystal' | 'cap' | 'ring' | 'gem';
   fuller?: boolean; hamon?: boolean; shards?: number;
+  /** 0.9.9.9.9.9 (round 14): a colour of another sword: half its colour shows at rest too (grey, like the others, they would all look alike) */
+  coloured?: boolean;
   streams: string[]; sparkles: number; // (0.9.9.9.9.8 round 15: no halo rings — the owner: "remove the circle animations on katana and celestial blade")
 }
 /** the five, weakest first */
@@ -61,6 +64,7 @@ export const SWORD_LOOKS: Record<string, SwordDef> = {
     streams: ['#b48cff', '#8fe6ff', '#ffe7a3'], sparkles: 14,
   },
 };
+addColours(SWORD_LOOKS, 'sword', (b, v) => ({ ...b, id: v.id, ...swordTint(b, v), stripe: mixHex(v.metal ?? b.stripe, v.gem, 0.45), coloured: true, streams: b.streams.map((_, i) => mixHex(v.gem, '#ffffff', 0.15 + i * 0.3)) }));
 export const isSword = (id: string | null | undefined) => !!id && id in SWORD_LOOKS;
 /**
  * 0.9.9.9.9.7 (round 6, the owner: the katana's and the saber's blades faced the player in first person): how far a
@@ -173,15 +177,17 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
     tinted.push({ m, rest: new THREE.Color(rest), full: new THREE.Color(full), glow });
     return m;
   };
+  /** (round 14) the steel at rest: grey, or half the colour on a coloured one */
+  const rest = (grey: string, full: string) => (d.coloured ? mixHex(grey, full, 0.55) : grey);
   const shine = (c: string, k = 1.4) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
   const add = (g: THREE.BufferGeometry, m: THREE.Material, y = 0) => { const o = new THREE.Mesh(g, m); o.position.y = y; group.add(o); return o; };
   const glowing: THREE.MeshBasicMaterial[] = []; // (light that only shows with the charge)
   const lit = (c: string, k = 1.4) => { const m = shine(c, k); glowing.push(m); return m; };
 
   // ── the blade, its bright edge (a hair wider, flattened behind it) ──
-  const bladeMat = part(GREY.blade, d.blade, { roughness: 0.24, metalness: 0.7, emissive: glowCol, emissiveIntensity: 0 }, 0.42);
+  const bladeMat = part(rest(GREY.blade, d.blade), d.blade, { roughness: 0.24, metalness: 0.7, emissive: glowCol, emissiveIntensity: 0 }, 0.42);
   add(bladeGeo(d), bladeMat);
-  const edgeMat = part(GREY.edge, d.edge, { roughness: 0.18, metalness: 0.5, emissive: new THREE.Color(d.edge), emissiveIntensity: 0 }, 0.45);
+  const edgeMat = part(rest(GREY.edge, d.edge), d.edge, { roughness: 0.18, metalness: 0.5, emissive: new THREE.Color(d.edge), emissiveIntensity: 0 }, 0.45);
   const edge = add(bladeGeo(d, 1.09), edgeMat);
   edge.scale.z = 0.3;
   // the fuller: a dark groove down the middle of each face
@@ -208,8 +214,8 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
   if (d.hamon) { hamon = lit(d.glow, 1.5); for (const z of [-1, 1]) add(hamonGeo(d, z), hamon); }
 
   // ── the guard ──
-  const guardMat = part(GREY.guard, d.guard, { roughness: 0.3, metalness: 0.75 });
-  const gemDecoMat = part(GREY.gem, d.gem, { roughness: 0.12, metalness: 0.1, emissive: new THREE.Color(d.gem), emissiveIntensity: 0 }, 1.6);
+  const guardMat = part(rest(GREY.guard, d.guard), d.guard, { roughness: 0.3, metalness: 0.75 });
+  const gemDecoMat = part(rest(GREY.gem, d.gem), d.gem, { roughness: 0.12, metalness: 0.1, emissive: new THREE.Color(d.gem), emissiveIntensity: 0 }, 1.6);
   const gem = (size: number, y: number, z = 0) => { const g = add(new THREE.OctahedronGeometry(size, 0), gemDecoMat, y); g.position.z = z; g.scale.set(0.85, 1.3, 0.6); return g; };
   if (d.guardKind === 'cross') {
     // a straight bar, its ends turned down a little; a small boss with the gem
@@ -253,7 +259,7 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
     moon.bezierCurveTo(-0.205, 0.02, -0.12, -0.05, 0, -0.05);
     const mg = new THREE.ExtrudeGeometry(moon, { depth: 0.026, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.007, bevelSegments: 4, curveSegments: 36 });
     mg.translate(0, 0, -0.013);
-    const moonMat = part(GREY.guard, d.guard, { roughness: 0.22, metalness: 0.85, flatShading: false });
+    const moonMat = part(rest(GREY.guard, d.guard), d.guard, { roughness: 0.22, metalness: 0.85, flatShading: false });
     add(mg, moonMat, gy - 0.01);
     // the gem's setting: a ring on each face, and the gem through the middle
     for (const z of [-1, 1]) { const r = add(new THREE.TorusGeometry(0.036, 0.0065, 10, 36), moonMat, gy + 0.004); r.position.z = z * 0.02; }
@@ -291,9 +297,9 @@ export function buildSword(id: string, glowTex: THREE.Texture): Staff {
   }
 
   // ── the grip and the pommel ──
-  const gripMat = part(GREY.grip, d.grip, { roughness: 0.8, metalness: 0.05 });
+  const gripMat = part(rest(GREY.grip, d.grip), d.grip, { roughness: 0.8, metalness: 0.05 });
   add(new THREE.CylinderGeometry(0.026, 0.029, d.gripLen, 10), gripMat, 0);
-  const stripeMat = part(GREY.stripe, d.stripe, { roughness: 0.35, metalness: 0.6 });
+  const stripeMat = part(rest(GREY.stripe, d.stripe), d.stripe, { roughness: 0.35, metalness: 0.6 });
   const wrap = (dir: number) => Array.from({ length: 50 }, (_, i) => { const t = i / 49, a = dir * t * Math.PI * (d.hamon ? 9 : 7); return new THREE.Vector3(Math.cos(a) * 0.0285, -d.gripLen / 2 + t * d.gripLen, Math.sin(a) * 0.0285); });
   add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wrap(1)), 80, 0.0042, 4, false), stripeMat);
   if (d.hamon) add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wrap(-1)), 80, 0.0042, 4, false), stripeMat); // (the katana's diamond wrap)

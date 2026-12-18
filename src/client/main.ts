@@ -893,7 +893,7 @@ async function castSoundAfter(said: Promise<void>, combo: number) {
   for (let i = 0; i < 6 && myLanding.at < since - 500; i++) await wait(50); // (its hit, if it hasn't come yet)
   if (myLanding.at >= since - 500) await Promise.race([myLanding.done, wait(finisherUntil ? 3500 : 2000)]);
   // (round 13: a book without its spell - Deck Duel, 2D - sounds as a beam: the ball's and the pillar's are timed to what you see)
-  if (!quiet && ui.currentScreen() === 'battle') audio.sfx.cast(isBookId(myStaff()) && myStaff() !== 'primer' ? 'codex' : myStaff(), combo); // (round 12: not over the results, when the finisher is skipped)
+  if (!quiet && ui.currentScreen() === 'battle') audio.sfx.cast(isBookId(myStaff()) && weaponOf(myStaff()) !== 'primer' ? 'codex' : myStaff(), combo); // (round 12: not over the results, when the finisher is skipped)
 }
 
 function onBattleEvent(msg: Extract<ServerMessage, { type: 'battle_update' }>) {
