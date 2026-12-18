@@ -190,7 +190,7 @@ async function pull(n: 1 | 10) {
   try {
     const was = purseIn(profile), r = await api.pull(kind, n);
     lines = null;
-    for (const p of r.prizes) if (p.kind === 'weapon' && (n === 1 || p.rarity === 5)) weaponArt(p.gives!); // (its large picture, while the chest opens)
+    for (const p of r.prizes) if (p.kind === 'weapon') weaponArt(p.gives!); // (its large picture, while the chest opens)
     onProfile({ ...r.profile, purse: { ...r.profile.purse!, coins: was.coins } }); // (the coins inside count up when you have seen them)
     await reveal(r.prizes, n);
     onProfile(r.profile);
@@ -213,26 +213,36 @@ function card(p: Prize, i = 0): HTMLElement {
   if (w.tag) c.append(h('span', 'pr-tag', w.tag));
   return c;
 }
-/** the chest, then what was in it: a gold weapon (or the one of a single chest) has the screen to itself first, ten end side by side */
+/**
+ * the chest, then what was in it, one at a time in the order they came - a tap for the next - and at the end the ten side by side. Skip, in
+ * the chest's scene or after it, goes straight to the ten. (round 15, the owner: "it should show the obtained items in order, once at a time,
+ * you press anywhere for next item, there will still be a skip button"; only a gold weapon had the screen to itself)
+ */
 async function reveal(prizes: Prize[], n: 1 | 10) {
   const top = prizes.reduce((a, b) => (b.rarity > a.rarity ? b : a));
   const scr = h('div', 'pull-show');
   scr.setAttribute('role', 'dialog'); scr.setAttribute('aria-modal', 'true'); scr.setAttribute('aria-label', tr('Your chest'));
   document.body.append(scr); document.body.classList.add('pulling');
   // (a tap anywhere goes on, but not in the first moment - the tap before it may still be falling; a button meant for it works at once)
-  const tap = (el: HTMLElement, ok?: HTMLElement) => new Promise<void>((done) => {
-    const go = (e: Event) => { if (e instanceof KeyboardEvent && !['Enter', ' ', 'Escape'].includes(e.key)) return; if ((e.target as HTMLElement).closest?.('.ps-equip')) return; over = true; el.removeEventListener('click', go); removeEventListener('keydown', go); done(); };
+  // (true: Skip was pressed)
+  const tap = (el: HTMLElement, ok?: HTMLElement, wait = 350) => new Promise<boolean>((done) => {
+    const go = (e: Event) => {
+      if (e instanceof KeyboardEvent && (!['Enter', ' ', 'Escape'].includes(e.key) || e.repeat)) return; const on = e.target as HTMLElement; if (on.closest?.('.ps-equip')) return;
+      if (e instanceof KeyboardEvent) e.preventDefault(); over = true; el.removeEventListener('click', go); removeEventListener('keydown', go); done(!!ok?.classList.contains('ps-skip') && (!!on.closest?.('.ps-skip') || (e as KeyboardEvent).key === 'Escape'));
+    };
     let over = false;
     ok?.addEventListener('click', go);
-    setTimeout(() => { if (over) return; el.addEventListener('click', go); addEventListener('keydown', go); ok?.focus({ preventScroll: true }); }, 350);
+    setTimeout(() => { if (over) return; el.addEventListener('click', go); addEventListener('keydown', go); if (!ok?.classList.contains('ps-skip')) ok?.focus({ preventScroll: true }); }, wait);
   });
   try {
     const skipped = await playChest(scr, { n, rays: raysOf(prizes), top: rayOf(top) });
-    const solo = n === 1 ? prizes : skipped ? [] : prizes.filter((p) => p.rarity === 5);
-    for (const p of solo) {
-      scr.replaceChildren(one(p));
-      p.kind === 'weapon' ? audio.sfx.cast(p.gives!, p.rarity) : audio.sfx.heal();
-      await tap(scr);
+    let seen = n === 1 || !skipped;
+    if (seen) for (const [i, p] of prizes.entries()) {
+      const box = one(p), skip = n === 10 ? btn('pill ps-skip', tr('Skip')) : undefined;
+      if (skip) { box.querySelector('.po-tap')!.prepend(h('b', '', `${i + 1} / ${n}`)); box.append(skip); }
+      scr.replaceChildren(box);
+      audio.sfx.got(p.rarity);
+      if (await tap(scr, skip, i ? 180 : 350)) { seen = false; break; }
     }
     if (n === 10) {
       const box = h('div', 'pr-all'), grid = h('div', 'pr-grid'), ok = btn('big pr-ok', tr('Continue'));
@@ -241,7 +251,7 @@ async function reveal(prizes: Prize[], n: 1 | 10) {
       const sum = h('div', 'pr-sum'); sum.append(...rewardNodes({ coins, xp }));
       box.append(place(), grid, sum, ok);
       scr.replaceChildren(box);
-      audio.sfx.heal();
+      if (seen) audio.sfx.equip(); else audio.sfx.got(top.rarity); // (round 15: skipped - the best of the ten is heard)
       await tap(scr, ok);
     }
   } finally {

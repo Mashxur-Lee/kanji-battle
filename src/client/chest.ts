@@ -42,8 +42,9 @@ function letGo() {
   const s = stage; stage = null;
   void s?.scene.then((x) => x?.dispose());
 }
-export function preloadChest() { prepare(); }
-ui.onScreen((s) => { if (s !== 'convene' && !playing) letGo(); });
+export function preloadChest() { prepare(); audio.warmChest(true); }
+let near = false;
+ui.onScreen((s) => { if (s === 'convene') near = true; else if (!playing) { letGo(); if (near) { near = false; audio.warmChest(false); } } });
 
 /** plays it over the whole screen; true: skipped */
 export async function playChest(scr: HTMLElement, p: ChestPlay): Promise<boolean> {
@@ -70,8 +71,8 @@ export async function playChest(scr: HTMLElement, p: ChestPlay): Promise<boolean
       if (over) return;
       if (!s || !st) { flat(); return; }
       scene = s; scr.prepend(st.canvas);
-      ducked = true; audio.duckMusic(true);
+      ducked = true; audio.hushMusic(true);
       s.play(p, () => end(false));
     });
-  }).then((r) => { if (ducked) audio.duckMusic(false); return r; });
+  }).then((r) => { if (ducked) audio.hushMusic(false); return r; });
 }

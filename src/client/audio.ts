@@ -1,8 +1,9 @@
-// All sound is synthesised with the Web Audio API: no audio files, no licensing questions. (0.9.9.9.9.9 round 7: except the
-// main menu's music - the owner's own track, public/music/, see makeFileTrack)
+// Sound, with the Web Audio API. (0.9.9.9.9.9 round 7: the main menu's music is the owner's own track, public/music/, see makeFileTrack;
+// round 15: the effects are recordings, see `sfx` below and samples.ts - the ones made here by the browser play where those can't)
 // Browsers only allow audio after a user gesture, so nothing plays until the first click/keypress.
 import { staffOf } from '../shared/progress';
-import { staffCast } from './staffsfx';
+import { familyOf, staffCast } from './staffsfx';
+import * as rec from './samples';
 import { chestSound } from './chestsfx';
 import type { Ray } from '../shared/gacha';
 
@@ -16,6 +17,8 @@ const prefs: Prefs = (() => {
 const clamp01 = (v: number) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
 /** Bus gains for a 0–1 slider (perceived loudness is roughly quadratic). */
 const sfxGain = () => 0.7 * prefs.sfxVol * prefs.sfxVol * 1.4;
+/** (round 15) how much louder the recordings are played than they were made, to sit where the old effects did */
+const REC = 1.35;
 const musicGain = () => 0.9 * prefs.musicVol * prefs.musicVol * 1.3;
 const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ } };
 
@@ -24,6 +27,8 @@ let sfxBus: GainNode;
 /** 0.9.9.9.5.2: the echo of effects / music goes into the reverb through these — they follow the volume sliders
  *  (the correct-answer chime is mostly echo: it stayed loud with the effects turned down) */
 let sfxSend: AudioNode, musicSend: AudioNode;
+/** (round 15) the recorded effects: they are mixed, so they go past the synthesised ones' hard compressor, through a gentle one of their own */
+let recBus: GainNode;
 let musicBus: GainNode; // master music volume
 let menuBus: GainNode; // the menu theme (crossfaded)
 let battleBus: GainNode; // the battle theme (crossfaded)
@@ -52,6 +57,9 @@ function ensure(): AudioContext | null {
   musicComp.threshold.value = -12; musicComp.ratio.value = 3; musicComp.attack.value = 0.02; musicComp.release.value = 0.4;
   musicComp.connect(ctx.destination);
   sfxBus = ctx.createGain(); sfxBus.gain.value = sfxGain(); sfxBus.connect(comp);
+  const recComp = ctx.createDynamicsCompressor();
+  recComp.threshold.value = -8; recComp.knee.value = 8; recComp.ratio.value = 4; recComp.attack.value = 0.004; recComp.release.value = 0.2; recComp.connect(ctx.destination);
+  recBus = ctx.createGain(); recBus.gain.value = sfxGain() * REC; recBus.connect(recComp);
   musicBus = ctx.createGain(); musicBus.gain.value = musicGain(); musicBus.connect(musicComp);
   menuBus = ctx.createGain(); menuBus.gain.value = 0; menuBus.connect(musicBus);
   // (0.9.9.9.9.9 round 12: through a filter that closes as the battle's theme leaves - see syncMusic)
@@ -120,11 +128,12 @@ export function unlock() {
   if (!c) return;
   if (c.state === 'suspended' && document.visibilityState === 'visible') c.resume().catch(() => { /* "Failed to start the audio device" — busy (a call, another app): the next tap tries again */ });
   syncMusic();
+  if (!warmed && opened && prefs.sfx && prefs.sfxVol > 0) { warmed = true; setTimeout(() => warm([...ANSWERS, 'wrong', 'tick', 'go', 'message']), 1500); } // (round 15: the sounds heard most)
   // record the themes' loops now, so the battle's is ready by the first battle (only with the music on)
   // (round 12: once the menu has settled in - the recording takes a busy moment)
   if (!recordedOnce && opened && prefs.radio && prefs.musicVol > 0) { recordedOnce = true; menuTheme.prepare(); setTimeout(() => battleTheme.prepare(), 4000); }
 }
-let recordedOnce = false;
+let recordedOnce = false, warmed = false;
 
 /** Tell the audio which kind of screen is showing: menu theme or battle theme. */
 export function setScene(s: 'menu' | 'game' | 'silent') {
@@ -254,7 +263,8 @@ export function preloadChessSounds() { if (ensure()) loadWood(); }
 
 const sfxOk = () => prefs.sfx && ensure() !== null && ctx!.state === 'running';
 
-export const sfx = {
+/** the effects made by the browser: what plays when a recording can't (see `sfx`) */
+const synth = {
   /**
    * Spell cast: a magical chime. Each combo step makes it deeper and longer (like a multi-kill
    * sound), from ×5 on it stays at its deepest, fullest version.
@@ -494,6 +504,78 @@ export const sfx = {
     tone(midi(38), t + 1.14, 1.8, { gain: 0.16, send: 0.4, attack: 0.05 });
   },
 };
+
+// ── 0.9.9.9.9.9 (round 15): the recorded effects (samples.ts plays them, scripts/sounds made them) ──
+const five = (n: number) => Math.min(Math.max(Math.round(n), 1), 5);
+/** a recording, or else the browser's own sound */
+const one = (name: string, instead: () => void, o?: rec.How) => { if (sfxOk()) rec.play(ctx!, recBus, name, instead, o); };
+/** not twice exactly the same: knocks and thumps, which have no note to be out of tune with */
+const loose = () => 0.95 + Math.random() * 0.1;
+const turn: Record<string, number> = {};
+let roll: GainNode | null = null;
+/** how long chest-rise lasts: it ends as the lid goes, so it is joined as late as it must be (scripts/sounds/chest.ts) */
+const RISE_S = 6;
+
+export const sfx = {
+  ...synth,
+  /** a right answer: each one of a combo starts higher, up to the fifth */
+  correct(combo = 1) { one(`correct-${five(combo)}`, () => synth.correct(combo)); },
+  wrong() { one('wrong', synth.wrong); },
+  /** your weapon's own sound (its three take turns), and over it a note that climbs with the combo */
+  cast(staff: string | null | undefined, combo = 1) {
+    const def = staffOf(staff), fam = familyOf(def.id, def.base), v = (turn[fam] = ((turn[fam] ?? Math.floor(Math.random() * 3)) + 1) % 3), step = five(combo);
+    one(`${fam}-${v + 1}`, () => synth.cast(staff, combo), { gain: 0.92 + step * 0.06 });
+    one(`ring-${step}`, () => { /* (the browser's own cast rings by itself) */ });
+  },
+  chest(name: string, ray?: Ray, left = 0) {
+    const r = ray ?? 'blue', file = name === 'flip' ? `chest-flip-${r === 'gold' ? 'gold' : 'purple'}` : name === 'strike' || name === 'open' ? `chest-${name}-${r}` : `chest-${name}`;
+    one(file, () => synth.chest(name, ray, left), name === 'rise' ? { from: Math.max(0, RISE_S - left), after: Math.max(0, left - RISE_S), grow: left * 0.8 } : undefined);
+  },
+  /** (round 15) what came out of the chest, shown: 2 to 5 stars */
+  got(stars: number) { one(`get-${Math.min(5, Math.max(2, stars))}`, synth.heal); },
+  hurt() { one('hurt', synth.hurt, { rate: loose() }); },
+  impact() { one('impact', synth.impact, { rate: loose() }); },
+  heal() { one('heal', synth.heal); },
+  mana() { one('mana', synth.mana); },
+  gift() { one('gift', synth.heal); },
+  coins() { one('coins', synth.mana); },
+  buy() { one('buy', synth.mana); },
+  equip() { one('equip', synth.impact); },
+  flip() { one('flip', synth.flip, { rate: loose() }); },
+  inhale() { one('inhale', synth.inhale); },
+  quake() { one('quake', synth.quake); },
+  finisher() { one('finisher', synth.finisher); },
+  finalBlow() { one('finalblow', synth.finalBlow); },
+  fire() { one('fire', synth.fire); },
+  ultimate() { one('ultimate', synth.ultimate); },
+  claw() { one('claw', synth.claw, { rate: loose() }); },
+  message() { one('message', synth.message); },
+  tick() { one('tick', synth.tick); },
+  go() { one('go', synth.go); },
+  yourTurn() { one('yourturn', synth.yourTurn); },
+  podium(place: number) { one(`podium-${Math.min(3, Math.max(1, place))}`, () => synth.podium(place)); },
+  /** (round 12's roll before the winner, on the recorded drum) 0 stops it */
+  drumroll(seconds: number) {
+    synth.drumroll(0); if (roll && ctx) { roll.gain.setTargetAtTime(0, ctx.currentTime, 0.02); roll = null; }
+    if (!seconds || !sfxOk()) return;
+    if (!rec.has('don')) { synth.drumroll(seconds); return; }
+    roll = ctx!.createGain(); roll.connect(recBus);
+    for (let at = 0; at < seconds - 0.04;) { const k = at / seconds; rec.play(ctx!, roll, 'don', undefined, { after: at, gain: (0.16 + 0.42 * k) * (0.9 + Math.random() * 0.2), rate: 1.45 + 0.2 * k }); at += 0.085 - 0.035 * k; }
+  },
+  win() { one('win', synth.win); },
+  lose() { one('lose', synth.lose); },
+};
+const ANSWERS = [1, 2, 3, 4, 5].map((n) => `correct-${n}`), CHEST = ['key', 'keys', 'merge', 'lock', 'turn', 'rise', 'flip-purple', 'flip-gold', 'strike-blue', 'strike-purple', 'strike-gold', 'open-blue', 'open-purple', 'open-gold'].map((n) => `chest-${n}`);
+const warm = (names: string[]) => { if (prefs.sfx && prefs.sfxVol > 0 && ctx) rec.warm(ctx, names); };
+/** a battle is about to begin: your weapon's sounds, and the battle's */
+export function warmBattle(staff: string | null | undefined) {
+  const def = staffOf(staff), fam = familyOf(def.id, def.base);
+  warm(['tick', 'go', ...[1, 2, 3].map((n) => `${fam}-${n}`), ...[1, 2, 3, 4, 5].map((n) => `ring-${n}`), 'impact', 'hurt', 'wrong', 'finisher', 'finalblow', 'win', 'lose', 'quake']);
+}
+/** Grammar Clash is nearly over: its podium */
+export function warmPodium() { warm(['don', 'podium-1', 'podium-2', 'podium-3', 'win']); }
+/** Convene is open: the chest's sounds, in the order they are heard; closed: they are let go */
+export function warmChest(on: boolean) { if (on) warm([...CHEST, ...[2, 3, 4, 5].map((n) => `get-${n}`)]); else rec.drop('chest-'); }
 
 // ── Music ─────────────────────────────────────────────────────────────────────
 /**
@@ -926,8 +1008,10 @@ export function setMusicVolume(v: number) {
 // sentence, Master Fumi, a chess wizard), the music steps back to a quarter and comes back softly after it; in Grammar,
 // where sentences are read out all the time, it stays a little lower throughout ──
 const DUCKED = 0.25, CALM = 0.55;
-let voices = 0, calm = false, unduck = 0;
-const musicLevel = () => musicGain() * (voices > 0 ? DUCKED : calm ? CALM : 1);
+let voices = 0, calm = false, unduck = 0, hush = false;
+const musicLevel = () => musicGain() * (hush ? 0.06 : voices > 0 ? DUCKED : calm ? CALM : 1);
+/** (round 15) a chest is opening: its own sounds have the room to themselves, the music comes back slowly after them */
+export function hushMusic(on: boolean) { if (hush === on) return; hush = on; musicTo(on ? 0.25 : 1.1); }
 function musicTo(tc: number) {
   if (!ctx) return;
   const t = ctx.currentTime, v = musicLevel();
@@ -953,10 +1037,10 @@ export function setSfxVolume(v: number) {
   if (prefs.sfxVol > 0) prefs.sfx = true;
   savePrefs();
   ensure();
-  if (ctx) { sfxBus.gain.setTargetAtTime(sfxGain(), ctx.currentTime, 0.05); (sfxSend as GainNode).gain.setTargetAtTime(sfxGain(), ctx.currentTime, 0.05); }
+  if (ctx) { sfxBus.gain.setTargetAtTime(sfxGain(), ctx.currentTime, 0.05); (sfxSend as GainNode).gain.setTargetAtTime(sfxGain(), ctx.currentTime, 0.05); recBus.gain.setTargetAtTime(sfxGain() * REC, ctx.currentTime, 0.05); }
 }
 /** A short chime so you can hear the effects volume you just picked. */
-export function previewSfx() { if (sfxOk()) bell(midi(76), ctx!.currentTime, 0.8, 0.18); }
+export function previewSfx() { if (sfxOk()) rec.play(ctx!, recBus, 'correct-2', () => bell(midi(76), ctx!.currentTime, 0.8, 0.18)); }
 
 // ── Ambience: each background has its own occasional sounds (menus only, follows the music volume) ──
 let ambBg: string | null = null;

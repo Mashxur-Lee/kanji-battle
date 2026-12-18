@@ -50,12 +50,16 @@ export interface BookParts {
   open(): number;
   /** the foot of the book, and how far behind it the covers reach: where a hand holds it */
   hold(): { x: number; y: number; z: number };
+  /** (round 15) it stays open between one spell and the next: both hands are on its covers (Channel) */
+  stay(on: boolean): void;
   /** the spell leaves: the circle flares and goes */
   flare(): void;
   /** the circle breaks (a miss) */
   shatter(): void;
 }
 export type Book = Staff & { book: BookParts };
+/** how thick its boards are */
+export const boardOf = (d: BookDef) => (d.style === 'stone' ? 0.02 : d.style === 'heaven' ? 0.018 : 0.013);
 export const bookOf = (s: Staff | null | undefined): BookParts | null => (s as Book | undefined)?.book ?? null;
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -365,11 +369,13 @@ class Leaf {
   t = -1; dur = 0.5;
   constructor(private w: number, private h: number, mat: THREE.Material) {
     const N = Leaf.N, g = new THREE.BufferGeometry(), uv: number[] = [], idx: number[] = [];
-    for (let i = 0; i <= N; i++) uv.push(i / N, 0, i / N, 1);
+    for (let i = 0; i <= N; i++) uv.push(i / N, this.cut(i) / h, i / N, 1);
     for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 6), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, mat); this.mesh.visible = false; this.mesh.frustumCulled = false;
   }
+  /** 0.9.9.9.9.9 (round 15): how much of the foot is missing near the spine, where the holder's thumb lies on the pages: the leaves went through it */
+  private cut(i: number) { return 0.062 * Math.max(0, 1 - (i / Leaf.N) * 1.7); }
   stop() { this.t = -1; this.mesh.visible = false; }
   step(dt: number, z: number) {
     if (this.t < 0) return;
@@ -379,7 +385,7 @@ class Leaf {
     const a0 = 0.2 + k * (Math.PI - 0.4), bend = Math.sin(k * Math.PI) * 0.95; // (its free edge drags behind)
     let x = 0, y = z;
     for (let i = 0; i <= N; i++) {
-      p.setXYZ(i * 2, x, -this.h / 2, y); p.setXYZ(i * 2 + 1, x, this.h / 2, y);
+      p.setXYZ(i * 2, x, -this.h / 2 + this.cut(i), y); p.setXYZ(i * 2 + 1, x, this.h / 2, y);
       const a = a0 - bend * (i / N), s = this.w / N; x += Math.cos(a) * s; y += Math.max(0, Math.sin(a)) * s;
     }
     p.needsUpdate = true; this.mesh.geometry.computeVertexNormals(); this.mesh.visible = true;
@@ -395,7 +401,7 @@ export function buildBook(id: string, glowTex: THREE.Texture): Book {
   const light = (o: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, ...o });
   const haze = (opacity = 0) => new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: d.glow, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
   const mesh = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D) => { const o = new THREE.Mesh(g, m); parent.add(o); return o; };
-  const b = style === 'stone' ? 0.02 : heaven ? 0.018 : 0.013; // (the boards' thickness)
+  const b = boardOf(d);
   const p = t / 2 - b; // half the pages - and how far the two hinges are from the spine's middle
 
   const coverMat = std({ map: keep(`${id}:c`, () => paintCover(d, false)), roughness: style === 'stone' ? 0.86 : heaven ? 0.42 : 0.68, metalness: heaven ? 0.18 : 0.06 });
@@ -520,7 +526,7 @@ export function buildBook(id: string, glowTex: THREE.Texture): Book {
   // (where nobody holds it out - a picture of the weapon - the circle turns above the open pages)
   circle.position.set(0, 0.02, 0.2); group.add(circle);
 
-  let clock = Math.random() * 10, openK = 0, lit = 0, ring = 0, quiet = 9, flareT = 9, broke = false;
+  let clock = Math.random() * 10, openK = 0, lit = 0, ring = 0, quiet = 9, flareT = 9, broke = false, stays = false;
   const pose = () => {
     const e = smooth(openK), phi = e * Math.PI / 2;
     // the spine turns from beside the pages to under them, its two hinges with it
@@ -538,12 +544,14 @@ export function buildBook(id: string, glowTex: THREE.Texture): Book {
       def: d, circle, behind,
       open: () => openK,
       hold: () => { const e = smooth(openK); return { x: root.position.x + (w / 2) * (1 - e), y: -h / 2, z: -(t / 2) * (1 - e) - (t * 0.26 + 0.012) * e }; },
+      stay: (on) => { stays = on; },
       flare: () => { flareT = 0; ring = 1; },
       shatter: () => { broke = true; ring = 0; },
     },
     update(_time, dt, charge, fury = 0) {
       clock += dt;
-      if (charge > 0.03) quiet = 0; else { quiet += dt; broke = false; }
+      if (charge > 0.03 || stays) quiet = 0;
+      if (charge <= 0.03) { quiet += dt; broke = false; }
       const still = dt <= 0; // (a picture of it)
       if (still) { openK = charge > 0.03 ? 1 : 0; lit = ring = charge; }
       else {

@@ -481,6 +481,9 @@ export function withThumb(kind: HandKind, s: Shape, to: THREE.Vector3, inside?: 
   return { ...s, thumb: thumbTo(rest, s, to, inside ? (p) => { let m = 0; for (let j = 0; j < 3; j++) for (let k = 1; k <= 4; k++) m = Math.max(m, inside(v.copy(p[j]).lerp(p[j + 1], k / 4), pad)); return m; } : () => 0) };
 }
 
+/** where the thumb's tip is, in the hand's space */
+export const thumbTip = (kind: HandKind, s: Shape) => joints(make(kind).rest, s, 0)[3];
+
 /** held out flat: the fingers up and a little apart, barely bent */
 export const OPEN: Shape = { thumb: [0.02, -0.06, 0, 0.1, 0.06], fingers: [[-0.06, -0.06, 0.12, 0.08], [0, -0.03, 0.13, 0.09], [0.04, 0.0, 0.16, 0.1], [0.12, 0.02, 0.2, 0.12]] };
 /** at ease: every joint half bent, more towards the little finger */

@@ -26,7 +26,7 @@ The same list is shown in the game under **About** (main menu).
 | The lock screen and widget paintings (a valley by day, at sunset and at night) | `mobile/android/app/src/main/res/drawable-nodpi/lock_bg_*.webp` | Generated with an AI image tool (ChatGPT) for this game by its author | — |
 | League frames (Kana–N1) and the weekly streak flames | `public/frames/`, `public/flames/` | Generated with AI image and animation tools for this game by its author | — |
 | Main menu music, *Temple of Still Waters* | `public/music/temple-of-still-waters.mp3` | The game's own track, from its author; slowed to 90% and made into a seamless loop for the menu (0.9.9.9.9.9) with the [Rubber Band](https://breakfastquay.com/rubberband/) command-line tool (R3 engine) and ffmpeg | — |
-| 2D characters, staffs, icons, interface and sounds | `src/client/` | Drawn and synthesised in code for this game | — |
+| 2D characters, staffs, icons and interface | `src/client/` | Drawn and synthesised in code for this game | — |
 | The trailer and its music | `docs/promo/trailer*.mp4`, `scripts/promo/trailer/` | Filmed from the running game; the soundtrack is an original theme synthesised in code for it (`music.py`), written with an AI assistant. Captions are set in [Inter](https://rsms.me/inter/) and [Noto CJK](https://github.com/notofonts/noto-cjk) | Fonts: SIL Open Font License 1.1 |
 
 ## Software
@@ -85,6 +85,17 @@ The words your character says when you cast them are recorded with VOICEVOX in t
 from their own site, [kanji-wizards-voices](https://github.com/Mashxur-Lee/kanji-wizards-voices) (GitHub Pages).
 
 ## Sounds
+
+The effects (`public/sounds/fx/`: answers, weapons, the chest, rewards, the battle) were put together for this game by `scripts/sounds/` from recordings
+of real instruments and things, every one of them CC0 (free for any use). Credited with thanks:
+
+- The instruments: [VCSL](https://github.com/sgossner/VCSL) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios (Sam Gossner and contributors)
+- From [OpenGameArt](https://opengameart.org): 100 CC0 SFX, 100 CC0 SFX #2, 100 CC0 metal and wood SFX, 80 CC0 RPG SFX, 75 CC0 breaking / falling / hit SFX,
+  40 CC0 water / splash / slime SFX and 25 CC0 bang / firework SFX by rubberduck; 20 Sword Sound Effects and Cave In by StarNinjas; Swish - bamboo stick weapon
+  swhoshes, 20 Rustles of dry leaves and 3 dark magic spells by qubodup; RPG Sound Pack by artisticdude; Earthquake and Open sesame by mieki256; Fire Crackling by
+  AntumDeluge; Fireball by Julien Matthey; Moving Boulder by themightyglider
+
+Where a recording can't play, the browser makes a simpler sound of its own (`src/client/audio.ts`, `staffsfx.ts`, `chestsfx.ts`).
 
 The chess pieces' knocks (`public/sounds/chess/`) are from [Kenney](https://www.kenney.nl)'s "Impact Sounds" (CC0: free for any use; credited with thanks).
 

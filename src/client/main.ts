@@ -777,6 +777,7 @@ function onMessage(msg: ServerMessage) {
       rematchSeen.clear(); closeRematchAsk();
       players = msg.players;
       mode = msg.mode;
+      if (!quiet) audio.warmBattle(myStaff()); // (round 15)
       if (msg.resume && ui.currentScreen() === 'battle') { ui.resumeBattle(players, msg.boss, you, msg.durationMs); break; }
       pendingMissed = null;
       if (watching() !== 'live') ui.setWatchers(0); // (0.9.9.9.9: a new battle: the count comes again if anyone watches)

@@ -6,7 +6,7 @@
 
 import { kanjiNumber } from '../shared/kanjinum';
 import { FLAME_WEEKS, flameOf, weekStart } from '../shared/flames';
-import { addRewards, DAY_MAX, dayPoints, MILESTONES, openMilestones, STREAK_AT, type DailyTaskState } from '../shared/gacha';
+import { DAY_MAX, dayPoints, MILESTONES, openMilestones, STREAK_AT, type DailyTaskState } from '../shared/gacha';
 import { api, type Profile } from './api';
 import { tr } from './i18n';
 import { num, purseIcon, purseIn, rewardNodes, toastError } from './purse';
@@ -142,14 +142,16 @@ function resetIn(): string {
   return tr(m < 60 ? `New tasks in ${m} min` : `New tasks in ${Math.floor(m / 60)} h ${m % 60} min`);
 }
 let claiming = false;
-async function take(at?: number) {
+/** (round 15, the owner: "there is no need for claim button there, people will press on milestones, and if they did to 100 already, they
+ *  will claim all the rewards at once"): any reward you have reached, pressed, takes them all */
+async function take() {
   if (claiming || !last) return;
   claiming = true;
   try {
-    const r = await api.claimDaily(at);
-    audio.sfx.heal();
+    const open = toTake(last), r = await api.claimDaily();
+    audio.sfx.gift();
     onClaim(r.profile);
-    for (const n of document.querySelectorAll<HTMLElement>(at === undefined ? '#tasksTop .dt-ms.got' : `#tasksTop .dt-ms[data-at="${at}"]`)) n.classList.add('pop');
+    for (const m of open) document.querySelector(`#tasksTop .dt-ms[data-at="${m.at}"]`)?.classList.add('pop');
   } catch (e) { toastError(e); }
   claiming = false;
 }
@@ -179,14 +181,10 @@ function fill(p: Profile) {
     const box = mk('span', 'dt-gift'); box.append(...rewardNodes(m.reward));
     b.append(box, mk('span', 'dt-at', m.at), mk('span', 'dt-say', tr(got ? 'Taken ✓' : can ? 'Claim' : m.at === STREAK_AT ? 'Keeps the streak' : '')));
     b.disabled = !can;
-    b.onclick = () => void take(m.at);
+    b.onclick = () => void take();
     bar.append(b);
   }
-  const all = mk('button', 'big dt-all', tr('Claim all')) as HTMLButtonElement;
-  all.type = 'button'; all.hidden = open.length < 2; all.onclick = () => void take();
-  const sum = addRewards(open.map((m) => m.reward));
-  all.title = [sum.keys ? tr(`${sum.keys} keys`) : '', sum.xp ? `${sum.xp} XP` : '', sum.coins ? tr(`${sum.coins} coins`) : ''].filter(Boolean).join(', ');
-  top.replaceChildren(n, bar, all);
+  top.replaceChildren(n, bar);
   // the tasks: the ones still to do first
   const isDone = (t: DailyTaskState) => t.value >= t.target;
   $('tasksList').replaceChildren(...[...tasks].sort((a, b) => Number(isDone(a)) - Number(isDone(b))).map((t) => {
