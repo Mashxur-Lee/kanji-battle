@@ -27,7 +27,7 @@ export const PAGE_TOURS: Record<string, Step[]> = {
   // 0.9.9.9.9.9 (round 14)
   convene: [
     { sel: '#convene .cv-tabs', title: 'Three banners', text: 'Staffs, swords or spell books: pick the kind you would like to find.' },
-    { sel: '#convene .cv-guar', title: 'Never unlucky for long', text: 'A 4-star weapon in every ten chests, a 5-star one within sixty.' },
+    { sel: '#convene .cv-sure', title: 'Never unlucky for long', text: 'Every chest brings a certain 5-star weapon closer.' },
     { sel: '#convene .cv-pulls', title: 'Open chests', text: 'One key opens one chest. Keys come from the daily tasks, the month’s goals and the leagues.' },
   ],
   quizzes: [

@@ -1,6 +1,6 @@
 # 0.9.9.9.9.9 (round 14, the owner: "the chest should be in a room that looks like a wizard's house"): the house round Convene's chest -
 # a timbered attic at night: a round window with the moon in it, shelves of spell books, a table of potions, a cauldron, candles.
-#   blender -b -P scripts/chest/room.py -- <out folder> [look|bake]      (after chest.py … bake: it puts the chest in)
+#   blender -b -P scripts/chest/room.py -- <out folder> [look|bake|banner]      (after chest.py … bake: it puts the chest in)
 # bake: every face the camera can see, in one atlas, twice: the room's own light (moon, candles, cauldron), and the light that comes out
 # of the open chest, white - the game gives it its colour. Props and surfaces: Poly Haven (CC0); everything else is built here.
 import sys, os, json
@@ -767,8 +767,31 @@ def panorama():
     bpy.ops.render.render(write_still=True)
 
 
+# ── Convene's three banners: three places in the tower, the weapon hangs a step in front of the eye (sharp), the room behind it soft ──
+#    …/room.py -- <out> banner <width> <samples> [staff sword book]; then scripts/convene-pics.mts rooms <out>
+#    name: the eye, what it looks at, the angle, how far the weapon hangs, the light, and how far left of the middle all that stands
+BANNERS = {
+    'staff': ((0.0, -3.1, 1.62), (0.0, 2.35, 1.92), 43, 1.7, 0.55, 0.20),
+    'sword': ((0.5, -3.3, 1.42), (2.02, -0.1, 1.02), 43, 1.7, 0.75, 0.20),
+    'book': ((-0.1, -3.4, 1.55), (-2.75, 0.1, 1.2), 40, 1.7, 0.65, 0.16),
+}
+
+
+def banner():
+    c = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', c); S.collection.objects.link(co); S.camera = co
+    S.cycles.use_denoising = True; S.cycles.samples = SPP; S.view_settings.view_transform = 'AgX'
+    S.render.resolution_x, S.render.resolution_y = SIZE, round(SIZE * 2 / 3)
+    for name in (args[4:] or BANNERS):
+        loc, to, fov, near, ev, left = BANNERS[name]
+        co.location = loc; co.rotation_euler = (V(to) - V(loc)).to_track_quat('-Z', 'Y').to_euler(); c.sensor_fit = 'VERTICAL'; c.angle = math.radians(fov); c.shift_x = left * 1.5
+        c.dof.use_dof = True; c.dof.focus_distance = near; c.dof.aperture_fstop = 0.9; c.dof.aperture_blades = 0
+        S.view_settings.exposure = ev; S.render.filepath = f'{OUT}/banner-{name}.png'; bpy.ops.render.render(write_still=True)
+
+
 if MODE == 'look':
     look()
+elif MODE == 'banner':
+    banner()
 elif MODE == 'env':
     panorama()
 else:

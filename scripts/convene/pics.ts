@@ -81,56 +81,17 @@ export function sheet(ids: string[], size: number, cols: number): string {
   return c.toDataURL('image/webp', 0.88);
 }
 
-// ── the banner's artwork: the gold weapon in front of its magic circle, the two purple ones crossed behind it ──
-function circle(g: CanvasRenderingContext2D, S: number, colour: string, runes: string) {
-  const cx = S / 2, cy = S / 2;
-  g.save(); g.translate(cx, cy); g.strokeStyle = colour; g.fillStyle = colour; g.shadowColor = colour; g.shadowBlur = S * 0.012;
-  const ring = (r: number, w: number, a = 1) => { g.globalAlpha = a; g.lineWidth = w * S; g.beginPath(); g.arc(0, 0, r * S, 0, 7); g.stroke(); };
-  ring(0.44, 0.0028, 0.9); ring(0.425, 0.0012, 0.7); ring(0.355, 0.0018, 0.8); ring(0.2, 0.0014, 0.6);
-  for (let k = 0; k < 2; k++) { // (two squares turned: the eight points)
-    g.globalAlpha = 0.55; g.lineWidth = 0.0016 * S; g.beginPath();
-    for (let i = 0; i <= 4; i++) { const a = (i * Math.PI) / 2 + (k * Math.PI) / 4 + Math.PI / 8; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 0.355 * S, Math.sin(a) * 0.355 * S); }
-    g.stroke();
+// ── one weapon, large: on its banner and out of a chest ──
+/** (a staff is cut off at its lower end: there it melts away) */
+export function single(id: string, size: number): string {
+  const c = canvas(size, size), g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
+  g.drawImage(draw(id, shotFor(id, size * 2)), 0, 0, size, size);
+  if (!isBook(id) && !isSword(id)) {
+    const k = g.createLinearGradient(size * 0.04, size * 0.96, size * 0.30, size * 0.70);
+    k.addColorStop(0, 'rgba(0,0,0,0)'); k.addColorStop(1, '#000');
+    g.globalCompositeOperation = 'destination-in'; g.fillStyle = k; g.fillRect(0, 0, size, size);
   }
-  g.font = `${0.042 * S}px "Yu Mincho", "Noto Serif JP", serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  [...runes].forEach((ch, i, all) => { g.save(); g.globalAlpha = 0.85; g.rotate((i / all.length) * Math.PI * 2); g.translate(0, -0.39 * S); g.fillText(ch, 0, 0); g.restore(); });
-  for (let i = 0; i < 72; i++) { g.save(); g.globalAlpha = i % 6 ? 0.35 : 0.8; g.rotate((i / 72) * Math.PI * 2); g.fillRect(-0.0008 * S, -0.456 * S, 0.0016 * S, (i % 6 ? 0.008 : 0.016) * S); g.restore(); }
-  g.restore();
-}
-/** the lower end of a staff that is cut off melts away */
-function fade(c: HTMLCanvasElement) {
-  const g = c.getContext('2d')!, S = c.height, k = g.createLinearGradient(0, S * 0.72, 0, S * 0.97);
-  k.addColorStop(0, '#000'); k.addColorStop(1, 'rgba(0,0,0,0)');
-  g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = k; g.fillRect(0, 0, S, S); g.restore();
-}
-export function art(front: string, back: string[], colour: string, runes: string, S: number): string {
-  const c = canvas(S), g = c.getContext('2d')!;
-  const halo = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S * 0.47);
-  halo.addColorStop(0, `${colour}66`); halo.addColorStop(0.45, `${colour}22`); halo.addColorStop(1, `${colour}00`);
-  g.fillStyle = halo; g.fillRect(0, 0, S, S);
-  circle(g, S, colour, runes);
-  const bk = isBook(front);
-  back.forEach((id, i) => {
-    const side = i ? 1 : -1;
-    const p = draw(id, bk ? { size: Math.round(S * 0.5), tilt: side * -0.24, turn: side > 0 ? 0.6 : 0.4, fill: 0.84, exposure: 0.72 }
-      : isSword(id) ? { size: Math.round(S * 0.94), tilt: side * -0.72, turn: 0.4, fill: 0.92, exposure: 0.72, charge: 0.6 }
-        : { size: Math.round(S * 0.94), tilt: side * -0.8, turn: 0.4, from: 0.22, fill: 0.98, exposure: 0.8 });
-    if (!bk && !isSword(id)) fade(p);
-    g.save(); g.globalAlpha = 0.95;
-    if (bk) g.drawImage(p, S * (i ? 0.53 : -0.03), S * (i ? 0.26 : 0.2), p.width, p.height);
-    else g.drawImage(p, S * 0.03, S * 0.03);
-    g.restore();
-  });
-  // (a shade between them, so the gold one stands clear)
-  const sh = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S * 0.3);
-  sh.addColorStop(0, 'rgba(12,6,34,.5)'); sh.addColorStop(1, 'rgba(12,6,34,0)');
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = sh; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'source-over';
-  const f = draw(front, bk ? { size: S, tilt: -0.07, turn: 0.5, fill: 0.66, exposure: 0.86, lit: 0.9 } : isSword(front) ? { size: S, tilt: -0.1, turn: 0.25, fill: 0.99, exposure: 0.8, charge: 0.42, lit: 0.95 } : { size: S, tilt: -0.16, turn: 0.5, from: 0.3, fill: 1, exposure: 0.95 });
-  if (!bk && !isSword(front)) fade(f);
-  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = bk ? 0.3 : 0.4; g.filter = `blur(${S * 0.022}px) saturate(1.6)`; g.drawImage(f, 0, 0); g.restore();
-  g.drawImage(f, 0, 0);
-  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = bk ? 0 : 0.12; g.filter = `blur(${S * 0.006}px)`; g.drawImage(f, 0, 0); g.restore();
-  return c.toDataURL('image/webp', 0.84);
+  return c.toDataURL('image/webp', 0.86);
 }
 
 // ── the key and the coin ──
@@ -189,5 +150,4 @@ export function icon(which: 'key' | 'coin' | 'xp', size: number): string {
   return out.toDataURL('image/webp', 0.92);
 }
 /** one weapon, large (the screen a single chest ends on) */
-export const single = (id: string, size: number) => { const c = canvas(size, size), g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(draw(id, shotFor(id, size * 2)), 0, 0, size, size); return c.toDataURL('image/webp', 0.86); };
-(window as unknown as { pics: object }).pics = { sheet, single, art, icon };
+(window as unknown as { pics: object }).pics = { sheet, single, icon };

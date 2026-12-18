@@ -66,7 +66,7 @@ function render() {
     const own = ownsItem(pu, it.kind, it.id), on = own && worn(it, p);
     const b = btn(`sh-card rar r${it.rarity}${own ? ' own' : ''}${!own && pu.coins < it.price ? ' far' : ''}`);
     const foot = h('span', 'sh-foot');
-    foot.append(own ? h('span', 'sh-own', tr(on ? 'Equipped ✓' : 'Yours')) : price(it));
+    foot.append(own ? h('span', 'sh-own', tr(on ? 'Equipped ✓' : 'Owned')) : price(it));
     b.append(picture(it), h('b', 'sh-name', title(it)), stars(it.rarity), foot);
     b.onclick = () => look(it);
     grid.append(b);
