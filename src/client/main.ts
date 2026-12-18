@@ -32,6 +32,7 @@ import { initPerf } from './perf';
 initPerf(); // 0.9.9.9.9.5: light effects on weaker phones
 import { writeTargets, writeTemplate } from '../shared/kana';
 import { initI18n, lang, setLang, tr } from './i18n';
+import { idle } from './idle';
 import { applyUiZoom, centerScreens } from './zoom';
 import { passwordEyes } from './passeye';
 import * as voice from './voice';
@@ -1448,7 +1449,7 @@ async function openAdmin() {
 ui.$('adminBtn').onclick = () => { setAdminTab('users'); void openAdmin(); void refreshInboxBadge(); };
 ui.$('adminRefresh').onclick = () => { if (adminTab() === 'users') void openAdmin(); else setAdminTab(adminTab()); };
 // the Users page keeps itself up to date (who is online) while it's open
-setInterval(() => { if (ui.currentScreen() === 'admin' && user?.role === 'admin' && adminTab() === 'users') void openAdmin(); }, 15_000);
+setInterval(() => { if (ui.currentScreen() === 'admin' && user?.role === 'admin' && adminTab() === 'users' && !idle()) void openAdmin(); }, 15_000);
 ui.$('adminBack').onclick = () => ui.show('menu');
 
 // ── lobby ────────────────────────────────────────────────────────────────────

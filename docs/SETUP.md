@@ -138,6 +138,19 @@ registrations disappear. Neon has a free Postgres plan:
 The connection string is a password: keep it only in Render's environment, never in the code (the
 browser only talks to this server, never to the database).
 
+### When Neon's free hours run out
+
+The free plan gives every **project** 100 compute hours a month. When they are gone, that project's database is off until the next
+month. A new project has its own 100 hours, so the database can move:
+
+1. In Neon: **New project**, the same region as the old one. Then Branches → the branch → Computes → Edit: **maximum 0.25 CU**
+   (it may grow to 2 CU otherwise, and then an hour counts as eight).
+2. On this computer, in the game's folder: `npx tsx scripts/move-db.mts`. It asks for the old address (`DATABASE_URL` in Render) and
+   the new one (Connect in the new project, with **Connection pooling off**), shows neither, copies every table and compares the counts. The old database is only read.
+3. In Render: Environment → `DATABASE_URL` → the new address → Save. Do 2 and 3 one after the other, when nobody plays: what is saved
+   in between stays in the old one.
+4. Keep the old project for a week or two, in case.
+
 ## Apps and offline mode (0.9.9.4)
 
 - **Install from the browser (PWA)** — `public/manifest.webmanifest` + the service worker `public/sw.js`

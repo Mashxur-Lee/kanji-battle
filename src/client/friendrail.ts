@@ -7,6 +7,7 @@ import { knowPlayer } from './mentions';
 import * as ui from './ui';
 import { swallowNextClick } from './taps';
 import { tr } from './i18n';
+import { idle, onBack } from './idle';
 
 /** 0.9.9.9.9.8 (round 7): a friend's name — an AI player's with its "AI" tag */
 const nameOf = (f: Friend) => { const n = el('span', 'fr-name', f.name ?? f.username); if (f.ai) n.append(ui.aiChip()); return n; };
@@ -45,8 +46,9 @@ export function railScreen(screen: string) {
   setOpen(false);
   document.body.classList.toggle('has-rail', show);
   clearInterval(timer);
-  if (show) { void refreshRail(); timer = window.setInterval(() => void refreshRail(), 20_000); }
+  if (show) { void refreshRail(); timer = window.setInterval(() => { if (!idle() && document.visibilityState === 'visible') void refreshRail(); }, 60_000); } // (round 14: once a minute, and only with someone there - a friend coming online is told at once anyway)
 }
+onBack(() => { if (!$('friendRail').hidden) void refreshRail(); });
 
 // phones: no hover — a round Friends button (bottom-right) slides the list in and out
 // (0.9.9.9.9.5: closing keeps the open list's layout while it wipes away — it switched to the folded computer layout at
