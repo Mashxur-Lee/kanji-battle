@@ -1089,7 +1089,7 @@ test('0.9.9.9.9.8 (round 12) the streak kept: the banner steps aside, the flame 
   const d = src('src/client/dailytasks.ts'), html = src('public/index.html'), css = src('public/style.css');
   assert.ok(!d.includes("$('tasksBtn')") && d.includes("const top = $('streakTopBtn');") && d.includes('top.hidden = false;'), 'the flame by your name every day (round 18: the banner is gone, the flame is the way in)');
   assert.ok(d.includes("$('streakTopBtn').onclick = openTasks;"), 'it opens the streak window');
-  assert.ok(d.includes("card('ts-best', streakFlame(best, best > 0), 'Best streak',") && d.includes("'Next flame', tr(nx.name)"), 'the best streak and the next flame (round 18: each with its flame)');
+  assert.ok(d.includes("bit(tr('Best streak'),") && d.includes("bit(tr('Next flame'),"), 'the best streak and the next flame (0.9.9.9.9.9 round 14: in a row under the tasks)');
   assert.ok(html.indexOf('id="streakTopBtn"') > html.indexOf('id="whoami"') && html.indexOf('id="streakTopBtn"') < html.indexOf('id="profilePop"'), 'by your name (round 16: it was beside Messages)');
   assert.ok(!/id="streakTopBtn"[^>]*>[^<]*\p{Extended_Pictographic}/u.test(html), 'the game\'s own flame, not an emoji');
   assert.ok(css.includes('.audio-ctl .streak-top-btn.settings-btn {') && css.includes('body:is([data-screen="battle"], [data-screen="prep"], [data-screen="deck"], [data-screen="auth"]) .streak-top-btn { display: none; }'));
@@ -1253,7 +1253,6 @@ test('0.9.9.9.9.8 (round 15) the Halo and Celestial blades without their rings',
   assert.ok(!sw.includes('TorusGeometry(0.16, 0.0035') && !sw.includes('ring2') && !/ring: '#/.test(sw), 'no halo rings');
   const { staffSvg } = await import('../src/client/art2d');
   assert.ok(!staffSvg('dragonfang').includes('stroke-width="1.1" opacity=".55"'), 'nor in 2D');
-  assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 8, 'Customize\'s pictures made again');
   const p = src('src/shared/progress.ts');
   assert.ok(!p.includes('under a ring of light') && !p.includes('a halo and stars'), 'their descriptions say so');
 });
@@ -1561,11 +1560,11 @@ test("0.9.9.9.9.8 (round 18) chess: a defended piece is no sacrifice (the owner'
   assert.ok(ch.includes('const ready = () => { if (at === 0 || at !== openedAt) return false; stop(); at = 0; show(); return true; };') && src('src/client/chessreview.ts').includes('if (hooks.ready?.()) return;'));
 });
 
-test("0.9.9.9.9.8 (round 18) the streak: no banner; the grey flame by your name opens the window with the best and the next flame; your name and Messages bigger; Back from Messages to the game", () => {
+test("0.9.9.9.9.8 (round 18) the streak: no banner; the grey flame by your name opens the window; your name and Messages bigger; Back from Messages to the game", () => {
   const html = src('public/index.html'), d = src('src/client/dailytasks.ts'), css = src('public/style.css');
-  assert.ok(!html.includes('id="tasksBtn"') && html.includes('id="tasksToday"'), 'the orange banner gone; today in the window');
-  assert.ok(d.includes("const stats = [card('ts-best', streakFlame(best, best > 0), 'Best streak',") && d.includes("card('ts-next', streakFlame(at, true), 'Next flame', tr(nx.name)"), 'the best flame and the next one, pictured');
-  assert.ok(d.includes("$('tasksToday').onclick = () => { const nx = last && todayNext(last); if (!nx) return; $<HTMLDialogElement>('tasksDialog').close();"), 'today, one tap away');
+  assert.ok(!html.includes('id="tasksBtn"') && html.includes('id="tasksDialog"'), 'the orange banner gone; today in the window');
+  assert.ok(d.includes('streakFlame(at, true, true)'), 'the next flame, pictured');
+  assert.ok(d.includes("b.onclick = () => { $<HTMLDialogElement>('tasksDialog').close(); go(); };"), 'each task one tap away');
   assert.ok(src('src/client/tutorial.ts').includes("{ sel: '#streakTopBtn:not([hidden])', title: 'Daily streak',"), 'the tour shows the flame');
   assert.ok(css.includes('.ts-flame .tf-pic.sf { width: 86px; flex: none; margin-bottom: -2px; }'));
   // (the owner: "increase the main menu profille-nickname size and messages size … not to overlap with dictionary and friends list bar. on pc")

@@ -121,8 +121,8 @@ test('0.9.9.9.9.7 round 2: Grammar Clash takes AI players — they answer by the
   assert.ok(src('src/client/ui.ts').includes("$('addBot').hidden = !isHost || players.length >= maxPlayers || mode === 'chess';"));
 });
 
-test('0.9.9.9.9.7 round 2: a grammar lesson is a daily streak task — done by passing one today, or by having passed them all', async () => {
-  const { DAILY_TASKS } = await import('../src/shared/progress');
+test('0.9.9.9.9.7 round 2: a grammar lesson is one of the day\'s tasks — done by passing one today', async () => {
+  const { DAILY_TASKS } = await import('../src/shared/gacha');
   assert.ok(DAILY_TASKS.some((t) => t.id === 'grammar'));
   const { MemoryStore } = await import('../src/server/db/Store');
   const { StudyService } = await import('../src/server/study/StudyService');
@@ -139,7 +139,7 @@ test('0.9.9.9.9.7 round 2: a grammar lesson is a daily streak task — done by p
   assert.equal(await grammarTask(), 1, 'a lesson passed today');
   const v = await store.create({ username: 'gt2', passwordHash: 'x', role: 'user' } as never);
   await store.setValue(`grammar:${v.id}`, JSON.stringify(GRAMMAR.map((g) => g.id)));
-  assert.equal((await study.progress.tasks(v.id, day)).find((t) => t.id === 'grammar')!.value, 1, 'every lesson passed: done by itself');
+  assert.equal((await study.progress.tasks(v.id, day)).find((t) => t.id === 'grammar')!.value, 0, 'every lesson passed long ago: one again today, or the other tasks (0.9.9.9.9.9 round 14: there are eight)');
   assert.ok(src('src/client/main.ts').includes("taskActions.grammar = () => ui.$('grammarBtn').click();"));
 });
 
@@ -421,7 +421,6 @@ test('0.9.9.9.9.7 round 5: the swords — grey steel until you write, each its o
   assert.ok(src('src/client/poses3d.ts').includes("} else if (pose === 'aim' && sword) {"), 'a sword en garde');
   const a3 = src('src/client/arena3d.ts');
   assert.ok(a3.includes('const pk = pk0 * (1 - smoothstep(0, 1, swingEnv));') && a3.includes('f.pose, f.poseK * (1 - swingEnv3), time, swordF)'), 'the pose steps aside for the swing');
-  assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 5, 'new pictures in Customize');
 });
 
 test('0.9.9.9.9.7 round 5: the Goblin speaks with VOICEVOX:栗田まろん (credited), his lines recorded again', async () => {
@@ -599,7 +598,6 @@ test("0.9.9.9.9.7 round 7: swords — the edge turned away from you, light only 
   assert.equal(new Set(svgs).size, 5, 'five different pictures');
   for (const s of svgs) assert.ok(s.includes('class="orb"') && s.includes('class="orb-glow"'), 'the gem still flashes as you cast');
   assert.ok(svgs[4].split('<path').length > svgs[0].split('<path').length, 'the Celestial the richest');
-  assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 7, 'new pictures in Customize');
 });
 
 test('0.9.9.9.9.7 round 7: your best on the card of the song; Ctrl+Z in the timing editor; the phone tab bar fits in Russian', () => {

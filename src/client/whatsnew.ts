@@ -10,6 +10,12 @@ const PATCHES: Patch[] = [
     v: '0.9.9.9.9.9', date: '2026-12',
     en: [
       // 0.9.9.9.9.9 (round 14)
+      "Convene, new in the main menu: keys open chests with new staffs, swords and spell books, coins and XP. Pick a banner and open one chest or ten at once, in a wizard's tower. Blue light is coins, XP or a common weapon, purple a 4-star one, gold a 5-star one: the Void Staff, the Celestial Blade or the Scripture of Heaven. Every ten chests hold a 4-star weapon at least, every sixty a 5-star one.",
+      "Everybody starts over with the first staff, sword and spell book, and with ten keys. Every weapon has three more colours: its second, third and fourth copy open them.",
+      "Daily tasks: tap the flame by your name. There are eight tasks worth 200 points, and 100 are enough for every reward: a key at 25, which also keeps your streak, XP at 50, coins at 75 and two more keys at 100.",
+      "Shop, new in the main menu: flames, combo poses and arenas for coins.",
+      "Each month's goals now bring 10 keys and 500 coins, and every league you reach 5 keys. Nothing in the game is sold for money: keys and coins come from studying.",
+      "Everything you can wear has its stars and their colour: 2 green, 3 blue, 4 purple, 5 gold.",
       'Your hands in 3D battles are new: one real hand, with its fingers, nails and wrist where they belong, in four versions for the four characters.',
       'Spell books: you hold the book by its spine, closed and open, in battle and in Customize. The pages no longer go through your thumb, the magic circle is whole, and on the other wizards the book is smaller and held properly. In 2D the book is in front of the character.',
       'Spell books: at a combo your own left hand lifts the book (there were three hands for a moment), and your right hand comes down again after a spell.',
@@ -20,7 +26,7 @@ const PATCHES: Patch[] = [
       'The loading screen\'s ring keeps its size from start to end.',
       // 0.9.9.9.9.9 (round 13)
       "The game has its own address: kanjiwizards.me. If you open the old one, you are sent here and stay signed in, with your settings. The Android and Windows apps open the new address after their next update.",
-      "Five spell books, a new kind of weapon in Customize. While you wait, your wizard shows the closed book; as you type, it opens in the left hand, the right palm faces the opponent and a magic circle appears. The Apprentice Primer and the Azure Codex shoot a beam, the Tome of Earth buries the opponent in a ball of earth that bursts, the Stone Folio does it with boulders, and the Scripture of Heaven calls a pillar of light from the sky. You unlock them by learning spells: 25, 75, 150, 300 and 500.",
+      "Five spell books, a new kind of weapon in Customize. While you wait, your wizard shows the closed book; as you type, it opens in the left hand, the right palm faces the opponent and a magic circle appears. The Apprentice Primer and the Azure Codex shoot a beam, the Tome of Earth buries the opponent in a ball of earth that bursts, the Stone Folio does it with boulders, and the Scripture of Heaven calls a pillar of light from the sky.",
       "The intro scene before a battle is gone. When everyone is ready your eyes close on the study phase and open in the battle.",
       "Song lyrics: the music never stops. A wrong letter turns red and the song goes on; the next letter counts on its own. Your result is how many of the letters you got right, instead of grades. 80% on Medium opens Hard.",
       "Kanji of the day shows a whole word, and verbs in full (食べる, not 食), so its meaning and reading are the word's own.",
@@ -116,7 +122,7 @@ const PATCHES: Patch[] = [
       "Grammar: Back in a lesson - the Back above the menu and your phone's - takes you one step, to the lessons, not to the main menu.",
       "Online queue: a match against one of the AI players counts like one against a person - Forfeit instead of Leave, the results screen, full XP and your match history. Leaving a game that came from the queue takes you back to the queue, not to a private room.",
       "Battle results: a forfeit says whose - You forfeited, or Your opponent forfeited.",
-      "Daily leagues: a league's rewards are yours when you reach it, as before - moved up to N4, the N4 border and sword. Your first challenge brings the Kana league's. Moving down never takes them back, and rewards a move down took away before are yours again.",
+      "Daily leagues: a league's rewards are yours when you reach it, as before - moved up to N4, the N4 border and its keys. Your first challenge brings the Kana league's. Moving down never takes them back, and rewards a move down took away before are yours again.",
       "Daily leaderboards: who moves up (7/10 or better) and who moves down (2/10 or less) - a line where each group starts and an arrow on each row.",
       "Every window looks the same now: one frame, the title at the top, a round X at the top right that stays in view while the window scrolls (the Close buttons at the bottom are gone). A press outside a window closes it - How to play, Feedback, About, What's new and the rest. On a phone every window is the full width of the screen.",
       "Kanji on your lock screen has its own button on the main menu, next to Messages (in the Android app), and a new settings window: what to show (the kanji of the day, or words from your decks), which decks - tick any of them, your own decks too - how many a day (5 to 30 words, or 1 to 10 kanji), and when it changes: every 10 minutes or each time the screen turns on. Today's words are shown under the settings.",
@@ -133,6 +139,12 @@ const PATCHES: Patch[] = [
     ],
     ru: [
       // 0.9.9.9.9.9 (round 14)
+      "Созыв - новое в главном меню: ключи открывают сундуки, а в них новые посохи, мечи и книги заклинаний, монеты и опыт. Выберите баннер и откройте один сундук или сразу десять, в башне волшебника. Синий свет - монеты, опыт или обычное оружие, фиолетовый - 4-звёздное, золотой - 5-звёздное: Посох Пустоты, Небесный клинок или Небесное писание. В каждых десяти сундуках есть хотя бы одно 4-звёздное оружие, в каждых шестидесяти - 5-звёздное.",
+      "Все начинают заново: с первым посохом, мечом и книгой заклинаний и с десятью ключами. У каждого оружия есть ещё три цвета: их открывают вторая, третья и четвёртая копия.",
+      "Ежедневные задания: нажмите на пламя рядом с именем. Восемь заданий стоят 200 очков, а для всех наград хватит 100: ключ за 25 (они же сохраняют серию), опыт за 50, монеты за 75 и ещё два ключа за 100.",
+      "Магазин - новое в главном меню: пламя, позы комбо и арены за монеты.",
+      "Цели месяца теперь приносят 10 ключей и 500 монет, а каждая новая лига - 5 ключей. В игре ничего не продаётся за деньги: ключи и монеты дают за учёбу.",
+      "У всего, что можно надеть, есть звёзды и их цвет: 2 - зелёный, 3 - синий, 4 - фиолетовый, 5 - золотой.",
       'Ваши руки в 3D-боях сделаны заново: одна настоящая кисть, где пальцы, ногти и запястье на своих местах, в четырёх вариантах для четырёх персонажей.',
       'Книги заклинаний: вы держите книгу за корешок - и закрытую, и открытую, в бою и в настройке персонажа. Страницы больше не проходят сквозь большой палец, магический круг целый, а у других волшебников книга меньше, и держат её как следует. В 2D книга - перед персонажем.',
       'Книги заклинаний: при комбо книгу поднимает ваша же левая рука (на миг рук становилось три), а правая опускается после заклинания.',
@@ -143,7 +155,7 @@ const PATCHES: Patch[] = [
       'Кольцо на экране загрузки не меняет размер.',
       // 0.9.9.9.9.9 (round 13)
       "У игры свой адрес: kanjiwizards.me. Если открыть старый, вы попадёте сюда и останетесь в своём аккаунте, с вашими настройками. Приложения для Android и Windows откроют новый адрес после следующего обновления.",
-      "Пять книг заклинаний - новый вид оружия в разделе «Кастомизация». Пока вы ждёте, волшебник показывает закрытую книгу; когда вы печатаете, она раскрывается в левой руке, правая ладонь обращена к сопернику, и появляется магический круг. Букварь ученика и Лазурный кодекс бьют лучом, Том земли погребает соперника в шаре из земли, который взрывается, Каменный фолиант делает то же из валунов, а Небесное писание призывает с неба столп света. Они открываются за выученные заклинания: 25, 75, 150, 300 и 500.",
+      "Пять книг заклинаний - новый вид оружия в разделе «Кастомизация». Пока вы ждёте, волшебник показывает закрытую книгу; когда вы печатаете, она раскрывается в левой руке, правая ладонь обращена к сопернику, и появляется магический круг. Букварь ученика и Лазурный кодекс бьют лучом, Том земли погребает соперника в шаре из земли, который взрывается, Каменный фолиант делает то же из валунов, а Небесное писание призывает с неба столп света.",
       "Вступительной сцены перед боем больше нет. Когда все готовы, ваши глаза закрываются на подготовке и открываются уже в бою.",
       "Слова песен: музыка больше не останавливается. Неверная буква становится красной, а песня идёт дальше; следующая буква считается сама по себе. Результат - сколько букв вы набрали верно, вместо оценок. 80% на «Средне» открывают «Трудно».",
       "Кандзи дня показывает слово целиком, а глаголы - полностью (食べる, а не 食), поэтому значение и чтение относятся к самому слову.",
@@ -239,7 +251,7 @@ const PATCHES: Patch[] = [
       "Грамматика: «Назад» в уроке - над меню и на телефоне - ведёт на шаг назад, к списку уроков, а не в главное меню.",
       "Онлайн-очередь: матч против ИИ-игрока считается как матч с человеком - «Сдаться» вместо «Выйти», экран итогов, полный опыт и история матчей. Выход из игры, найденной через очередь, возвращает в очередь, а не в приватную комнату.",
       "Итоги боя: при сдаче видно, кто сдался - «Вы сдались» или «Соперник сдался».",
-      "Ежедневные лиги: награды лиги снова ваши, когда вы до неё доходите - поднялись в N4, получаете рамку и меч N4. Первое испытание даёт награды лиги Кана. При понижении награды не отбираются, а отобранные раньше возвращаются.",
+      "Ежедневные лиги: награды лиги снова ваши, когда вы до неё доходите - поднялись в N4, получаете рамку N4 и ключи. Первое испытание даёт награды лиги Кана. При понижении награды не отбираются, а отобранные раньше возвращаются.",
       "Таблицы ежедневного вызова: видно, кто поднимается (7/10 и лучше) и кто опускается (2/10 и меньше) - линия, где начинается каждая группа, и стрелка у каждой строки.",
       "Все окна теперь одинаковые: одна рамка, заголовок сверху, круглый крестик в правом верхнем углу, который не уезжает при прокрутке (кнопки «Закрыть» внизу убраны). Нажатие мимо окна закрывает его - «Как играть?», «Отзыв», «Об игре», «Что нового» и другие. На телефоне все окна во всю ширину экрана.",
       "У «Кандзи на экране блокировки» своя кнопка в главном меню, рядом с сообщениями (в приложении для Android), и новое окно настроек: что показывать (кандзи дня или слова из ваших колод), из каких колод - отметьте любые, и свои тоже, - сколько в день (от 5 до 30 слов или от 1 до 10 кандзи) и когда меняется: каждые 10 минут или при каждом включении экрана. Под настройками - слова на сегодня.",

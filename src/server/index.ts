@@ -346,7 +346,7 @@ const server = createServer(async (req, res) => {
 });
 
 /** 0.9.9.9.9.2: the game's code and look, checked on every load (an ETag each, made once per build) */
-const SHELL_CODE = new Set(['/app.js', '/style.css', '/arena3d.js']);
+const SHELL_CODE = new Set(['/app.js', '/style.css', '/arena3d.js', '/chest3d.js']);
 const etags = new Map<string, { len: number; tag: string }>();
 function etagOf(url: string, data: Buffer): string {
   const hit = etags.get(url);

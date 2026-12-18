@@ -167,7 +167,6 @@ test('0.9.9.9.9 the app: watching sends nothing that acts on a game; a replay li
   assert.match(clip, /if \(to !== null && to !== side\) continue;/, 'a replay shows only the watched side\'s own words');
   assert.match(clip, /const SILENCE_MS = 15000;/, 'long silences are shortened');
   assert.match(main, /if \(!watching\(\)\) replayFromLink\(\); \/\/ 0\.9\.9\.9\.9: a shared replay plays without signing in/);
-  assert.match(main, /if \(!watching\(\)\) noteBattle\(\);/, 'watching a battle isn\'t playing one');
   assert.match(main, /watch: link\?\.status === 'accepted' && link\.online && \/\^Playing \/\.test/);
   assert.match(src('public/style.css'), /body\[data-watch\] :is\(#typeArea, #skip, #forfeit/);
   assert.match(src('public/index.html'), /<div id="rankBox" class="rank-box" hidden><\/div>/);

@@ -27,8 +27,8 @@ const save = async (name: string, url: Promise<string>) => { const b = Buffer.fr
 if (want('weapons')) await save('weapons', run((p, ids) => p.sheet(ids, 192, 10), STAFFS.map((s) => s.id)));
 if (want('large')) { mkdirSync('public/convene/w', { recursive: true }); for (const s of STAFFS) await save(`w/${s.id}`, run((p, id) => p.single(id, 560), s.id)); }
 const RUNES = { staff: '火水木金土風雷光闇星月天', sword: '剣刃斬閃切刀鋼勇心技体一', book: '書読語文字言詞典章句学知' };
-if (want('staff')) await save('staff', run((p, r) => p.art('storm', ['tide', 'void'], '#a98bff', r, 1400), RUNES.staff));
-if (want('sword')) await save('sword', run((p, r) => p.art('dragonfang', ['saber', 'katana'], '#82c6ff', r, 1400), RUNES.sword));
-if (want('book')) await save('book', run((p, r) => p.art('heaventome', ['earthtome', 'stonetome'], '#ffd98a', r, 1400), RUNES.book));
+if (want('staff')) await save('staff', run((p, r) => p.art('void', ['tide', 'storm'], '#7f9bff', r, 1200), RUNES.staff));
+if (want('sword')) await save('sword', run((p, r) => p.art('dragonfang', ['saber', 'katana'], '#82c6ff', r, 1200), RUNES.sword));
+if (want('book')) await save('book', run((p, r) => p.art('heaventome', ['earthtome', 'stonetome'], '#ffd98a', r, 1200), RUNES.book));
 if (want('icons')) for (const w of ['key', 'coin', 'xp'] as const) await save(w, run((p, x) => p.icon(x as 'key', 160), w));
 await br.close();

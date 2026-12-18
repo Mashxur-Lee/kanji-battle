@@ -747,22 +747,22 @@ test('0.9.9.9.9.9 round 6 Build the sentence: pieces dragged anywhere in the lin
   assert.ok(!/\.gr-gap\s*\{/.test(src('public/style.css')), 'the green gap lines are gone');
 });
 
-test('0.9.9.9.9.9 round 6 the daily grammar task: a lesson or 10 spells', async () => {
+test('0.9.9.9.9.9 round 6 ten spells studied are one of the day\'s tasks (round 14: a task of its own, it was a lesson or 10 spells)', async () => {
   const { MemoryStore } = await import('../src/server/db/Store');
   const { StudyService } = await import('../src/server/study/StudyService');
-  const { TASK_SPELLS, DAILY_TASKS } = await import('../src/shared/progress');
+  const { TASK_SPELLS } = await import('../src/shared/progress'), { DAILY_TASKS } = await import('../src/shared/gacha');
   assert.equal(TASK_SPELLS, 10);
-  assert.equal(DAILY_TASKS.find((t) => t.id === 'grammar')?.label, 'Pass a grammar lesson or study 10 spells');
+  assert.deepEqual([DAILY_TASKS.find((t) => t.id === 'grammar')?.label, DAILY_TASKS.find((t) => t.id === 'learn')?.label], ['Pass a grammar lesson', 'Study 10 spells']);
   const store = new MemoryStore();
   const study = new StudyService(store);
   const u = await store.create({ username: 'dt6', passwordHash: 'x', role: 'user' } as never);
   const day = '2026-12-12';
-  const grammar = async () => (await study.progress.tasks(u.id, day)).find((t) => t.id === 'grammar')!.value;
+  const learn = async () => { const t = (await study.progress.tasks(u.id, day)).find((x) => x.id === 'learn')!; return [t.value, t.value >= t.target]; };
   await store.addActivity(u.id, day, { reviews: 9 });
-  assert.equal(await grammar(), 0, '9 spells: not yet');
+  assert.deepEqual(await learn(), [9, false], '9 spells: not yet');
   await store.addActivity(u.id, day, { reviews: 1 });
-  assert.equal(await grammar(), 1, '10 spells studied: done');
-  assert.ok(src('src/client/i18n.ts').includes('"Pass a grammar lesson or study 10 spells":'));
+  assert.deepEqual(await learn(), [10, true], '10 spells studied: done');
+  assert.ok(src('src/client/i18n.ts').includes("'Study 10 spells':"));
 });
 
 test('0.9.9.9.9.9 round 6 no lightning while you study; the draw pad keeps still', () => {
@@ -882,7 +882,7 @@ test('0.9.9.9.9.9 round 7 Daily leagues: reaching a league brings its rewards; m
   const { MemoryStore } = await import('../src/server/db/Store');
   const { DailyService, DAILY_WORDS, dailyWords } = await import('../src/server/study/DailyService');
   const { ProgressService } = await import('../src/server/study/ProgressService');
-  const { borderUnlocked, staffUnlocked, leagueReached } = await import('../src/shared/progress');
+  const { borderUnlocked, leagueReached } = await import('../src/shared/progress');
   const { toRomaji } = await import('../src/shared/kana');
   const store = new MemoryStore();
   let now = Date.parse('2026-12-13T08:00:00Z');
@@ -901,7 +901,7 @@ test('0.9.9.9.9.9 round 7 Daily leagues: reaching a league brings its rewards; m
   assert.equal(up.promoted, 'N3');
   assert.deepEqual(up.reached, ['N3'], 'up to N3: the N3 rewards');
   let un = (await store.findById(u.id))!.unlocks;
-  assert.ok(un.includes('dreached:N3') && borderUnlocked('lg-n3', 0, un) && staffUnlocked('katana', 0, un));
+  assert.ok(un.includes('dreached:N3') && borderUnlocked('lg-n3', 0, un));
   now += 86_400_000;
   // (round 9: without the League shield the move up gave - it would keep you in N3)
   await store.update(u.id, { unlocks: (await store.findById(u.id))!.unlocks!.filter((x) => !x.startsWith('dshield:')) });
@@ -910,7 +910,7 @@ test('0.9.9.9.9.9 round 7 Daily leagues: reaching a league brings its rewards; m
   assert.deepEqual(down.reached, []);
   un = (await store.findById(u.id))!.unlocks;
   assert.ok(un.includes('dleague:N4') && un.includes('dreached:N3'));
-  assert.ok(borderUnlocked('lg-n3', 0, un) && staffUnlocked('katana', 0, un) && leagueReached('N3', un), 'still yours after moving down');
+  assert.ok(borderUnlocked('lg-n3', 0, un) && leagueReached('N3', un), 'still yours after moving down');
   now += 86_400_000;
   const again = await run(u.id, '2026-12-15', 'N4', 9);
   assert.equal(again.promoted, 'N3');
@@ -1586,7 +1586,7 @@ test('0.9.9.9.9.9 round 11 the 3D: levitation hovers; the left hand from below; 
   assert.ok(!a.includes('fpLeft.scale.setScalar(Math.max(0.01, pk));'), 'no hand out of nothing');
   assert.ok(a.includes('snapshot() {') && a.includes("canvas.toBlob((b) => give(b), 'image/webp', 0.82)"));
   assert.ok(st.includes("const SNAP_CACHE = 'kw-snap', SNAP_URL = '/__snap/customize';") && st.includes("stage2.replaceChildren(Object.assign(document.createElement('img'), { className: 'cust-snap', src: snapNow.url, alt: '' }));"));
-  assert.ok(sw.includes("const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/', '/music/'];") && sw.includes('e.respondWith(keptFirst(req, url.pathname))'));
+  assert.ok(sw.includes("const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/', '/music/', '/convene/'];") && sw.includes('e.respondWith(keptFirst(req, url.pathname))'));
   assert.ok(!sw.includes("k.startsWith('kw-assets')"), 'kept across new builds');
 });
 
@@ -1727,15 +1727,14 @@ test('0.9.9.9.9.9 round 12 every kana on the lock screen is written with the bru
 });
 
 // 0.9.9.9.9.9 (round 13): the game at kanjiwizards.me, five spell books, the eyes closing on the study phase, and the owner's two lists
-test('0.9.9.9.9.9 round 13 spell books: five, by spells learned (the server checks it too), each with its look, its spell and its sounds', async () => {
-  const { STAFFS, isBookId, isSwordId, staffUnlocked } = await import('../src/shared/progress');
+test('0.9.9.9.9.9 round 13 spell books: five, each with its look, its spell and its sounds (round 14: out of the chests; the server checks it)', async () => {
+  const { STAFFS, isBookId, isSwordId } = await import('../src/shared/progress');
   const { spellsOf, STAFF_FAMILIES } = await import('../src/client/staffsfx');
-  const books = STAFFS.filter((s) => s.book);
-  assert.deepEqual(books.map((b) => [b.id, b.learned]), [['primer', 25], ['codex', 75], ['earthtome', 150], ['stonetome', 300], ['heaventome', 500]]);
+  const books = STAFFS.filter((s) => s.book && !s.base);
+  assert.deepEqual(books.map((b) => [b.id, b.rarity]), [['primer', 2], ['codex', 3], ['earthtome', 4], ['stonetome', 4], ['heaventome', 5]]);
   const b3 = src('src/client/books3d.ts'), fx = src('src/client/bookfx.ts'), d2 = src('src/client/art2d.ts');
   for (const b of books) {
     assert.ok(isBookId(b.id) && !isSwordId(b.id));
-    assert.ok(!staffUnlocked(b.id, 99, [], 1e9, b.learned! - 1) && staffUnlocked(b.id, 0, [], 0, b.learned!), b.id);
     assert.ok(b3.includes(`${b.id}: { id: '${b.id}'`) && d2.includes(`  ${b.id}: { cover:`), `${b.id} in 3D and in 2D`);
     assert.ok(new RegExp(`BOOK_LANDS[^\\n]*${b.id}: [\\d.]+`).test(fx), `${b.id}'s spell`);
     assert.ok(STAFF_FAMILIES.includes(b.id) && spellsOf(b.id) === 3, `${b.id}'s sounds`);
@@ -1744,10 +1743,10 @@ test('0.9.9.9.9.9 round 13 spell books: five, by spells learned (the server chec
   const { StudyService } = await import('../src/server/study/StudyService');
   const store = new MemoryStore(), study = new StudyService(store);
   const me = await store.create({ username: 'ann', passwordHash: 'scrypt$x$y', role: 'user', email: 'ann@example.com' });
-  await assert.rejects(study.setStaff(me, 'primer'), /Unlocks when you have learned 25 spells/);
+  await study.setStaff(me, 'primer'); // (the first book is everyone's)
+  assert.equal((await store.findById(me.id))!.staff, 'primer');
   const admin = await store.create({ username: 'boss', passwordHash: 'scrypt$x$y', role: 'admin' });
-  await study.setStaff(admin, 'heaventome');
-  assert.equal((await store.findById(admin.id))!.staff, 'heaventome');
+  await assert.rejects(study.setStaff(admin, 'heaventome'), /comes out of the chests/, 'admins start over too');
 });
 
 test('0.9.9.9.9.9 round 13 a book\'s sound goes with its spell (the ball bursts, the pillar lands), not after the word is said', () => {

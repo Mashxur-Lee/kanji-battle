@@ -187,7 +187,7 @@ for (const [name, make] of stores) {
   });
 }
 
-test('profile pictures: only small real PNG/JPEG/WebP files; admins have every background', async () => {
+test('profile pictures: only small real PNG/JPEG/WebP files; an arena from the shop', async () => {
   const { StudyService } = await import('../src/server/study/StudyService');
   const s = new MemoryStore();
   const study = new StudyService(s);
@@ -205,11 +205,11 @@ test('profile pictures: only small real PNG/JPEG/WebP files; admins have every b
   await assert.rejects(study.setAvatar(u, 'data:image/svg+xml;base64,PHN2Zz4='), /PNG, JPEG or WebP/);
   await assert.rejects(study.setAvatar(u, 'data:image/png;base64,' + Buffer.from('not a png').toString('base64')), /not a valid picture/);
   await assert.rejects(study.setAvatar(u, 'data:image/jpeg;base64,' + Buffer.alloc(70_000, 0xff).toString('base64')), /too large/);
-  // backgrounds: a level-0 user can't pick the castle, an admin can
-  await assert.rejects(study.setBackground(u, 'castle'), /Unlocks at level/);
-  const admin = await s.create({ username: 'boss', passwordHash: 'h', role: 'admin' });
-  await study.setBackground(admin, 'castle');
-  assert.equal((await s.findById(admin.id))!.background, 'castle');
+  // backgrounds: the castle is bought (0.9.9.9.9.9 round 14)
+  await assert.rejects(study.setBackground(u, 'castle'), /shop/);
+  await s.changeWallet(u.id, (w) => { w.items.push('arena:castle'); });
+  await study.setBackground((await s.findById(u.id))!, 'castle');
+  assert.equal((await s.findById(u.id))!.background, 'castle');
 });
 
 for (const [name, make] of stores) {
@@ -253,6 +253,25 @@ for (const [name, make] of stores) {
     assert.equal(u.staff, 'verdant');
     assert.equal((await s.update(u.id, { staff: 'storm' }))!.staff, 'storm');
     assert.equal((await s.findById(u.id))!.staff, 'storm');
+    await s.close?.();
+  });
+}
+
+for (const [name, make] of stores) {
+  // 0.9.9.9.9.9 (round 14)
+  test(`store: the purse - a new one is whole, changes are saved one after another, a refused one changes nothing (${name})`, async () => {
+    const s = make();
+    await s.init();
+    const u = await s.create({ username: `purse-${name}-${Date.now()}`, passwordHash: 'h', role: 'user' });
+    const first = (await s.changeWallet(u.id, (w) => { w.coins += 5; return w.keys; }))!;
+    assert.equal(first.wallet.coins, 5); assert.equal(first.out, first.wallet.keys);
+    await Promise.all(Array.from({ length: 8 }, () => s.changeWallet(u.id, (w) => { w.coins += 10; w.own = { ...w.own, void: (w.own.void ?? 0) + 1 }; })));
+    let w = (await s.findById(u.id))!.wallet!;
+    assert.equal(w.coins, 85, 'eight at once: none lost'); assert.equal(w.own.void, 8);
+    await assert.rejects(s.changeWallet(u.id, (x) => { x.coins = 0; throw new Error('no'); }), /no/);
+    w = (await s.findById(u.id))!.wallet!;
+    assert.equal(w.coins, 85, 'a change that throws leaves it as it was');
+    assert.equal(await s.changeWallet('nobody', () => 1), null);
     await s.close?.();
   });
 }

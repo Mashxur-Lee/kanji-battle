@@ -763,7 +763,7 @@ export class StudyService {
     const me = record?.players.find((p) => p.id === userId);
     const won = outcome === 'win';
     // 0.9.9.9.9.9 (round 14): the day's tasks - an online match (someone else in it, not a bot), a boss beaten, a battle won
-    if (who && !forfeited) await this.progress.mark(userId, playerDay(who), ...(record?.opponents.some((o) => !o.bot) ? ['online' as const] : []), ...(won ? ['win' as const] : []), ...(won && mode === 'boss' ? ['boss' as const] : []));
+    if (who && !forfeited) await this.progress.mark(userId, playerDay(who), ...(record?.opponents?.some((o) => !o.bot) ? ['online' as const] : []), ...(won ? ['win' as const] : []), ...(won && mode === 'boss' ? ['boss' as const] : []));
     if (won && mode === 'boss' && !forfeited) { const f = await this.feats(userId); await this.store.setValue(`feats:${userId}`, JSON.stringify({ ...f, bossWins: (f.bossWins ?? 0) + 1 })); } // (round 8: Dragonbane)
     const achievements = await this.grantAchievements(userId, {
       mode, outcome, accuracy, attempts: st?.attempts ?? 0, bestCombo: st?.bestCombo ?? 0, forfeited, beatAdmin,

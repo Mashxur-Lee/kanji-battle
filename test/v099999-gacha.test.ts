@@ -34,7 +34,7 @@ test('round 14: five weapons of each kind from 2 to 5 stars, and three more colo
     }
   }
   assert.equal(new Set(STAFFS.map((s) => s.id)).size, 60); assert.equal(new Set(STAFFS.map((s) => s.name)).size, 60);
-  assert.deepEqual(STAFFS.filter((s) => s.rarity === 5 && !s.base).map((s) => s.id), ['storm', 'dragonfang', 'heaventome'], 'the owner\'s three golds');
+  assert.deepEqual(STAFFS.filter((s) => s.rarity === 5 && !s.base).map((s) => s.id), ['void', 'dragonfang', 'heaventome'], 'the owner\'s three golds: "only void staff of all staffs is 5 star, same for celestial and the white book"');
   for (const id of ['frost', 'blossom', 'jade', 'abyss', 'moon', 'maple']) assert.ok(STAFFS.find((s) => s.id === id)?.base, `${id} stays, as a colour`);
   assert.ok(FLAMES.slice(1).every((f) => f.rarity === 3) && POSE_DEFS.slice(1).every((f) => f.rarity === 3), 'omnipotence effects and combo poses: 3 stars');
 });
@@ -70,12 +70,12 @@ test('round 14: gold by the 60th chest at the latest, purple by the 10th; the co
 });
 
 test('round 14: a weapon with all its colours gives coins; of two purples the one you miss; prizes survive the log', () => {
-  const w = newWallet(); w.own = { storm: 4, tide: 4 };
+  const w = newWallet(); w.own = { void: 4, tide: 4 };
   const seq = (...v: number[]) => () => v.shift() ?? 0;
   const g = openChest(w, 'staff', seq(0, 0));
-  assert.deepEqual([g.rarity, g.id, g.gives, g.amount, w.coins], [5, 'storm', null, DUPLICATE[5], 1000]);
-  for (let i = 0; i < 4; i++) assert.equal(openChest(w, 'staff', seq(0.5, 0.05, 0)).id, 'void', 'the Tide Staff is complete');
-  assert.equal(w.own.void, 4);
+  assert.deepEqual([g.rarity, g.id, g.gives, g.amount, w.coins], [5, 'void', null, DUPLICATE[5], 1000]);
+  for (let i = 0; i < 4; i++) assert.equal(openChest(w, 'staff', seq(0.5, 0.05, 0)).id, 'storm', 'the Tide Staff is complete');
+  assert.equal(w.own.storm, 4);
   for (const p of [g, openChest(w, 'book', seq(0)), { kind: 'coins', rarity: 3, amount: 60 } as Prize]) { const q = prizeFrom(prizeCode(p))!; assert.deepEqual([q.kind, q.rarity, q.id, q.gives ?? null, q.amount], [p.kind, p.rarity, p.id, p.gives ?? null, p.amount]); }
   assert.equal(prizeFrom('w:gone::'), null);
 });

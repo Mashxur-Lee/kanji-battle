@@ -215,10 +215,11 @@ export const STAFFS: readonly StaffDef[] = [
     [['jade', 'Jade Staff', '#7dffb0', '#3dff8a'], ['maple', 'Maple Staff', '#ff5a3a', '#ff3a2a'], ['foxfire', 'Foxfire Staff', '#8fd8ff', '#43b9ff']]),
   ...weapon('staff', 4, 'tide', 'Tide Staff', '#3fb8ff', 'Crafted from crystal and oceanic runes. It flows with the tides.',
     [['frost', 'Frost Staff', '#d8f4ff', '#bfefff'], ['abyss', 'Abyss Staff', '#3a5cff', '#2a4dff'], ['coral', 'Coral Staff', '#ffb3a0', '#ff7a6b']]),
-  ...weapon('staff', 4, 'void', 'Void Staff', '#4a7dff', 'An ancient, otherworldly artifact. It bends reality and commands the unknown.',
-    [['nebula', 'Nebula Staff', '#ff9be8', '#ff4fd0'], ['eclipse', 'Eclipse Staff', '#ffcf6a', '#ffb52e'], ['aurora', 'Aurora Staff', '#9effc9', '#2effa0']]),
-  ...weapon('staff', 5, 'storm', 'Storm Staff', '#b26bff', 'A relic of the sky temples. It channels lightning.',
+  ...weapon('staff', 4, 'storm', 'Storm Staff', '#b26bff', 'A relic of the sky temples. It channels lightning.',
     [['redstorm', 'Crimson Storm Staff', '#ffb0a8', '#ff4136'], ['skystorm', 'Sky Storm Staff', '#b8f4ff', '#38d8ff'], ['goldstorm', 'Golden Storm Staff', '#ffe9a0', '#ffc928']]),
+  // (the owner: "the storm staff is not 5 star, it is a 4 star weapon, only void staff of all staffs is 5 star, same for celestial and the white book")
+  ...weapon('staff', 5, 'void', 'Void Staff', '#4a7dff', 'An ancient, otherworldly artifact. It bends reality and commands the unknown.',
+    [['nebula', 'Nebula Staff', '#ff9be8', '#ff4fd0'], ['eclipse', 'Eclipse Staff', '#ffcf6a', '#ffb52e'], ['aurora', 'Aurora Staff', '#9effc9', '#2effa0']]),
   // 0.9.9.9.9.5: swords, each better than the last
   ...weapon('sword', 2, 'iron', 'Iron Blade', '#c9a8ff', 'A plain steel blade with a violet gem. Its slash flies true.',
     [['bronze', 'Bronze Blade', '#e3a56c', '#ffb066', '#8a5a34'], ['jadeblade', 'Jade Blade', '#a6e3bd', '#5fe89a', '#6b7a4c'], ['blackiron', 'Black Iron Blade', '#565a68', '#ff5a5a', '#2e2c36']]),

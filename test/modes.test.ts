@@ -519,20 +519,20 @@ test('rapid room: the levels are shared — a change by either player changes th
   assert.deepEqual(c.last('lobby')!.players.map((p) => p.levels), [['N5'], ['N2']]);
 });
 
-test('combo flame colour: light blue by default, purple from level 5 (admins: all); shown to others', async () => {
+test('combo flame colour: light blue by default, purple from the shop (0.9.9.9.9.9 round 14; it was level 5); shown to others', async () => {
   const { StudyService } = await import('../src/server/study/StudyService');
   const { MemoryStore } = await import('../src/server/db/Store');
   const store = new MemoryStore();
   const u = await store.create({ username: 'flamey', passwordHash: 'x', role: 'user' } as any);
   const study = new StudyService(store);
   assert.equal((await study.profile(u)).flame, 'blue');
-  await assert.rejects(study.setFlame(u, 'purple'), /level 5/);
+  await assert.rejects(study.setFlame(u, 'purple'), /shop/);
   await assert.rejects(study.setFlame(u, 'green'), /Unknown/);
-  await store.addXp(u.id, 20_000); // well past level 5
+  await store.changeWallet(u.id, (w) => { w.items.push('flame:purple'); });
   await study.setFlame((await store.findById(u.id))!, 'purple');
   assert.equal((await study.profile((await store.findById(u.id))!)).flame, 'purple');
   const admin = await store.create({ username: 'boss', passwordHash: 'x', role: 'admin' } as any);
-  await study.setFlame(admin, 'purple');
+  await assert.rejects(study.setFlame(admin, 'purple'), /shop/, '(round 14) admins start over like everybody');
   // in a room, everyone sees your colour
   const room = new Room('FLAM', 'reading', { onEmpty: () => {} }, OPTS);
   const a = client(), b = client();
@@ -556,7 +556,7 @@ test('more than 100 struggling spells waiting locks the game modes (admins never
   assert.equal(await study.playLock({ id: u.id, role: 'admin' }), null);
 });
 
-test('daily streak (0.9.9.3): a day counts once all the tasks are done (0.9.9.7.1: three — the quiz OR a passage); logging in alone does not; a gap starts over', async () => {
+test('daily streak (0.9.9.3): logging in alone does not count; 25 of the day\'s points do (0.9.9.9.9.9 round 14: any one of the main tasks; it took them all); a gap starts over', async () => {
   const { StudyService } = await import('../src/server/study/StudyService');
   const { MemoryStore } = await import('../src/server/db/Store');
   const store = new MemoryStore();
@@ -567,36 +567,31 @@ test('daily streak (0.9.9.3): a day counts once all the tasks are done (0.9.9.7.
     await study.recordTask(u, 'quiz', day);
     await study.progress.record(u.id, day, { challenges: 1 });
     await study.recordTask(u, 'passage', day);
-    await study.progress.grammarPassedToday(u.id, day); // (0.9.9.9.9.7 round 2: a grammar lesson is a task too)
+    await study.progress.mark(u.id, day, 'grammar'); // (0.9.9.9.9.7 round 2: a grammar lesson is a task too)
     u = (await store.findById(u.id))!;
   };
   u = await study.touchLogin(u, '2026-10-01');
   assert.equal(u.streak, 0, 'a login alone is not a streak day');
-  // (0.9.9.9.9.6: two tasks — a quiz or a passage, and the daily challenge; studying spells isn't one any more)
-  await study.recordTask(u, 'quiz', '2026-10-01');
+  await study.progress.mark(u.id, '2026-10-01', 'win'); // 15 points
   u = (await store.findById(u.id))!;
-  assert.equal(u.streak, 0, 'the quiz alone: not yet');
-  await study.progress.record(u.id, '2026-10-01', { challenges: 1 });
-  u = (await store.findById(u.id))!;
-  assert.equal(u.streak, 0, '(0.9.9.9.9.7 round 2) and the grammar lesson: not yet');
-  await study.progress.grammarPassedToday(u.id, '2026-10-01');
+  assert.equal(u.streak, 0, 'a battle won: 15 points, not yet');
+  await study.recordTask(u, 'quiz', '2026-10-01'); // and 30
   u = (await store.findById(u.id))!;
   assert.deepEqual([u.streak, u.bestStreak], [1, 1]);
-  assert.equal(u.xp, 500, 'a kept streak day gives 500 XP');
   await allTasks('2026-10-01'); // again the same day: no change
-  assert.equal(u.xp, 500, 'once a day');
+  assert.equal(u.xp, 0, '(round 14) XP comes with the 50 points, when it is taken');
   assert.deepEqual([u.streak, u.bestStreak], [1, 1]);
   await allTasks('2026-10-02'); await allTasks('2026-10-03');
   assert.deepEqual([u.streak, u.bestStreak], [3, 3]);
   await allTasks('2026-10-07'); // missed days
   assert.deepEqual([u.streak, u.bestStreak], [1, 3]);
   const tasks = await study.progress.tasks(u.id, '2026-10-08');
-  assert.deepEqual(tasks.map((t) => [t.id, t.value]), [['practice', 0], ['daily', 0], ['grammar', 0]]);
-  // either one is enough
+  assert.deepEqual(tasks.map((t) => [t.id, t.value]), [['practice', 0], ['daily', 0], ['grammar', 0], ['learn', 0], ['online', 0], ['boss', 0], ['song', 0], ['win', 0]]);
+  // (a passage is a quiz too)
   await study.progress.record(u.id, '2026-10-08', { challenges: 1 });
   await study.recordTask(u, 'passage', '2026-10-08');
-  await study.progress.grammarPassedToday(u.id, '2026-10-08');
-  assert.ok((await study.progress.tasks(u.id, '2026-10-08')).every((t) => t.value >= t.target));
+  await study.progress.mark(u.id, '2026-10-08', 'grammar');
+  assert.deepEqual((await study.progress.tasks(u.id, '2026-10-08')).filter((t) => t.value >= t.target).map((t) => t.id), ['practice', 'daily', 'grammar']);
   await assert.rejects(study.recordTask(u, 'hack', '2026-10-08'));
   const p = (await study.publicProfile(u.id))!;
   assert.equal(p.bestStreak, 3);
@@ -618,21 +613,22 @@ test('after a Deck Duel every kanji of the duel joins All spells (cards you have
   assert.equal((await store.findById(u.id))!.newNotice, 3, 'the study screen tells you about the new spells');
 });
 
-test('magic staffs unlock by best login streak (3/5/8/10 days; admins: all); others see your staff', async () => {
+test('weapons come out of the chests (0.9.9.9.9.9 round 14; it was the login streak, and admins had all); others see your staff', async () => {
   const { StudyService } = await import('../src/server/study/StudyService');
   const { MemoryStore } = await import('../src/server/db/Store');
   const store = new MemoryStore();
   const study = new StudyService(store);
   const u = await store.create({ username: 'staffy', passwordHash: 'x', role: 'user' } as any);
   assert.equal((await study.profile(u)).staff, 'verdant');
-  await assert.rejects(study.setStaff(u, 'ember'), /3-day/);
+  await assert.rejects(study.setStaff(u, 'ember'), /Convene/);
   await assert.rejects(study.setStaff(u, 'banana'), /Unknown/);
-  await store.update(u.id, { bestStreak: 6, streak: 0 }); // a broken streak keeps what you unlocked
+  await store.update(u.id, { bestStreak: 60, streak: 60 }); // (a streak opens none now)
+  await assert.rejects(study.setStaff((await store.findById(u.id))!, 'tide'), /Convene/);
+  await store.changeWallet(u.id, (w) => { w.own.tide = 1; });
   await study.setStaff((await store.findById(u.id))!, 'tide');
-  await assert.rejects(study.setStaff((await store.findById(u.id))!, 'storm'), /8-day/);
   assert.equal((await study.profile((await store.findById(u.id))!)).staff, 'tide');
   const admin = await store.create({ username: 'boss2', passwordHash: 'x', role: 'admin' } as any);
-  await study.setStaff(admin, 'void');
+  await assert.rejects(study.setStaff(admin, 'void'), /Convene/);
   const room = new Room('STAF', 'reading', { onEmpty: () => {} }, OPTS);
   const a = client(), b = client();
   room.join('a', 'A', a, undefined, { crit: 0, xp: 0, staff: 'void' }); room.join('b', 'B', b);

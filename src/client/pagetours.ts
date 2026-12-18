@@ -20,9 +20,15 @@ export const PAGE_TOURS: Record<string, Step[]> = {
     { sel: '#studyDict', title: 'Dictionary', text: 'Look up any word by kanji, kana, romaji or English - or draw a kanji you can’t type.' },
   ],
   customize: [
-    { sel: '#lkLeft', title: 'Your look', text: 'Character, weapon and arena: tap a slot and choose below. New ones unlock as you level up.' },
+    { sel: '#lkLeft', title: 'Your look', text: 'Character, weapon and arena: tap a slot and choose below. Weapons come from Convene, arenas from the shop.' },
     { sel: '#lkRight', title: 'Your style', text: 'Omnipotence (your aura), the pose after a combo, and the profile card others see.' },
     { sel: '.lk-center', title: 'Preview', text: 'Your wizard as others see it - drag to turn them round.' },
+  ],
+  // 0.9.9.9.9.9 (round 14)
+  convene: [
+    { sel: '#convene .cv-tabs', title: 'Three banners', text: 'Staffs, swords or spell books: pick the kind you would like to find.' },
+    { sel: '#convene .cv-guar', title: 'Never unlucky for long', text: 'A 4-star weapon in every ten chests, a 5-star one within sixty.' },
+    { sel: '#convene .cv-pulls', title: 'Open chests', text: 'One key opens one chest. Keys come from the daily tasks, the month’s goals and the leagues.' },
   ],
   quizzes: [
     { sel: '#qzGoal', title: 'The streak', text: 'Pass a quiz (7 of 10) and today’s quiz task is done.' },

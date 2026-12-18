@@ -1,4 +1,5 @@
 // The page scripts/convene-pics.mts opens in Chrome: the game's own weapons, the key and the coin, drawn with three.js.
+import { keyModel } from '../../src/client/key3d';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildStaff, type Staff } from '../../src/client/staffs3d';
@@ -129,7 +130,7 @@ export function art(front: string, back: string[], colour: string, runes: string
   g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = bk ? 0.3 : 0.4; g.filter = `blur(${S * 0.022}px) saturate(1.6)`; g.drawImage(f, 0, 0); g.restore();
   g.drawImage(f, 0, 0);
   g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = bk ? 0 : 0.12; g.filter = `blur(${S * 0.006}px)`; g.drawImage(f, 0, 0); g.restore();
-  return c.toDataURL('image/webp', 0.9);
+  return c.toDataURL('image/webp', 0.84);
 }
 
 // ── the key and the coin ──
@@ -138,26 +139,6 @@ const deep = new THREE.MeshPhysicalMaterial({ color: 0xd98a1e, metalness: 1, rou
 const gemM = new THREE.MeshPhysicalMaterial({ color: 0x8a4dff, emissive: 0x6a22ff, emissiveIntensity: 0.75, metalness: 0.1, roughness: 0.08, clearcoat: 1, flatShading: true });
 const ext = (s: THREE.Shape, depth: number, bevel: number) => { const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 5, curveSegments: 40 }); g.translate(0, 0, -depth / 2); return g; };
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material, p?: (x: THREE.Mesh) => void) => { const x = new THREE.Mesh(g, m); p?.(x); return x; };
-function keyModel() {
-  const k = new THREE.Group();
-  // the bow: a ring with the wizard's star of eight rays round an amethyst
-  const ring = new THREE.Shape(); ring.absarc(0, 0, 0.74, 0, Math.PI * 2, false); const hole = new THREE.Path(); hole.absarc(0, 0, 0.53, 0, Math.PI * 2, true); ring.holes.push(hole);
-  k.add(mesh(ext(ring, 0.13, 0.04), gold, (m) => { m.position.y = 1.02; }));
-  for (let i = 0; i < 4; i++) { // (its claws)
-    const a = (i * Math.PI) / 2 + Math.PI / 4;
-    k.add(mesh(new THREE.ConeGeometry(0.075, 0.3, 4), deep, (m) => { m.position.set(Math.cos(a) * 0.4, 1.02 + Math.sin(a) * 0.4, 0); m.rotation.z = a + Math.PI / 2; }));
-  }
-  k.add(mesh(new THREE.OctahedronGeometry(0.44, 0), gemM, (m) => { m.position.y = 1.02; m.scale.set(0.92, 1.12, 0.62); m.rotation.y = 0.35; }));
-  for (const [x, y, r] of [[0, 1.84, 0.14], [-0.8, 1.02, 0.12], [0.8, 1.02, 0.12]] as const) k.add(mesh(new THREE.SphereGeometry(r, 24, 18), gold, (m) => m.position.set(x, y, 0)));
-  // the shaft: turned, with collars
-  const prof = [[0.22, 0.3], [0.26, 0.24], [0.18, 0.17], [0.25, 0.1], [0.17, 0.03], [0.155, -0.72], [0.23, -0.77], [0.23, -0.86], [0.16, -0.91], [0, -0.96]].map(([r, y]) => new THREE.Vector2(r, y)).reverse();
-  k.add(mesh(new THREE.LatheGeometry(prof, 36), gold));
-  // the bit: three teeth cut like a kanji's strokes
-  const bit = new THREE.Shape(); const pts = [[0, -0.14], [0.6, -0.14], [0.6, -0.34], [0.36, -0.34], [0.36, -0.44], [0.7, -0.44], [0.7, -0.68], [0, -0.68]];
-  pts.forEach(([x, y], i) => bit[i ? 'lineTo' : 'moveTo'](x, y)); bit.closePath();
-  k.add(mesh(ext(bit, 0.15, 0.03), gold));
-  return k;
-}
 function coinModel() {
   const c = new THREE.Group();
   // the face: the wizard's hat raised in the middle, a ring of beads round it
@@ -193,7 +174,7 @@ function xpModel() {
   return g;
 }
 export function icon(which: 'key' | 'coin' | 'xp', size: number): string {
-  const o = which === 'key' ? keyModel() : which === 'coin' ? coinModel() : xpModel(), hold = new THREE.Group();
+  const o = which === 'key' ? keyModel({ gold, deep, gem: gemM }) : which === 'coin' ? coinModel() : xpModel(), hold = new THREE.Group();
   hold.add(o); scene.add(hold);
   if (which === 'key') { o.position.y = -0.4; hold.rotation.set(0.1, -0.42, -0.72); } else if (which === 'coin') hold.rotation.set(-0.16, -0.46, 0.1); else hold.rotation.set(-0.1, 0.28, 0);
   scene.environmentIntensity = 1.15;

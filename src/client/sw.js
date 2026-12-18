@@ -16,7 +16,7 @@ const NEVER = new Set(['/dict.json']);
 // frames, flames and fonts) are kept here after their first download and given from here at once on every start - each
 // checked again behind it (the browser's own copy usually answers that). Before, only an offline start used this copy.
 const ASSET_CACHE = 'kw-assets';
-const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/', '/music/']; // (kept on the device by the dictionary itself, when you choose to)
+const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/', '/music/', '/convene/']; // (kept on the device by the dictionary itself, when you choose to)
 
 // 0.9.9.9.6.9: only the game's own files go in the cache. While Render wakes a sleeping server it answers every
 // request with its own "waking up" page (HTML, 200) — kept as /index.html, that page came back on every start,
@@ -144,7 +144,7 @@ async function remind() {
   const out = [];
   if (!s.challengeDone) out.push(['challenge', ru ? '⚔ Ежедневный вызов ждёт' : '⚔ Today’s Daily challenge is waiting', ru ? 'Десять слов, одинаковых для всех, — насколько вы быстры?' : 'Ten words, the same for everyone — how fast are you?']);
   if (s.allDue >= 50) out.push(['reviews', ru ? `📚 ${s.allDue} заклинаний ждут повторения` : `📚 ${s.allDue} spells are waiting for review`, ru ? `В колоде «Все заклинания» ${s.allDue} карточек к повторению.` : `Your All spells deck has ${s.allDue} cards to review.`]);
-  if (hour >= 18 && s.tasksLeft > 0) out.push(['tasks', ru ? '🔥 Сохраните серию' : '🔥 Keep your streak', ru ? `Осталось заданий на сегодня: ${s.tasksLeft} из ${s.tasksTotal}.` : `${s.tasksLeft} of ${s.tasksTotal} daily tasks left today.`]);
+  if (hour >= 18 && s.tasksLeft > 0) out.push(['tasks', ru ? '🔥 Сохраните серию' : '🔥 Keep your streak', ru ? 'Одно-два задания — и сегодняшний день засчитан, а вас ждёт ключ.' : 'A task or two keeps today, and there is a key in it for you.']);
   const shown = (await kvGet('shown')) || {};
   for (const [kind, title, body] of out) {
     if (shown[kind] === today) continue;

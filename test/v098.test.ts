@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { VOCAB, rebinByStrokes } from '../src/server/vocab';
 import { isCorrectWriting, writeTargets, writeTemplate } from '../src/shared/kana';
-import { isoWeek, isKanaBeginner, KANA_BEGINNER, levelsFor, STAFFS } from '../src/shared/progress';
+import { isoWeek, isKanaBeginner, KANA_BEGINNER, levelsFor } from '../src/shared/progress';
 import type { VocabEntry } from '../src/shared/protocol';
 
 test('levels are re-sorted by stroke count: an N5 word is never more complex than an N1 word', () => {
@@ -41,10 +41,6 @@ test('hiragana beginners play only かな until they say they have mastered it',
   assert.equal(isKanaBeginner([KANA_BEGINNER]), true);
   assert.deepEqual(levelsFor(['N5', 'N3'], true), ['KANA']);
   assert.deepEqual(levelsFor(['KANA', 'N5'], false), ['KANA', 'N5']);
-});
-
-test('seasonal staffs recolour only Verdant, Ember and Tide (Storm and Void stay exclusive)', () => {
-  for (const s of STAFFS.filter((x) => x.base)) assert.ok(['verdant', 'ember', 'tide'].includes(s.base!), s.id);
 });
 
 test('ISO week numbers for the activity calendar', () => {
