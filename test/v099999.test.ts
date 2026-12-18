@@ -4,9 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
 import { checkObjects, objectsFrom, R2Bucket, signS3 } from '../src/server/objects';
 import { MoveBox } from '../src/server/MoveBox';
+import { addressShape, clientIp } from '../src/server/security';
+import { RateLimiter } from '../src/server/router';
 import { movedPage } from '../src/server/oldSite';
 import { OLD_SITE, SITE } from '../src/shared/site';
 import { dayWord } from '../src/shared/kanjiday';
@@ -1957,4 +1959,36 @@ test('round 14: the game\'s own accounts elsewhere are named where search engine
   const data = [...src('public/index.html').matchAll(/<script type="application\/ld\+json">([^]*?)<\/script>/g)].map((m) => JSON.parse(m[1]) as { '@type': string; sameAs?: string[] });
   for (const t of ['WebSite', 'VideoGame']) assert.deepEqual(data.find((d) => d['@type'] === t)?.sameAs, [ig], t);
   for (const f of ['public/about.html', 'public/about-ru.html', 'public/llms.txt']) assert.ok(src(f).includes(ig), f);
+});
+
+test('round 14: the limits count visitors, not the host\'s own balancers (on Render the last address of the list is one of three of those)', () => {
+  const req = (xff?: string, cf?: string, remote = '10.0.0.1') => ({ headers: { ...(xff ? { 'x-forwarded-for': xff } : {}), ...(cf ? { 'cf-connecting-ip': cf } : {}) }, socket: { remoteAddress: remote } }) as unknown as IncomingMessage;
+  // the visitor, Cloudflare's edge, Render's balancer
+  assert.equal(clientIp(req('203.0.113.9, 172.70.1.2, 10.220.3.4')), '203.0.113.9');
+  assert.equal(clientIp(req('203.0.113.9, 172.70.1.2, 10.220.99.1')), '203.0.113.9', 'another balancer: the same visitor');
+  assert.equal(clientIp(req('203.0.113.9, 10.220.3.4')), '203.0.113.9');
+  assert.equal(clientIp(req('203.0.113.9, 172.70.1.2, 10.220.3.4', '203.0.113.9')), '203.0.113.9');
+  // what the caller writes there themselves is never it - nor a CF-Connecting-IP the list doesn't bear out
+  assert.equal(clientIp(req('6.6.6.6, 203.0.113.9, 172.70.1.2, 10.220.3.4')), '203.0.113.9');
+  assert.equal(clientIp(req('6.6.6.6, 203.0.113.9, 172.70.1.2, 10.220.3.4', '6.6.6.6')), '203.0.113.9');
+  assert.equal(clientIp(req('6.6.6.6, 172.70.9.9, 172.70.1.2, 10.220.3.4')), '172.70.9.9', 'someone calling from inside Cloudflare: their own address, not the one they wrote');
+  assert.equal(clientIp(req('not an address, 203.0.113.9')), '203.0.113.9');
+  // IPv6: a home's whole /64 is one; an IPv4 address written as IPv6 is that address
+  assert.equal(clientIp(req('2001:db8:1:2:aaaa::1, 172.70.1.2, 10.0.0.3')), clientIp(req('2001:0db8:1:2:bbbb:cc::9, 172.70.1.2, 10.0.0.3')));
+  assert.notEqual(clientIp(req('2001:db8:1:2::1')), clientIp(req('2001:db8:1:3::1')));
+  assert.equal(clientIp(req(undefined, undefined, '::ffff:127.0.0.1')), '127.0.0.1');
+  assert.equal(clientIp(req(undefined, undefined, '::1')), '::1');
+  // the log's line says what the list looks like, with no address in it
+  const said = addressShape(req('203.0.113.9, 172.70.1.2, 10.220.3.4', '203.0.113.9'));
+  assert.match(said, /visitor, Cloudflare, balancer.*counted as a visitor/); assert.doesNotMatch(said, /\d{1,3}\.\d/);
+});
+
+test('round 14: a flood of made-up addresses doesn\'t wipe everybody\'s limits', () => {
+  const l = new RateLimiter(3, 60_000);
+  for (let i = 0; i < 9_000; i++) l.allow(`old${i}`, 1000);
+  for (let i = 0; i < 5; i++) l.allow('me', 2000);
+  assert.equal(l.allow('me', 2000), false);
+  for (let i = 0; i < 5_000; i++) l.allow(`new${i}`, 3000);
+  assert.equal(l.allow('me', 3000), false, 'still counted: the oldest went first');
+  assert.equal(l.allow('me', 70_000), true, 'a new minute');
 });

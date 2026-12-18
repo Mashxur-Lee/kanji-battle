@@ -36,9 +36,14 @@ export class RateLimiter {
   constructor(private readonly limit: number, private readonly windowMs: number) {}
   allow(key: string, now = Date.now()) {
     const h = this.hits.get(key);
-    if (!h || h.reset < now) { this.hits.set(key, { n: 1, reset: now + this.windowMs }); return true; }
+    if (!h || h.reset < now) {
+      // memory guard. 0.9.9.9.9.9 (round 14): the ones that ran out go, then the oldest - it was everybody's, so a flood of
+      // made-up addresses forgave itself
+      if (this.hits.size >= 10_000) { for (const [k, v] of this.hits) if (v.reset < now) this.hits.delete(k); for (const k of this.hits.keys()) { if (this.hits.size < 8_000) break; this.hits.delete(k); } }
+      this.hits.delete(key); this.hits.set(key, { n: 1, reset: now + this.windowMs });
+      return true;
+    }
     h.n++;
-    if (this.hits.size > 10_000) this.hits.clear(); // memory guard
     return h.n <= this.limit;
   }
 }
@@ -429,6 +434,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         return res(200, { friends: await social.list(u.id) });
       } else if (social && r.method === 'POST' && url === '/api/friends') {
         const u = await auth.authenticate(r.token);
+        if (!limiter.allow(`fr:${u.id}`)) throw new AuthError('Too many attempts - wait a minute', 429); // (round 14: nobody sends requests to every name there is)
         const result = await social.request(u.id, displayName(u), (await r.json()).username);
         return res(200, { result, friends: await social.list(u.id) });
       } else if (social && r.method === 'POST' && /^\/api\/friends\/[\w-]+\/accept$/.test(url)) {
