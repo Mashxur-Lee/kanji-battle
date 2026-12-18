@@ -1,4 +1,5 @@
 import type { ClientMessage, ServerMessage } from '../shared/protocol';
+import { napping, onBack } from './idle';
 
 export type NetState = 'connecting' | 'online' | 'reconnecting' | 'stopped';
 /** no message for this long while visible = the socket is dead (the server pings every few seconds) */
@@ -53,6 +54,10 @@ export class GameSocket {
       else if (this.open) this.ws!.send(JSON.stringify({ type: 'away', on: false } satisfies ClientMessage));
       else wake();
     });
+    // 0.9.9.9.9.9 (round 14): on the screen, but nobody there (idle.ts): away too - the server's own minute stops with the last person
+    let nap = false;
+    setInterval(() => { if (!nap && !this.stopped && this.open && document.visibilityState === 'visible' && napping(document.body.dataset.screen)) { nap = true; this.ws!.send(JSON.stringify({ type: 'away', on: true } satisfies ClientMessage)); } }, 30_000);
+    onBack(() => { if (nap) { nap = false; if (this.open) this.ws!.send(JSON.stringify({ type: 'away', on: false } satisfies ClientMessage)); } });
     addEventListener('online', wake);
     addEventListener('pageshow', (e) => { if ((e as PageTransitionEvent).persisted && !this.stopped) this.restart(); else wake(); });
     // and while the page is showing: a socket that has been silent far longer than the server's pings is dead too

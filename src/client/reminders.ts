@@ -3,7 +3,7 @@
 // streak tasks still left. Nothing when it's all done.
 //  · Android app: the app itself checks twice a day (Reminders.java), even when it's closed.
 //  · Browsers: the service worker checks now and then where the browser allows it (an installed app in Chrome);
-//    and while the game is open in a background tab or window, the page checks every 15 minutes.
+//    and while the game is open in a background tab or window, the page checks once an hour.
 import { api, getToken } from './api';
 import { lang, tr } from './i18n';
 import * as ui from './ui';
@@ -45,6 +45,9 @@ const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1)
 /** checks and shows what's due (once a day per kind, shared with the service worker) */
 async function check() {
   if (!remindersOn() || android() || !('Notification' in window) || Notification.permission !== 'granted') return;
+  // (0.9.9.9.9.9 round 14: the server is asked only when the answer could show something: not at night, not once all three were shown today)
+  const h = new Date().getHours(), seen = (await get<Record<string, string>>('shown')) ?? {};
+  if (h < 12 || h >= 23 || ['challenge', 'reviews', ...(h >= 18 ? ['tasks'] : [])].every((k) => seen[k] === dayOf())) return;
   let s: Awaited<ReturnType<typeof api.notifyStatus>>;
   try { s = await api.notifyStatus(); } catch { return; }
   const today = dayOf();
@@ -105,7 +108,7 @@ async function toggle() {
 export function initReminders() {
   draw();
   ui.$('notifyBtn').onclick = () => void toggle();
-  setInterval(() => { if (document.hidden) void check(); }, 15 * 60_000);
+  setInterval(() => { if (document.hidden) void check(); }, 60 * 60_000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) setTimeout(() => { if (document.hidden) void check(); }, 60_000); });
 }
 export function remindersSignedIn() { if (remindersOn()) void share(true); }

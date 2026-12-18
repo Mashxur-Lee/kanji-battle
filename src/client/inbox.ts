@@ -11,6 +11,7 @@ import { closeGifs, gifSrc, isSaved, openGifs, saveGif, unsaveGif } from './gifp
 import { api, type Conversation, type GroupInfo, type NotifyMode } from './api';
 import { MODE_LABEL, MODES, type DmView, type GameMode } from '../shared/protocol';
 import { locale, tr } from './i18n';
+import { idle, onBack } from './idle';
 import * as ui from './ui';
 import { viewH, viewW, zrect } from './zoom';
 type ZRect = ReturnType<typeof zrect>;
@@ -1169,7 +1170,8 @@ export function initInbox() {
       box.scrollTop = box.scrollHeight - h0;
     } catch { /* later */ } finally { loading = false; }
   }, { passive: true });
-  setInterval(() => { if (document.visibilityState === 'visible') void refreshUnread(); }, 120_000);
+  setInterval(() => { if (document.visibilityState === 'visible' && !idle()) void refreshUnread(); }, 120_000);
+  onBack(() => void refreshUnread());
 }
 
 /** 0.9.9.9.9.6: a GIF in a chat, tapped — "Add to my GIFs" (or "Remove from my GIFs"), like Telegram */
