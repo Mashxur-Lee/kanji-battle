@@ -434,6 +434,7 @@ function drawOver(r: ClashView, changed: boolean) {
   scrollTo({ top: 0 });
   const R = { id: r.id, timers: [] as number[], end: () => {} };
   reveal = R;
+  audio.warmPodium(); // (round 15: its sounds are ready by the first place called)
   const at = (ms: number, fn: () => void) => { R.timers.push(window.setTimeout(() => { if (reveal === R) fn(); }, ms)); };
   const show = (i: number) => { const x = pods.find((q) => q.i === i); if (!x) return; x.c.classList.add('in'); countUp(x.pts, 0, x.p.score, 600); };
   let t = 700;

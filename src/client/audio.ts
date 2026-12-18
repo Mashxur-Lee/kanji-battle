@@ -572,7 +572,7 @@ export function warmBattle(staff: string | null | undefined) {
   const def = staffOf(staff), fam = familyOf(def.id, def.base);
   warm(['tick', 'go', ...[1, 2, 3].map((n) => `${fam}-${n}`), ...[1, 2, 3, 4, 5].map((n) => `ring-${n}`), 'impact', 'hurt', 'wrong', 'finisher', 'finalblow', 'win', 'lose', 'quake']);
 }
-/** Grammar Clash is nearly over: its podium */
+/** Grammar Clash is over: its podium, before the first place is called */
 export function warmPodium() { warm(['don', 'podium-1', 'podium-2', 'podium-3', 'win']); }
 /** Convene is open: the chest's sounds, in the order they are heard; closed: they are let go */
 export function warmChest(on: boolean) { if (on) warm([...CHEST, ...[2, 3, 4, 5].map((n) => `get-${n}`)]); else rec.drop('chest-'); }

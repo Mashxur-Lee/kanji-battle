@@ -347,6 +347,19 @@ test('0.9.9.9.9.8 (round 7) the AI players keep their own hours: someone for eve
   assert.ok(!ai.presence(hikari)!.activity!.startsWith('Playing'), 'the match is over after a while');
 });
 
+test('0.9.9.9.9.9 (round 15) an AI player turned off: "last seen" stays at when it was really here, also after a restart (the owner: "it says he was online 1 hour ago")', async () => {
+  let now = H(0, 30);
+  const store = new MemoryStore(), ai = new AiPlayers(store, {}, () => now, () => 0.2);
+  await ai.ensure();
+  const hikari = (await store.findByUsername('ai_hikari'))!.id; // online 0:00-5:00 and 12:00-16:00
+  await ai.setOff(hikari, true);
+  now = H(17); // (after its second sitting, which it was not here for)
+  assert.deepEqual(ai.presence(hikari), { online: false, lastSeen: H(0, 30) });
+  const again = new AiPlayers(store, {}, () => now, () => 0.2); await again.ensure();
+  assert.deepEqual(again.presence(hikari), { online: false, lastSeen: H(0, 30) });
+  await again.setOff(hikari, false); assert.equal(again.presence(hikari)!.lastSeen, H(16, 0), 'on again: its own hours');
+});
+
 function qPlayer(id: string) {
   const msgs: ServerMessage[] = [];
   let room: Room | undefined;
@@ -1089,7 +1102,7 @@ test('0.9.9.9.9.8 (round 12) the streak kept: the banner steps aside, the flame 
   const d = src('src/client/dailytasks.ts'), html = src('public/index.html'), css = src('public/style.css');
   assert.ok(!d.includes("$('tasksBtn')") && d.includes("const top = $('streakTopBtn');") && d.includes('top.hidden = false;'), 'the flame by your name every day (round 18: the banner is gone, the flame is the way in)');
   assert.ok(d.includes("$('streakTopBtn').onclick = openTasks;"), 'it opens the streak window');
-  assert.ok(d.includes("bit(tr('Best streak'),") && d.includes("bit(tr('Next flame'),"), 'the best streak and the next flame (0.9.9.9.9.9 round 14: in a row under the tasks)');
+  assert.ok(d.includes("halves.push(half(streakFlame(at, true), tr('Next flame'),") && !d.includes('Best streak'), 'the next flame beside yours (0.9.9.9.9.9 round 15: two equal halves, no best streak)');
   assert.ok(html.indexOf('id="streakTopBtn"') > html.indexOf('id="whoami"') && html.indexOf('id="streakTopBtn"') < html.indexOf('id="profilePop"'), 'by your name (round 16: it was beside Messages)');
   assert.ok(!/id="streakTopBtn"[^>]*>[^<]*\p{Extended_Pictographic}/u.test(html), 'the game\'s own flame, not an emoji');
   assert.ok(css.includes('.audio-ctl .streak-top-btn.settings-btn {') && css.includes('body:is([data-screen="battle"], [data-screen="prep"], [data-screen="deck"], [data-screen="auth"]) .streak-top-btn { display: none; }'));
@@ -1099,7 +1112,7 @@ test('0.9.9.9.9.8 (round 12) the streak kept: the banner steps aside, the flame 
 test('0.9.9.9.9.8 (round 12) at 80% on any screen: the menu\'s round buttons, the tabs, the next flame, ★ blanks, What\'s new', () => {
   const css = src('public/style.css'), html = src('public/index.html');
   assert.ok(css.includes('#menu .mc-nav-btn .mn-txt b { white-space: nowrap; font-size: min(.82rem, 13.5cqw); letter-spacing: -.01em; }'), 'Кастомизация fits its circle');
-  assert.ok(html.includes('<span class="mn-txt"><b>History</b><small>Your recent games</small></span>'), 'one line, as in the side menu');
+  assert.ok(html.includes('<span class="mn-txt"><b>History</b></span>'), 'its name alone (0.9.9.9.9.9 round 15: no lines under the buttons)');
   assert.ok(css.includes('.cust-tabs > .cust-tab { flex-shrink: 0; white-space: nowrap; }'), 'ひらがな not one letter a line');
   assert.ok(css.includes('@media (max-width: 640px) { #historyTabs > button { flex: 1 1 auto; justify-content: center; } }'));
   assert.ok(css.includes('#menu .tasks-btn .tn-text { flex-wrap: wrap; row-gap: 0; white-space: normal; }'), 'the next flame not cut off');
@@ -1563,7 +1576,7 @@ test("0.9.9.9.9.8 (round 18) chess: a defended piece is no sacrifice (the owner'
 test("0.9.9.9.9.8 (round 18) the streak: no banner; the grey flame by your name opens the window; your name and Messages bigger; Back from Messages to the game", () => {
   const html = src('public/index.html'), d = src('src/client/dailytasks.ts'), css = src('public/style.css');
   assert.ok(!html.includes('id="tasksBtn"') && html.includes('id="tasksDialog"'), 'the orange banner gone; today in the window');
-  assert.ok(d.includes('streakFlame(at, true, true)'), 'the next flame, pictured');
+  assert.ok(d.includes('streakFlame(at, true)'), 'the next flame, moving (0.9.9.9.9.9 round 15)');
   assert.ok(d.includes("b.onclick = () => { $<HTMLDialogElement>('tasksDialog').close(); go(); };"), 'each task one tap away');
   assert.ok(src('src/client/tutorial.ts').includes("{ sel: '#streakTopBtn:not([hidden])', title: 'Daily streak',"), 'the tour shows the flame');
   assert.ok(css.includes('.ts-flame .tf-pic.sf { width: 86px; flex: none; margin-bottom: -2px; }'));

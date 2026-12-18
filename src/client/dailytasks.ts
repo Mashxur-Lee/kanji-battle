@@ -130,7 +130,7 @@ export function renderTasks(p: Profile, who = lastWho) {
   const topName = `${tr('Daily streak')}: ${tr(`${p.streak ?? 0} days`)}${all ? '' : ` - ${tr('not kept today yet')}`}`;
   top.classList.toggle('gift', toTake(p).length > 0); // (round 14: a reward to take)
   top.setAttribute('aria-label', topName); top.title = topName;
-  $('ppTasks').textContent = `${tr('Today\'s tasks')}: ${Math.min(points, DAY_MAX)}/${DAY_MAX} ›`;
+  $('ppTasks').textContent = `${tr('Today\'s tasks')}: ${points}/${DAY_MAX} ›`;
   if (!$<HTMLDialogElement>('tasksDialog').open) return;
   fill(p);
 }
@@ -165,9 +165,10 @@ function fill(p: Profile) {
   const have = mk('div', 'dt-have');
   have.append(mk('span', 'dt-reset', resetIn()), purseIcon('key'), mk('b', '', num(pu.keys)), purseIcon('coin'), mk('b', '', num(pu.coins)));
   $('tasksHave').replaceChildren(...have.childNodes);
-  // the bar: today's points, and the four rewards on it
+  // the bar: today's points, and the four rewards on it (round 15, the owner: "if you exceed 100 it should keep adding it, like 150/100 or
+  // 200/100": the number counts on, the bar is full)
   const top = $('tasksTop'), n = mk('div', 'dt-points');
-  n.append(mk('b', '', shown), mk('span', '', `/ ${DAY_MAX}`), mk('small', '', tr('points today')));
+  n.append(mk('b', '', points), mk('span', '', `/ ${DAY_MAX}`), mk('small', '', tr('points today')));
   const bar = mk('div', 'dt-bar'), fl = mk('i', 'dt-fill');
   const was = Number(top.dataset.p ?? shown);
   bar.style.setProperty('--p', String(was / DAY_MAX));
@@ -204,15 +205,14 @@ function fill(p: Profile) {
     }
     return li;
   }));
-  // the streak: its flame and days, and the next flame (round 15, the owner: "there is no need to show best streak in daily tasks")
+  // the streak: its flame and days, and the next flame (round 15, the owner: "there is no need to show best streak in daily tasks", and
+  // "the current and best flame position is weird on mobile": two equal halves, each a flame and two lines)
   const streak = p.streak ?? 0, f = flameOf(streak);
-  const days = mk('div', 'dt-days'); days.style.setProperty('--fc', f.hex);
-  days.append(mk('b', '', tr(`${streak} ${streak === 1 ? 'day' : 'days'} in a row`)), mk('span', '', kept(p) ? tr('Kept today') : tr(`${STREAK_AT - points} more points keep it today`)));
-  const bits: HTMLElement[] = [streakFlame(streak, kept(p)), days];
-  const bit = (label: string, value: string, pic?: HTMLElement) => { const d = mk('div', 'dt-bit'); if (pic) d.append(pic); const t = mk('span'); t.append(mk('small', '', label), mk('b', '', value)); d.append(t); return d; };
+  const half = (pic: HTMLElement, title: string, line: string, colour: string) => { const d = mk('div', 'dt-fl'), t = mk('div', 'dt-days'); t.style.setProperty('--fc', colour); t.append(mk('b', '', title), mk('span', '', line)); d.append(pic, t); return d; };
+  const halves = [half(streakFlame(streak, kept(p)), tr(`${streak} ${streak === 1 ? 'day' : 'days'} in a row`), kept(p) ? tr('Kept today') : tr(`${STREAK_AT - points} more points keep it today`), f.hex)];
   const nextWeek = f.week < FLAME_WEEKS ? f.week + 1 : 0;
-  if (nextWeek) { const at = weekStart(nextWeek), left = at - streak; bits.push(bit(tr('Next flame'), tr(`in ${left} ${left === 1 ? 'day' : 'days'}`), streakFlame(at, true))); }
-  $('tasksStreak').replaceChildren(...bits);
+  if (nextWeek) { const at = weekStart(nextWeek), left = at - streak; halves.push(half(streakFlame(at, true), tr('Next flame'), tr(`in ${left} ${left === 1 ? 'day' : 'days'}`), flameOf(at).hex)); halves[1]!.classList.add('next'); }
+  $('tasksStreak').replaceChildren(...halves);
 }
 
 let clock = 0;

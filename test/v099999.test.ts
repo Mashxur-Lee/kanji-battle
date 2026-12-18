@@ -1083,7 +1083,7 @@ test("0.9.9.9.9.9 round 7 the database can sleep: the AI players only live while
   // (Neon's email: 80 of the free plan's 100 compute hours by the 14th - the AI players asked the database something every
   // minute, so it never had the 5 quiet minutes it needs to suspend)
   const idx = src('src/server/index.ts');
-  assert.ok(idx.includes('setInterval(() => { if (hub.hereCount > 0) void aiPlayers.tick(); }, 60_000).unref();'));
+  assert.ok(idx.includes('setInterval(() => { if (hub.hereCount > 0) { dbDiary.why(\'AI players\'); void aiPlayers.tick(); } }, 60_000).unref();'));
   assert.ok(!idx.includes('setInterval(() => void aiPlayers.tick(), 60_000)'), 'not every minute regardless');
   assert.ok(src('src/server/Session.ts').includes('get hereCount() { let n = 0; for (const s of this.byUser.values()) if (!s.away) n++; return n; }'));
   // a hidden page closes its connection within seconds (so a tab in the background doesn't count as someone here)
@@ -1586,7 +1586,7 @@ test('0.9.9.9.9.9 round 11 the 3D: levitation hovers; the left hand from below; 
   assert.ok(!a.includes('fpLeft.scale.setScalar(Math.max(0.01, pk));'), 'no hand out of nothing');
   assert.ok(a.includes('snapshot() {') && a.includes("canvas.toBlob((b) => give(b), 'image/webp', 0.82)"));
   assert.ok(st.includes("const SNAP_CACHE = 'kw-snap', SNAP_URL = '/__snap/customize';") && st.includes("stage2.replaceChildren(Object.assign(document.createElement('img'), { className: 'cust-snap', src: snapNow.url, alt: '' }));"));
-  assert.ok(sw.includes("const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/', '/music/', '/convene/'];") && sw.includes('e.respondWith(keptFirst(req, url.pathname))'));
+  assert.ok(sw.includes("const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/', '/music/', '/convene/', '/sounds/'];") && sw.includes('e.respondWith(keptFirst(req, url.pathname))'));
   assert.ok(!sw.includes("k.startsWith('kw-assets')"), 'kept across new builds');
 });
 
