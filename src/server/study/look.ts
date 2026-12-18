@@ -8,7 +8,7 @@ export interface Look { character: string; staff: string; arena: string; flame: 
 export function lookOf(u: Pick<UserRecord, 'unlocks' | 'wallet' | 'staff' | 'flame' | 'background' | 'border'>): Look {
   const base = { character: characterOf(u.unlocks), border: borderOf(u.border) };
   if ((u.unlocks ?? []).includes('ai')) return { ...base, staff: isStaff(u.staff) ? u.staff : 'verdant', arena: u.background, flame: isFlame(u.flame) ? u.flame : 'blue', pose: poseOf(u.unlocks) };
-  return { ...base, staff: wornWeapon(u.wallet, u.staff), arena: wornItem(u.wallet, 'arena', u.background), flame: wornItem(u.wallet, 'flame', u.flame), pose: wornItem(u.wallet, 'pose', poseOf(u.unlocks)) as PoseId };
+  return { ...base, staff: wornWeapon(u.wallet, u.staff), arena: u.background, /* (round 15: every arena is everyone's) */ flame: wornItem(u.wallet, 'flame', u.flame), pose: wornItem(u.wallet, 'pose', poseOf(u.unlocks)) as PoseId };
 }
 /** the player's unlocks without a pose they don't own (the pose is kept there) */
 export const wornUnlocks = (u: Pick<UserRecord, 'unlocks' | 'wallet'>): string[] => {

@@ -337,7 +337,7 @@ function applyProfile(p: Profile) {
   renderTasks(p, user?.id ?? ''); // the daily streak tasks
   // 0.9.9.9.9.9 (round 14): keys and coins at the top, the pages that show them, what arrived meanwhile
   renderPurse(p); conveneProfile(p); shopProfile(p); customizeProfile(p);
-  if (user && p.tutorialDone && !inRoom) checkNews(p, () => !inRoom && !document.body.classList.contains('pulling'));
+  if (user && p.tutorialDone && !inRoom) checkNews(p, () => !inRoom && !document.body.classList.contains('pulling'), applyProfile);
   quizzesProfile(p, user?.id ?? ''); // (the Quizzes screen shows today's quiz task; 0.9.9.9.5.5: and the account's records)
   setKanaProgress(p.kana); // 0.9.9.9.5: the Kana section
   if (user && !inRoom && ui.currentScreen() === 'menu') checkRewards(user.id, p, user.role === 'admin', applyProfile); // something new unlocked → a reward box
@@ -1157,6 +1157,12 @@ ui.$('accDelete').onclick = () => {
 // ── 0.9.9.9.6.9: guests — play at once; save the account later ──
 ui.$('guestPlay').onclick = async () => {
   const btn = ui.$<HTMLButtonElement>('guestPlay');
+  // 0.9.9.9.9.9 (round 15, the owner: "make the orange textbox appear as a window only after you press play now without logging in, state that clearly")
+  const no = new AbortController();
+  ui.$('confirmNo').addEventListener('click', () => ui.$('tabRegister').click(), { once: true, signal: no.signal });
+  const play = await ui.confirmBox('You are playing as a guest', 'Your progress is deleted if you don\'t play for 7 days. To keep it, press "Save progress" in the menu: it makes this your account.', 'Play', 'Register instead', false);
+  no.abort();
+  if (!play) return;
   btn.disabled = true;
   ui.$('authError').textContent = '';
   try {

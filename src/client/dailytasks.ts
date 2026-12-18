@@ -206,15 +206,14 @@ function fill(p: Profile) {
     }
     return li;
   }));
-  // the streak: its flame and days, the best one, the next flame
-  const streak = p.streak ?? 0, f = flameOf(streak), best = Math.max(p.bestStreak ?? 0, streak);
+  // the streak: its flame and days, and the next flame (round 15, the owner: "there is no need to show best streak in daily tasks")
+  const streak = p.streak ?? 0, f = flameOf(streak);
   const days = mk('div', 'dt-days'); days.style.setProperty('--fc', f.hex);
   days.append(mk('b', '', tr(`${streak} ${streak === 1 ? 'day' : 'days'} in a row`)), mk('span', '', kept(p) ? tr('Kept today') : tr(`${STREAK_AT - points} more points keep it today`)));
   const bits: HTMLElement[] = [streakFlame(streak, kept(p)), days];
   const bit = (label: string, value: string, pic?: HTMLElement) => { const d = mk('div', 'dt-bit'); if (pic) d.append(pic); const t = mk('span'); t.append(mk('small', '', label), mk('b', '', value)); d.append(t); return d; };
-  bits.push(bit(tr('Best streak'), tr(`${best} ${best === 1 ? 'day' : 'days'}`)));
   const nextWeek = f.week < FLAME_WEEKS ? f.week + 1 : 0;
-  if (nextWeek) { const at = weekStart(nextWeek), left = at - streak; bits.push(bit(tr('Next flame'), tr(`in ${left} ${left === 1 ? 'day' : 'days'}`), streakFlame(at, true, true))); }
+  if (nextWeek) { const at = weekStart(nextWeek), left = at - streak; bits.push(bit(tr('Next flame'), tr(`in ${left} ${left === 1 ? 'day' : 'days'}`), streakFlame(at, true))); }
   $('tasksStreak').replaceChildren(...bits);
 }
 

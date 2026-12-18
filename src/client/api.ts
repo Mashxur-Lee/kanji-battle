@@ -93,6 +93,8 @@ export interface AdminStats {
   funnel: Array<{ name: string; players: number }>; modes: Record<string, { started: number; finished: number }>;
   /** 0.9.9.9.5.1: push to the Android app set up on the server; accounts with a phone that can get it */
   push?: { on: boolean; phones: number };
+  /** 0.9.9.9.9.9 (round 15): how long the database has been awake since the server started, and what woke it (null: no database) */
+  db?: { since: number; awakeMs: number; asked: number; wakes: Array<{ at: number; by: string }>; by: Array<{ by: string; n: number }> } | null;
 }
 /** Network trouble (no answer at all), as opposed to the server saying no. */
 const isNetworkError = (e: unknown) => e instanceof TypeError || (e instanceof DOMException && e.name === 'AbortError');
@@ -312,7 +314,8 @@ export const api = {
   pullLog: () => call<{ log: Array<{ at: number; banner: WeaponKind; prize: Prize }> }>('GET', '/api/gacha/log'),
   buy: (key: string) => call<{ bought: string; profile: Profile }>('POST', '/api/shop/buy', { key }),
   claimDaily: (at?: number) => call<{ got: Reward; profile: Profile }>('POST', '/api/dailies/claim', { at, today: today() }),
-  newsSeen: () => call<{ ok: boolean }>('POST', '/api/purse/seen'),
+  /** (round 15) Collect: the first `n` things that arrived come into the purse */
+  collect: (n: number) => call<{ ok: boolean; got: Reward; profile: Profile }>('POST', '/api/purse/seen', { n, today: today() }),
   grant: (id: string | null, keys: number, coins: number) => call<{ keys?: number; coins?: number; ok?: boolean }>('POST', id ? `/api/admin/users/${encodeURIComponent(id)}/purse` : '/api/admin/purse', { keys, coins }),
   progress: () => call<ProgressPage>('GET', `/api/progress?today=${today()}`),
   // 0.9.9.9.9.6: the dictionary's draw-a-kanji search

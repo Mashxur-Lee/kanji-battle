@@ -51,6 +51,7 @@ function size() {
   box.style.setProperty('--cw', `${w}px`);
   box.parentElement!.style.setProperty('--cw', `${w}px`); // (the arrows beside the row use it too)
   box.parentElement!.style.setProperty('--edge', `${Math.round(HALF * w + 18)}px`);
+  box.closest<HTMLElement>('#menu')?.style.setProperty('--row', `${Math.round(HALF * w * 2)}px`); // (0.9.9.9.9.9 round 15: the six buttons over the cards are exactly as wide as the row)
 }
 
 function layout() {

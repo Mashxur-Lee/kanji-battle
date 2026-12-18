@@ -8,6 +8,7 @@ import { walletOf, type Wallet } from '../../shared/gacha';
 import { deckOf, type CardState, type CustomWord, type DeckId, type SrsCard } from '../../shared/srs';
 import { createHash, randomUUID } from 'node:crypto';
 import { checkObjects, type Objects } from '../objects';
+import { dbDiary } from './diary';
 import { forgetInReport, MATCH_HISTORY_LIMIT, REPORTS_KEPT, UsernameTakenError, EmailTakenError, type AchStats, type ActivityDelta, type GameEventRow, type Report, type DirectMessage, type ConversationRow, type MessagePatch, type ChatGroup, type GroupMember, type GroupRole, type MediaFile, DEFAULT_PERMS, type AvatarImage, type DailyResult, type DayActivity, type DailyPlan, type FriendLink, type NewUser, type SavedReplay, type Store, type UserPatch, type UserRecord } from './Store';
 
 /**
@@ -79,7 +80,12 @@ export class PgStore implements Store {
   constructor(rawUrl: string, private readonly objects: Objects | null = null) {
     const url = cleanUrl(rawUrl);
     const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
-    this.sql = postgres(url, { ssl: local ? false : 'require', max: 5, idle_timeout: 20, onnotice: () => {} });
+    const sql = postgres(url, { ssl: local ? false : 'require', max: 5, idle_timeout: 20, onnotice: () => {} });
+    // 0.9.9.9.9.9 (round 15): every question is noted (not its text), so the admin sees what keeps the database awake (diary.ts)
+    this.sql = new Proxy(sql, {
+      apply: (f, self, args) => { dbDiary.ask(); return Reflect.apply(f, self, args); },
+      get: (f, k) => { if (k === 'begin') dbDiary.ask(); return Reflect.get(f, k) as unknown; },
+    });
   }
 
   /**

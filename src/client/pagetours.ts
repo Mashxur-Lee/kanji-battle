@@ -20,7 +20,7 @@ export const PAGE_TOURS: Record<string, Step[]> = {
     { sel: '#studyDict', title: 'Dictionary', text: 'Look up any word by kanji, kana, romaji or English - or draw a kanji you can’t type.' },
   ],
   customize: [
-    { sel: '#lkLeft', title: 'Your look', text: 'Character, weapon and arena: tap a slot and choose below. Weapons come from Convene, arenas from the shop.' },
+    { sel: '#lkLeft', title: 'Your look', text: 'Character, weapon and arena: tap a slot and choose below. New weapons come from Convene.' },
     { sel: '#lkRight', title: 'Your style', text: 'Omnipotence (your aura), the pose after a combo, and the profile card others see.' },
     { sel: '.lk-center', title: 'Preview', text: 'Your wizard as others see it - drag to turn them round.' },
   ],

@@ -301,6 +301,10 @@ export const sfx = {
     const t = ctx!.currentTime;
     [72, 76, 79, 84].forEach((n, i) => bell(midi(n), t + i * 0.08, 0.9, 0.1));
   },
+  gift() { this.heal(); },
+  coins() { this.mana(); },
+  buy() { this.mana(); },
+  equip() { this.impact(); },
   // 0.9.9.9.9.6 (round 4): Kanji chess's own sounds. 0.9.9.9.9.7 (the owner: "the move sounds are bad, maybe a ready one"):
   // real wooden pieces on a wooden board — recordings from Kenney's "Impact Sounds" (CC0, credited anyway), light for a
   // move, medium for a capture, heavy for the last move; one of five takes each time, so no two moves sound the same.

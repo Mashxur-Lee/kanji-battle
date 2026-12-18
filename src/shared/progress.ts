@@ -72,11 +72,11 @@ export type Rarity = 2 | 3 | 4 | 5;
 // ── backgrounds ────────────────────────────────────────────────────────────────
 // (round 14: bought in the shop for coins; they came with your level)
 export const BACKGROUNDS = [
-  { id: 'forest', name: 'Forest', price: 0, rarity: 2 },
-  { id: 'swamp', name: 'Swamp', price: 1000, rarity: 3 },
-  { id: 'plains', name: 'Plains', price: 1000, rarity: 3 },
-  { id: 'castle', name: 'Castle', price: 1500, rarity: 3 },
-  { id: 'worldtree', name: 'World Tree', price: 2000, rarity: 4 },
+  { id: 'forest', name: 'Forest' },
+  { id: 'swamp', name: 'Swamp' },
+  { id: 'plains', name: 'Plains' },
+  { id: 'castle', name: 'Castle' },
+  { id: 'worldtree', name: 'World Tree' },
 ] as const;
 export type BackgroundId = (typeof BACKGROUNDS)[number]['id'];
 export const isBackground = (x: unknown): x is BackgroundId => BACKGROUNDS.some((b) => b.id === x);

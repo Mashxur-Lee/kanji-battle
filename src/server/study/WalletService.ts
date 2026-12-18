@@ -1,6 +1,6 @@
 // 0.9.9.9.9.9 (round 14): keys, coins, chests and the shop, on the server - the game only asks and shows. Every change of a purse goes
 // through the store's changeWallet, which holds it until the change is done: a chest is paid for once, whatever is pressed twice.
-import { addRewards, dayIn, dayPoints, isBanner, LOG_MAX, newWallet, openChest, openMilestones, ownsItem, prizeCode, PULL_COST, SHOP, walletOf, type DailyTaskState, type News, type Prize, type Purse, type Reward, type Wallet } from '../../shared/gacha';
+import { addRewards, ARENA_PAID, dayIn, dayPoints, dueOf, isBanner, LOG_MAX, newWallet, openChest, openMilestones, ownsItem, prizeCode, prizeFrom, PULL_COST, SHOP, walletOf, type DailyTaskState, type News, type Prize, type Purse, type Reward, type Wallet } from '../../shared/gacha';
 import { DAILY_LEAGUES, LEAGUE_KEYS, leagueReached, type WeaponKind } from '../../shared/progress';
 import type { Store, UserRecord } from '../db/Store';
 import { now } from '../now';
@@ -14,9 +14,24 @@ export class WalletService {
   private giftList: Gift[] | null = null;
   /** something arrived for this player while they play: the game fetches their profile again (index.ts: over the live connection) */
   onNews: (userId: string) => void = () => {};
+  /** (round 15) a gift to everyone: whoever is here now sees it now, not with their next visit */
+  onGiftToAll: () => void = () => {};
+  /** (round 15) a player's history is written one change after another: two chests at once lost one */
+  private writing = new Map<string, Promise<void>>();
   constructor(private readonly store: Store, private readonly rng: () => number = Math.random) {}
 
-  private news(w: Wallet, n: News) { w.news = [...w.news, n].slice(-NEWS_MAX); }
+  /**
+   * (round 15, the owner: "when you give someone coins/keys as admin, it adds them to their account instantly before they can press
+   * collect") whatever arrives while you don't look waits in its window: Collect brings it into the purse (collect()). More than NEWS_MAX:
+   * the two oldest become one line, so nothing is lost
+   */
+  private give(w: Wallet, n: News) {
+    w.news = [...w.news, { ...n, due: true }];
+    while (w.news.length > NEWS_MAX) {
+      const [a, b, ...rest] = w.news, sum = dueOf([a, b]);
+      w.news = [{ kind: b.kind, ...(b.what ? { what: b.what } : {}), ...sum, due: true }, ...rest];
+    }
+  }
   private credit(w: Wallet, r: Reward) { w.keys += r.keys ?? 0; w.coins += r.coins ?? 0; }
   private async xp(userId: string, day: string, n: number) {
     if (!n) return;
@@ -29,29 +44,29 @@ export class WalletService {
   }
 
   /**
-   * The player is here on \`day\`: a new purse gets its welcome keys; a day that ended pays the milestones nobody pressed; leagues reached
-   * and gifts to everyone are paid. Nothing to do (most calls): nothing is written.
+   * The player is here on `day`: a day that ended brings the milestones nobody pressed; leagues reached and gifts to everyone arrive (all
+   * of it with Collect, see give()). Nothing to do (most calls): nothing is written.
    */
   async visit(u: UserRecord, day: string, tasksOn: (day: string, w: Wallet) => Promise<DailyTaskState[]>): Promise<boolean> {
     const was = u.wallet ? walletOf(u.wallet) : null, w0 = was ?? newWallet();
     const gifts = (await this.gifts()).filter((g) => g.at > Date.parse(u.createdAt) && !w0.gifts.includes(g.id));
     const leagues = DAILY_LEAGUES.filter((l) => leagueReached(l, u.unlocks) && !w0.leagues.includes(l));
     const ended = was?.day && was.day.d < day ? was.day : null;
-    if (was && !ended && was.day && !gifts.length && !leagues.length) return false;
+    const arenas = was?.items.some((x) => x.startsWith('arena:'));
+    if (was && !ended && was.day && !gifts.length && !leagues.length && !arenas) return false;
     const points = ended ? dayPoints(await tasksOn(ended.d, was!)) : 0;
-    const r = await this.store.changeWallet(u.id, (w) => {
-      let xp = 0;
-      if (!was && !w.pulls && !w.day) this.news(w, { kind: 'welcome', keys: w.keys });
+    await this.store.changeWallet(u.id, (w) => {
       if (ended && w.day?.d === ended.d) {
         const left = addRewards(openMilestones(points, w.day.claimed).map((m) => m.reward));
-        if (left.keys || left.coins || left.xp) { this.credit(w, left); xp = left.xp ?? 0; this.news(w, { kind: 'day', ...left, what: ended.d }); }
+        if (left.keys || left.coins || left.xp) this.give(w, { kind: 'day', ...left, what: ended.d });
       }
       if (!w.day || w.day.d < day) w.day = { d: day, flags: [], claimed: [] };
-      for (const l of leagues) if (!w.leagues.includes(l)) { w.leagues.push(l); w.keys += LEAGUE_KEYS; this.news(w, { kind: 'league', keys: LEAGUE_KEYS, what: l }); }
-      for (const g of gifts) if (!w.gifts.includes(g.id)) { w.gifts.push(g.id); this.credit(w, g); this.news(w, { kind: 'gift', keys: g.keys, coins: g.coins }); }
-      return xp;
+      for (const l of leagues) if (!w.leagues.includes(l)) { w.leagues.push(l); this.give(w, { kind: 'league', keys: LEAGUE_KEYS, what: l }); }
+      for (const g of gifts) if (!w.gifts.includes(g.id)) { w.gifts.push(g.id); this.give(w, { kind: 'gift', keys: g.keys, coins: g.coins }); }
+      // (round 15: arenas are everyone's now - the coins somebody paid for them come back)
+      const paid = w.items.filter((x) => x.startsWith('arena:'));
+      if (paid.length) { w.items = w.items.filter((x) => !x.startsWith('arena:')); this.give(w, { kind: 'arenas', coins: paid.reduce((n, x) => n + (ARENA_PAID[x.slice(6)] ?? 0), 0) }); }
     });
-    if (r?.out) await this.xp(u.id, day, r.out);
     return true;
   }
 
@@ -95,12 +110,27 @@ export class WalletService {
       if (w.keys < cost) throw new WalletError('Not enough keys', 409);
       w.keys -= cost;
       const prizes = Array.from({ length: n }, () => openChest(w, banner as WeaponKind, this.rng)), t = now();
-      w.log = [...prizes.map((p) => `${t}|${banner}|${prizeCode(p)}`).reverse(), ...w.log].slice(0, LOG_MAX);
-      return prizes;
+      const lines = [...prizes.map((p) => `${t}|${banner}|${prizeCode(p)}`).reverse(), ...w.log];
+      w.log = []; // (the purse is read with every call of the game: the history is kept apart)
+      return { prizes, lines };
     });
     if (!r) throw new WalletError('No such account', 404);
-    await this.xp(u.id, day, r.out.reduce((s, p) => s + (p.kind === 'xp' ? p.amount ?? 0 : 0), 0));
-    return r.out;
+    const { prizes, lines } = r.out;
+    await Promise.all([this.remember(u.id, lines), this.xp(u.id, day, prizes.reduce((s, p) => s + (p.kind === 'xp' ? p.amount ?? 0 : 0), 0))]);
+    return prizes;
+  }
+
+  // ── (round 15) the history: "chests:<user>" in kw_values, a chest a line, the newest first (an account removed takes it along) ──
+  private async kept(userId: string) { return ((await this.store.getValue(`chests:${userId}`)) ?? '').split('\n').filter(Boolean); }
+  private async remember(userId: string, lines: string[]) {
+    const before = this.writing.get(userId) ?? Promise.resolve();
+    const mine = before.then(async () => { await this.store.setValue(`chests:${userId}`, [...lines, ...(await this.kept(userId))].slice(0, LOG_MAX).join('\n')); }).catch(() => { /* (the chests are in the purse; only their line is lost) */ });
+    this.writing.set(userId, mine);
+    await mine;
+    if (this.writing.get(userId) === mine) this.writing.delete(userId);
+  }
+  async history(u: UserRecord): Promise<Array<{ at: number; banner: string; prize: Prize }>> {
+    return [...walletOf(u.wallet).log, ...(await this.kept(u.id))].flatMap((x) => { const [at, banner, code] = x.split('|'), prize = prizeFrom(code ?? ''); return prize ? [{ at: Number(at), banner, prize }] : []; });
   }
 
   async buy(u: UserRecord, key: unknown) {
@@ -119,14 +149,24 @@ export class WalletService {
   async month(userId: string, month: string, reward: Reward): Promise<boolean> {
     const r = await this.store.changeWallet(userId, (w) => {
       if (w.months.includes(month)) return false;
-      w.months = [...w.months, month]; this.credit(w, reward); this.news(w, { kind: 'month', ...reward, what: month });
+      w.months = [...w.months, month]; this.give(w, { kind: 'month', ...reward, what: month });
       return true;
     });
     if (r?.out) this.onNews(userId);
     return !!r?.out;
   }
 
-  async seen(userId: string) { await this.store.changeWallet(userId, (w) => { w.news = []; }); }
+  /** (round 15) Collect: the first `n` things that arrived (those the window showed) go into the purse */
+  async collect(userId: string, day: string, n?: unknown): Promise<Reward> {
+    const r = await this.store.changeWallet(userId, (w) => {
+      const upTo = typeof n === 'number' && n > 0 ? Math.floor(n) : w.news.length, sum = dueOf(w.news.slice(0, upTo));
+      this.credit(w, sum); w.news = w.news.slice(upTo);
+      return sum;
+    });
+    if (!r) throw new WalletError('No such account', 404);
+    await this.xp(userId, day, r.out.xp ?? 0);
+    return r.out;
+  }
 
   // ── the admin (the owner: "make the admin give himself or send pulls to users as it is in a beta test stage") ──
   private amounts(raw: { keys?: unknown; coins?: unknown }) {
@@ -138,8 +178,9 @@ export class WalletService {
   async grant(userId: string, raw: { keys?: unknown; coins?: unknown }): Promise<Wallet> {
     const { keys, coins } = this.amounts(raw);
     const r = await this.store.changeWallet(userId, (w) => {
-      w.keys = Math.max(0, w.keys + keys); w.coins = Math.max(0, w.coins + coins);
-      if (keys > 0 || coins > 0) this.news(w, { kind: 'gift', ...(keys > 0 ? { keys } : {}), ...(coins > 0 ? { coins } : {}) });
+      // (taking away is at once; what is given waits for Collect)
+      w.keys = Math.max(0, w.keys + Math.min(0, keys)); w.coins = Math.max(0, w.coins + Math.min(0, coins));
+      if (keys > 0 || coins > 0) this.give(w, { kind: 'gift', ...(keys > 0 ? { keys } : {}), ...(coins > 0 ? { coins } : {}) });
     });
     if (!r) throw new WalletError('No such player', 404);
     this.onNews(userId);
@@ -152,6 +193,7 @@ export class WalletService {
     const t = now(), list = [...(await this.gifts()), { id: t.toString(36), at: t, keys, coins }].slice(-40);
     await this.store.setValue(GIFTS, JSON.stringify(list));
     this.giftList = list;
+    this.onGiftToAll();
   }
 }
 
