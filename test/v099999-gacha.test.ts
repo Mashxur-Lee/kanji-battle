@@ -7,7 +7,7 @@ import { MemoryStore } from '../src/server/db/Store';
 import { createApiRouter } from '../src/server/router';
 import { StudyService } from '../src/server/study/StudyService';
 import { lookOf } from '../src/server/study/look';
-import { addRewards, copiesOf, DAILY_TASKS, dayPoints, DUPLICATE, goldChance, MILESTONES, newWallet, ODDS, openChest, ownsItem, ownsWeapon, prizeCode, prizeFrom, raysOf, SHOP, WELCOME_KEYS, type Prize } from '../src/shared/gacha';
+import { addRewards, complete, copiesOf, DAILY_TASKS, dayPoints, DUPLICATE, goldChance, MILESTONES, newWallet, ODDS, openChest, ownsItem, ownsWeapon, prizeCode, prizeFrom, raysOf, SHOP, WELCOME_KEYS, type Prize } from '../src/shared/gacha';
 import { coloursOf, FLAMES, LEAGUE_KEYS, MONTH_REWARD, POSE_DEFS, STAFFS, weaponOf, WEAPON_KINDS } from '../src/shared/progress';
 import { seededRng } from '../src/shared/rng';
 
@@ -55,9 +55,10 @@ test('round 14: gold by the 60th chest at the latest, purple by the 10th; the co
   assert.equal(goldChance(0), 0.01); assert.equal(goldChance(43), 0.01); assert.ok(Math.abs(goldChance(44) - 0.08) < 1e-9); assert.equal(goldChance(59), 1);
   const w = newWallet(), never = () => 0.999;
   const got: Prize[] = []; for (let i = 0; i < 10; i++) got.push(openChest(w, 'staff', never));
-  assert.deepEqual(got.map((p) => p.rarity), [3, 3, 3, 3, 3, 3, 3, 3, 3, 4], 'the worst luck there is: the 10th is purple');
+  assert.deepEqual(got.map((p) => p.rarity), [2, 2, 2, 2, 2, 2, 2, 2, 2, 4], 'the worst luck there is: the 10th is purple');
   const rng = seededRng('seven'); let gold = 0, purple = 0, since = 0, sinceP = 0, worst = 0, worstP = 0; const N = 60_000, first = newWallet();
   for (let i = 0; i < N; i++) {
+    first.own = {}; // (a weapon complete would come as coins)
     const p = openChest(first, 'sword', rng);
     since++; sinceP++;
     if (p.rarity === 5) { gold++; worst = Math.max(worst, since); since = 0; sinceP = 0; assert.equal(first.pity.sword!.gold, 0); }
@@ -69,14 +70,23 @@ test('round 14: gold by the 60th chest at the latest, purple by the 10th; the co
   assert.equal(first.pity.staff, undefined, 'each banner counts for itself');
 });
 
-test('round 14: a weapon with all its colours gives coins; of two purples the one you miss; prizes survive the log', () => {
+test('round 14: the more stars, the rarer (the owner: coins and XP are 2 stars, and 2 stars come more often than 3)', () => {
+  const b = ODDS.blue; assert.ok(b.w2 > b.w3, 'a 2-star weapon more often than a 3-star one'); assert.equal(b.w3 + b.w2 + b.coins + b.xp, 100);
+  const rng = seededRng('stars'), n = { 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (let i = 0; i < 20_000; i++) { const p = openChest(newWallet(), 'book', rng); n[p.rarity]++; if (p.kind !== 'weapon') assert.equal(p.rarity, 2); }
+  assert.ok(n[2] > n[3] && n[3] > n[4] && n[4] > n[5], JSON.stringify(n));
+});
+
+test('round 14: coins instead of a weapon you have in all its colours; of two purples the one you miss; prizes survive the log', () => {
   const w = newWallet(); w.own = { void: 4, tide: 4 };
   const seq = (...v: number[]) => () => v.shift() ?? 0;
   const g = openChest(w, 'staff', seq(0, 0));
-  assert.deepEqual([g.rarity, g.id, g.gives, g.amount, w.coins], [5, 'void', null, DUPLICATE[5], 1000]);
+  assert.deepEqual([g, w.coins, w.pity.staff!.gold], [{ kind: 'coins', rarity: 2, amount: DUPLICATE[5] }, 1000, 0]);
+  assert.ok(complete(w, 'staff', 5) && !complete(w, 'staff', 4) && !complete(w, 'book', 5));
   for (let i = 0; i < 4; i++) assert.equal(openChest(w, 'staff', seq(0.5, 0.05, 0)).id, 'storm', 'the Tide Staff is complete');
-  assert.equal(w.own.storm, 4);
-  for (const p of [g, openChest(w, 'book', seq(0)), { kind: 'coins', rarity: 3, amount: 60 } as Prize]) { const q = prizeFrom(prizeCode(p))!; assert.deepEqual([q.kind, q.rarity, q.id, q.gives ?? null, q.amount], [p.kind, p.rarity, p.id, p.gives ?? null, p.amount]); }
+  assert.equal(w.own.storm, 4); assert.ok(complete(w, 'staff', 4));
+  assert.deepEqual(openChest(w, 'staff', seq(0.5, 0.05, 0)), { kind: 'coins', rarity: 2, amount: DUPLICATE[4] });
+  for (const p of [g, openChest(w, 'book', seq(0)), { kind: 'coins', rarity: 2, amount: 60 } as Prize]) { const q = prizeFrom(prizeCode(p))!; assert.deepEqual([q.kind, q.rarity, q.id, q.gives ?? null, q.amount], [p.kind, p.rarity, p.id, p.gives ?? null, p.amount]); }
   assert.equal(prizeFrom('w:gone::'), null);
 });
 

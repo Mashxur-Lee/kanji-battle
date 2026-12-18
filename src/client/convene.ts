@@ -2,7 +2,7 @@
 // convene. On banner there will be the beautiful weapon artwork"): Convene - three banners (staffs, swords, spell books), a chest for one
 // key or ten for ten, the odds as they are, your last chests. The chest itself opens in chest3d.ts; what was inside is shown here.
 import { coloursOf, staffOf, weaponOf, WEAPON_KINDS, type Rarity, type WeaponKind } from '../shared/progress';
-import { copiesOf, DUPLICATE, goldChance, MAX_COPIES, ODDS, raysOf, rayOf, weaponsIn, type Prize } from '../shared/gacha';
+import { complete, copiesOf, DUPLICATE, goldChance, MAX_COPIES, ODDS, raysOf, rayOf, weaponsIn, type Prize } from '../shared/gacha';
 import { api, type Profile } from './api';
 import { tr, locale } from './i18n';
 import { needKeys, num, pic, purseIcon, purseIn, rewardNodes, stars, toastError, weaponArt, weaponPic } from './purse';
@@ -83,8 +83,8 @@ function render(change = false) {
   const left = ODDS.hard - pity.gold, pl = ODDS.purpleEvery - pity.purple;
   const guar = h('div', 'cv-guar');
   const g1 = h('p', 'r5'), g2 = h('p', 'r4');
-  g1.append(h('b', '', left <= 1 ? tr('The next chest') : tr(`Within ${left} chests`)), h('span', '', tr('a 5-star weapon for certain')));
-  g2.append(h('b', '', pl <= 1 ? tr('The next chest') : tr(`Within ${pl} chests`)), h('span', '', tr('a 4-star weapon or better for certain')));
+  g1.append(h('b', '', left <= 1 ? tr('The next chest') : tr(`Within ${left} chests`)), h('span', '', tr(complete(pu, kind, 5) ? `${num(DUPLICATE[5])} coins for certain` : 'a 5-star weapon for certain')));
+  g2.append(h('b', '', pl <= 1 ? tr('The next chest') : tr(`Within ${pl} chests`)), h('span', '', tr(complete(pu, kind, 4) ? `${num(DUPLICATE[4])} coins for certain` : 'a 4-star weapon or better for certain')));
   const links = h('div', 'cv-links');
   const odds = btn('cv-link', tr('Odds')), log = btn('cv-link', tr('History'));
   odds.onclick = showOdds; log.onclick = () => void showLog();
@@ -116,7 +116,7 @@ async function pull(n: 1 | 10) {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.cv-pull')) b.disabled = true;
   try {
     const was = purseIn(profile), r = await api.pull(kind, n);
-    for (const p of r.prizes) if (p.kind === 'weapon' && (n === 1 || p.rarity === 5)) weaponArt(p.gives ?? p.id!); // (its large picture, while the chest opens)
+    for (const p of r.prizes) if (p.kind === 'weapon' && (n === 1 || p.rarity === 5)) weaponArt(p.gives!); // (its large picture, while the chest opens)
     onProfile({ ...r.profile, purse: { ...r.profile.purse!, coins: was.coins } }); // (the coins inside count up when you have seen them)
     await reveal(r.prizes, n);
     onProfile(r.profile);
@@ -128,8 +128,7 @@ async function pull(n: 1 | 10) {
 /** what a prize is called, and what it is for you */
 function words(p: Prize): { name: string; tag: string; pic: HTMLElement } {
   if (p.kind !== 'weapon') { const k = p.kind === 'coins' ? 'coin' : 'xp'; return { name: p.kind === 'coins' ? tr(`${p.amount} coins`) : `${p.amount} XP`, tag: '', pic: purseIcon(k) }; }
-  const shown = p.gives ?? p.id!, full = p.gives == null;
-  return { name: staffOf(shown).name, tag: full ? `+${num(p.amount ?? 0)}` : p.gives === p.id ? tr('New') : tr('New colour'), pic: weaponPic(shown) };
+  return { name: staffOf(p.gives!).name, tag: tr(p.gives === p.id ? 'New' : 'New colour'), pic: weaponPic(p.gives!) };
 }
 function card(p: Prize, i = 0): HTMLElement {
   const w = words(p), c = h('div', `pr-card rar r${p.rarity} ${p.kind}`);
@@ -137,7 +136,7 @@ function card(p: Prize, i = 0): HTMLElement {
   const pc = h('div', 'pr-pic'); pc.append(w.pic);
   c.append(pc, h('b', 'pr-name', w.name));
   if (p.kind === 'weapon') c.append(stars(p.rarity));
-  if (w.tag) { const t = h('span', `pr-tag${p.gives == null ? ' coins' : ''}`); if (p.gives == null) t.append(purseIcon('coin')); t.append(w.tag); c.append(t); }
+  if (w.tag) c.append(h('span', 'pr-tag', w.tag));
   return c;
 }
 /** the chest, then what was in it: a gold weapon (or the one of a single chest) has the screen to itself first, ten end side by side */
@@ -146,28 +145,30 @@ async function reveal(prizes: Prize[], n: 1 | 10) {
   const scr = h('div', 'pull-show');
   scr.setAttribute('role', 'dialog'); scr.setAttribute('aria-modal', 'true'); scr.setAttribute('aria-label', tr('Your chest'));
   document.body.append(scr); document.body.classList.add('pulling');
-  const tap = (el: HTMLElement) => new Promise<void>((done) => {
-    const go = (e: Event) => { if (e instanceof KeyboardEvent && !['Enter', ' ', 'Escape'].includes(e.key)) return; if ((e.target as HTMLElement).closest?.('.ps-equip')) return; el.removeEventListener('click', go); removeEventListener('keydown', go); done(); };
-    setTimeout(() => { el.addEventListener('click', go); addEventListener('keydown', go); }, 350);
+  // (a tap anywhere goes on, but not in the first moment - the tap before it may still be falling; a button meant for it works at once)
+  const tap = (el: HTMLElement, ok?: HTMLElement) => new Promise<void>((done) => {
+    const go = (e: Event) => { if (e instanceof KeyboardEvent && !['Enter', ' ', 'Escape'].includes(e.key)) return; if ((e.target as HTMLElement).closest?.('.ps-equip')) return; over = true; el.removeEventListener('click', go); removeEventListener('keydown', go); done(); };
+    let over = false;
+    ok?.addEventListener('click', go);
+    setTimeout(() => { if (over) return; el.addEventListener('click', go); addEventListener('keydown', go); ok?.focus({ preventScroll: true }); }, 350);
   });
   try {
     const skipped = await playChest(scr, { n, rays: raysOf(prizes), top: rayOf(top) });
     const solo = n === 1 ? prizes : skipped ? [] : prizes.filter((p) => p.rarity === 5);
     for (const p of solo) {
       scr.replaceChildren(one(p));
-      p.kind === 'weapon' ? audio.sfx.cast(p.gives ?? p.id!, p.rarity) : audio.sfx.heal();
+      p.kind === 'weapon' ? audio.sfx.cast(p.gives!, p.rarity) : audio.sfx.heal();
       await tap(scr);
     }
     if (n === 10) {
       const box = h('div', 'pr-all'), grid = h('div', 'pr-grid'), ok = btn('big pr-ok', tr('Continue'));
       grid.append(...prizes.map(card));
-      const coins = prizes.reduce((s, p) => s + (p.kind === 'coins' || (p.kind === 'weapon' && p.gives == null) ? p.amount ?? 0 : 0), 0), xp = prizes.reduce((s, p) => s + (p.kind === 'xp' ? p.amount ?? 0 : 0), 0);
+      const coins = prizes.reduce((s, p) => s + (p.kind === 'coins' ? p.amount ?? 0 : 0), 0), xp = prizes.reduce((s, p) => s + (p.kind === 'xp' ? p.amount ?? 0 : 0), 0);
       const sum = h('div', 'pr-sum'); sum.append(...rewardNodes({ coins, xp }));
       box.append(grid, sum, ok);
       scr.replaceChildren(box);
       audio.sfx.heal();
-      ok.focus({ preventScroll: true });
-      await tap(scr);
+      await tap(scr, ok);
     }
   } finally {
     document.body.classList.remove('pulling');
@@ -177,14 +178,13 @@ async function reveal(prizes: Prize[], n: 1 | 10) {
 }
 function one(p: Prize): HTMLElement {
   const w = words(p), box = h('div', `pr-one rar r${p.rarity} ${p.kind}`);
-  const rays = h('i', 'po-rays'), pc = h('div', 'po-pic'); pc.append(p.kind === 'weapon' ? weaponArt(p.gives ?? p.id!) : w.pic);
+  const rays = h('i', 'po-rays'), pc = h('div', 'po-pic'); pc.append(p.kind === 'weapon' ? weaponArt(p.gives!) : w.pic);
   const t = h('div', 'po-txt');
   if (p.kind === 'weapon') {
-    const s = staffOf(p.gives ?? p.id!);
+    const s = staffOf(p.gives!);
     t.append(stars(p.rarity), h('h2', '', w.name), h('p', 'po-blurb', s.blurb));
     const note = h('p', 'po-note');
-    if (p.gives == null) note.append(tr('You have every colour of it: it turned into'), ' ', ...rewardNodes({ coins: p.amount }));
-    else note.append(p.gives === p.id ? tr('New weapon') : tr(`A new colour of the ${staffOf(p.id!).name}`));
+    note.append(p.gives === p.id ? tr('New weapon') : tr(`A new colour of the ${staffOf(p.id!).name}`));
     t.append(note);
     if (p.gives) {
       const eq = btn('pill primary ps-equip', tr('Equip'));
@@ -224,11 +224,12 @@ function showOdds() {
     t.append(row);
   }
   for (const [icon, label, p] of [['coin', 'Coins', rest * b.coins / all], ['xp', 'XP', rest * b.xp / all]] as const) {
-    const row = h('div', 'od-row');
-    row.append(purseIcon(icon), h('b', '', tr(label)), h('span', 'od-p', pct(p)));
+    const row = h('div', 'od-row rar r2'), name = h('b', 'od-n');
+    name.append(purseIcon(icon), h('span', '', tr(label)));
+    row.append(stars(2), name, h('span', 'od-p', pct(p)));
     t.append(row);
   }
-  const dup = h('p', 'hint', tr(`Copies 2, 3 and 4 of a weapon open its other colours. After that a copy turns into coins: ${DUPLICATE[2]}, ${DUPLICATE[3]}, ${num(DUPLICATE[4])} or ${num(DUPLICATE[5])}, by its stars.`));
+  const dup = h('p', 'hint', tr(`Copies 2, 3 and 4 of a weapon open its other colours. A weapon you have in every colour doesn\'t come any more: its chests hold ${DUPLICATE[2]}, ${DUPLICATE[3]}, ${num(DUPLICATE[4])} or ${num(DUPLICATE[5])} coins instead, by its stars.`));
   const fair = h('p', 'hint', tr('Each banner counts on its own. Keys can\'t be bought: they only come from studying.'));
   const pity = purseIn(profile).pity[kind]?.gold ?? 0;
   const now = h('p', 'od-now', tr(`Your next chest on this banner: ${pct(goldChance(pity))} for a 5-star weapon.`));

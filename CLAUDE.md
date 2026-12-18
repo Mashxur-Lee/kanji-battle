@@ -65,7 +65,7 @@ serves the web game, the Android app (a WebView shell) and the Windows app (Elec
   (`hand3d.ts`: its skin, nails, sleeves and the grips; `bookhands.ts`: a spell book's hands).
 - Keys, coins and chests (round 14): the rules are one file, `src/shared/gacha.ts` (odds, guarantees, day's tasks, shop prices), used by `server/study/WalletService.ts`;
   a purse changes only through `store.changeWallet`. The owner's star rule: 5★ is the Void Staff, the Celestial Blade and the Scripture of Heaven, nothing else (the Storm
-  Staff is 4★). Everybody started over with the first weapon of each kind, admins too; an admin gives keys in the admin panel. Never sell keys, coins or chests.
+  Staff is 4★); coins and XP are 2★, and more stars are always rarer; a weapon complete in every colour comes as coins. Everybody started over with the first weapon of each kind, admins too; an admin gives keys in the admin panel. Never sell keys, coins or chests.
 - `npx tsx scripts/convene-pics.mts [staff|sword|book|weapons|...]` draws the pictures in `public/convene/` from the game's own models (needs Chrome). `weapons.webp` is in the
   order of STAFFS, SWORDS and BOOKS: run it after changing that order, and put `REV` in `src/client/purse.ts` one up. A banner's art can be replaced by a file of the same name.
 - The chest's cinematic (`chest3d.ts`, `chestfx.ts`, `chestsfx.ts`, its timing in `chestplan.ts`; built as `public/chest3d.js`, not tracked): the chest and the tower are made by

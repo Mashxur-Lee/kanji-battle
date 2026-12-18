@@ -75,8 +75,11 @@ export const ODDS = {
   gold: 0.01, softFrom: 45, softStep: 0.07, hard: 60,
   /** a purple weapon (or better): 1 in 10, and at the latest the 10th chest */
   purple: 0.1, purpleEvery: 10,
-  /** of the rest (blue), out of 100: the 3-star weapon, a colour of the 2-star one, coins, XP */
-  blue: { w3: 20, w2: 11, coins: 40, xp: 29 },
+  /**
+   * of the rest (blue), out of 100: the 3-star weapon, a colour of the 2-star one, coins, XP. The owner: "make the xp and coins 2 star, and
+   * the rate of 2 star should be higher than 3 star" - the more stars, the rarer
+   */
+  blue: { w3: 15, w2: 25, coins: 35, xp: 25 },
 } as const;
 export const PULL_COST = 1;
 export const goldChance = (sinceGold: number): number => {
@@ -85,16 +88,16 @@ export const goldChance = (sinceGold: number): number => {
   return n < ODDS.softFrom ? ODDS.gold : Math.min(1, ODDS.gold + (n - ODDS.softFrom + 1) * ODDS.softStep);
 };
 const COINS: ReadonlyArray<readonly [number, number]> = [[60, 55], [100, 33], [200, 12]], XPS: ReadonlyArray<readonly [number, number]> = [[100, 50], [200, 35], [300, 15]];
-/** a weapon you already have in all its colours turns into coins */
+/** coins in place of a weapon you have in all its colours, by its stars (the owner: "just give them coins instead of the weapon") */
 export const DUPLICATE: Record<Rarity, number> = { 2: 60, 3: 100, 4: 300, 5: 1000 };
 
 /** what was in a chest */
 export interface Prize {
   kind: 'weapon' | 'coins' | 'xp'; rarity: Rarity;
-  /** weapon: which one, and what it gave: itself ("new"), a colour of it, or coins (it was complete) */
-  id?: string; gives?: string | null;
+  /** weapon: which one, and what it gave: itself ("new") or a colour of it */
+  id?: string; gives?: string;
   /** weapon: how many copies you have now */ copy?: number;
-  /** coins or XP (a complete weapon's coins too) */ amount?: number;
+  /** coins or XP */ amount?: number;
 }
 const pick = (table: ReadonlyArray<readonly [number, number]>, r: number): number => {
   let x = r * table.reduce((n, t) => n + t[1], 0);
@@ -111,12 +114,11 @@ export function openChest(w: Wallet, kind: WeaponKind, rng: () => number): Prize
   const purple = !gold && (pity.purple + 1 >= ODDS.purpleEvery || rng() < ODDS.purple);
   w.pity = { ...w.pity, [kind]: { gold: gold ? 0 : pity.gold + 1, purple: gold || purple ? 0 : pity.purple + 1 } };
   w.pulls++;
+  const coins = (amount: number): Prize => { w.coins += amount; return { kind: 'coins', rarity: 2, amount }; };
   const weapon = (r: Rarity): Prize => {
-    const all = pool.filter((s) => s.rarity === r), open = all.filter((s) => copiesOf(w, s.id) < MAX_COPIES);
-    const from = open.length ? open : all; // (of two purples, the one you don't have complete)
-    const s = from[Math.min(from.length - 1, Math.floor(rng() * from.length))];
-    const had = copiesOf(w, s.id);
-    if (had >= MAX_COPIES) { const amount = DUPLICATE[r]; w.coins += amount; return { kind: 'weapon', rarity: r, id: s.id, gives: null, copy: MAX_COPIES, amount }; }
+    const open = pool.filter((s) => s.rarity === r && copiesOf(w, s.id) < MAX_COPIES); // (of two purples, the one you don't have complete)
+    if (!open.length) return coins(DUPLICATE[r]);
+    const s = open[Math.min(open.length - 1, Math.floor(rng() * open.length))], had = copiesOf(w, s.id);
     w.own = { ...w.own, [s.id]: (w.own[s.id] ?? 0) + 1 };
     return { kind: 'weapon', rarity: r, id: s.id, gives: coloursOf(s.id)[had].id, copy: had + 1 };
   };
@@ -125,10 +127,12 @@ export function openChest(w: Wallet, kind: WeaponKind, rng: () => number): Prize
   const b = ODDS.blue, x = rng() * (b.w3 + b.w2 + b.coins + b.xp);
   if (x < b.w3) return weapon(3);
   if (x < b.w3 + b.w2) return weapon(2);
-  if (x < b.w3 + b.w2 + b.coins) { const amount = pick(COINS, rng()); w.coins += amount; return { kind: 'coins', rarity: 3, amount }; }
-  return { kind: 'xp', rarity: 3, amount: pick(XPS, rng()) };
+  if (x < b.w3 + b.w2 + b.coins) return coins(pick(COINS, rng()));
+  return { kind: 'xp', rarity: 2, amount: pick(XPS, rng()) };
 }
-/** the light out of a chest: blue, purple or gold (a 2-star colour is blue too) */
+/** every weapon of these stars on the banner is there in all its colours: its chests hold coins */
+export const complete = (w: Pick<Wallet, 'own'>, kind: WeaponKind, r: Rarity): boolean => weaponsIn(kind).every((s) => s.rarity !== r || copiesOf(w, s.id) >= MAX_COPIES);
+/** the light out of a chest: blue (2 and 3 stars), purple or gold */
 export type Ray = 'blue' | 'purple' | 'gold';
 export const rayOf = (p: Pick<Prize, 'rarity'>): Ray => (p.rarity === 5 ? 'gold' : p.rarity === 4 ? 'purple' : 'blue');
 /** ten chests: three rays break out, the rarest three of them, the lowest first ("if there is 1 gold, then the gold ray should be 3rd") */
@@ -137,11 +141,11 @@ export function raysOf(prizes: ReadonlyArray<Pick<Prize, 'rarity'>>): Ray[] {
   return prizes.map(rayOf).sort((a, b) => order.indexOf(b) - order.indexOf(a)).slice(0, 3).reverse();
 }
 /** a prize as one short text for the log, and back */
-export const prizeCode = (p: Prize): string => (p.kind === 'weapon' ? `w:${p.id}:${p.gives ?? ''}:${p.amount ?? ''}` : `${p.kind}:${p.amount}`);
+export const prizeCode = (p: Prize): string => (p.kind === 'weapon' ? `w:${p.id}:${p.gives}` : `${p.kind}:${p.amount}`);
 export function prizeFrom(code: string): Prize | null {
-  const [k, a, b, c] = code.split(':');
-  if (k === 'w') { const s = STAFFS.find((x) => x.id === a); return s ? { kind: 'weapon', rarity: s.rarity, id: s.id, gives: b || null, ...(c ? { amount: Number(c) } : {}) } : null; }
-  return k === 'coins' || k === 'xp' ? { kind: k, rarity: 3, amount: Number(a) || 0 } : null;
+  const [k, a, b] = code.split(':');
+  if (k === 'w') { const s = STAFFS.find((x) => x.id === a); return s ? { kind: 'weapon', rarity: s.rarity, id: s.id, gives: b || s.id } : null; }
+  return k === 'coins' || k === 'xp' ? { kind: k, rarity: 2, amount: Number(a) || 0 } : null;
 }
 export const isBanner = (x: unknown): x is WeaponKind => WEAPON_KINDS.includes(x as WeaponKind);
 

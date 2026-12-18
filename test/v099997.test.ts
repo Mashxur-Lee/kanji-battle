@@ -83,7 +83,7 @@ test('0.9.9.9.9.7 the small things: the break at 500 cards, Back in the tutorial
   const shell = src('src/client/appshell.ts');
   assert.ok(shell.includes('if (tut && !tut.hidden) return true;') && shell.includes('tourSkip.click()'), 'Back: the tour skipped, the tutorial stays (found on the Android emulator)');
   assert.ok(src('public/style.css').includes('dialog:not([open]) { display: none !important; }'), 'a closed window is never drawn (the menu grew)');
-  assert.ok(src('src/client/main.ts').includes("if (!document.getElementById('tutorial')?.hidden || document.querySelector('.tut-spot')"), 'the email window waits for the tutorial');
+  assert.ok(src('src/client/main.ts').includes("if (ui.currentScreen() !== 'menu' || !document.getElementById('tutorial')?.hidden || document.querySelector('.tut-spot, dialog[open]')"), 'the email window waits for the tutorial (and, since 0.9.9.9.9.9 round 14, for the menu)');
 });
 
 // ── round 2 ──
