@@ -1021,9 +1021,9 @@ export function paintBackground(el: HTMLElement, id: BackgroundId, time: TimeOfD
  * A small picture of a background. 0.9.9.7.3: as an <img> of its own — inline, the scenes' gradients and shapes
  * share names (#sky, #glow …), so one picture took another's (the World Tree thumbnail came out broken).
  */
-export function backgroundThumb(id: BackgroundId, time: TimeOfDay = 'night'): string {
+export function backgroundThumb(id: BackgroundId, time: TimeOfDay = 'night', small = true): string {
   // 0.9.9.9.5.1: the painted picture, small
-  return `<img class="bg-thumb-img" src="${artUrl(id, time, true)}" alt="" decoding="async">`;
+  return `<img class="bg-thumb-img" src="${artUrl(id, time, small)}" alt="" decoding="async">`;
 }
 // ── the player's time-of-day choice (saved in this browser) ──────────────────
 const TIME_KEY = 'kb:bgtime';

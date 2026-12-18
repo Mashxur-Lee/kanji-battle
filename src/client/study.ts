@@ -2,7 +2,6 @@ import { starButton } from './stars';
 import { initUserDecks, renderUserDecks } from './userdecks';
 import { exampleFor, loadExamples } from './examples';
 import { hideKanji, kanjiTappable, wordsTappable } from './kanjihelp';
-import { locale } from './i18n';
 import { LEVEL_LABEL, LEVELS, ONO_TYPES, type Level } from '../shared/protocol';
 import { BACKGROUNDS, BORDERS, CHARACTER_DEFS, characterOf, characterUnlocked, type CharacterId, borderUnlocked, flameColor, levelOf, staffOf, type StaffDef, type BackgroundId, type Rarity, FLAMES, STAFFS, POSE_DEFS, poseOf, coloursOf, WEAPON_KINDS } from '../shared/progress';
 import { copiesOf, ownsItem, ownsWeapon, SHOP, type ShopKind } from '../shared/gacha'; // 0.9.9.9.9.9 (round 14)
@@ -19,7 +18,6 @@ import { showStrokeOrder } from './strokes';
 import type { Rating } from '../shared/srs';
 import { api, type DeckCounts, type Profile, type StudyCard } from './api';
 import type { ProfileLook } from '../shared/protocol';
-import { VERSION } from '../shared/version';
 import type { DeckId } from '../shared/srs';
 import { DECK_LABEL, initDecks } from './decks';
 import { backgroundThumb, getTimePref, resolveTime } from './backgrounds';
@@ -425,7 +423,6 @@ const picked: Partial<Record<CustTab, string>> = {};
 let cust: { profile: Profile; isAdmin: boolean; onTimeChange: () => void } | null = null;
 let preview: StaffPreview | null = null;
 let previewTried = false;
-let staffThumbs: Record<string, string> = {};
 
 const el = (tag: string, cls = '', text?: string | number) => {
   const e = document.createElement(tag);
@@ -453,47 +450,17 @@ export function openCustomize(profile: Profile, isAdmin = false, onTimeChange: (
   }, 60));
 }
 
-// (new pictures with each version: the staffs may have changed — 0.9.9.9.9.5: and with each change of the models within a
-// version, THUMBS_REV: the remade swords kept showing their old pictures)
-const THUMBS_REV = 8; // (0.9.9.9.9.8 round 15: the Halo and Celestial blades without their rings; 0.9.9.9.9.7 round 7: the Celestial guard inlaid, the single-edged blades turned; 0.9.9.9.9.7 round 6: the Celestial Blade's crescent guard; round 6: the Verdant staff is one solid wood; 0.9.9.9.9.7 round 5: the swords remade)
-const THUMBS_KEY = `kb:staffThumbs:${VERSION}:${THUMBS_REV}`;
-const idle = (cb: () => void) => ((globalThis as unknown as { requestIdleCallback?: (f: () => void, o?: object) => number }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 120)))(cb, { timeout: 1500 });
-/** 0.9.9.9.7.4: staffs whose picture is still to be drawn (drawn only while Customize is open — see step) */
-let thumbsTodo: string[] = [];
-let thumbsRunning = false;
 async function ensurePreview() {
-  if (previewTried) { if (custTab === 'staff') renderCustomize(); drawThumbs(); return; }
+  if (previewTried) { if (custTab === 'staff') renderCustomize(); return; }
   previewTried = true;
-  try { staffThumbs = { ...JSON.parse(localStorage.getItem(THUMBS_KEY) ?? '{}'), ...staffThumbs }; } catch { /* none kept */ }
+  // (0.9.9.9.9.9 round 14: the pictures of the weapons are the game's own files now, public/convene - the ones kept here go)
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k?.startsWith('kb:staffThumbs:')) localStorage.removeItem(k); } } catch { /* private mode */ }
   preview = await staffPreview($<HTMLCanvasElement>('staffCanvas'));
   renderCustomize();
-  if (!preview) return;
-  thumbsTodo = STAFFS.map((s) => s.id).filter((id) => !staffThumbs[id]);
-  drawThumbs();
 }
-function drawThumbs() {
-  if (thumbsRunning || !thumbsTodo.length) return;
-  thumbsRunning = true;
-  const todo = thumbsTodo;
-  const step = () => {
-    // (0.9.9.9.7.4: only while Customize is open — it went on drawing every staff after you left, and the screens
-    // after it stayed busy for seconds on a phone; the rest is drawn on your next visit)
-    if ($('customize').hidden) { thumbsRunning = false; return; }
-    const id = todo.shift();
-    if (!id || !preview) {
-      try {
-        for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k?.startsWith('kb:staffThumbs:') && k !== THUMBS_KEY) localStorage.removeItem(k); }
-        localStorage.setItem(THUMBS_KEY, JSON.stringify(staffThumbs));
-      } catch { /* full */ }
-      thumbsRunning = false;
-      if (!$('customize').hidden) renderCustomize();
-      return;
-    }
-    try { staffThumbs[id] = preview.thumbs([id], 128, 128)[0]; } catch { /* skip it */ }
-    idle(step);
-  };
-  idle(step);
-}
+
+/** 0.9.9.9.9.9 (round 14): the profile changed while Customize is open (a weapon put on from a chest, a purchase) */
+export function customizeProfile(p: Profile) { if (cust && cust.profile !== p && !$('customize').hidden) { cust.profile = p; renderCustomize(); } }
 
 /** 0.9.9.9.5.3: the Hero Locker's slots — your loadout, on both sides of you (they were tabs along the top) */
 const SLOTS: { tab: CustTab; label: string; side: 'left' | 'right' }[] = [
@@ -620,7 +587,6 @@ function custItems(profile: Profile, isAdmin: boolean, tab: CustTab = custTab, a
   }));
 }
 
-const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
 const CUST_SUB: Record<CustTab, (p: Profile) => string> = {
   staff: () => 'The weapon in your hand - the other players see it too. New ones come from Convene, and more copies of one open its other colours: pick them with the buttons on the preview. Tap a weapon to hear its spell.',
   arena: () => 'The background of your battles. More arenas are in the shop.',
@@ -645,7 +611,7 @@ function renderCustomize() {
       const b = el('button', `lk-slot${sel0 ? ' on' : ''}`) as HTMLButtonElement;
       b.type = 'button'; b.dataset.tab = slot.tab;
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(sel0));
-      const pic = el('div', `lk-pic ${slot.tab}${on ? ` rar r${on.rarity}` : ''}`); if (on) pic.append(on.tile());
+      const pic = el('div', `lk-pic k-${slot.tab}${on ? ` rar r${on.rarity}` : ''}`); if (on) pic.append(on.tile());
       const txt = el('div', 'lk-txt');
       txt.append(el('small', '', slot.label), el('b', '', on?.name ?? '—'), el('span', 'lk-count', `${have} / ${all}`));
       b.append(pic, txt);
@@ -835,7 +801,7 @@ export function lookCard(look: ProfileLook, pic: string | null, name: string): H
     const its = custItems(p, true, slot.tab, true);
     const on = its.find((i) => i.equipped) ?? its[0];
     const cell = el('div', 'look-slot');
-    const tile = el('div', `lk-pic ${slot.tab}`);
+    const tile = el('div', `lk-pic k-${slot.tab}`);
     if (slot.tab === 'profile') {
       const d = el('div', `ci-avatar${pic ? ' has-pic' : ''}${ui.borderCls(look.border)}`);
       if (pic) { const img = ui.picEl(pic, 'pic fill'); if (img) d.append(img); } else d.textContent = (name || '✦').slice(0, 1).toUpperCase();

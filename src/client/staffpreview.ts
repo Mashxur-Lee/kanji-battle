@@ -1,4 +1,4 @@
-// Customize → Magic staff: a slowly turning 3D staff, and close-up thumbnails of every staff's head.
+// Customize → Magic staff: a slowly turning 3D staff. (Its pictures in lists: scripts/convene-pics.mts, 0.9.9.9.9.9 round 14.)
 // Part of the arena bundle (public/arena3d.js), so Three.js is only loaded when it's needed.
 
 import * as THREE from 'three';
@@ -8,8 +8,6 @@ import { bookOf, isBook } from './books3d';
 
 export interface StaffPreview {
   show(id: string): void;
-  /** PNG data URLs, one per staff: the head of the staff, three-quarter view */
-  thumbs(ids: readonly string[], w: number, h: number): string[];
   dispose(): void;
 }
 
@@ -112,32 +110,6 @@ export function createStaffPreview(canvas: HTMLCanvasElement): StaffPreview | nu
       use(id);
       size();
       if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
-    },
-    thumbs(ids, w, h) {
-      const out: string[] = [];
-      const keep = shownId;
-      const rot = holder.rotation.y, py = holder.position.y;
-      renderer.setPixelRatio(1);
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.position.set(0.35, GEM_Y + 0.12, 1.6); camera.lookAt(0, GEM_Y - 0.02, 0);
-      camera.updateProjectionMatrix();
-      holder.rotation.y = 0.6; holder.position.y = 0;
-      for (const id of ids) {
-        // (0.9.9.9.9.5: a sword whole, its flat to the camera — the staff's close-up of the gem showed only its tip)
-        if (isSword(id)) { camera.position.set(0.05, 0.68, 3.5); camera.lookAt(0, 0.68, 0); camera.updateProjectionMatrix(); holder.rotation.y = 0.25; } // (round 5: longer blades)
-        else if (isBook(id)) { camera.position.set(0, 0.16, 1.42); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); holder.rotation.y = 0.42; } // (round 13: shut, its cover and spine)
-        else { camera.position.set(0.35, GEM_Y + 0.12, 1.6); camera.lookAt(0, GEM_Y - 0.02, 0); camera.updateProjectionMatrix(); holder.rotation.y = 0.6; }
-        const s = use(id);
-        s.update(1.2, 0, isSword(id) ? 0.85 : 0); // (round 5: a sword's picture in its colours — at rest they are all grey)
-        renderer.render(scene, camera);
-        out.push(canvas.toDataURL('image/webp', 0.86)); // (0.9.9.9.5.5: small webp — they're kept between visits)
-      }
-      holder.rotation.y = rot; holder.position.y = py;
-      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-      if (keep) use(keep);
-      size();
-      return out;
     },
     dispose() { cancelAnimationFrame(raf); raf = 0; renderer.dispose(); },
   };

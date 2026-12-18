@@ -7,12 +7,11 @@ import { isKanaLevel, LEVEL_LABEL, LEVELS as BASE_LEVELS, studyLevelOf, type Lev
 const LEVELS = [...BASE_LEVELS, 'ONO'] as Level[];
 import { KANA_BASIC, KANA_COMBO, KANA_VOICED, toKatakana } from '../shared/vocab';
 import { loadVocab, VOCAB } from './offline/vocab';
-import { FLAMES, isoWeek, STAFFS } from '../shared/progress';
+import { isoWeek } from '../shared/progress';
+import { rewardNodes } from './purse';
 import { api, today, type DayActivity, type MonthProgress, type ProgressPage } from './api';
 import * as ui from './ui';
 import { renderAchievements } from './achievements';
-import { staffSvg } from './art2d';
-import { wizardSvg } from './wizard';
 
 const $ = ui.$;
 const el = (tag: string, cls = '', text?: string | number) => {
@@ -169,22 +168,11 @@ const score = (a?: DayActivity) => (a ? a.reviews + a.games * 5 + (a.login ? 1 :
 
 /** Month goals with progress bars and the reward (also used on the menu). */
 export function monthNodes(m: MonthProgress): HTMLElement[] {
-  const [kind, id] = m.reward.split(':');
-  const reward = kind === 'flame' ? FLAMES.find((f) => f.id === id) : STAFFS.find((s) => s.id === id);
-  // the reward itself: the staff (pixel art), or a little wizard wrapped in the flames
-  const sw = el('span', `reward-img ${kind}`);
-  if (kind === 'flame') {
-    const w = el('div', 'wizard me onfire');
-    ui.paintFlame(w, id);
-    const sprite = el('div', 'sprite'); sprite.innerHTML = wizardSvg('me');
-    w.append(el('div', 'aura'), sprite);
-    sw.append(w);
-  } else sw.innerHTML = staffSvg(id);
-  sw.title = `${reward?.name}${kind === 'flame' ? ' flames' : ''}`;
   const monthName = new Date(`${m.month}-15T12:00:00`).toLocaleDateString(locale(), { month: 'long' });
   const head = el('h3', '', `${monthName}: ${m.name} season`);
+  // 0.9.9.9.9.9 (round 14): keys and coins (it was a staff or flames that only this month gave)
   const rw = el('div', 'reward-line');
-  rw.append(sw, el('span', '', m.unlocked ? `Unlocked: ${reward?.name}${kind === 'flame' ? ' flames' : ''} - equip it in Customize` : `Reward: ${reward?.name}${kind === 'flame' ? ' flames' : ''} (only this month)`));
+  rw.append(el('span', '', tr(m.unlocked ? 'Collected:' : 'Reward:')), ...rewardNodes(m.reward));
   const goals = el('div', 'goals');
   for (const g of m.goals) {
     const row = el('div', 'goal' + (g.value >= g.target ? ' done' : ''));

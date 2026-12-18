@@ -207,4 +207,6 @@ export function icon(which: 'key' | 'coin' | 'xp', size: number): string {
   const out = canvas(size), g = out.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(gl, 0, 0, size, size);
   return out.toDataURL('image/webp', 0.92);
 }
-(window as unknown as { pics: object }).pics = { sheet, art, icon };
+/** one weapon, large (the screen a single chest ends on) */
+export const single = (id: string, size: number) => { const c = canvas(size, size), g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(draw(id, shotFor(id, size * 2)), 0, 0, size, size); return c.toDataURL('image/webp', 0.86); };
+(window as unknown as { pics: object }).pics = { sheet, single, art, icon };

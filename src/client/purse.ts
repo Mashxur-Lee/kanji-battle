@@ -38,6 +38,13 @@ export function weaponPic(id: string, cls = ''): HTMLElement {
   e.style.backgroundPosition = `${((i % COLS) / (COLS - 1)) * 100}% ${(Math.floor(i / COLS) / (ROWS - 1)) * 100}%`;
   return e;
 }
+/** the same, large: the small one until the large picture is here */
+export function weaponArt(id: string): HTMLElement {
+  const e = weaponPic(id, 'large'), src = `/convene/w/${id}.webp`, i = new Image();
+  i.onload = () => { e.style.background = `url(${src}) center / contain no-repeat`; };
+  i.src = src;
+  return e;
+}
 const STAR = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.2 12.6 7l6.2.7-4.6 4.2 1.3 6.2L10 15l-5.5 3.1 1.3-6.2L1.2 7.7 7.4 7z"/></svg>';
 export function stars(r: Rarity): HTMLElement {
   const e = h('span', 'stars');

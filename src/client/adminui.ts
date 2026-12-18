@@ -4,7 +4,8 @@
 import { openInbox } from './inbox';
 import { api, type AdminAi, type AdminReport, type AdminStats, type Profile } from './api';
 import { tr } from './i18n';
-import { confirmBox, dateTime } from './ui';
+import { confirmBox, dateTime, toast } from './ui';
+import { purseIcon } from './purse';
 import * as ui from './ui';
 import { openReview, resumeReview } from './review';
 
@@ -202,7 +203,40 @@ function selfTest() {
   wipe.onclick = () => void run({ resetRecord: true }, 'Wins and losses are 0 now.');
   row.append(inp, set, wipe, note);
   sec.append(row);
+  // 0.9.9.9.9.9 (round 14, the owner: "make the admin give himself or send pulls to users as it is in a beta test stage")
+  const gifts = el('div', 'admin-self-row');
+  const mine = el('button', 'pill', 'Give myself keys') as HTMLButtonElement, all = el('button', 'pill', 'Give everyone keys') as HTMLButtonElement;
+  mine.onclick = () => void api.me().then((r) => giveDialog({ id: r.user.id, name: r.user.username }));
+  all.onclick = () => giveDialog(null);
+  gifts.append(mine, all, el('span', 'hint', 'One player: Give keys beside their name in Users.'));
+  sec.append(gifts);
   return sec;
+}
+/** keys and coins for one player, or (null) for everyone with an account */
+export function giveDialog(to: { id: string; name: string } | null, done: () => void = () => {}) {
+  const d = document.createElement('dialog');
+  d.className = 'friend-dialog give-dialog';
+  const field = (icon: 'key' | 'coin', label: string, value: number) => {
+    const w = el('label', 'gv-field'), i = el('input') as HTMLInputElement;
+    i.type = 'number'; i.min = '0'; i.max = '100000'; i.value = String(value); i.inputMode = 'numeric';
+    w.append(purseIcon(icon), el('span', '', tr(label)), i);
+    return [w, i] as const;
+  };
+  const [kw, keys] = field('key', 'Keys', 10), [cw, coins] = field('coin', 'Coins', 0);
+  const note = el('p', 'hint', to ? '' : tr('Every account there is now gets this with its next visit.'));
+  const ok = el('button', 'big', tr('Give')) as HTMLButtonElement; ok.type = 'button';
+  ok.onclick = async () => {
+    ok.disabled = true;
+    try {
+      const r = await api.grant(to?.id ?? null, Number(keys.value) || 0, Number(coins.value) || 0);
+      d.close(); done();
+      toast(to ? tr(`${to.name} now has ${r.keys} keys and ${r.coins} coins`) : tr('Sent to everyone'));
+    } catch (e) { ok.disabled = false; note.textContent = tr((e as Error).message); }
+  };
+  d.append(el('h3', '', to ? tr(`Give ${to.name} keys or coins`) : tr('Give everyone keys or coins')), kw, cw, note, ok);
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
 }
 let onSelfTest: (p: Profile) => void = () => {};
 /** main.ts: what to do with the profile afterwards (the menu's banner, your card) */

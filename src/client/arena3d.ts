@@ -2352,6 +2352,9 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     setActive(on) {
       if (on === active) return;
       active = on;
+      // (0.9.9.9.9.9 round 14, the owner: "i got this funny bug where your model is in the center"): you, drawn in the study phase so the
+      // finisher is quick, wait in the wings again before the first frame of the battle, however it began
+      if (on && !fin) { const self = fighters.get('self'); if (self) self.group.visible = false; }
       canvas.classList.toggle('on', on);
       if (on && warmedFor !== current) warmUp(); // (round 9: not built in the study phase — compiled now, drawn when ready)
       if (on) { resize(); requestAnimationFrame(() => { if (active && (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH)) resize(); }); last = performance.now(); perfReset(4000); raf = requestAnimationFrame(frame); }

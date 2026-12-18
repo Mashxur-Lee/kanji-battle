@@ -5,7 +5,7 @@ import { coloursOf, staffOf, weaponOf, WEAPON_KINDS, type Rarity, type WeaponKin
 import { copiesOf, DUPLICATE, goldChance, MAX_COPIES, ODDS, raysOf, rayOf, weaponsIn, type Prize } from '../shared/gacha';
 import { api, type Profile } from './api';
 import { tr, locale } from './i18n';
-import { needKeys, num, pic, purseIcon, purseIn, rewardNodes, stars, toastError, weaponPic } from './purse';
+import { needKeys, num, pic, purseIcon, purseIn, rewardNodes, stars, toastError, weaponArt, weaponPic } from './purse';
 import { playChest, preloadChest } from './chest';
 import * as audio from './audio';
 import * as ui from './ui';
@@ -116,6 +116,7 @@ async function pull(n: 1 | 10) {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.cv-pull')) b.disabled = true;
   try {
     const was = purseIn(profile), r = await api.pull(kind, n);
+    for (const p of r.prizes) if (p.kind === 'weapon' && (n === 1 || p.rarity === 5)) weaponArt(p.gives ?? p.id!); // (its large picture, while the chest opens)
     onProfile({ ...r.profile, purse: { ...r.profile.purse!, coins: was.coins } }); // (the coins inside count up when you have seen them)
     await reveal(r.prizes, n);
     onProfile(r.profile);
@@ -176,7 +177,7 @@ async function reveal(prizes: Prize[], n: 1 | 10) {
 }
 function one(p: Prize): HTMLElement {
   const w = words(p), box = h('div', `pr-one rar r${p.rarity} ${p.kind}`);
-  const rays = h('i', 'po-rays'), pc = h('div', 'po-pic'); pc.append(w.pic);
+  const rays = h('i', 'po-rays'), pc = h('div', 'po-pic'); pc.append(p.kind === 'weapon' ? weaponArt(p.gives ?? p.id!) : w.pic);
   const t = h('div', 'po-txt');
   if (p.kind === 'weapon') {
     const s = staffOf(p.gives ?? p.id!);

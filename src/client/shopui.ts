@@ -36,9 +36,9 @@ const title = (it: ShopItem) => tr(it.kind === 'flame' ? `${it.name} flames` : i
 const about = (it: ShopItem) => tr(it.kind === 'flame' ? 'Your fire at 5 casts in a row, and while your Omnipotence burns in Deck Duel. Everyone sees it.'
   : it.kind === 'pose' ? POSE_DEFS.find((d) => d.id === it.id)!.blurb : 'The scene behind your battles, and its sounds in the menus.');
 /** what it looks like: you on fire, the pose, the arena */
-function picture(it: ShopItem): HTMLElement {
-  const box = h('div', `sh-pic ${it.kind}`);
-  if (it.kind === 'arena') box.innerHTML = backgroundThumb(it.id as BackgroundId, resolveTime(getTimePref()));
+function picture(it: ShopItem, large = false): HTMLElement {
+  const box = h('div', `sh-pic k-${it.kind}`);
+  if (it.kind === 'arena') box.innerHTML = backgroundThumb(it.id as BackgroundId, resolveTime(getTimePref()), !large);
   else if (it.kind === 'pose') box.innerHTML = poseArt(it.id);
   else {
     const w = h('div', 'wizard me onfire'), s = h('div', 'sprite');
@@ -106,7 +106,7 @@ function look(it: ShopItem) {
   };
   const note = h('p', 'hint sh-short');
   draw();
-  d.append(picture(it), h('h3', 'ng-h', title(it)), stars(it.rarity), h('p', 'sh-about', about(it)), note, row);
+  d.append(picture(it, true), h('h3', 'ng-h', title(it)), stars(it.rarity), h('p', 'sh-about', about(it)), note, row);
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();

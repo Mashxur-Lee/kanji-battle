@@ -550,7 +550,7 @@ function ago(t: number) {
   const m = Math.max(0, Math.round((Date.now() - t) / 60_000));
   return m < 60 ? `${m} min` : m < 60 * 24 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`;
 }
-export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: string; persistent: boolean }, onToggle: (u: AdminUserRow) => void, onRole?: (u: AdminUserRow) => void, onDelete?: (u: AdminUserRow) => void) {
+export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: string; persistent: boolean }, onToggle: (u: AdminUserRow) => void, onRole?: (u: AdminUserRow) => void, onDelete?: (u: AdminUserRow) => void, /** (round 14) keys and coins */ onGive?: (u: AdminUserRow) => void) {
   const banned = users.filter((u) => u.banned).length;
   // (0.9.9.9.9.8 round 7: people and the AI players counted apart)
   const people = users.filter((u) => !u.ai);
@@ -574,6 +574,7 @@ export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: 
         b.onclick = () => onToggle(u);
         action.append(b);
       }
+      if (onGive && !u.ai) { const g = h('button', 'pill give-btn', 'Give keys') as HTMLButtonElement; g.onclick = () => onGive(u); action.append(g); }
       // promote / demote (not yourself, not the main "admin" account, not a banned player)
       if (onRole && !u.ai && u.id !== me.id && u.username.toLowerCase() !== 'admin' && !u.banned) {
         const r = h('button', 'pill' + (u.role === 'admin' ? '' : ' promote'), u.role === 'admin' ? 'Remove admin' : 'Make admin') as HTMLButtonElement;
@@ -596,6 +597,7 @@ export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: 
         h('td', 'num', `Lv ${u.level ?? 0}`),
         h('td', 'num', (u.xp ?? 0).toLocaleString()),
         h('td', 'num', `${u.learned ?? 0} / ${u.cards ?? 0}`),
+        h('td', 'num', `${(u.keys ?? 0).toLocaleString()} / ${(u.coins ?? 0).toLocaleString()}`), // (round 14: keys and coins)
         h('td', '', new Date(u.createdAt).toLocaleDateString(locale())),
         h('td', u.banned ? 'status-ban' : 'status-ok', u.banned ? 'Banned' : 'Active'),
         action);

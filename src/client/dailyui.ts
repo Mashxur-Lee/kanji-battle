@@ -3,7 +3,7 @@
 // ranks by correct answers, then total time.
 
 import { locale, tr } from './i18n';
-import { staffSvg } from './art2d';
+import { purseIcon } from './purse';
 import { LEVEL_LABEL } from '../shared/protocol';
 import * as offline from './offline';
 import { api, type DailyAnswer, type DailyOverview, type DailyPast, type DailyWord } from './api';

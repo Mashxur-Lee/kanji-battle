@@ -10,11 +10,14 @@ import { initReminders, remindersSignedIn, remindersSignedOut } from './reminder
 import './support'; // error reporting first, so early errors are caught too
 import { refreshOnline, reportLayout } from './support';
 import { onTaskDone, quizMode, showMissedSave } from './decks';
-import { initTasks, noteBattle, renderTasks, taskActions, tasksAtLogin, tasksChanged } from './dailytasks';
+import { initTasks, onTaskClaim, openTasks, renderTasks, taskActions, tasksAtLogin, tasksChanged } from './dailytasks';
+import { checkNews, goTo, renderPurse } from './purse'; // 0.9.9.9.9.9 (round 14)
+import { conveneProfile, openConvene } from './convene';
+import { openShop, shopProfile } from './shopui';
 import { checkRewards } from './rewards';
 import { initWhatsNew } from './whatsnew';
 initWhatsNew();
-import { adminTab, backToReport, onAdminSelfTest, refreshInboxBadge, setAdminTab } from './adminui';
+import { adminTab, backToReport, onAdminSelfTest, refreshInboxBadge, setAdminTab, giveDialog } from './adminui';
 import { gameKbAvailable, gameKbPref, gameKbReset, setGameKb, setGameKbPref } from './gamekb';
 import { celebrate, celebrateNew, comboMilestone } from './achievements';
 import { knownFriends, railScreen, refreshRail, setRailMe, setRailUser } from './friendrail';
@@ -24,7 +27,7 @@ import { inLocalRoom, initLocalGames, localSend, OFFLINE_MODES } from './offline
 initMenuVeil();
 import { initTips } from './tips';
 initTips(); // 0.9.9.9.9.2: explanations fold behind an (i)
-import { initNav } from './nav';
+import { initNav, NAV_SCREENS } from './nav';
 initNav(); // 0.9.9.9.9.3: the sidebar / the tab bar
 import { initWindows } from './windows';
 initWindows(); // 0.9.9.9.9.9 (round 7): one window for the whole game - its ✕ at the top right, a press outside closes it
@@ -38,7 +41,7 @@ import * as voice from './voice';
 import { setPlayAi, initQueue, onQueue, openQueue, resetQueue, searchOnly } from './queue';
 import { brushCursor } from './cursor';
 import { VERSION } from '../shared/version';
-import { STUDY_LOCK, isBookId, isSwordId } from '../shared/progress';
+import { STUDY_LOCK, isBookId, isSwordId, weaponOf } from '../shared/progress';
 import { arena, arenaLook, arenaTyping, arenaQuality, arenaScreen, arenaSupported, hasWebgl, preloadArena, primeArena, setArenaBackground, setArenaQuality, type ArenaQuality } from './arena';
 import { LEVELS, MODE_LABEL, type ClientMessage, type DrawnChar, type GameMode, type Level, type PlayerId, type PlayerView, type PublicProfile, type PublicUser, type ServerMessage } from '../shared/protocol';
 import { api, ApiError, getToken, setToken, type Friend, type Profile } from './api';
@@ -51,7 +54,7 @@ import { onLeagueEquip } from './leagueup';
 import { chatMessages, chatTyping, clearChat, deckEvent, deckInk, initDeck, renderDeck, resetDeck } from './deckui';
 import { GameSocket } from './net';
 import { HandwritingPad } from './pad';
-import { customizeHidden, onProfileChange, openCustomize, openStudy } from './study';
+import { customizeHidden, customizeProfile, onProfileChange, openCustomize, openStudy } from './study';
 import * as ui from './ui';
 import { openProgress } from './progressui';
 import { dailyPending, openDaily } from './dailyui';
@@ -331,6 +334,9 @@ function applyProfile(p: Profile) {
   void dailyPending().then((open) => { ui.$('dailyBadge').hidden = !open; });
   refreshFriendsBadge();
   renderTasks(p, user?.id ?? ''); // the daily streak tasks
+  // 0.9.9.9.9.9 (round 14): keys and coins at the top, the pages that show them, what arrived meanwhile
+  renderPurse(p); conveneProfile(p); shopProfile(p); customizeProfile(p);
+  if (user && p.tutorialDone && !inRoom) checkNews(p, () => !inRoom && (ui.currentScreen() === 'menu' || NAV_SCREENS.has(ui.currentScreen() ?? '')) && !document.body.classList.contains('pulling'));
   quizzesProfile(p, user?.id ?? ''); // (the Quizzes screen shows today's quiz task; 0.9.9.9.5.5: and the account's records)
   setKanaProgress(p.kana); // 0.9.9.9.5: the Kana section
   if (user && !inRoom && ui.currentScreen() === 'menu') checkRewards(user.id, p, user.role === 'admin', applyProfile); // something new unlocked → a reward box
@@ -346,6 +352,7 @@ function applyProfile(p: Profile) {
 }
 onProfileChange(applyProfile);
 onTaskDone.cb = applyProfile;
+onTaskClaim(applyProfile); // (round 14)
 tasksChanged.cb = () => void refreshProfile(); // (0.9.9.9.9.9 round 5: the daily challenge, a grammar lesson)
 initTasks();
 taskActions.learn = () => (ui.kanaBeginner() ? openKana() : ui.$('studyBtn').click());
@@ -356,13 +363,25 @@ taskActions.daily = () => ui.$('dailyBtn').click();
 taskActions.passage = () => ui.$('passageBtn').click();
 taskActions.practice = () => ui.$('quizzesBtn').click(); // (0.9.9.9.6.9: Today's quiz step)
 taskActions.grammar = () => ui.$('grammarBtn').click(); // (0.9.9.9.9.7 round 2)
-// 0.9.9.9.6.9: Today's battle — a Kanji Reading duel against the AI at your level
-taskActions.battle = () => {
-  if (!canPlay('reading')) { ui.toast(lockText('reading'), 5000); return; }
+// 0.9.9.9.6.9: a duel against the AI at your level; 0.9.9.9.9.9 (round 14): and a boss fight with three of them at your side
+const aiGame = (mode: GameMode) => () => {
+  if (!canPlay(mode)) { ui.toast(lockText(mode), 5000); return; }
   const lv = savedLevels();
-  pendingAi = { mode: 'reading', level: lv[0] ?? 'N5' };
-  socket.send({ type: 'create', mode: 'reading', levels: lv.length ? lv : ['N5'] });
+  pendingAi = { mode, level: lv[0] ?? 'N5' };
+  socket.send({ type: 'create', mode, levels: lv.length ? lv : ['N5'] });
 };
+taskActions.win = aiGame('reading');
+taskActions.boss = aiGame('boss');
+taskActions.online = () => ui.$('queueBtn').click();
+taskActions.song = () => openSongs();
+// 0.9.9.9.9.9 (round 14): Convene and the shop
+goTo.convene = (kind) => { if (profile) openConvene(profile, applyProfile, kind); };
+goTo.shop = (kind) => { if (profile) openShop(profile, applyProfile, kind); };
+goTo.dailies = openTasks;
+ui.$('conveneBtn').onclick = () => goTo.convene();
+ui.$('shopBtn').onclick = () => goTo.shop();
+ui.$('conveneBack').onclick = () => ui.show('menu');
+ui.$('shopBack').onclick = () => ui.show('menu');
 
 async function refreshProfile() {
   try { applyProfile((await api.me()).profile); } catch { /* offline: keep what we have */ }
@@ -673,6 +692,9 @@ function onMessage(msg: ServerMessage) {
     case 'notice':
       ui.toast(msg.message);
       break;
+    case 'purse': // 0.9.9.9.9.9 (round 14): keys or coins arrived (an admin's gift, a month's goals)
+      void refreshProfile();
+      break;
     case 'friend_presence': // 0.9.9.9.5.3: a friend came online / left — the lists update now
       void refreshRail();
       onFriendPresence();
@@ -815,7 +837,6 @@ function onMessage(msg: ServerMessage) {
       deckInk(msg.castId, msg.strokes, msg.cells);
       break;
     case 'game_over': {
-      if (!watching()) noteBattle(); // (0.9.9.9.6.9: Today's battle is done; 0.9.9.9.9: not by watching one)
       if (!watching()) lastReplay = null; // (0.9.9.9.9.5: this match's replay comes with the 'progress' after this)
       rematchSeen.clear();
       pendingLobby = null; lobbyRequested = false; ui.$('resultLobby').classList.remove('pulse');
@@ -1443,7 +1464,7 @@ async function openAdmin() {
     }, async (u) => {
       if (!confirm(`Delete the account “${u.username}” for good? Its XP, study cards, match history and friends are deleted too. This can’t be undone.`)) return;
       try { await api.deleteUser(u.id); ui.toast(`${u.username} deleted`); await openAdmin(); } catch (e) { ui.$('adminInfo').textContent = (e as Error).message; }
-    });
+    }, (u) => giveDialog({ id: u.id, name: u.username }, () => void openAdmin())); // (round 14)
   } catch (e) {
     ui.setError((e as Error).message);
   }
