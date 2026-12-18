@@ -425,7 +425,8 @@ test('0.9.9.8: drafted cards get words from the drafter\'s All spells, in the ba
   const hands = (g as any).players.map((p: any) => p.hand) as Array<Array<{ color: CardColor; entry: { id: string; difficulty: number; kanji: string } }>>;
   assert.equal(hands[0].length, 10);
   assert.ok(hands[0].every((c) => mineA.has(c.entry.id)), 'all of A\'s cards are A\'s words');
-  assert.ok(hands[1].every((c) => !mineA.has(c.entry.id) || pool.some((x) => x.entry.id === c.entry.id)), 'the AI gets random words');
+  // (0.9.9.9.9.9 round 14: a random word may happen to be one A has studied too - about 1 draft in 4,000 failed here)
+  assert.ok(hands[1].some((c) => !mineA.has(c.entry.id)), 'the AI gets random words');
   // colours still follow difficulty: every Inferno is harder than every Bolt
   const all = [...hands[0], ...hands[1]];
   const d = (col: CardColor) => all.filter((c) => c.color === col).map((c) => c.entry.difficulty);

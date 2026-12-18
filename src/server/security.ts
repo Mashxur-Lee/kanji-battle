@@ -3,6 +3,7 @@
 // caller's real address behind the host's proxy, flood limits on the live connection, and no well-known
 // passwords on a public server.
 import { createHash } from 'node:crypto';
+import { BlockList, isIP } from 'node:net';
 import type { IncomingMessage } from 'node:http';
 
 /** sha256 hashes of the page's inline <script>s (the theme switch before the first paint), for the CSP */
@@ -54,14 +55,49 @@ export function securityHeaders(scriptHashes: string[], https: boolean, wasm = f
 /** Was this request made over https (directly, or to the host's proxy in front of us)? */
 export const viaHttps = (req: IncomingMessage) => String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https';
 
+/** Cloudflare's own addresses (https://www.cloudflare.com/ips/): it stands in front of Render, so they are a proxy's, not a player's */
+const CLOUDFLARE = ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+  '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32'];
+/** addresses of a network's own inside: a host's balancers */
+const INSIDE = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '::1/128', 'fc00::/7', 'fe80::/10'];
+const blockOf = (list: string[]) => { const b = new BlockList(); for (const x of list) { const [a, n] = x.split('/'); b.addSubnet(a, Number(n), a.includes(':') ? 'ipv6' : 'ipv4'); } return b; };
+const cloudflare = blockOf(CLOUDFLARE), inside = blockOf(INSIDE);
+const within = (b: BlockList, ip: string) => b.check(ip, ip.includes(':') ? 'ipv6' : 'ipv4');
+/** '::ffff:1.2.3.4' is 1.2.3.4; '' for what isn't an address */
+const plainIp = (s: unknown) => { const ip = String(s ?? '').trim().replace(/^::ffff:(?=\d+\.)/i, ''); return isIP(ip) ? ip : ''; };
+/** one home or phone has a whole /64 of IPv6 addresses and changes them as it likes: they count as one */
+function networkOf(ip: string): string {
+  if (!ip.includes(':') || within(inside, ip)) return ip;
+  const [a, b = ''] = ip.toLowerCase().split('::'), head = a.split(':').filter(Boolean), tail = b.split(':').filter(Boolean);
+  const all = ip.includes('::') ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head;
+  return `${all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':')}::`;
+}
+
 /**
- * The caller's address. Behind the host's proxy it is the LAST entry of X-Forwarded-For (the proxy adds the address
- * it saw at the end) — the first entry is whatever the caller wrote there, so rate limits keyed on it could be
- * dodged by sending a new fake address each time.
+ * The caller's address, for the limits (an IPv6 one: its network). X-Forwarded-For is a list: first whatever the caller wrote
+ * there, then the address Cloudflare saw (the caller's own), then the proxies between.
+ * 0.9.9.9.9.9 (round 14, the owner: "i got 5 new accounts in the last 12 hrs … they might be the bots as well … is our security
+ * good?"): it was the LAST entry - on Render that is one of its own three balancers, so the whole world was three addresses: 60
+ * tries a minute where one visitor should have 20, and every guest, sign-up and connection in the world shared three limits (three
+ * new guests a day, for everybody). Now: from the end, past the host's balancers and Cloudflare's one entry. What the caller wrote
+ * stays further left, where it isn't read.
  */
 export function clientIp(req: IncomingMessage): string {
-  const xff = String(req.headers['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  return xff.length ? xff[xff.length - 1] : String(req.socket.remoteAddress ?? '');
+  const xff = String(req.headers['x-forwarded-for'] ?? '').split(',').map(plainIp).filter(Boolean);
+  // Cloudflare says whom it saw (and refuses a request that brings this header itself) - believed only when the list agrees,
+  // with nothing but proxies after it
+  const cf = plainIp(Array.isArray(req.headers['cf-connecting-ip']) ? '' : req.headers['cf-connecting-ip']), at = cf ? xff.lastIndexOf(cf) : -1;
+  if (at >= 0 && xff.slice(at + 1).every((x) => within(inside, x) || within(cloudflare, x))) return networkOf(cf);
+  let i = xff.length - 1;
+  while (i > 0 && within(inside, xff[i])) i--;
+  if (i > 0 && within(cloudflare, xff[i])) i--; // (one entry only: someone calling from inside Cloudflare can't push us on to what they wrote)
+  return networkOf(i >= 0 ? xff[i] : plainIp(req.socket.remoteAddress) || String(req.socket.remoteAddress ?? ''));
+}
+/** what the list looks like, without an address in it - for the server's log, to see that the limits count visitors */
+export function addressShape(req: IncomingMessage): string {
+  const kind = (ip: string) => (within(inside, ip) ? 'balancer' : within(cloudflare, ip) ? 'Cloudflare' : 'visitor');
+  const xff = String(req.headers['x-forwarded-for'] ?? '').split(',').map(plainIp).filter(Boolean);
+  return `${xff.map(kind).join(', ') || 'no list (a direct connection)'}; CF-Connecting-IP ${req.headers['cf-connecting-ip'] ? 'there' : 'missing'}; counted as a ${kind(clientIp(req).replace(/::$/, '::1'))}`;
 }
 
 /**

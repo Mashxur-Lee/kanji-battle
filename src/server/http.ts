@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { reportServerError } from './errors';
-import { clientIp } from './security';
+import { addressShape, clientIp } from './security';
 import { AuthError, type AuthService } from './auth/AuthService';
 import type { StudyService } from './study/StudyService';
 import { createApiRouter, MAX_BODY, type ApiExtras, type ApiResponse } from './router';
@@ -84,6 +84,7 @@ export function recalledOp(op: string, now = Date.now()) {
 }
 const opOf = (h: unknown) => { const v = String(Array.isArray(h) ? h[0] : h ?? ''); return /^[\w-]{8,64}$/.test(v) ? v : null; };
 
+let shapeSaid = false;
 /** Handles /api/*; returns false for any other path so static files can be served. */
 export function createApiHandler(auth: AuthService, study: StudyService, extras: ApiExtras = {}) {
   // (0.9.9.9.9.6 round 7: the automated tests' own server — KW_E2E=1 and no database — may make many accounts)
@@ -93,6 +94,7 @@ export function createApiHandler(auth: AuthService, study: StudyService, extras:
     const [url, qs] = (req.url ?? '/').split('?');
     if (!url.startsWith('/api/')) return false;
     const ip = clientIp(req); // (0.9.9.9.5: the proxy's entry, not one the caller can make up)
+    if (!shapeSaid && process.env.RENDER) { shapeSaid = true; console.log(`Addresses: ${addressShape(req)}`); } // (round 14: once, no address in it)
     const call = () => route({
       method: req.method ?? 'GET', url, query: new URLSearchParams(qs ?? ''), ip,
       token: (req.headers.authorization ?? '').replace(/^Bearer\s+/i, ''),
