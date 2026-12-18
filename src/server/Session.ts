@@ -13,7 +13,8 @@ import type { Matchmaker } from './Matchmaker';
 import type { RoomManager } from './RoomManager';
 import { picUrl, type StudyService } from './study/StudyService';
 import type { SocialService } from './study/SocialService';
-import { borderOf, characterOf, isKanaBeginner, levelsFor, MODE_LEVEL, modeUnlocked, poseOf } from '../shared/progress';
+import { isKanaBeginner, levelsFor, MODE_LEVEL, modeUnlocked } from '../shared/progress';
+import { battleLook } from './study/look';
 
 /** 0.9.9.9.6.4: the client build this server serves (public/build.txt), sent in every welcome */
 let serverBuild = '';
@@ -589,7 +590,7 @@ export class Session implements Client {
   /** Crit chance and XP shown in rooms (crit comes from learned flashcards). */
   private async profile(): Promise<MemberProfile> {
     const rec = await this.auth.store.findById(this.user!.id);
-    return { crit: await this.study.crit(this.user!.id), xp: rec?.xp ?? 0, pic: rec ? picUrl(rec) : null, flame: rec?.flame ?? 'blue', staff: rec?.staff ?? 'verdant', border: borderOf(rec?.border), pose: poseOf(rec?.unlocks), character: characterOf(rec?.unlocks) };
+    return { crit: await this.study.crit(this.user!.id), xp: rec?.xp ?? 0, pic: rec ? picUrl(rec) : null, ...(rec ? battleLook(rec) : { flame: 'blue', staff: 'verdant', border: 'none', pose: 'none', character: 'goblin' }) }; // (0.9.9.9.9.9 round 14: what they own)
   }
 
   private async enter(room: Room, levels: Level[]) {

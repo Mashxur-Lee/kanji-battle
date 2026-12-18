@@ -1,6 +1,7 @@
 import { LEVELS, studyLevelOf, type Level } from '../../shared/protocol';
-import { GRAMMAR } from '../../shared/grammar';
-import { DAILY_TASKS, MONTH_GOALS, TASK_SPELLS, seasonOf, type DailyTaskState, type MonthGoalId } from '../../shared/progress';
+import { MONTH_GOALS, MONTH_REWARD, seasonOf, type MonthGoalId } from '../../shared/progress';
+import { DAILY_TASKS, dayIn, dayPoints, STREAK_AT, walletOf, type DailyTaskState, type DayFlag, type Wallet } from '../../shared/gacha';
+import { WalletService } from './WalletService';
 import type { DayActivity, Store, UserRecord } from '../db/Store';
 import { VOCAB } from '../vocab';
 import { now } from '../now';
@@ -21,7 +22,8 @@ export function progressOf(c?: { state: string; intervalDays: number; reps: numb
 export interface MonthProgress {
   month: string; // YYYY-MM
   name: string; // the season's theme
-  reward: string; // 'flame:harvest' / 'staff:maple'
+  /** 0.9.9.9.9.9 (round 14): keys and coins (it was a flame or a staff) */
+  reward: { keys: number; coins: number };
   goals: Array<{ id: MonthGoalId; label: string; target: number; value: number }>;
   done: boolean;
   unlocked: boolean;
@@ -37,8 +39,6 @@ export interface ProgressPage {
 }
 
 const DAY_MS = 86_400_000;
-/** XP for completing the day's four streak tasks */
-export const STREAK_XP = 500;
 export const shiftDay = (day: string, days: number) => new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
 
 /**
@@ -77,9 +77,10 @@ export function playerDay(u: Pick<UserRecord, 'loginDay'>, at = now()) {
   return server;
 }
 
-/** Activity log, the Progress page and the monthly goals (with their seasonal rewards). */
+/** Activity log, the day's tasks and the streak, the Progress page and the monthly goals. */
 export class ProgressService {
-  constructor(private readonly store: Store) {}
+  readonly wallet: WalletService;
+  constructor(private readonly store: Store, rng?: () => number) { this.wallet = new WalletService(store, rng); }
 
   /** Record something the player did today, then check this month's goals. Returns a newly earned reward, if any. */
   async record(userId: string, day: string, delta: Parameters<Store['addActivity']>[2]): Promise<string | null> {
@@ -88,37 +89,40 @@ export class ProgressService {
     return this.checkSeason(userId, day);
   }
 
-  /** Today's daily tasks (Study 10 spells, a quiz, the daily challenge, a passage) and how far along each is. */
-  async tasks(userId: string, day: string): Promise<DailyTaskState[]> {
-    const a = (await this.store.activity(userId, day)).find((r) => r.day === day);
-    // (0.9.9.9.9.9 round 6: the grammar task - a lesson, or 10 spells studied)
-    const spells = (a?.reviews ?? 0) >= TASK_SPELLS ? 1 : 0;
-    const value: Record<string, number> = { learn: a?.reviews ?? 0, practice: (a?.quizzes ?? 0) + (a?.passages ?? 0), daily: a?.challenges ?? 0, grammar: spells || await this.grammarToday(userId, day) };
-    return DAILY_TASKS.map((t) => ({ id: t.id, label: t.label, target: t.target, value: Math.min(t.target, value[t.id] ?? 0) }));
+  /**
+   * The day's tasks and how far along each is. 0.9.9.9.9.9 (round 14): eight, each with its points (shared/gacha.ts); what the
+   * activity log has no counter for is marked in the purse's day (mark).
+   */
+  async tasks(userId: string, day: string, wallet?: Wallet | null): Promise<DailyTaskState[]> {
+    const [rows, w] = await Promise.all([this.store.activity(userId, day), wallet !== undefined ? wallet : this.store.findById(userId).then((u) => u?.wallet)]);
+    const a = rows.find((r) => r.day === day), purse = walletOf(w), flags = purse.day?.d === day ? purse.day.flags : dayIn(purse, day).flags;
+    const flag = (f: DayFlag) => (flags.includes(f) ? 1 : 0);
+    const value: Record<DailyTaskState['id'], number> = {
+      practice: (a?.quizzes ?? 0) + (a?.passages ?? 0), daily: a?.challenges ?? 0, learn: a?.reviews ?? 0,
+      grammar: flag('grammar'), online: flag('online'), boss: flag('boss'), song: flag('song'), win: flag('win'),
+    };
+    return DAILY_TASKS.map((t) => ({ id: t.id, label: t.label, points: t.points, target: t.target, value: Math.max(0, Math.min(t.target, value[t.id])) }));
   }
 
-  /** 0.9.9.9.9.7 (round 2): a grammar lesson passed today — or every lesson passed already (nothing left to do) */
-  async grammarToday(userId: string, day: string): Promise<number> {
-    if ((await this.store.getValue(`grammarday:${userId}`)) === day) return 1;
-    let passed: unknown = [];
-    try { passed = JSON.parse((await this.store.getValue(`grammar:${userId}`)) ?? '[]'); } catch { /* none */ }
-    return Array.isArray(passed) && passed.length >= GRAMMAR.length ? 1 : 0;
-  }
-  async grammarPassedToday(userId: string, day: string) {
-    await this.store.setValue(`grammarday:${userId}`, day);
-    await this.checkStreak(userId, day);
+  /** (round 14) the player is here on `day`: yesterday's unclaimed rewards, leagues reached, gifts (WalletService.visit) */
+  async visit(u: UserRecord, day: string): Promise<boolean> {
+    return this.wallet.visit(u, day, (d, w) => this.tasks(u.id, d, w));
   }
 
-  /** All the tasks done today → the streak goes up (once a day; a missed day starts it over). */
+  /** (round 14) something done today that only the purse's day remembers: a lesson, an online match, a boss, a song, a win */
+  async mark(userId: string, day: string, ...flags: DayFlag[]) {
+    const u = flags.length ? await this.store.findById(userId) : null;
+    if (!u) return;
+    if (u.wallet?.day && u.wallet.day.d < day) await this.visit(u, day);
+    if (await this.wallet.mark(userId, day, flags)) await this.checkStreak(userId, day);
+  }
+
+  /** 25 points today → the streak goes up (once a day; a missed day starts it over). (round 14: it took every task) */
   async checkStreak(userId: string, day: string) {
-    if (!(await this.tasks(userId, day)).every((t) => t.value >= t.target)) return;
     const u = await this.store.findById(userId);
-    if (!u || u.streakDay === day) return;
+    if (!u || u.streakDay === day || dayPoints(await this.tasks(userId, day, u.wallet ?? null)) < STREAK_AT) return;
     const streak = u.streakDay === shiftDay(day, -1) ? (u.streak ?? 0) + 1 : 1;
     await this.store.update(userId, { streakDay: day, streak, bestStreak: Math.max(u.bestStreak ?? 0, streak) });
-    // the day's reward (0.9.9.3.3)
-    await this.store.addXp(userId, STREAK_XP);
-    await this.store.addActivity(userId, day, { xp: STREAK_XP });
   }
 
   async month(u: UserRecord, day: string): Promise<MonthProgress> {
@@ -132,17 +136,16 @@ export class ProgressService {
     };
     const season = seasonOf(day);
     const goals = MONTH_GOALS.map((g) => ({ id: g.id, label: g.label, target: g.target, value: Math.min(g.target, value[g.id]) }));
-    return { month: day.slice(0, 7), name: season.name, reward: season.reward, goals, done: goals.every((g) => g.value >= g.target), unlocked: (u.unlocks ?? []).includes(season.reward) };
+    return { month: day.slice(0, 7), name: season, reward: { ...MONTH_REWARD }, goals, done: goals.every((g) => g.value >= g.target), unlocked: walletOf(u.wallet).months.includes(day.slice(0, 7)) };
   }
 
-  /** All three goals done → this month's reward is added to the player's unlocks (once). */
+  /** All three goals done → this month's keys and coins (once). Says which month was paid, if it was now. */
   async checkSeason(userId: string, day: string): Promise<string | null> {
     const u = await this.store.findById(userId);
     if (!u) return null;
     const m = await this.month(u, day);
     if (!m.done || m.unlocked) return null;
-    await this.store.update(u.id, { unlocks: [...(u.unlocks ?? []), m.reward] });
-    return m.reward;
+    return (await this.wallet.month(u.id, m.month, m.reward)) ? m.month : null;
   }
 
   async page(u: UserRecord, day: string): Promise<ProgressPage> {

@@ -1,11 +1,16 @@
-// The daily streak (0.9.9.3): a day counts once the tasks are done — study 10 spells, a JLPT quiz or a reading
-// passage (one task since 0.9.9.7.1), and the daily challenge. Shown when you log in (unless you tick "don't show again"), from the menu,
-// and in your profile card.
+// The day's tasks and the streak. 0.9.9.9.9.9 (round 14, the owner: "make around 7-8 tasks … each gives a different amount of points, and
+// completing all of them should give around 200 points, but to get max rewards you need only 100. there will be milestones at 25, 50, 75
+// and 100 … the dailies will be on a fire icon, give the dailies a proper UI like in wuthering waves' daily tasks"): eight tasks, a bar
+// with four rewards to take, 25 points keep the streak. The window opens from the flame by your name, and when you log in (unless you
+// tick "don't show again"). (0.9.9.3-0.9.9.9.9.9 round 13: three tasks, all of them for the day to count.)
 
 import { kanjiNumber } from '../shared/kanjinum';
 import { FLAME_WEEKS, flameOf, weekStart } from '../shared/flames';
-import type { Profile } from './api';
+import { addRewards, DAY_MAX, dayPoints, MILESTONES, openMilestones, STREAK_AT, type DailyTaskState } from '../shared/gacha';
+import { api, type Profile } from './api';
 import { tr } from './i18n';
+import { num, purseIcon, purseIn, rewardNodes, toastError } from './purse';
+import * as audio from './audio';
 import * as ui from './ui';
 import { celebrateMoment } from './achievements';
 
@@ -15,15 +20,10 @@ const store = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } },
 };
-const ICON: Record<string, string> = { learn: '学', practice: '問', daily: '日', grammar: '法' };
+const ICON: Record<string, string> = { learn: '学', practice: '問', daily: '日', grammar: '法', online: '戦', boss: '竜', song: '歌', win: '勝' };
 /** what each task's "Go" button opens (set by main.ts); `battle` (0.9.9.9.6.9): a battle against the AI */
 export const taskActions: Partial<Record<string, () => void>> = {};
-// ── 0.9.9.9.6.9: "Today" — one button that takes you through the day: the streak tasks in order, then one battle.
-// Each press opens the next thing still to do; coming back to the menu, the button says what's next.
-const BATTLE_DAY = 'kb:todayBattle';
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-/** a battle finished today (main.ts, at the end of a game) */
-export function noteBattle() { store.set(BATTLE_DAY, localDay()); if (last) renderTasks(last, lastWho); }
 /**
  * 0.9.9.9.9.9 (round 5, the owner: "when you do all the tasks pop up notification appears only when you go back to main menu"):
  * a task may have just been done where no profile comes back (the daily challenge, a grammar lesson) - the profile is
@@ -33,22 +33,15 @@ export const tasksChanged = { cb: () => {} };
 /** (round 5, the owner: "after completing if you go offline mode and go online mode again it shows the daily streak pop up
  *  notification again"): the day an account's moment was shown - once a day, whatever profile comes next */
 const MOMENT = 'kb:streakMoment';
-// (0.9.9.9.9.6: the streak's two tasks only — a battle isn't one, and "Next today: a battle" said it was)
-const TODAY_ORDER = ['practice', 'grammar', 'daily'] as const;
-const NEXT_LABEL: Record<string, string> = { learn: 'Study', practice: 'A quiz', daily: 'Daily challenge', battle: 'A battle', grammar: 'A grammar lesson' };
-/** the next step of today, or null when all of it is done */
-export function todayNext(p: Profile): { id: string; label: string } | null {
-  const tasks = p.tasks ?? [];
-  for (const id of TODAY_ORDER) { const t = tasks.find((x) => x.id === id); if (t && t.value < t.target) return { id, label: NEXT_LABEL[id]! }; }
-  return null;
-}
-
 let last: Profile | null = null;
 let lastWho = '';
 let shownThisVisit = false;
 // (0.9.9.9.5's folding banner went in round 18 of 0.9.9.9.9.8, with the banner)
 
-const doneCount = (p: Profile) => (p.tasks ?? []).filter((t) => t.value >= t.target).length;
+const pointsOf = (p: Profile) => dayPoints(p.tasks ?? []);
+/** the day counts for the streak */
+const kept = (p: Profile) => pointsOf(p) >= STREAK_AT;
+const toTake = (p: Profile) => openMilestones(pointsOf(p), purseIn(p).claimed);
 
 // ── 0.9.9.9.6.2: the streak flame — the player's own 30 weekly flames (public/flames/week-NN.webp) ─────────────
 // The fire changes every week (7 streak days): six shapes — classic, sparks, hitodama, arcane, blaze, trident — and
@@ -90,7 +83,7 @@ export function renderTasks(p: Profile, who = lastWho) {
   last = p; lastWho = who;
   const tasks = p.tasks ?? [];
   if (!tasks.length) return;
-  const n = doneCount(p), all = n === tasks.length;
+  const all = kept(p), points = pointsOf(p);
   const moment = `${who}|${localDay()}`;
   const justDone = wasAll === false && all && store.get(MOMENT) !== moment;
   if (all) store.set(MOMENT, moment); // (kept already when the game opened: no moment later either)
@@ -105,7 +98,7 @@ export function renderTasks(p: Profile, who = lastWho) {
       const txt = document.createElement('div'); txt.className = 'ach-text';
       const k = document.createElement('small'); k.textContent = tr('Daily streak kept!');
       const n = document.createElement('b'); n.textContent = tr(`Day ${days}`);
-      const h = document.createElement('span'); h.textContent = '+500 XP';
+      const h = document.createElement('span'); h.textContent = tr('Your key is waiting in the daily tasks');
       txt.append(k, n, h);
       box.append(rays, fl, txt);
       box.classList.add('streak-moment');
@@ -135,90 +128,110 @@ export function renderTasks(p: Profile, who = lastWho) {
   }
   top.style.setProperty('--fc', flameOf(p.streak ?? 0).hex);
   const topName = `${tr('Daily streak')}: ${tr(`${p.streak ?? 0} days`)}${all ? '' : ` - ${tr('not kept today yet')}`}`;
+  top.classList.toggle('gift', toTake(p).length > 0); // (round 14: a reward to take)
   top.setAttribute('aria-label', topName); top.title = topName;
-  $('ppTasks').textContent = `${tr('Today’s streak tasks')}: ${n}/${tasks.length} ›`;
+  $('ppTasks').textContent = `${tr('Today\'s tasks')}: ${Math.min(points, DAY_MAX)}/${DAY_MAX} ›`;
   if (!$<HTMLDialogElement>('tasksDialog').open) return;
   fill(p);
 }
 
+const mk = (tag: string, cls = '', text: string | number = '') => Object.assign(document.createElement(tag), { className: cls, textContent: String(text) });
+/** hours and minutes to the next day's tasks (they follow your own clock) */
+function resetIn(): string {
+  const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), m = Math.max(1, Math.ceil((next.getTime() - now.getTime()) / 60_000));
+  return tr(m < 60 ? `New tasks in ${m} min` : `New tasks in ${Math.floor(m / 60)} h ${m % 60} min`);
+}
+let claiming = false;
+async function take(at?: number) {
+  if (claiming || !last) return;
+  claiming = true;
+  try {
+    const r = await api.claimDaily(at);
+    audio.sfx.heal();
+    onClaim(r.profile);
+    for (const n of document.querySelectorAll<HTMLElement>(at === undefined ? '#tasksTop .dt-ms.got' : `#tasksTop .dt-ms[data-at="${at}"]`)) n.classList.add('pop');
+  } catch (e) { toastError(e); }
+  claiming = false;
+}
+let onClaim: (p: Profile) => void = () => {};
+/** main.ts: the profile after a reward */
+export function onTaskClaim(fn: (p: Profile) => void) { onClaim = fn; }
+
 function fill(p: Profile) {
-  const tasks = p.tasks ?? [];
-  const n = doneCount(p), all = n === tasks.length;
-  // 0.9.9.9.6.3: the flame, and beside it the days in a row and which flame it is (week N)
-  const streak = p.streak ?? 0;
-  const fl = flameOf(streak);
-  const txt = document.createElement('div');
-  txt.className = 'ts-txt';
-  txt.append(
-    Object.assign(document.createElement('b'), { className: 'ts-n', textContent: String(streak) }),
-    Object.assign(document.createElement('span'), { className: 'ts-l', textContent: tr(streak === 1 ? 'day in a row' : 'days in a row') }),
-    Object.assign(document.createElement('small'), { className: 'ts-f', textContent: fl.week ? `${tr(fl.name)} · ${tr(`week ${fl.week}`)}` : tr('No flame yet') }),
-  );
-  txt.style.setProperty('--fc', fl.hex);
-  $('tasksStreak').replaceChildren(streakFlame(streak, all), txt);
-  // (round 12) the stats: the best streak, and the next flame and how far it is. (round 18, the owner: "Where it shows your best
-  // streaks flame preview, and the next flame's preview"): each with its flame — the one your best streak reached, and the next
-  // one with its name, the days to it and a bar (it was on the banner)
-  const mk = (tag: string, cls: string, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
-  const card = (cls: string, pic: HTMLElement, lbl: string, name: string, sub: string, c: string) => {
-    const d = mk('div', `ts-stat ts-flame ${cls}`);
-    d.style.setProperty('--nc', c);
-    pic.classList.add('tf-pic');
-    const t = mk('span', 'tf-text');
-    t.append(mk('small', 'tf-lbl', tr(lbl)), mk('b', 'tf-name', name), mk('span', 'tf-sub', sub));
-    d.append(pic, t);
-    return d;
-  };
-  const best = Math.max(p.bestStreak ?? 0, streak), bf = flameOf(best);
-  const stats = [card('ts-best', streakFlame(best, best > 0), 'Best streak', tr(`${best} ${best === 1 ? 'day' : 'days'}`), bf.week ? tr(bf.name) : tr('No flame yet'), bf.hex)];
-  const nextWeek = fl.week < FLAME_WEEKS ? fl.week + 1 : 0;
-  if (nextWeek) {
-    const at = weekStart(nextWeek), nx = flameOf(at), left = at - streak, from = fl.week ? weekStart(fl.week) - 1 : 0;
-    const c = card('ts-next', streakFlame(at, true), 'Next flame', tr(nx.name), tr(`in ${left} ${left === 1 ? 'day' : 'days'}`), nx.hex);
-    c.style.setProperty('--np', `${Math.round(((streak - from) / Math.max(1, at - from)) * 100)}%`);
-    c.append(Object.assign(mk('span', 'tn-bar'), { innerHTML: '<i></i>' }));
-    stats.push(c);
-  } else stats.push(card('ts-next', streakFlame(streak, true), 'Your flame', tr(fl.name), tr('The last flame - the highest'), fl.hex));
-  $('tasksStats').replaceChildren(...stats);
-  $('tasksTitle').textContent = tr(all ? 'Streak kept today - well done!' : 'Keep your daily streak');
-  $('tasksList').replaceChildren(...tasks.map((t) => {
-    const li = document.createElement('li');
-    const ok = t.value >= t.target;
-    li.className = ok ? 'ok' : '';
-    const ic = Object.assign(document.createElement('span'), { className: 'tk-ic', textContent: ok ? '✓' : ICON[t.id] ?? '•' });
-    ic.lang = 'ja';
-    const label = Object.assign(document.createElement('span'), { className: 'tk-label', textContent: tr(t.label) });
-    const prog = Object.assign(document.createElement('span'), { className: 'tk-prog', textContent: `${t.value}/${t.target}` });
-    li.append(ic, label, prog);
+  const tasks = p.tasks ?? [], pu = purseIn(p), points = pointsOf(p), shown = Math.min(points, DAY_MAX), open = toTake(p);
+  // what you have, and when the next ones come
+  const have = mk('div', 'dt-have');
+  have.append(mk('span', 'dt-reset', resetIn()), purseIcon('key'), mk('b', '', num(pu.keys)), purseIcon('coin'), mk('b', '', num(pu.coins)));
+  $('tasksHave').replaceChildren(...have.childNodes);
+  // the bar: today's points, and the four rewards on it
+  const top = $('tasksTop'), n = mk('div', 'dt-points');
+  n.append(mk('b', '', shown), mk('span', '', `/ ${DAY_MAX}`), mk('small', '', tr('points today')));
+  const bar = mk('div', 'dt-bar'), fl = mk('i', 'dt-fill');
+  const was = Number(top.dataset.p ?? shown);
+  bar.style.setProperty('--p', String(was / DAY_MAX));
+  requestAnimationFrame(() => bar.style.setProperty('--p', String(shown / DAY_MAX)));
+  top.dataset.p = String(shown);
+  bar.append(fl);
+  for (const m of MILESTONES) {
+    const got = pu.claimed.includes(m.at), can = open.includes(m);
+    const b = mk('button', `dt-ms${got ? ' got' : can ? ' can' : ''}`) as HTMLButtonElement;
+    b.type = 'button'; b.dataset.at = String(m.at); b.style.setProperty('--x', String(m.at / DAY_MAX));
+    const box = mk('span', 'dt-gift'); box.append(...rewardNodes(m.reward));
+    b.append(box, mk('span', 'dt-at', m.at), mk('span', 'dt-say', tr(got ? 'Taken ✓' : can ? 'Claim' : m.at === STREAK_AT ? 'Keeps the streak' : '')));
+    b.disabled = !can;
+    b.onclick = () => void take(m.at);
+    bar.append(b);
+  }
+  const all = mk('button', 'big dt-all', tr('Claim all')) as HTMLButtonElement;
+  all.type = 'button'; all.hidden = open.length < 2; all.onclick = () => void take();
+  const sum = addRewards(open.map((m) => m.reward));
+  all.title = [sum.keys ? tr(`${sum.keys} keys`) : '', sum.xp ? `${sum.xp} XP` : '', sum.coins ? tr(`${sum.coins} coins`) : ''].filter(Boolean).join(', ');
+  top.replaceChildren(n, bar, all);
+  // the tasks: the ones still to do first
+  const isDone = (t: DailyTaskState) => t.value >= t.target;
+  $('tasksList').replaceChildren(...[...tasks].sort((a, b) => Number(isDone(a)) - Number(isDone(b))).map((t) => {
+    const li = mk('li', isDone(t) ? 'ok' : ''), ok = isDone(t);
+    const ic = mk('span', 'tk-ic', ICON[t.id] ?? '・'); ic.lang = 'ja';
+    const body = mk('span', 'tk-body');
+    body.append(mk('span', 'tk-label', tr(t.label)));
+    if (t.target > 1) { const pr = mk('span', 'tk-prog'), i = mk('i'); pr.style.setProperty('--p', String(Math.min(1, t.value / t.target))); pr.append(i, mk('small', '', `${Math.min(t.value, t.target)}/${t.target}`)); body.append(pr); }
+    const pts = mk('span', 'tk-pts', `+${t.points}`); pts.title = tr(`${t.points} points`);
+    li.append(ic, body, pts);
     const go = taskActions[t.id];
-    if (!ok && go) {
-      const b = Object.assign(document.createElement('button'), { className: 'pill', textContent: tr('Go'), type: 'button' });
+    if (ok) li.append(mk('span', 'tk-done', tr('Done ✓')));
+    else if (go) {
+      const b = mk('button', 'pill tk-go', tr('Go')) as HTMLButtonElement; b.type = 'button';
       b.onclick = () => { $<HTMLDialogElement>('tasksDialog').close(); go(); };
       li.append(b);
     }
     return li;
   }));
-  // (round 18) Today — the next step in one press (0.9.9.9.6.9; it was on the banner): gone once the day is kept
-  const next = todayNext(p);
-  const today = $<HTMLButtonElement>('tasksToday');
-  today.hidden = !next;
-  if (next) {
-    today.replaceChildren(mk('small', 'tg-lbl', tr(n ? 'Next today' : 'Play today')), mk('b', 'tg-what', tr(next.label)), mk('span', 'tg-n', `${n}/${tasks.length}`));
-    today.title = tr('Today, in one go: a quiz and the daily challenge');
-  }
+  // the streak: its flame and days, the best one, the next flame
+  const streak = p.streak ?? 0, f = flameOf(streak), best = Math.max(p.bestStreak ?? 0, streak);
+  const days = mk('div', 'dt-days'); days.style.setProperty('--fc', f.hex);
+  days.append(mk('b', '', tr(`${streak} ${streak === 1 ? 'day' : 'days'} in a row`)), mk('span', '', kept(p) ? tr('Kept today') : tr(`${STREAK_AT - points} more points keep it today`)));
+  const bits: HTMLElement[] = [streakFlame(streak, kept(p)), days];
+  const bit = (label: string, value: string, pic?: HTMLElement) => { const d = mk('div', 'dt-bit'); if (pic) d.append(pic); const t = mk('span'); t.append(mk('small', '', label), mk('b', '', value)); d.append(t); return d; };
+  bits.push(bit(tr('Best streak'), tr(`${best} ${best === 1 ? 'day' : 'days'}`)));
+  const nextWeek = f.week < FLAME_WEEKS ? f.week + 1 : 0;
+  if (nextWeek) { const at = weekStart(nextWeek), left = at - streak; bits.push(bit(tr('Next flame'), tr(`in ${left} ${left === 1 ? 'day' : 'days'}`), streakFlame(at, true, true))); }
+  $('tasksStreak').replaceChildren(...bits);
 }
 
+let clock = 0;
 export function openTasks() {
   if (!last) return;
   fill(last);
   $<HTMLInputElement>('tasksNever').checked = store.get(NEVER) === '1';
   const d = $<HTMLDialogElement>('tasksDialog');
   if (!d.open) d.showModal();
+  clearInterval(clock);
+  clock = window.setInterval(() => { if (!d.open) return clearInterval(clock); const r = $('tasksHave').querySelector('.dt-reset'); if (r) r.textContent = resetIn(); }, 20_000);
 }
 
-/** At login: once per visit, unless switched off or today's tasks are all done. */
+/** At login: once per visit, unless switched off or the day is kept and every reward of it taken. */
 export function tasksAtLogin(p: Profile) {
-  if (shownThisVisit || store.get(NEVER) === '1' || !(p.tasks ?? []).length || doneCount(p) === (p.tasks ?? []).length) return;
+  if (shownThisVisit || store.get(NEVER) === '1' || !(p.tasks ?? []).length || (kept(p) && !toTake(p).length)) return;
   shownThisVisit = true;
   last = p;
   openTasks();
@@ -228,9 +241,7 @@ export function initTasks() {
   // (screenshots of every streak colour: the harness draws the banner itself — only with this local flag)
   if (store.get('kb:debugui') === '1') (window as unknown as { __kwRenderTasks: typeof renderTasks }).__kwRenderTasks = (p) => { wasAll = null; renderTasks(p); };
   $('streakTopBtn').onclick = openTasks; // (round 12; round 18: the only way in from the menu — the banner went)
-  $('tasksToday').onclick = () => { const nx = last && todayNext(last); if (!nx) return; $<HTMLDialogElement>('tasksDialog').close(); (taskActions[nx.id] ?? taskActions.learn)?.(); };
   $('ppTasks').onclick = () => { $('profilePop').hidden = true; openTasks(); };
-  $('tasksOk').onclick = () => $<HTMLDialogElement>('tasksDialog').close();
   $<HTMLInputElement>('tasksNever').onchange = (e) => store.set(NEVER, (e.target as HTMLInputElement).checked ? '1' : '');
 }
 

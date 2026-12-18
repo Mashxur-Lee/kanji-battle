@@ -91,7 +91,9 @@ test('0.9.9.6: reminder status — tasks left, the Daily challenge, reviews due'
   const study = new StudyService(store);
   const u = await store.create({ username: 'rem1', passwordHash: 'x', role: 'user' });
   const s = await study.notifyStatus(u, TODAY);
-  assert.deepEqual([s.tasksLeft, s.tasksTotal, s.challengeDone, s.allDue], [3, 3, false, 0]); // (0.9.9.9.9.6: two tasks; 0.9.9.9.9.7 round 2: and a grammar lesson)
+  assert.deepEqual([s.tasksLeft, s.tasksTotal, s.challengeDone, s.allDue], [1, 1, false, 0]); // (0.9.9.9.9.9 round 14: the streak is kept or not - 25 points)
+  await study.progress.record(u.id, TODAY, { challenges: 1 });
+  assert.equal((await study.notifyStatus((await store.findById(u.id))!, TODAY)).tasksLeft, 0);
 });
 
 test('0.9.9.6: the new achievements are earned from lifetime totals', async () => {

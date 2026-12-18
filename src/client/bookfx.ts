@@ -13,6 +13,8 @@
 import * as THREE from 'three';
 import { BOOK_LOOKS, circleTex } from './books3d';
 import type { HitDeps } from './staffhits';
+import { addColours } from '../shared/tint';
+import { weaponOf } from '../shared/progress';
 
 export interface BookCast {
   id: string;
@@ -35,6 +37,7 @@ const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(
 
 /** seconds from the cast to the hit */
 export const BOOK_LANDS: Record<string, number> = { primer: 0.14, codex: 0.16, earthtome: 1.2, stonetome: 1.25, heaventome: 0.62 };
+addColours(BOOK_LANDS, 'book', (b) => b); // 0.9.9.9.9.9 (round 14): a colour of a book casts as the book does
 
 /** one spell playing: its things, shown and hidden, used again by the next */
 interface Rig { busy: boolean; root: THREE.Group; start(c: BookCast): void; /** false: it is over */ step(t: number, dt: number): boolean; stop(): void }
@@ -117,7 +120,7 @@ export function createBookFx(d: HitDeps & { kick: (amount: number) => void }) {
 
   // ── 1, 2: a beam from the palm ────────────────────────────────────────────────────────────────────────
   function beam(id: string): Rig {
-    const def = BOOK_LOOKS[id], rich = id === 'codex', root = new THREE.Group();
+    const def = BOOK_LOOKS[id], rich = weaponOf(id) === 'codex', root = new THREE.Group();
     const dir = new THREE.Group(); root.add(dir);
     const inner = beamMaterial(def.glow, Z), outer = beamMaterial(def.glow, Z); outer.uniforms.uWhite.value = 0; outer.uniforms.uEnds.value.set(0.06, 0.04); inner.uniforms.uEnds.value.set(0.03, 0.015);
     const tube = mesh(tubeGeo(rich ? 0.5 : 0.62, 1), inner, dir, 5), veil = mesh(tubeGeo(0.45, 1.1), outer, dir, 4); // (narrower at the palm: there it is right before your eyes)
@@ -161,7 +164,7 @@ export function createBookFx(d: HitDeps & { kick: (amount: number) => void }) {
 
   // ── 3, 4: the ground packs round them into a ball, and bursts ──────────────────────────────────────────
   function tomb(id: string): Rig {
-    const def = BOOK_LOOKS[id], stone = id === 'stonetome', root = new THREE.Group();
+    const def = BOOK_LOOKS[id], stone = weaponOf(id) === 'stonetome', root = new THREE.Group();
     const N = stone ? 84 : 170, lands = BOOK_LANDS[id], END = lands + 1.5;
     const rock = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: stone ? 0.06 : 0, flatShading: true, emissive: new THREE.Color(def.glow), emissiveIntensity: 0 });
     const tints = (stone ? [0x787a7d, 0x606266, 0x8d8f92, 0x4d4f53, 0x7d7a74] : [0x6b4a2c, 0x55391f, 0x7d5934, 0x44301c, 0x5c4a28]).map((x) => new THREE.Color(x));
@@ -296,7 +299,7 @@ export function createBookFx(d: HitDeps & { kick: (amount: number) => void }) {
     };
   }
 
-  const make = (id: string): Rig => (id === 'heaventome' ? pillar(id) : id === 'earthtome' || id === 'stonetome' ? tomb(id) : beam(id in BOOK_LOOKS ? id : 'primer'));
+  const make = (id: string): Rig => (weaponOf(id) === 'heaventome' ? pillar(id) : weaponOf(id) === 'earthtome' || weaponOf(id) === 'stonetome' ? tomb(id) : beam(id in BOOK_LOOKS ? id : 'primer'));
   const finish = (i: number) => { const [f] = live.splice(i, 1); f.rig.stop(); f.rig.busy = false; scene.remove(f.rig.root); };
   return {
     /** start a book's spell; how many seconds until it lands */

@@ -5,9 +5,8 @@ import { MemoryStore } from '../src/server/db/Store';
 import { DAILY_WORD_MS, DAILY_WORDS, DailyService, dailyWords } from '../src/server/study/DailyService';
 import { ProgressService } from '../src/server/study/ProgressService';
 import { StudyService } from '../src/server/study/StudyService';
-import { MONTH_GOALS, flameUnlocked, modeUnlocked, staffUnlocked, xpForLevel } from '../src/shared/progress';
-import { beta } from '../src/shared/progress';
-beta.open = false; // these tests check the normal unlock rules (the closed beta opens everything)
+import { MONTH_GOALS, MONTH_REWARD, modeUnlocked, xpForLevel } from '../src/shared/progress';
+import { WELCOME_KEYS } from '../src/shared/gacha';
 
 test('daily challenge: the same 10 words for everyone in a league (0.9.9.7.3: you start in Kana), checked on the server, one try, ranked', async () => {
   const store = new MemoryStore();
@@ -82,7 +81,7 @@ test('daily challenge leagues (0.9.9.7.3; 7 / 10 since 0.9.9.9.5): 7 / 10 or bet
   assert.deepEqual([d.league, d.promoted], ['N4', 'N3'], '7 / 10 moves up');
 });
 
-test('monthly goals: play 12 days, win 10, pass 150 cards → the month\'s reward unlocks once', async () => {
+test('monthly goals: play 12 days, win 10, pass 150 cards → the month\'s keys and coins come once (0.9.9.9.9.9 round 14; it was a flame or a staff)', async () => {
   const store = new MemoryStore();
   const study = new StudyService(store);
   const u = await store.create({ username: 'seasoned', passwordHash: 'x', role: 'user' } as any);
@@ -92,31 +91,20 @@ test('monthly goals: play 12 days, win 10, pass 150 cards → the month\'s rewar
   assert.deepEqual(m.goals.map((g) => g.value), [13, 10, 0].map((v, i) => Math.min(v, MONTH_GOALS[i].target)));
   assert.equal(m.done, false);
   const reward = await study.progress.record(u.id, '2026-10-14', { reviews: 150 });
-  assert.equal(reward, 'flame:harvest', 'October gives the Harvest flame');
+  assert.equal(reward, '2026-10');
   assert.equal(await study.progress.record(u.id, '2026-10-15', { reviews: 1 }), null, 'only once');
   const rec = (await store.findById(u.id))!;
-  assert.ok(flameUnlocked('harvest', 0, rec.unlocks));
-  await study.setFlame(rec, 'harvest');
-  await assert.rejects(study.setStaff(rec, 'maple'), /monthly reward/);
-  assert.ok(!staffUnlocked('maple', 99, rec.unlocks), 'a long streak does not unlock seasonal staffs');
+  assert.equal(rec.wallet!.keys, WELCOME_KEYS + MONTH_REWARD.keys); assert.equal(rec.wallet!.coins, MONTH_REWARD.coins);
+  await assert.rejects(study.setFlame(rec, 'harvest'), /shop/);
   // a new month starts from zero
   m = await study.progress.month(rec, '2026-11-02');
-  assert.deepEqual([m.name, m.reward, m.done], ['Maple', 'staff:maple', false]);
+  assert.deepEqual([m.name, m.reward, m.done], ['Maple', { ...MONTH_REWARD }, false]);
 });
 
 test('modes: Reading and Rapid from the start, Writing / Boss / Deck Duel at level 1 (0.9.9.1)', () => {
   assert.ok(modeUnlocked('reading', 0) && modeUnlocked('rapid', 0));
   assert.ok(modeUnlocked('writing', 0) && modeUnlocked('boss', 0) && modeUnlocked('deck', 0), 'every mode is open from the start');
   assert.ok(modeUnlocked('deck', 0, true), 'admins have everything');
-});
-
-test('closed beta: every background, flame and staff is open to a brand-new player', () => {
-  beta.open = true;
-  try {
-    assert.ok(flameUnlocked('purple', 0) && flameUnlocked('harvest', 0));
-    assert.ok(staffUnlocked('void', 0) && staffUnlocked('maple', 0));
-  } finally { beta.open = false; }
-  assert.ok(!staffUnlocked('void', 0), 'back to the normal rules');
 });
 
 test('daily challenge (0.9.9.3.2): skipping every word counts the time really taken, not 15 s each', async () => {

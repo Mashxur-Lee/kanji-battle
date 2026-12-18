@@ -109,7 +109,8 @@ test('0.9.9.9.7.4 speed: the menu background rests off the menu; no 3D at login 
   assert.match(src('src/client/arena.ts'), /export function preloadArena\(\) \{ if \(wanted\(\) && !smallOrTouch\(\)\)/);
   assert.match(src('src/client/arena3d.ts'), /renderer\.debug\.checkShaderErrors = location\.search\.includes\('debug3d'\);/);
   assert.match(src('src/client/staffpreview.ts'), /renderer\.debug\.checkShaderErrors = location\.search\.includes\('debug3d'\);/);
-  assert.match(src('src/client/study.ts'), /if \(\$\('customize'\)\.hidden\) \{ thumbsRunning = false; return; \}/);
+  // (0.9.9.9.9.9 round 14: the weapons' pictures are one file now, public/convene/weapons.webp - nothing is drawn for them on the device)
+  assert.ok(!src('src/client/study.ts').includes('thumbsRunning'));
 });
 
 // ── #21–#25: unused code, emojis, line endings; the Windows build ────────────────────────────────────────────────

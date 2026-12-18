@@ -1,4 +1,5 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { walletOf } from '../../shared/gacha';
 import { Strikes } from '../strikes';
 import { displayName } from '../db/Store';
 import { dailyCrit } from '../../shared/progress';
@@ -383,7 +384,7 @@ export class AuthService {
   }
 
   async listUsers(): Promise<AdminUserRow[]> {
-    return (await this.store.list()).map((u) => ({ ...toPublic(u), email: u.email ?? null, banned: u.banned, createdAt: u.createdAt, xp: u.xp, crit: dailyCrit(u.critCount, u.critExpires), loginDay: u.loginDay ?? null }));
+    return (await this.store.list()).map((u) => ({ ...toPublic(u), keys: walletOf(u.wallet).keys, coins: walletOf(u.wallet).coins, /* (0.9.9.9.9.9 round 14) */ email: u.email ?? null, banned: u.banned, createdAt: u.createdAt, xp: u.xp, crit: dailyCrit(u.critCount, u.critExpires), loginDay: u.loginDay ?? null }));
   }
 
   async setBanned(admin: UserRecord, targetId: string, banned: boolean): Promise<AdminUserRow> {

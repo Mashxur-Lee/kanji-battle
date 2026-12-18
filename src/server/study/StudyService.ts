@@ -5,7 +5,10 @@ import type { AdminUserRow, MatchDetail, MissedWord, PublicProfile, VocabEntry }
 import type { Level, OnoType } from '../../shared/protocol';
 import { LEVELS, studyLevelOf } from '../../shared/protocol';
 import { ACH_PREFIX, earnedAchievements, type AchFacts } from '../../shared/achievements';
-import { taskPassed, BETA_BORDER, BORDERS, borderOf, borderUnlocked, isBorder, type DailyTaskState, isKanaBeginner, KANA_BEGINNER, BACKGROUNDS, CRIT_BASE, dailyCrit, FLAMES, flameUnlocked, isBackground, isFlame, isStaff, STAFFS, staffUnlocked, levelOf, nextLocalMidnight, STUDY_LOCK, unlocked, xpFor, type BackgroundId, type FlameId, type MatchOutcome, type StaffId, isPose, POSE_DEFS, poseUnlocked, isCharacter, CHARACTER_DEFS, characterUnlocked, characterOf, poseOf, leagueIn } from '../../shared/progress';
+import { taskPassed, BETA_BORDER, BORDERS, borderOf, borderUnlocked, isBorder, isKanaBeginner, KANA_BEGINNER, CRIT_BASE, dailyCrit, isBackground, isFlame, isStaff, staffOf, levelOf, nextLocalMidnight, STUDY_LOCK, xpFor, type BackgroundId, type FlameId, type MatchOutcome, type StaffId, isPose, isCharacter, CHARACTER_DEFS, characterUnlocked, leagueIn } from '../../shared/progress';
+import { dayPoints, ownsItem, ownsWeapon, STREAK_AT, walletOf, type DailyTaskState, type Purse } from '../../shared/gacha';
+import { purseOf } from './WalletService';
+import { lookOf, wornUnlocks } from './look';
 import { answer, CUSTOM_PREFIX, deckOf, isDeck, isDue, newCard, previewIntervals, RATINGS, type CustomWord, type DeckId, type Rating, type SrsCard } from '../../shared/srs';
 import { isCorrectReading, toRomaji } from '../../shared/kana';
 import { GRAMMAR_LEVELS, grammarById, passMark, type GrammarLevel } from '../../shared/grammar';
@@ -47,6 +50,7 @@ export type { QuizQuestion } from '../../shared/quiz';
 
 export interface Profile { xp: number; level: number; crit: number; learned: number; learnedToday: number; background: BackgroundId; studyLevels: Level[]; wins: number; losses: number; pic: string | null; flame: FlameId; staff: StaffId; strugglingDue: number; streak: number; bestStreak: number;
   tutorialDone: boolean; unlocks: string[]; month: MonthProgress; dailyNew: number; badges: string[]; quizStats: QuizStats;
+  /** 0.9.9.9.9.9 (round 14): keys, coins, what you own, the day's points and what arrived */ purse: Purse;
   tasks: DailyTaskState[]; streakDay: string | null; border: string; starred: string[]; kana: KanaProgress }
 
 /** Public URL of a profile picture (versioned, so browsers can cache it forever). */
@@ -60,6 +64,7 @@ export interface StudyItem {
   ono?: OnoType;
 }
 
+const IN_SHOP = 'You can buy this in the shop'; // (0.9.9.9.9.9 round 14)
 export class StudyError extends Error { constructor(message: string, readonly status = 400) { super(message); } }
 
 /** YYYY-MM-DD; the client's local date is trusted only within a day of the server's. */
@@ -106,7 +111,7 @@ export class StudyService {
     const ok = Number(right) >= passMark(g);
     if (ok && !have.includes(g.id)) { have.push(g.id); await this.store.setValue(`grammar:${userId}`, JSON.stringify(have)); }
     // (0.9.9.9.9.7 round 2) passed — a lesson read again counts too: today's grammar task
-    if (ok && day) await this.progress.grammarPassedToday(userId, day);
+    if (ok && day) await this.progress.mark(userId, day, 'grammar');
     return { passed: have, ok };
   }
   /** 0.9.9.9.9.6 (round 7): your Grammar Clash games (the last 20) — Match history → Grammar Clash (its rounds, no replay) */
@@ -133,13 +138,13 @@ export class StudyService {
     if ((u.tutorialDone ?? true) && !(u.unlocks ?? []).includes(BETA_BORDER)) u = (await this.store.update(u.id, { unlocks: [...(u.unlocks ?? []), BETA_BORDER] })) ?? u;
     // (0.9.9.9.9.5: these four at once — one after another, each a trip to the database, they added up on a slow line)
     const day = playerDay(u, now);
-    const [learned, strugglingDue, month, tasks] = await Promise.all([this.store.learnedCount(u.id), this.strugglingDue(u.id, now), this.progress.month(u, day), this.progress.tasks(u.id, day)]);
-    const learnedToday = now < u.critExpires ? u.critCount : 0;
+    const [learned, strugglingDue, month, tasks] = await Promise.all([this.store.learnedCount(u.id), this.strugglingDue(u.id, now), this.progress.month(u, day), this.progress.tasks(u.id, day, u.wallet ?? null)]);
+    const learnedToday = now < u.critExpires ? u.critCount : 0, look = lookOf(u);
     return {
-      xp: u.xp, level: levelOf(u.xp), crit: dailyCrit(u.critCount, u.critExpires, now), learned, learnedToday, background: u.background,
-      studyLevels: u.studyLevels, wins: u.wins, losses: u.losses, pic: picUrl(u), flame: u.flame ?? 'blue', staff: u.staff ?? 'verdant', strugglingDue,
+      xp: u.xp, level: levelOf(u.xp), crit: dailyCrit(u.critCount, u.critExpires, now), learned, learnedToday, background: look.arena as BackgroundId,
+      studyLevels: u.studyLevels, wins: u.wins, losses: u.losses, pic: picUrl(u), flame: look.flame, staff: look.staff, strugglingDue, // (0.9.9.9.9.9 round 14: what they own)
       streak: liveStreak(u, playerDay(u, now)), bestStreak: u.bestStreak ?? 0, // (0.9.9.9.5: on the player's date)
-      tutorialDone: u.tutorialDone ?? true, unlocks: u.unlocks ?? [], month,
+      tutorialDone: u.tutorialDone ?? true, unlocks: wornUnlocks(u), month, purse: purseOf(u, day, tasks),
       dailyNew: u.dailyNew ?? DAILY_NEW, badges: u.badges ?? [],
       tasks, streakDay: u.streakDay ?? null, border: borderOf(u.border), starred: u.starred ?? [],
       kana: cleanKana(u.kana ?? {}), // (0.9.9.9.6.3: old marks judged by the new rule — mastered needs 10 stars)
@@ -152,6 +157,7 @@ export class StudyService {
    * the day after: +1; a gap: back to 1.
    */
   async touchLogin(u: UserRecord, today: string): Promise<UserRecord> {
+    if (await this.progress.visit(u, today)) u = (await this.store.findById(u.id)) ?? u; // (0.9.9.9.9.9 round 14: the purse's day, gifts)
     if (u.loginDay === today) return u;
     // 0.9.9.3: logging in no longer counts for the streak — the four daily tasks do (ProgressService.checkStreak)
     const rec = (await this.store.update(u.id, { loginDay: today })) ?? u;
@@ -178,11 +184,11 @@ export class StudyService {
    * many All spells cards are due for review (new cards not counted).
    */
   async notifyStatus(u: UserRecord, today: string, now = clockNow()) {
-    const tasks = await this.progress.tasks(u.id, today);
+    const tasks = await this.progress.tasks(u.id, today, u.wallet ?? null), kept = dayPoints(tasks) >= STREAK_AT; // (0.9.9.9.9.9 round 14: 25 points keep the streak - any one task)
     const all = counts((await this.store.cards(u.id)).filter((x) => deckOf(x) === 'all' && !!this.info(x.vocabId, new Map())), now);
     return {
       day: today,
-      tasksLeft: tasks.filter((t) => t.value < t.target).length, tasksTotal: tasks.length,
+      tasksLeft: kept ? 0 : 1, tasksTotal: 1,
       challengeDone: tasks.some((t) => t.id === 'daily' && t.value >= t.target),
       allDue: all.learning + all.due,
       streak: liveStreak(u, today),
@@ -202,19 +208,17 @@ export class StudyService {
     return n > STUDY_LOCK ? `You have ${n} struggling spells waiting - study them down to ${STUDY_LOCK} to play again (Study spells → Struggling).` : null;
   }
 
-  /** Colour of the combo flames (Purple from level 5; admins have all). */
+  /** Colour of the combo flames (0.9.9.9.9.9 round 14: from the shop, for admins too - they can give themselves coins). */
   async setFlame(u: UserRecord, f: unknown) {
     if (!isFlame(f)) throw new StudyError('Unknown flame');
-    const def = FLAMES.find((x) => x.id === f)!;
-    if (u.role !== 'admin' && !flameUnlocked(f, u.xp, u.unlocks)) throw new StudyError(def.season ? 'A monthly reward: complete that month\'s goals' : `Unlocks at level ${def.level}`, 403);
+    if (!ownsItem(walletOf(u.wallet), 'flame', f)) throw new StudyError(IN_SHOP, 403);
     await this.store.update(u.id, { flame: f });
   }
 
-  /** 0.9.9.7: the combo pose (kept in unlocks as "pose:<id>"; 0.9.9.7.1: unlocked by spells learned — 100 / 200 / 300; admins have all). */
+  /** 0.9.9.7: the combo pose (kept in unlocks as "pose:<id>"; 0.9.9.9.9.9 round 14: from the shop). */
   async setPose(u: UserRecord, p: unknown) {
     if (!isPose(p)) throw new StudyError('Unknown pose');
-    const def = POSE_DEFS.find((x) => x.id === p)!;
-    if (u.role !== 'admin' && !poseUnlocked(p, (await this.profile(u)).learned)) throw new StudyError(`Unlocks when you have learned ${def.learned} spells`, 403);
+    if (!ownsItem(walletOf(u.wallet), 'pose', p)) throw new StudyError(IN_SHOP, 403);
     await this.store.update(u.id, { unlocks: [...(u.unlocks ?? []).filter((x) => !x.startsWith('pose:')), ...(p === 'none' ? [] : [`pose:${p}`])] });
   }
 
@@ -226,11 +230,10 @@ export class StudyService {
     await this.store.update(u.id, { unlocks: [...(u.unlocks ?? []).filter((x) => !x.startsWith('char:')), ...(c === 'goblin' ? [] : [`char:${c}`])] });
   }
 
-  /** Magic staff skin (unlocked by your best login streak; admins have all). */
+  /** The weapon in your hand, or a colour of it (0.9.9.9.9.9 round 14: out of the chests, for admins too). */
   async setStaff(u: UserRecord, s: unknown) {
     if (!isStaff(s)) throw new StudyError('Unknown staff');
-    const def = STAFFS.find((x) => x.id === s)!;
-    if (u.role !== 'admin' && !staffUnlocked(s, u.bestStreak ?? 0, u.unlocks, u.xp ?? 0, def.book ? (await this.profile(u)).learned : 0)) throw new StudyError(def.book ? `Unlocks when you have learned ${def.learned} spells` /* (0.9.9.9.9.9 round 13) */ : def.league ? `Unlocks when you reach the ${def.league === 'KANA' ? 'Kana' : def.league} league in the Daily challenge` /* (0.9.9.9.9.9 round 7: reached, not passed) */ : def.season ? 'A monthly reward: complete that month\'s goals' : `Unlocks with a ${def.streak}-day daily streak`, 403);
+    if (!ownsWeapon(walletOf(u.wallet), s)) throw new StudyError(staffOf(s).base ? 'This colour comes with another copy of the weapon (Convene)' : 'This weapon comes out of the chests (Convene)', 403);
     await this.store.update(u.id, { staff: s });
   }
 
@@ -252,7 +255,7 @@ export class StudyService {
     if (!u || u.banned) return null;
     return { id: u.id, name: displayName(u), login: u.nickname?.trim() ? u.username : undefined, level: levelOf(u.xp), wins: u.wins, losses: u.losses, learned: (u.unlocks ?? []).includes('ai') ? aiLearned(u.unlocks) : await this.store.learnedCount(u.id), /* (round 8: an AI player's own count) */ pic: picUrl(u), since: u.createdAt, streak: liveStreak(u, playerDay(u, clockNow())), bestStreak: u.bestStreak ?? 0, badges: u.badges ?? [], border: borderOf(u.border),
       // 0.9.9.9.5.5: "View profile" — what they wear (as Customize shows it) and the achievements they have
-      look: { character: characterOf(u.unlocks), staff: u.staff ?? 'verdant', arena: u.background, flame: u.flame ?? 'blue', pose: poseOf(u.unlocks), border: borderOf(u.border) },
+      look: lookOf(u),
       achievements: (u.unlocks ?? []).filter((x) => x.startsWith(ACH_PREFIX)).map((x) => x.slice(ACH_PREFIX.length)),
       league: leagueIn(u.unlocks), today: clockNow() < u.critExpires ? u.critCount : 0,
       ...((u.unlocks ?? []).includes('ai') ? { ai: true } : {}), // (0.9.9.9.9.8 round 7: one of the AI players)
@@ -293,7 +296,7 @@ export class StudyService {
 
   async setBackground(u: UserRecord, bg: unknown) {
     if (!isBackground(bg)) throw new StudyError('Unknown background');
-    if (u.role !== 'admin' && !unlocked(bg, u.xp)) throw new StudyError(`Unlocks at level ${BACKGROUNDS.find((b) => b.id === bg)!.level}`, 403);
+    if (!ownsItem(walletOf(u.wallet), 'arena', bg)) throw new StudyError(IN_SHOP, 403);
     await this.store.update(u.id, { background: bg });
   }
 
@@ -759,6 +762,8 @@ export class StudyService {
     // 0.9.9.9.5: the feats — your HP at the end, how fast, who you beat
     const me = record?.players.find((p) => p.id === userId);
     const won = outcome === 'win';
+    // 0.9.9.9.9.9 (round 14): the day's tasks - an online match (someone else in it, not a bot), a boss beaten, a battle won
+    if (who && !forfeited) await this.progress.mark(userId, playerDay(who), ...(record?.opponents?.some((o) => !o.bot) ? ['online' as const] : []), ...(won ? ['win' as const] : []), ...(won && mode === 'boss' ? ['boss' as const] : []));
     if (won && mode === 'boss' && !forfeited) { const f = await this.feats(userId); await this.store.setValue(`feats:${userId}`, JSON.stringify({ ...f, bossWins: (f.bossWins ?? 0) + 1 })); } // (round 8: Dragonbane)
     const achievements = await this.grantAchievements(userId, {
       mode, outcome, accuracy, attempts: st?.attempts ?? 0, bestCombo: st?.bestCombo ?? 0, forfeited, beatAdmin,
@@ -786,7 +791,7 @@ export class StudyService {
     return {
       wins: u.wins, level: levelOf(u.xp), bestStreak: u.bestStreak ?? 0, learned,
       friends: friendList.filter((f) => f.status === 'accepted' && !isAiId(f.id)).length, // (round 8: people — an AI player accepts anyone)
-      seasonal: unlocks.filter((x) => x.startsWith('flame:') || x.startsWith('staff:')).length, match,
+      seasonal: Math.max(unlocks.filter((x) => x.startsWith('flame:') || x.startsWith('staff:')).length, walletOf(u.wallet).months.length), match, // (0.9.9.9.9.9 round 14: months whose goals were done; before it, their rewards)
       reviews: s.reviews, games: s.games, quizzes: s.quizzes, passages: s.passages, challenges: s.challenges,
       activeDays: s.activeDays,
       mastered: s.mastered,

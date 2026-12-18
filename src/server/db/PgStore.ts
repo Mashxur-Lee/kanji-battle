@@ -4,6 +4,7 @@ import type { QuizStats } from '../../shared/quizstats';
 import postgres from 'postgres';
 import type { Level, MatchDetail, MatchSummary, Role } from '../../shared/protocol';
 import type { BackgroundId, FlameId, StaffId } from '../../shared/progress';
+import { walletOf, type Wallet } from '../../shared/gacha';
 import { deckOf, type CardState, type CustomWord, type DeckId, type SrsCard } from '../../shared/srs';
 import { createHash, randomUUID } from 'node:crypto';
 import { checkObjects, type Objects } from '../objects';
@@ -20,6 +21,7 @@ interface UserRow {
   login_day: string | null; streak: number | null; best_streak: number | null; streak_day: string | null; border: string | null;
   daily_new: number | null; new_today: number | null; badges: string[] | null; daily_plan: DailyPlan | null; starred: string[] | null; nickname: string | null; last_seen?: string | number | null; email?: string | null; email_key?: string | null; kana?: KanaProgress | null; push_tokens?: string[] | null; quiz_stats?: QuizStats | null;
   rating?: number | null; rated?: number | null; ratings?: UserRecord['ratings'] | null;
+  wallet?: Wallet | null;
 }
 interface CardRow {
   vocab_id: string; state: CardState; step: number; ease: number; interval_days: number; due: string | number;
@@ -36,6 +38,7 @@ const toUser = (r: UserRow): UserRecord => ({
   dailyNew: r.daily_new ?? 25, newToday: r.new_today ?? 0, badges: r.badges ?? [], dailyPlan: r.daily_plan ?? null, starred: r.starred ?? [], nickname: r.nickname ?? null, lastSeen: r.last_seen != null ? Number(r.last_seen) : null, email: r.email ?? null, emailKey: r.email_key ?? null, kana: r.kana ?? {}, pushTokens: r.push_tokens ?? [], quizStats: r.quiz_stats ?? {},
   rating: r.rating ?? 1000, rated: r.rated ?? 0, // 0.9.9.9.9
   ratings: r.ratings ?? {}, // 0.9.9.9.9.6 (round 6)
+  wallet: r.wallet ?? null, // 0.9.9.9.9.9 (round 14): changed only by changeWallet
 });
 const toCard = (r: CardRow): SrsCard => ({
   vocabId: r.vocab_id, state: r.state, step: r.step, ease: r.ease, intervalDays: r.interval_days,
@@ -179,6 +182,7 @@ export class PgStore implements Store {
     await this.sql`alter table kw_users add column if not exists rating integer not null default 1000`;
     await this.sql`alter table kw_users add column if not exists rated integer not null default 0`;
     await this.sql`alter table kw_users add column if not exists ratings jsonb not null default '{}'::jsonb`; // (0.9.9.9.9.6 round 6)
+    await this.sql`alter table kw_users add column if not exists wallet jsonb`; // 0.9.9.9.9.9 (round 14): keys, coins, what they brought
     await this.sql`create index if not exists kw_users_ladder on kw_users (rating desc) where rated > 0`;
     await this.sql`create table if not exists kw_replays (id text primary key, at bigint not null, data bytea not null)`;
     await this.sql`create index if not exists kw_replays_at on kw_replays (at)`;
@@ -386,7 +390,7 @@ export class PgStore implements Store {
     const r = await this.sql`delete from kw_users where id = ${id}`;
     if (r.count > 0) await this.dropObjects(pics.map((p) => p.obj)); // (round 13: their pictures in R2)
     if (r.count > 0) await this.sql`delete from kw_messages where from_id = ${id} or to_id = ${id}`;
-    if (r.count > 0) await this.sql`delete from kw_values where key = ${`udecks:${id}`}`; // (0.9.9.9.9.6: their own decks)
+    if (r.count > 0) await this.sql`delete from kw_values where right(key, ${id.length + 1}) = ${`:${id}`}`; // (0.9.9.9.9.6: their own decks; 0.9.9.9.9.9 round 14: and everything else kept by their id - lessons, songs, games)
     // 0.9.9.9.9.9 (round 13): …and what the player reports kept of them
     if (r.count > 0) for (const p of await this.sql<{ id: string; meta: string }[]>`select id, meta from kw_reports where kind = 'report' and position(${id} in meta) > 0`) {
       const meta = forgetInReport(p.meta, id);
@@ -409,6 +413,17 @@ export class PgStore implements Store {
   async addXp(id: string, delta: number) {
     const [r] = await this.sql<{ xp: number }[]>`update kw_users set xp = greatest(0, xp + ${Math.round(delta)}) where id = ${id} returning xp`;
     return r?.xp ?? 0;
+  }
+  async changeWallet<T>(id: string, change: (w: Wallet) => T): Promise<{ wallet: Wallet; out: T } | null> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null; // (not a uuid: no such user, as in findById)
+    const box = await this.sql.begin(async (tx) => {
+      const [r] = await tx<{ wallet: Partial<Wallet> | null }[]>`select wallet from kw_users where id = ${id} for update`; // (the row is held until the end)
+      if (!r) return null;
+      const wallet = walletOf(r.wallet), out = change(wallet);
+      await tx`update kw_users set wallet = ${tx.json(wallet as never)} where id = ${id}`;
+      return { wallet, out };
+    });
+    return box as { wallet: Wallet; out: T } | null;
   }
   async cards(userId: string) {
     return (await this.sql<CardRow[]>`select * from kw_cards where user_id = ${userId}`).map(toCard);

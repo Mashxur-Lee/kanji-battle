@@ -13,7 +13,9 @@ const out = new Map<string, Set<string>>();
 const KEEP = new Set(['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby', '+500 XP', 'CAST! ✦', 'CAST!', 'Wizards', 'JMdict © EDRDG (CC BY-SA 4.0)', 'Language · Язык', 'かんじ - kanji', 'Kanji Wizards - learn kanji by dueling', 'Kanji Wizards needs JavaScript to play.',
   // (0.9.9.9.9.9 round 10) the names in About's credits and the contact address, which the check had skipped
   'KanjiWizards.apk', 'tanos.co.uk', 'JMdict / EDICT', 'CC BY-SA 4.0', 'KanjiCanvas', 'KanjiVG', 'three.js', 'Postgres.js', 'Electron', 'Rubber Band',
-  'Poly Haven', 'Wikimedia Commons', 'lichess chess-openings', 'Kenney', 'Stockfish', 'stockfish.js', 'kanjiwizards.game@gmail.com']);
+  'Poly Haven', 'WebXR Input Profiles', '(MIT, © 2019 Amazon).', 'Wikimedia Commons', 'lichess chess-openings', 'Kenney', 'Stockfish', 'stockfish.js', 'kanjiwizards.game@gmail.com',
+  // (round 14) these have their Russian beside them, or are translated whole ("3 words added", "N3 · away")
+  'Your sign-in couldn’t be brought over.', '- current', 'word added', 'words added', '· away']);
 const note = (s: string, where: string) => {
   const t = s.replace(/\s+/g, ' ').trim();
   if (!/[A-Za-z]{2,}/.test(t) || /^[\w-]+$/.test(t) && !/^[A-Z][a-z]/.test(t)) return; // ids, classes, keys
@@ -47,6 +49,9 @@ for (const f of files) {
   if (f.endsWith('/i18n.ts')) continue;
   const src = readFileSync(f, 'utf8');
   for (const re of pats) for (const m of src.matchAll(re)) { const s = (m[1] ?? m[2] ?? '').replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\n/g, ' '); if (s) note(s, f.replace('src/client/', '')); }
+  // (0.9.9.9.9.9 round 14) one of two texts: tr(x ? 'One' : 'Other'), h('b', 'cls', x ? 'One' : 'Other'), textContent = x ? … - "Reward:" was missed so
+  const two = new RegExp(String.raw`(?:\b(?:tr|toast)\(|\b(?:h|el)\(\s*'[^']*'\s*,\s*'[^']*'\s*,|\.(?:textContent|title|placeholder)\s*=)\s*[^'"\n;,]*\?\s*(?:${lit})\s*:\s*(?:${lit})`, 'g');
+  for (const m of src.matchAll(two)) for (const s of [m[1] ?? m[2], m[3] ?? m[4]]) if (s) note(s.replace(/\\'/g, "'"), f.replace('src/client/', ''));
   // confirmBox's other texts (its 2nd-4th strings)
   for (const m of src.matchAll(/confirmBox\(([^)]*)\)/g)) for (const x of m[1].matchAll(/'((?:[^'\\]|\\.)*)'/g)) note(x[1].replace(/\\'/g, "'"), f.replace('src/client/', ''));
 }

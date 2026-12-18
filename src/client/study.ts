@@ -2,9 +2,11 @@ import { starButton } from './stars';
 import { initUserDecks, renderUserDecks } from './userdecks';
 import { exampleFor, loadExamples } from './examples';
 import { hideKanji, kanjiTappable, wordsTappable } from './kanjihelp';
-import { locale } from './i18n';
 import { LEVEL_LABEL, LEVELS, ONO_TYPES, type Level } from '../shared/protocol';
-import { BACKGROUNDS, beta, BORDERS, CHARACTER_DEFS, characterOf, characterUnlocked, type CharacterId, borderUnlocked, flameColor, flameUnlocked, levelOf, staffOf, staffUnlocked, type StaffDef, type BackgroundId, FLAMES, STAFFS, POSE_DEFS, poseOf, poseUnlocked } from '../shared/progress';
+import { BACKGROUNDS, BORDERS, CHARACTER_DEFS, characterOf, characterUnlocked, type CharacterId, borderUnlocked, flameColor, levelOf, staffOf, type StaffDef, type BackgroundId, type Rarity, FLAMES, STAFFS, POSE_DEFS, poseOf, coloursOf, WEAPON_KINDS } from '../shared/progress';
+import { copiesOf, ownsItem, ownsWeapon, SHOP, type ShopKind } from '../shared/gacha'; // 0.9.9.9.9.9 (round 14)
+import { goTo, num, purseIn, stars, weaponPic } from './purse';
+import { poseArt } from './poseart';
 import { arenaPreview, arenaQuality, staffPreview } from './arena';
 import type { ArenaApi } from './arena3d';
 import { artUrl } from './backgrounds';
@@ -16,7 +18,6 @@ import { showStrokeOrder } from './strokes';
 import type { Rating } from '../shared/srs';
 import { api, type DeckCounts, type Profile, type StudyCard } from './api';
 import type { ProfileLook } from '../shared/protocol';
-import { VERSION } from '../shared/version';
 import type { DeckId } from '../shared/srs';
 import { DECK_LABEL, initDecks } from './decks';
 import { backgroundThumb, getTimePref, resolveTime } from './backgrounds';
@@ -415,13 +416,13 @@ type CustTab = 'staff' | 'arena' | 'omni' | 'profile' | 'pose' | 'character';
 interface CustItem {
   id: string; name: string; blurb: string; locked: boolean; lock: string; equipped: boolean;
   tile: () => Node; equip: () => Promise<{ profile: Profile }>; lockedToast: string;
+  /** 0.9.9.9.9.9 (round 14): its stars, and where a locked one is got */ rarity: Rarity; get?: { label: string; go: () => void };
 }
 let custTab: CustTab = 'character'; // (0.9.9.9.5.3: the Hero Locker opens on your character)
 const picked: Partial<Record<CustTab, string>> = {};
 let cust: { profile: Profile; isAdmin: boolean; onTimeChange: () => void } | null = null;
 let preview: StaffPreview | null = null;
 let previewTried = false;
-let staffThumbs: Record<string, string> = {};
 
 const el = (tag: string, cls = '', text?: string | number) => {
   const e = document.createElement(tag);
@@ -430,7 +431,6 @@ const el = (tag: string, cls = '', text?: string | number) => {
   return e;
 };
 
-/** Staffs unlock by login streak, backgrounds and flames by level; admins have everything. */
 // 0.9.9.9.5.5: Customize opened only after ~10 s on a phone — the 3D previews were made (and every staff drawn for
 // its tile) before the screen could show. Now the screen shows at once; the 3D starts a moment later, and the staff
 // pictures are drawn one at a time while the phone is idle (and kept for the next visit).
@@ -450,47 +450,17 @@ export function openCustomize(profile: Profile, isAdmin = false, onTimeChange: (
   }, 60));
 }
 
-// (new pictures with each version: the staffs may have changed — 0.9.9.9.9.5: and with each change of the models within a
-// version, THUMBS_REV: the remade swords kept showing their old pictures)
-const THUMBS_REV = 8; // (0.9.9.9.9.8 round 15: the Halo and Celestial blades without their rings; 0.9.9.9.9.7 round 7: the Celestial guard inlaid, the single-edged blades turned; 0.9.9.9.9.7 round 6: the Celestial Blade's crescent guard; round 6: the Verdant staff is one solid wood; 0.9.9.9.9.7 round 5: the swords remade)
-const THUMBS_KEY = `kb:staffThumbs:${VERSION}:${THUMBS_REV}`;
-const idle = (cb: () => void) => ((globalThis as unknown as { requestIdleCallback?: (f: () => void, o?: object) => number }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 120)))(cb, { timeout: 1500 });
-/** 0.9.9.9.7.4: staffs whose picture is still to be drawn (drawn only while Customize is open — see step) */
-let thumbsTodo: string[] = [];
-let thumbsRunning = false;
 async function ensurePreview() {
-  if (previewTried) { if (custTab === 'staff') renderCustomize(); drawThumbs(); return; }
+  if (previewTried) { if (custTab === 'staff') renderCustomize(); return; }
   previewTried = true;
-  try { staffThumbs = { ...JSON.parse(localStorage.getItem(THUMBS_KEY) ?? '{}'), ...staffThumbs }; } catch { /* none kept */ }
+  // (0.9.9.9.9.9 round 14: the pictures of the weapons are the game's own files now, public/convene - the ones kept here go)
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k?.startsWith('kb:staffThumbs:')) localStorage.removeItem(k); } } catch { /* private mode */ }
   preview = await staffPreview($<HTMLCanvasElement>('staffCanvas'));
   renderCustomize();
-  if (!preview) return;
-  thumbsTodo = STAFFS.map((s) => s.id).filter((id) => !staffThumbs[id]);
-  drawThumbs();
 }
-function drawThumbs() {
-  if (thumbsRunning || !thumbsTodo.length) return;
-  thumbsRunning = true;
-  const todo = thumbsTodo;
-  const step = () => {
-    // (0.9.9.9.7.4: only while Customize is open — it went on drawing every staff after you left, and the screens
-    // after it stayed busy for seconds on a phone; the rest is drawn on your next visit)
-    if ($('customize').hidden) { thumbsRunning = false; return; }
-    const id = todo.shift();
-    if (!id || !preview) {
-      try {
-        for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k?.startsWith('kb:staffThumbs:') && k !== THUMBS_KEY) localStorage.removeItem(k); }
-        localStorage.setItem(THUMBS_KEY, JSON.stringify(staffThumbs));
-      } catch { /* full */ }
-      thumbsRunning = false;
-      if (!$('customize').hidden) renderCustomize();
-      return;
-    }
-    try { staffThumbs[id] = preview.thumbs([id], 128, 128)[0]; } catch { /* skip it */ }
-    idle(step);
-  };
-  idle(step);
-}
+
+/** 0.9.9.9.9.9 (round 14): the profile changed while Customize is open (a weapon put on from a chest, a purchase) */
+export function customizeProfile(p: Profile) { if (cust && cust.profile !== p && !$('customize').hidden) { cust.profile = p; renderCustomize(); } }
 
 /** 0.9.9.9.5.3: the Hero Locker's slots — your loadout, on both sides of you (they were tabs along the top) */
 const SLOTS: { tab: CustTab; label: string; side: 'left' | 'right' }[] = [
@@ -505,28 +475,27 @@ let trayTab: CustTab | null = null; // (the tray slides up when the slot changes
 /** 0.9.9.9.5.5: no slot picked — the camera swings slowly round you (tap the open slot again to get back here) */
 let orbitIdle = true;
 
-const thisMonth = () => new Date().getMonth() + 1;
-const monthName = (m: number) => new Date(2026, m - 1, 15).toLocaleDateString(locale(), { month: 'long' });
 
-// ── 0.9.9.9.9.1: a staff and its colours ───────────────────────────────────────────────────────────────────────
-/** a classic staff and the seasonal colours made from it (the classic one first) */
-const staffColours = (family: string) => STAFFS.filter((s) => s.id === family || s.base === family);
-const staffLock = (s: StaffDef) => (s.book ? `${s.learned} spells learned` /* (0.9.9.9.9.9 round 13) */ : s.league ? `${s.league === 'KANA' ? 'Kana' : s.league} league` : s.season ? `${monthName(s.season)} goals` : s.streak ? `${s.streak}-day streak` : '');
-const staffToast = (s: StaffDef, best: number, learned = 0) => (s.book ? `Learn ${s.learned} spells to unlock the ${s.name} (you have ${learned})` : s.league ? `Reach the ${s.league === 'KANA' ? 'Kana' : s.league} league in the Daily challenge to unlock the ${s.name}` /* (0.9.9.9.9.9 round 7: reached, not passed) */ : s.season
-  ? `The ${s.name} is the ${monthName(s.season)} reward - complete that month's goals (see Progress)${s.season === thisMonth() ? ' - it\'s on now!' : ''}`
-  : `Log in ${s.streak} days in a row to unlock the ${s.name} (your best: ${best})`);
-function staffTile(id: string): Node {
-  if (staffThumbs[id]) { const img = document.createElement('img'); img.src = staffThumbs[id]; img.alt = ''; return img; }
-  const g = el('div', 'pixel-staff'); g.innerHTML = staffSvg(id); return g;
-}
+// ── 0.9.9.9.9.1: a staff and its colours. 0.9.9.9.9.9 (round 14, the owner: "If you pull the same weapon multiple times, you will unlock
+// the new color variant"): every weapon has three more colours, opened by its 2nd, 3rd and 4th copy; which are yours is in your purse ──
+const COPY = ['', '2nd', '3rd', '4th'];
+/** a weapon of yours? (someone else's look: what they wear is all that is asked) */
+const haveWeapon = (p: Profile, id: string, all: boolean) => all || ownsWeapon(purseIn(p), id);
+const staffLock = (s: StaffDef) => (s.base ? `${COPY[coloursOf(s.base).findIndex((x) => x.id === s.id)]} copy` : 'In Convene');
+const staffToast = (s: StaffDef, p: Profile) => {
+  if (!s.base) return `The ${s.name} comes out of the chests in Convene`;
+  const base = staffOf(s.base), need = coloursOf(s.base).findIndex((x) => x.id === s.id) + 1, have = copiesOf(purseIn(p), s.base);
+  return have ? `The ${COPY[need - 1]} copy of the ${base.name} opens this colour (you have ${have})` : `Get the ${base.name} in Convene first: more copies open its colours`;
+};
+const toConvene = (s: StaffDef) => ({ label: 'Get it in Convene', go: () => goTo.convene(s.kind) });
+function staffTile(id: string): Node { return weaponPic(id); }
 /** the colour picked for each staff on its preview (until then: the one you have on, or the classic one) */
 const staffShade: Record<string, string> = {};
 /** one colour of a staff, as Customize shows it (its name, how to get it, Equip) */
-function colourItem(v: StaffDef, profile: Profile, isAdmin: boolean): CustItem {
-  const best = Math.max(profile.bestStreak ?? 0, profile.streak ?? 0);
+function colourItem(v: StaffDef, profile: Profile, all: boolean): CustItem {
   return {
-    id: v.id, name: v.name, blurb: v.blurb,
-    locked: !isAdmin && !staffUnlocked(v.id, best, profile.unlocks, profile.xp, profile.learned), lock: staffLock(v), lockedToast: staffToast(v, best, profile.learned),
+    id: v.id, name: v.name, blurb: v.blurb, rarity: v.rarity,
+    locked: !haveWeapon(profile, v.id, all), lock: staffLock(v), lockedToast: staffToast(v, profile), get: toConvene(v),
     equipped: staffOf(profile.staff).id === v.id,
     tile: () => staffTile(v.id), equip: () => api.setStaff(v.id),
   };
@@ -538,27 +507,29 @@ function lockIcon(): Node {
   return s;
 }
 function shownColour(family: string, profile: Profile): StaffDef {
-  const vars = staffColours(family);
+  const vars = coloursOf(family);
   return vars.find((v) => v.id === staffShade[family]) ?? vars.find((v) => v.id === staffOf(profile.staff).id) ?? vars[0];
 }
 
-function custItems(profile: Profile, isAdmin: boolean, tab: CustTab = custTab): CustItem[] {
+/** something from the shop: yours, or how to get it */
+function fromShop(profile: Profile, kind: ShopKind, id: string, all: boolean) {
+  const it = SHOP.find((x) => x.kind === kind && x.id === id), locked = !all && !!it && !ownsItem(purseIn(profile), kind, id);
+  return { locked, lock: it ? `${num(it.price)} coins` : '', lockedToast: it ? `It is in the shop for ${num(it.price)} coins` : '', get: { label: 'Buy it in the shop', go: () => goTo.shop(kind) } };
+}
+/** (`all`: someone else's look - what they wear is never locked; an admin has every border and character, but weapons and the shop's things are got like everyone's) */
+function custItems(profile: Profile, isAdmin: boolean, tab: CustTab = custTab, all = false): CustItem[] {
   const lvl = levelOf(profile.xp);
-  const best = Math.max(profile.bestStreak ?? 0, profile.streak ?? 0);
   const time = resolveTime(getTimePref());
   if (tab === 'staff') {
-    // 0.9.9.9.9.1: the five staffs, each with its colours — the seasonal staffs are colours of a classic one (Blossom
-    // and Moon of the Verdant, Jade and Maple of the Ember, Frost and Abyss of the Tide), picked with the buttons on
-    // the preview. The tile shows the colour you have on.
+    // 0.9.9.9.9.1: the weapons, each with its colours, picked with the buttons on the preview. The tile shows the colour you have on.
     const mine = staffOf(profile.staff).id;
-    return STAFFS.filter((s) => !s.base).map((fam) => {
-      const vars = staffColours(fam.id);
+    return WEAPON_KINDS.flatMap((k) => STAFFS.filter((s) => !s.base && s.kind === k)).map((fam) => {
+      const vars = coloursOf(fam.id);
       const on = vars.find((v) => v.id === mine);
       const face = on ?? fam;
-      const open = vars.filter((v) => isAdmin || staffUnlocked(v.id, best, profile.unlocks, profile.xp, profile.learned));
       return {
-        id: fam.id, name: face.name, blurb: face.blurb,
-        locked: !open.length, lock: staffLock(fam), lockedToast: staffToast(fam, best, profile.learned),
+        id: fam.id, name: face.name, blurb: face.blurb, rarity: fam.rarity,
+        locked: !haveWeapon(profile, fam.id, all) && !on, lock: staffLock(fam), lockedToast: staffToast(fam, profile), get: toConvene(fam),
         equipped: !!on,
         tile: () => staffTile(face.id),
         equip: () => api.setStaff(face.id),
@@ -567,9 +538,8 @@ function custItems(profile: Profile, isAdmin: boolean, tab: CustTab = custTab): 
   }
   if (tab === 'arena') {
     return BACKGROUNDS.map((b) => ({
-      id: b.id, name: b.name, blurb: 'The scene behind every battle (and its sounds in the menus).',
-      locked: !isAdmin && !beta.open && lvl < b.level, lock: `Level ${b.level}`,
-      lockedToast: `Reach level ${b.level} to unlock ${b.name}`,
+      id: b.id, name: b.name, blurb: 'The scene behind every battle (and its sounds in the menus).', rarity: b.rarity as Rarity,
+      ...fromShop(profile, 'arena', b.id, all),
       equipped: profile.background === b.id,
       tile: () => { const d = el('div', 'bg-thumb'); d.innerHTML = backgroundThumb(b.id, time); return d; },
       equip: () => api.setBackground(b.id as BackgroundId),
@@ -577,7 +547,7 @@ function custItems(profile: Profile, isAdmin: boolean, tab: CustTab = custTab): 
   }
   if (tab === 'profile') {
     return BORDERS.map((b) => ({
-      id: b.id, name: b.name === 'No border' ? b.name : `${b.name} border`, blurb: `${b.blurb} Round your profile picture - everyone sees it in lobbies, battles and on your profile card.`,
+      id: b.id, name: b.name === 'No border' ? b.name : `${b.name} border`, blurb: `${b.blurb} Round your profile picture - everyone sees it in lobbies, battles and on your profile card.`, rarity: b.rarity,
       locked: !isAdmin && !borderUnlocked(b.id, lvl, profile.unlocks), lock: b.league ? `${b.league === 'KANA' ? 'Kana' : b.league} league` : b.unlock ? 'Tutorial' : `Level ${b.level}`,
       lockedToast: b.league ? `Reach the ${b.league === 'KANA' ? 'Kana' : b.league} league in the Daily challenge to unlock the ${b.name} border`
         : b.unlock ? 'Finish the tutorial to get the Beta border' : `Reach level ${b.level} to unlock the ${b.name} border`,
@@ -590,7 +560,7 @@ function custItems(profile: Profile, isAdmin: boolean, tab: CustTab = custTab): 
     // 0.9.9.9.5.2: your character — picked here (it came from your levels); the Daily challenge leagues unlock them
     const mine = characterOf(profile.unlocks); // (0.9.9.9.9.5: they come with levels now)
     return CHARACTER_DEFS.map((d) => ({
-      id: d.id, name: d.name, blurb: `${d.blurb} Everyone sees your character in battles.`,
+      id: d.id, name: d.name, blurb: `${d.blurb} Everyone sees your character in battles.`, rarity: d.rarity,
       locked: !isAdmin && !characterUnlocked(d.id, profile.unlocks, profile.xp), lock: `Level ${d.level}`,
       lockedToast: `Reach level ${d.level} to unlock the ${d.name}`,
       equipped: mine === d.id,
@@ -601,57 +571,29 @@ function custItems(profile: Profile, isAdmin: boolean, tab: CustTab = custTab): 
   if (tab === 'pose') {
     const mine = poseOf(profile.unlocks);
     return POSE_DEFS.map((d) => ({
-      id: d.id, name: d.name, blurb: `${d.blurb} ${d.id === 'none' ? '' : 'You strike it while you’re on fire - 5 correct casts in a row, or your Omnipotence - and everyone in the battle sees it.'}`.trim(),
-      locked: !isAdmin && !poseUnlocked(d.id, profile.learned ?? 0), lock: `${d.learned} spells learned`,
-      lockedToast: `Learn ${d.learned} spells to unlock the ${d.name} pose (you have ${profile.learned ?? 0})`,
+      id: d.id, name: d.name, blurb: `${d.blurb} ${d.id === 'none' ? '' : 'You strike it while you’re on fire - 5 correct casts in a row, or your Omnipotence - and everyone in the battle sees it.'}`.trim(), rarity: d.rarity,
+      ...fromShop(profile, 'pose', d.id, all),
       equipped: mine === d.id,
       tile: () => { const t = el('div', 'pose-tile'); t.innerHTML = poseArt(d.id); return t; },
       equip: () => api.setPose(d.id),
     }));
   }
   return FLAMES.map((f) => ({
-    id: f.id, name: `${f.name} flames`, blurb: f.season ? `${monthName(f.season)} reward: complete that month's goals (Progress page). Wraps you at 5 in a row and during your Omnipotence.` : 'Wraps you at 5 correct casts in a row (Reading, Writing, Rapid, Boss) and while your Omnipotence (hero power) is active in Deck Duel. Everyone sees your colour.',
-    locked: !isAdmin && !flameUnlocked(f.id, profile.xp, profile.unlocks), lock: f.season ? `${monthName(f.season)} goals` : `Level ${f.level}`,
-    lockedToast: f.season ? `${f.name} flames are the ${monthName(f.season)} reward - complete that month's goals (see Progress)${f.season === thisMonth() ? ' - it\'s on now!' : ''}` : `Reach level ${f.level} to unlock ${f.name} flames`,
+    id: f.id, name: `${f.name} flames`, blurb: 'Wraps you at 5 correct casts in a row (Reading, Writing, Rapid, Boss) and while your Omnipotence (hero power) is active in Deck Duel. Everyone sees your colour.', rarity: f.rarity,
+    ...fromShop(profile, 'flame', f.id, all),
     equipped: (profile.flame ?? 'blue') === f.id,
     tile: () => { const d = el('span', 'flame-dot big'); d.style.setProperty('--c', f.color); return d; },
     equip: () => api.setFlame(f.id),
   }));
 }
 
-/**
- * 0.9.9.7.1: a little drawing of each combo pose (it was an emoji) — a robed wizard with a glowing staff:
- * standing, floating with a bent leg, side-on aiming the staff, the staff upright in both hands.
- */
-function poseArt(id: string): string {
-  const robe = '#a58bff', robeLo = '#7a5ce6', skin = '#ffe2cc', wood = '#c08850', gem = '#8ff0ff';
-  const glow = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="7" fill="${gem}" opacity=".28"/><circle cx="${x}" cy="${y}" r="3.6" fill="${gem}"/>`;
-  const shadow = (y: number, w: number) => `<ellipse cx="40" cy="${y}" rx="${w}" ry="3" fill="#000" opacity=".22"/>`;
-  const head = (x: number, y: number, tilt = 0) => `<g transform="rotate(${tilt} ${x} ${y})"><path d="M${x - 11} ${y - 5} L${x + 11} ${y - 5} L${x + 2} ${y - 25} Z" fill="${robeLo}"/><rect x="${x - 13}" y="${y - 7}" width="26" height="4" rx="2" fill="${robeLo}"/><circle cx="${x}" cy="${y + 3}" r="6.5" fill="${skin}"/></g>`;
-  let art = '';
-  if (id === 'float') {
-    art = `${shadow(74, 10)}<path d="M33 30 L47 30 L52 54 L28 54 Z" fill="${robe}"/><path d="M34 54 L33 64" stroke="${robeLo}" stroke-width="4" stroke-linecap="round"/><path d="M45 54 L48 60 L42 63" stroke="${robeLo}" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      ${head(40, 24)}<path d="M33 34 L24 42" stroke="${robe}" stroke-width="4" stroke-linecap="round"/><path d="M47 34 L54 40" stroke="${robe}" stroke-width="4" stroke-linecap="round"/><path d="M57 14 L54 62" stroke="${wood}" stroke-width="3" stroke-linecap="round"/>${glow(57, 13)}
-      <path d="M20 60 q4 -4 8 0 M52 66 q4 -4 8 0" stroke="${gem}" stroke-width="1.5" fill="none" opacity=".7"/>`;
-  } else if (id === 'aim') {
-    art = `${shadow(72, 12)}<path d="M30 34 L42 34 L46 68 L26 68 Z" fill="${robe}"/>${head(36, 28, -4)}<path d="M40 38 L54 40" stroke="${robe}" stroke-width="4" stroke-linecap="round"/><circle cx="55" cy="40" r="2.6" fill="${skin}"/>
-      <path d="M46 41 L70 39" stroke="${wood}" stroke-width="3" stroke-linecap="round"/>${glow(71, 39)}<path d="M74 34 l4 -3 M75 39 h5 M74 44 l4 3" stroke="${gem}" stroke-width="1.5" stroke-linecap="round"/>`;
-  } else if (id === 'twohand') {
-    art = `${shadow(72, 12)}<path d="M31 34 L49 34 L54 68 L26 68 Z" fill="${robe}"/>${head(40, 28)}<path d="M40 10 L40 70" stroke="${wood}" stroke-width="3" stroke-linecap="round"/>${glow(40, 9)}
-      <path d="M32 38 L38 46 M48 38 L42 52" stroke="${robe}" stroke-width="4" stroke-linecap="round"/><circle cx="40" cy="46" r="2.8" fill="${skin}"/><circle cx="40" cy="52" r="2.8" fill="${skin}"/>`;
-  } else {
-    art = `${shadow(72, 12)}<path d="M31 34 L49 34 L54 68 L26 68 Z" fill="${robe}"/>${head(40, 28)}<path d="M32 38 L28 52 M48 38 L54 46" stroke="${robe}" stroke-width="4" stroke-linecap="round"/><path d="M58 16 L54 70" stroke="${wood}" stroke-width="3" stroke-linecap="round"/>${glow(58, 15)}`;
-  }
-  return `<svg viewBox="4 4 78 74" aria-hidden="true">${art}</svg>`;
-}
-const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
 const CUST_SUB: Record<CustTab, (p: Profile) => string> = {
-  staff: (p) => `The staff in your hand (other players see it too). Classic staffs unlock with your login streak - your best: ${days(Math.max(p.bestStreak ?? 0, p.streak ?? 0))}. Each has seasonal colours, the monthly rewards (see Progress): pick one with the buttons on the preview. Tap a staff to hear its spell.`,
-  arena: () => 'The background of your battles. Backgrounds unlock as you level up (each level needs 1000 XP more than the last).',
+  staff: () => 'The weapon in your hand - the other players see it too. New ones come from Convene, and more copies of one open its other colours: pick them with the buttons on the preview. Tap a weapon to hear its spell.',
+  arena: () => 'The background of your battles. More arenas are in the shop.',
   profile: () => 'Your profile card: a frame round your picture (the Beta one, and one for each Daily challenge league you reach) and up to 3 achievement badges under your name.',
   character: (p) => `Your character in battles. The Goblin is yours from the start; the Knight comes at level 5, the Witch at level 10 and the Wizard at level 15. You are level ${levelOf(p.xp)}.`,
-  pose: () => 'Combo pose: what your character does while it’s on fire (5 in a row, or Omnipotence) - float, take aim, or hold the staff in both hands. New poses unlock as you learn spells (100, 200, 300).',
-  omni: () => 'Omnipotence: the flames of a 5× combo in battle, and of your Omnipotence (hero power) in Deck Duel. More colours unlock as you level up.',
+  pose: () => 'Combo pose: what your character does while it’s on fire (5 in a row, or Omnipotence) - float, take aim, or hold the staff in both hands. New poses are in the shop.',
+  omni: () => 'Omnipotence: the flames of a 5× combo in battle, and of your Omnipotence (hero power) in Deck Duel. More colours are in the shop.',
 };
 
 function renderCustomize() {
@@ -663,13 +605,13 @@ function renderCustomize() {
       const its = custItems(profile, isAdmin, slot.tab);
       const on = its.find((i) => i.equipped) ?? its[0];
       // (0.9.9.9.9.1: the staffs count their colours too)
-      const have = slot.tab === 'staff' ? STAFFS.filter((x) => isAdmin || staffUnlocked(x.id, Math.max(profile.bestStreak ?? 0, profile.streak ?? 0), profile.unlocks, profile.xp, profile.learned)).length : its.filter((i) => !i.locked).length;
+      const have = slot.tab === 'staff' ? STAFFS.filter((x) => haveWeapon(profile, x.id, false)).length : its.filter((i) => !i.locked).length;
       const all = slot.tab === 'staff' ? STAFFS.length : its.length;
       const sel0 = !orbitIdle && slot.tab === custTab;
       const b = el('button', `lk-slot${sel0 ? ' on' : ''}`) as HTMLButtonElement;
       b.type = 'button'; b.dataset.tab = slot.tab;
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(sel0));
-      const pic = el('div', `lk-pic ${slot.tab}`); if (on) pic.append(on.tile());
+      const pic = el('div', `lk-pic k-${slot.tab}${on ? ` rar r${on.rarity}` : ''}`); if (on) pic.append(on.tile());
       const txt = el('div', 'lk-txt');
       txt.append(el('small', '', slot.label), el('b', '', on?.name ?? '—'), el('span', 'lk-count', `${have} / ${all}`));
       b.append(pic, txt);
@@ -715,10 +657,10 @@ function renderCustomize() {
 
   $('custGrid').className = `cust-grid ${custTab}`;
   $('custGrid').replaceChildren(...items.map((it) => {
-    const b = el('button', 'cust-item' + (it === sel ? ' sel' : '') + (it.equipped ? ' equipped' : '') + (it.locked ? ' locked' : ''));
+    const b = el('button', `cust-item rar r${it.rarity}` + (it === sel ? ' sel' : '') + (it.equipped ? ' equipped' : '') + (it.locked ? ' locked' : ''));
     b.setAttribute('aria-pressed', String(it === sel));
     const pic = el('div', 'ci-pic'); pic.append(it.tile());
-    b.append(pic, el('div', 'ci-name', it.name), el('div', 'ci-state', it.equipped ? '✓ Equipped' : it.locked ? `Locked · ${it.lock}` : 'Unlocked'));
+    b.append(pic, stars(it.rarity), el('div', 'ci-name', it.name), el('div', 'ci-state', it.equipped ? '✓ Equipped' : it.locked ? it.lock : 'Yours'));
     // (0.9.9.9.8: a staff, tapped, casts its sound — every staff has its own)
     b.onclick = () => { picked[custTab] = it.id; if (custTab === 'staff') audio.sfx.cast(shownColour(it.id, profile).id, 1); renderCustomize(); };
     b.ondblclick = () => void equip(custTab === 'staff' ? colourItem(shownColour(it.id, profile), profile, isAdmin) : it);
@@ -759,7 +701,7 @@ function renderCustomize() {
   if (custTab === 'staff') {
     if (preview) preview.show(cur.id);
     else { const g = el('div', 'pixel-staff big'); g.innerHTML = staffSvg(cur.id); stage2.replaceChildren(g); }
-    const vars = staffColours(sel.id);
+    const vars = coloursOf(sel.id);
     sw.replaceChildren(...(vars.length > 1 ? vars : []).map((v) => {
       const it = colourItem(v, profile, isAdmin);
       const b = el('button', `cs-sw${v.id === cur.id ? ' on' : ''}${it.locked ? ' locked' : ''}${it.equipped ? ' equipped' : ''}`) as HTMLButtonElement;
@@ -806,11 +748,13 @@ function renderCustomize() {
   }
 
   // name, description, Equip
-  const btn = el('button', 'big cust-equip', cur.equipped ? '✓ Equipped' : cur.locked ? (cur.lock.startsWith('Level') ? `Unlocks at ${cur.lock.replace('Level', 'level')}` : cur.lock === 'Tutorial' ? 'Finish the tutorial to unlock' : cur.lock.endsWith('goals') ? `Unlocks with the ${cur.lock}` : cur.lock.endsWith('learned') ? `Unlocks at ${cur.lock}` : cur.lock.endsWith('league') ? `Unlocks in the ${cur.lock}` : `Unlocks at a ${cur.lock}`) : 'Equip') as HTMLButtonElement;
+  // (round 14: a locked weapon leads to Convene, the shop's things to the shop)
+  const way = cur.locked ? cur.get : undefined;
+  const btn = el('button', 'big cust-equip', cur.equipped ? '✓ Equipped' : way ? way.label : cur.locked ? (cur.lock.startsWith('Level') ? `Unlocks at ${cur.lock.replace('Level', 'level')}` : cur.lock === 'Tutorial' ? 'Finish the tutorial to unlock' : `Unlocks in the ${cur.lock}`) : 'Equip') as HTMLButtonElement;
   btn.disabled = cur.equipped;
-  btn.classList.toggle('locked', cur.locked);
-  btn.onclick = () => void equip(cur);
-  const info: Node[] = [el('h3', '', cur.name), el('p', 'sub', cur.blurb)];
+  btn.classList.toggle('locked', cur.locked && !way);
+  btn.onclick = () => (way ? way.go() : void equip(cur));
+  const info: Node[] = [el('h3', '', cur.name), stars(cur.rarity), el('p', 'sub', cur.blurb)];
   if (custTab === 'staff' && cur.locked) info.push(el('p', 'cust-how', cur.lockedToast)); // (0.9.9.9.9.1: how to get it)
   if (in3d && custTab === 'arena') { const t = el('div', 'cust-2d'); const th = el('div', 'bg-thumb'); th.innerHTML = backgroundThumb(sel.id as BackgroundId, resolveTime(getTimePref())); t.append(th, el('span', 'hint', '2D arena')); info.push(t); }
   if (in3d && custTab === 'omni') {
@@ -854,10 +798,10 @@ export function lookCard(look: ProfileLook, pic: string | null, name: string): H
   // the slots
   const grid = el('div', 'look-slots');
   for (const slot of SLOTS) {
-    const its = custItems(p, true, slot.tab);
+    const its = custItems(p, true, slot.tab, true);
     const on = its.find((i) => i.equipped) ?? its[0];
     const cell = el('div', 'look-slot');
-    const tile = el('div', `lk-pic ${slot.tab}`);
+    const tile = el('div', `lk-pic k-${slot.tab}`);
     if (slot.tab === 'profile') {
       const d = el('div', `ci-avatar${pic ? ' has-pic' : ''}${ui.borderCls(look.border)}`);
       if (pic) { const img = ui.picEl(pic, 'pic fill'); if (img) d.append(img); } else d.textContent = (name || '✦').slice(0, 1).toUpperCase();

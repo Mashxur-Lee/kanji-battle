@@ -22,7 +22,7 @@ test('0.9.9.9.9.1 version, patch notes, Russian for the new words', () => {
 // ── Customize: five staffs, their colours on the preview ─────────────────────────────────────────────────────────
 test('0.9.9.9.9.1 Customize lists the five staffs; their colours are buttons on the preview that show and equip (a locked one says how)', () => {
   const study = src('src/client/study.ts');
-  assert.match(study, /return STAFFS\.filter\(\(s\) => !s\.base\)\.map\(\(fam\) => \{/, 'the classic staffs only');
+  assert.match(study, /return WEAPON_KINDS\.flatMap\(\(k\) => STAFFS\.filter\(\(s\) => !s\.base && s\.kind === k\)\)\.map\(\(fam\) => \{/, 'the weapons, not their colours');
   assert.equal(STAFFS.filter((s) => !s.base && !s.sword && !s.book).length, 5); // (0.9.9.9.9.5: and five swords; 0.9.9.9.9.9 round 13: five books)
   for (const s of STAFFS.filter((x) => x.base)) assert.ok(STAFFS.some((b) => b.id === s.base && !b.base), `${s.id}: a colour of a classic staff`);
   // a colour tapped: shown, its sound, then put on — or, locked, how to get it
@@ -89,7 +89,7 @@ test('0.9.9.9.9.1 a staff feels its enemy nearly down (from 45% HP), and every s
 test('0.9.9.9.9.1 hits in the staff\'s colours: the spell flies in it, the screen flash uses it, every staff\'s hit remade', () => {
   const a3 = src('src/client/arena3d.ts');
   assert.match(a3, /layout !== 'deck' && from !== 'boss' \? spellColour\(from\)/);
-  assert.match(a3, /hits\.impact\(kind, \{ ground, chest, height, main, tint, seasonal: !!def\.season, firstPerson(, tilt)? \}, lightning\);/); // (0.9.9.9.9.8: + a sword wave's tilt)
+  assert.match(a3, /hits\.impact\(kind, \{ ground, chest, height, main, tint, seasonal: !!def\.base, firstPerson(, tilt)? \}, lightning\);/); // (0.9.9.9.9.8: + a sword wave's tilt)
   const css = src('public/style.css');
   for (const k of ['bolt', 'frost', 'fire']) assert.match(css, new RegExp(`\\.arena3d-hit\\.${k} \\{[^}]*var\\(--hit`), `${k} uses the staff's colour`);
   const hits = src('src/client/staffhits.ts');

@@ -3,7 +3,7 @@
 // ranks by correct answers, then total time.
 
 import { locale, tr } from './i18n';
-import { staffSvg } from './art2d';
+import { purseIcon } from './purse';
 import { LEVEL_LABEL } from '../shared/protocol';
 import * as offline from './offline';
 import { api, type DailyAnswer, type DailyOverview, type DailyPast, type DailyWord } from './api';
@@ -139,11 +139,11 @@ function ladder(current: string, next?: string) {
     if (state === 'now') step.append(el('span', 'lg-you', tr('You')));
     // (0.9.9.9.6.4: a league's rewards come when you pass it — shown on yours and the ones ahead; round 7: when you reach it —
     // on the ones ahead you haven't reached yet)
-    const { border, sword } = leagueRewards(l);
-    if (state === 'ahead' && !passedNow.includes(l) && (border || sword)) {
+    const { border, keys } = leagueRewards(l);
+    if (state === 'ahead' && !passedNow.includes(l)) {
       const rw = el('div', 'lg-rw');
       if (border) { const d = el('span', `avatar lg-rw-av${ui.borderCls(border.id)}`, (ui.myName() || '✦').slice(0, 1).toUpperCase()); d.title = tr(`${border.name} border`); rw.append(d); }
-      if (sword) { const c = el('span', 'lg-rw-char lg-rw-sword'); c.innerHTML = staffSvg(sword.id); c.title = sword.name; rw.append(c); } // (0.9.9.9.9.5: the league's sword)
+      const c = el('span', 'lg-rw-keys'); c.append(purseIcon('key'), el('b', '', String(keys))); c.title = tr(`${keys} keys`); rw.append(c); // (round 14: five keys; it was the league's sword)
       step.append(rw);
     }
     row.append(step);

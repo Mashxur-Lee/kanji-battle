@@ -31,7 +31,7 @@ export interface ClashHooks {
 }
 /** 0.9.9.9.9.6 (round 7): a finished game of Grammar Clash, as Match history shows it */
 export interface ClashRecord {
-  at: number; ranked: boolean; level: string; place: number;
+  at: number; ranked: boolean; level: string; place: number; /** 0.9.9.9.9.9 (round 14): how many of them were people */ people?: number;
   players: Array<{ id: string; name: string; avatar: string; score: number; right: number; best: number }>;
   rounds: Array<{ jp: string; options: string[]; answer: number; filled: string; en: string; ru: string; pattern: string; double: boolean; /** (round 12) a ★ question: the whole sentence */ full?: string;
     picks: Record<string, { k: number | null; right: boolean; points: number }>; standings: Array<{ id: string; score: number }> }>;
@@ -399,7 +399,8 @@ export class GrammarHub {
     if (this.hooks.record && r.log?.length) {
       const order = this.order(r);
       const players = order.map((id) => r.seats.get(id)!).map((s) => ({ id: s.id, name: s.name, avatar: s.avatar, score: s.score, right: s.right, best: s.best }));
-      for (const s of r.seats.values()) if (!s.guest && !s.bot) this.hooks.record(s.id, { at: this.now(), ranked: r.ranked, level: r.level, place: order.indexOf(s.id) + 1, players, rounds: r.log });
+      const people = [...r.seats.values()].filter((s) => !s.bot); // (0.9.9.9.9.9 round 14: an online match needs somebody else)
+      for (const s of r.seats.values()) if (!s.guest && !s.bot) this.hooks.record(s.id, { at: this.now(), ranked: r.ranked, level: r.level, place: order.indexOf(s.id) + 1, players, people: people.length, rounds: r.log });
     }
     r.log = [];
     if (r.ranked && this.hooks.settle) {

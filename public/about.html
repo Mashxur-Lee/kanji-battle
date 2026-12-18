@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kanji Wizards: a free multiplayer game for learning kanji and Japanese</title>
 <meta name="description" content="Kanji Wizards is a free online game for learning Japanese. Read or write kanji to cast spells in real-time duels, study with spaced repetition, JLPT N5 to N1. Web, Android and Windows.">
+<meta name="theme-color" content="#0d0a1a">
 <link rel="canonical" href="https://kanjiwizards.me/about.html">
 <link rel="alternate" hreflang="en" href="https://kanjiwizards.me/about.html">
 <link rel="alternate" hreflang="ru" href="https://kanjiwizards.me/about-ru.html">
@@ -16,53 +17,74 @@
 <meta property="og:url" content="https://kanjiwizards.me/about.html">
 <meta property="og:image" content="https://kanjiwizards.me/about/banner.webp">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/legal.css">
+<link rel="icon" href="/icons/favicon-32.png?2" sizes="32x32" type="image/png">
+<link rel="icon" href="/icons/icon-192.png?2" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?2">
+<link rel="preload" as="image" href="/about/hero.webp" media="(min-width: 861px)">
+<link rel="stylesheet" href="/about.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Kanji Wizards","url":"https://kanjiwizards.me/","sameAs":["https://www.instagram.com/kanji_wizards/"],"description":"Kanji Wizards is a free multiplayer game for learning Japanese. Every word you study becomes a spell: read a kanji, type its reading or write it by hand, and your wizard casts it at your opponent.","image":"https://kanjiwizards.me/about/banner.webp","genre":["Educational","Multiplayer","Language learning"],"gamePlatform":["Web browser","Android","Windows"],"playMode":["MultiPlayer","SinglePlayer","CoOp"],"inLanguage":["en","ru"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"en","mainEntity":[{"@type":"Question","name":"What is Kanji Wizards?","acceptedAnswer":{"@type":"Answer","text":"An online multiplayer game at kanjiwizards.me for learning Japanese: kanji, words, kana and grammar. You play it in a browser or in its Android and Windows apps."}},{"@type":"Question","name":"Is it an Anki deck?","acceptedAnswer":{"@type":"Answer","text":"No. Kanji Wizards is a game of its own and has no connection to any Anki deck with a similar name. It does have its own flashcards with spaced repetition."}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes. It is free to play and shows no ads."}},{"@type":"Question","name":"Do I need to know Japanese already?","acceptedAnswer":{"@type":"Answer","text":"No. Start with the hiragana and katakana trainer, then move on to JLPT N5 words."}},{"@type":"Question","name":"Where can I play?","acceptedAnswer":{"@type":"Answer","text":"In a browser at kanjiwizards.me, or in the Android and Windows apps, which you can get from the game's menu."}},{"@type":"Question","name":"Do I need an account?","acceptedAnswer":{"@type":"Answer","text":"No. You can start as a guest and save your progress later with an email address. A guest's progress is deleted after 7 days away."}},{"@type":"Question","name":"Which levels does it cover?","acceptedAnswer":{"@type":"Answer","text":"Hiragana, katakana and JLPT N5 to N1, about 6,700 words."}},{"@type":"Question","name":"Which languages is it in?","acceptedAnswer":{"@type":"Answer","text":"English and Russian."}}]}</script>
 </head>
 <body class="about">
-<!-- 0.9.9.9.9.9 (round 13): what the game is, in a page that needs no script: for people, search engines and AI assistants -->
+<!-- 0.9.9.9.9.9 (round 13): what the game is, in a page that needs no script: for people, search engines and AI assistants (round 14: and one to look at) -->
 <main>
-  <div class="top"><a href="/">← Play Kanji Wizards</a><span class="langs"><a href="/about.html" aria-current="true">English</a> · <a href="/about-ru.html" lang="ru">Русский</a></span></div>
-  <h1>Kanji Wizards: learn Japanese by casting it</h1>
-  <p>Kanji Wizards is a free multiplayer game for learning Japanese. Every word you study becomes a spell: read a kanji, type its reading or write it by hand, and your wizard casts it at your opponent.</p>
-  <p><a class="play" href="/">Play now, no account needed</a></p>
-  <figure><img src="/about/duel.webp" width="1600" height="1000" alt="A Kanji Wizards duel in the 3D arena: the player reads a kanji word and types its reading to cast it"></figure>
+  <section class="hero">
+    <picture><source media="(max-width: 860px)" srcset="/about/hero-p.webp"><img src="/about/hero.webp" width="2400" height="1200" fetchpriority="high" alt="A Kanji Wizards duel seen through the player's eyes: a wizard opponent on a glowing rune circle before a castle at sunset, the player's staff raised"></picture>
+    <div class="bar"><a class="home" href="/" aria-label="Play Kanji Wizards"><img src="/icons/logo.svg" width="64" height="46" alt=""><span>Kanji Wizards</span></a><nav class="langs"><a href="/about.html" lang="en" aria-current="true">English</a><a href="/about-ru.html" lang="ru">Русский</a></nav></div>
+    <div class="say">
+      <h1>Kanji Wizards<span>Learn Japanese by casting it</span></h1>
+      <p>Kanji Wizards is a free multiplayer game for learning Japanese. Every word you study becomes a spell: read a kanji, type its reading or write it by hand, and your wizard casts it at your opponent.</p>
+      <div class="go"><a class="play" href="/">Play now</a><small>Free, no ads, no account needed. In the browser, on Android and on Windows.</small></div>
+    </div>
+  </section>
 
-  <h2>How a duel works</h2>
-  <p>Both wizards see a Japanese word. Answer it correctly and your spell hits. Fast, correct answers in a row build a combo. You can play against friends, other players online or an AI opponent.</p>
-  <ul>
-    <li><b>Kanji Reading:</b> type the reading of the word in kana or romaji.</li>
-    <li><b>Kanji Writing:</b> write the kanji by hand, and the game recognises your strokes.</li>
-    <li><b>Rapid:</b> the first correct answer wins the round.</li>
-    <li><b>Deck Duel:</b> a card game where each card is a word.</li>
-    <li><b>Boss Elimination:</b> up to four players together against a dragon.</li>
-    <li><b>Grammar Clash and Kanji chess:</b> grammar questions for 2 to 8 players, and chess with Japanese along the way.</li>
-  </ul>
-  <figure><img src="/about/writing.webp" loading="lazy" width="1600" height="1000" alt="Writing a kanji by hand in Kanji Wizards with handwriting recognition"></figure>
+  <section class="part">
+    <div>
+      <h2>How a duel works</h2>
+      <ol><li><span><b>Study ten words</b>Each battle starts with a minute to learn them.</span></li><li><span><b>Answer to cast</b>A word appears. Type its reading, and your spell flies.</span></li><li><span><b>Keep the streak going</b>Fast, correct answers in a row build a combo, and the hits grow.</span></li></ol>
+      <p style="margin-top:1.4em">Play against friends, other players online or an AI opponent of any level, from complete beginner to N1.</p>
+    </div>
+    <img class="shot" src="/about/duel-en.webp" loading="lazy" width="1600" height="1000" alt="A Kanji Reading duel: the word is on screen, its reading typed, the spell on its way">
+  </section>
 
-  <h2>Studying kanji, words and grammar</h2>
-  <ul>
-    <li>Spaced-repetition flashcards for JLPT N5, N4, N3, N2 and N1, with stroke order.</li>
-    <li>A hiragana and katakana trainer for complete beginners.</li>
-    <li>Grammar lessons and quizzes, reading passages and onomatopoeia.</li>
-    <li>A Japanese dictionary with English and Russian meanings, which also works offline once downloaded.</li>
-    <li>A daily challenge of ten words, with leagues from Kana to N1.</li>
-  </ul>
-  <figure><img src="/about/study.webp" loading="lazy" width="1600" height="1000" alt="Spaced-repetition kanji flashcards with stroke order"></figure>
-  <figure><img src="/about/daily.webp" loading="lazy" width="1600" height="1000" alt="Daily challenge leagues from Kana to N1"></figure>
+  <section class="part turn">
+    <div>
+      <h2>Write it by hand</h2>
+      <p>In Kanji Writing you draw the kanji with your finger, a pen or the mouse. The game recognises your strokes, and the word you wrote becomes the spell.</p>
+    </div>
+    <img class="shot" src="/about/write-en.webp" loading="lazy" width="1600" height="1000" alt="Writing a kanji by hand in a Kanji Wizards battle">
+  </section>
 
-  <h2>Questions</h2>
-  <h3>Is Kanji Wizards free?</h3>
-  <p>Yes. It is free to play and shows no ads.</p>
-  <h3>Do I need to know Japanese already?</h3>
-  <p>No. Start with the hiragana and katakana trainer, then move on to JLPT N5 words.</p>
-  <h3>Where can I play?</h3>
-  <p>In a browser at <a href="/">kanjiwizards.me</a>, or in the Android and Windows apps, which you can get from the game's menu.</p>
-  <h3>Do I need an account?</h3>
-  <p>No. You can start as a guest and save your progress later with an email address. A guest's progress is deleted after 7 days away.</p>
-  <h3>Which languages is it in?</h3>
-  <p>English and Russian.</p>
-  <p class="muted">Contact: <a href="mailto:kanjiwizards.game@gmail.com">kanjiwizards.game@gmail.com</a> · <a href="https://www.instagram.com/kanji_wizards/" rel="me noopener">Instagram</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy policy</a></p>
+  <section class="modes">
+    <h2>Seven ways to play</h2>
+    <dl><div><dt>Kanji Reading</dt><dd>Type the reading of the word in kana or romaji.</dd></div><div><dt>Kanji Writing</dt><dd>Write the kanji by hand.</dd></div><div><dt>Rapid</dt><dd>The first correct answer wins the round.</dd></div><div><dt>Boss Elimination</dt><dd>Up to four players together against a dragon.</dd></div><div><dt>Deck Duel</dt><dd>A card game where each card is a word.</dd></div><div><dt>Grammar Clash</dt><dd>Grammar questions for 2 to 8 players, quiz-show style.</dd></div><div><dt>Kanji chess</dt><dd>Chess against wizards who speak Japanese, with a review of your game.</dd></div></dl>
+  </section>
+
+  <section class="arms">
+    <div class="text"><h2>Staffs, swords and spell books</h2><p>Everything you wield is earned by studying. Nothing is sold.</p></div>
+    <div class="row"><figure><img src="/about/staff.webp" loading="lazy" width="900" height="900" alt="Staffs: in first person, in a Kanji Wizards arena"><figcaption>Staffs</figcaption></figure><figure><img src="/about/sword.webp" loading="lazy" width="900" height="900" alt="Swords: in first person, in a Kanji Wizards arena"><figcaption>Swords</figcaption></figure><figure><img src="/about/book.webp" loading="lazy" width="900" height="900" alt="Spell books: in first person, in a Kanji Wizards arena"><figcaption>Spell books</figcaption></figure></div>
+  </section>
+
+  <section class="part">
+    <div>
+      <h2>The studying is real</h2>
+      <ul><li>Spaced-repetition flashcards for JLPT N5, N4, N3, N2 and N1, with stroke order</li><li>A hiragana and katakana trainer for complete beginners</li><li>Grammar lessons, quizzes, reading passages and onomatopoeia</li><li>A Japanese dictionary with English and Russian meanings that also works offline</li><li>A daily challenge of ten words, with leagues from Kana to N1</li></ul>
+    </div>
+    <div class="phones"><img src="/about/phone1-en.webp" loading="lazy" width="585" height="1266" alt="The kana trainer on a phone"><img src="/about/phone2-en.webp" loading="lazy" width="585" height="1266" alt="The path of grammar lessons on a phone"><img src="/about/phone3-en.webp" loading="lazy" width="585" height="1266" alt="The quizzes on a phone"></div>
+  </section>
+
+  <section class="ask">
+    <h2>Questions</h2>
+    <div class="all"><div><h3>What is Kanji Wizards?</h3><p>An online multiplayer game at <a href="/">kanjiwizards.me</a> for learning Japanese: kanji, words, kana and grammar. You play it in a browser or in its Android and Windows apps.</p></div><div><h3>Is it an Anki deck?</h3><p>No. Kanji Wizards is a game of its own and has no connection to any Anki deck with a similar name. It does have its own flashcards with spaced repetition.</p></div><div><h3>Is it free?</h3><p>Yes. It is free to play and shows no ads.</p></div><div><h3>Do I need to know Japanese already?</h3><p>No. Start with the hiragana and katakana trainer, then move on to JLPT N5 words.</p></div><div><h3>Where can I play?</h3><p>In a browser at <a href="/">kanjiwizards.me</a>, or in the Android and Windows apps, which you can get from the game's menu.</p></div><div><h3>Do I need an account?</h3><p>No. You can start as a guest and save your progress later with an email address. A guest's progress is deleted after 7 days away.</p></div><div><h3>Which levels does it cover?</h3><p>Hiragana, katakana and JLPT N5 to N1, about 6,700 words.</p></div><div><h3>Which languages is it in?</h3><p>English and Russian.</p></div></div>
+  </section>
+
+  <section class="last">
+    <img src="/bg/worldtree-night.webp" loading="lazy" width="1920" height="1080" alt="">
+    <img class="mark" src="/icons/logo.svg" loading="lazy" width="260" height="186" alt="" style="position:static;height:auto;z-index:0">
+    <h2>Your first spell takes a minute</h2>
+    <a class="play" href="/">Play now</a>
+  </section>
 </main>
+<footer><a href="mailto:kanjiwizards.game@gmail.com">kanjiwizards.game@gmail.com</a><a href="https://www.instagram.com/kanji_wizards/" rel="me noopener">Instagram</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy policy</a></footer>
 </body>
 </html>

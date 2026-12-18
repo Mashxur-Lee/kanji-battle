@@ -4,6 +4,7 @@ dist
 # fresh clone look broken
 public/app.js
 public/arena3d.js
+public/chest3d.js
 public/chessworker.js
 public/handworker.js
 public/move.js
@@ -33,3 +34,4 @@ google-services.json
 # local tools' settings (Blender's connector, the MCP config)
 .mcp.json
 BlenderMCP/
+scripts/chest/__pycache__/

@@ -35,6 +35,9 @@ await build({
 // and the patch's number doesn't change between its rounds: a model changed in Blender reached nobody (the faces, the fists)
 const MODEL_HASH = Object.fromEntries(readdirSync(r('public/models')).filter((x) => x.endsWith('.glb')).map((x) => [`/models/${x}`, createHash('sha1').update(readFileSync(r(`public/models/${x}`))).digest('hex').slice(0, 10)]));
 await build({ entryPoints: [r('src/client/arena3d.ts')], bundle: true, minify: true, outfile: r('public/arena3d.js'), target: 'es2020', logLevel: 'warning', define: { __KW_MODELS__: JSON.stringify(MODEL_HASH) } });
+// 0.9.9.9.9.9 (round 14): Convene's chest (the room's files carry a hash of what is in them too)
+const CHEST_HASH = Object.fromEntries([...['chest.glb', 'chest-room.glb'].map((x) => `/models/${x}`), ...readdirSync(r('public/textures')).filter((x) => x.startsWith('chest-')).map((x) => `/textures/${x}`)].map((x) => [x, createHash('sha1').update(readFileSync(r(`public${x}`))).digest('hex').slice(0, 10)]));
+await build({ entryPoints: [r('src/client/chest3d.ts')], bundle: true, minify: true, outfile: r('public/chest3d.js'), target: 'es2020', logLevel: 'warning', define: { __KW_CHEST__: JSON.stringify(CHEST_HASH) } });
 // 0.9.9.9.9.6 (round 5): the chess bots think in a worker of their own (the Dragon searches for seconds)
 await build({ entryPoints: [r('src/client/chessworker.ts')], bundle: true, minify: true, outfile: r('public/chessworker.js'), target: 'es2020', logLevel: 'warning' });
 // 0.9.9.9.9.9 (round 5): the dictionary's draw-to-search reads a drawing on the device, in a worker of its own, from the
@@ -72,6 +75,8 @@ writeFileSync(r('public/kanji.json'), JSON.stringify(kanjiTable(root)));
 const SHELL = ['/', '/index.html', '/privacy.html', '/terms.html', '/legal.css', '/move.html', '/move.js', '/app.js', '/arena3d.js', '/chessworker.js', '/handworker.js', '/style.css', '/favicon.svg', '/favicon.ico', '/icons/favicon-32.png', '/icons/favicon-64.png', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png',
   // 0.9.9.9.9.3: the game's fonts (Latin, Cyrillic and the logo's kana and kanji) — offline too
   ...readdirSync(r('public/fonts')).filter((f) => f.endsWith('.woff2')).map((f) => `/fonts/${f}`),
+  // 0.9.9.9.9.9 (round 14): the weapons' small pictures, the key, the coin, the XP star (Customize and the purse offline too)
+  '/convene/weapons.webp', '/convene/key.webp', '/convene/coin.webp', '/convene/xp.webp',
   // 0.9.9.9.9.4: the arenas' surface detail (High)
   '/textures/kw-detail.webp', '/textures/kw-detail2.webp',
   // 0.9.9.9.9.6 (round 5): the chess pieces (the owner's design) — chess against a wizard works offline

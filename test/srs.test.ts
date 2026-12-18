@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answer, formatInterval, newCard, previewIntervals } from '../src/shared/srs';
-import { characterOf, characterUnlocked, critFor, dailyCrit, nextLocalMidnight, levelOf, levelXp, unlocked, xpFor, xpForLevel } from '../src/shared/progress';
+import { characterOf, characterUnlocked, critFor, dailyCrit, nextLocalMidnight, levelOf, levelXp, xpFor, xpForLevel } from '../src/shared/progress';
 import { beta } from '../src/shared/progress';
 beta.open = false; // these tests check the normal unlock rules (the closed beta opens everything)
 
@@ -48,7 +48,6 @@ test('progress: XP, levels, crit, backgrounds, characters', () => {
   assert.equal(new Date(midnight).toISOString(), '2026-10-09T19:00:00.000Z');
   assert.equal(Math.round(dailyCrit(10, midnight, midnight - 1) * 100), 11);
   assert.equal(dailyCrit(10, midnight, midnight), 0.01, 'resets at midnight');
-  assert.ok(unlocked('forest', 0) && !unlocked('swamp', 5_999) && unlocked('swamp', 6_000) && !unlocked('worldtree', xpForLevel(10) - 1) && unlocked('worldtree', xpForLevel(10)));
   // 0.9.9.9.5.2: the character is picked (Customize); 0.9.9.9.9.5: by level now (Knight 5, Witch 10, Wizard 15) — the leagues bring the swords
   assert.equal(characterOf([]), 'goblin');
   assert.equal(characterOf(['char:witch']), 'witch');

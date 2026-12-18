@@ -37,7 +37,7 @@ export function decide(s: { tasksLeft: number; tasksTotal: number; challengeDone
   if (hour < 12 || hour >= 23) return out; // not in the morning or at night
   if (!s.challengeDone) out.push({ kind: 'challenge', title: ru ? 'Ежедневный вызов ждёт' : 'Today’s Daily challenge is waiting', body: ru ? 'Десять слов, одинаковых для всех, — насколько вы быстры?' : 'Ten words, the same for everyone - how fast are you?' });
   if (s.allDue >= 50) out.push({ kind: 'reviews', title: ru ? `${s.allDue} заклинаний ждут повторения` : `${s.allDue} spells are waiting for review`, body: ru ? `В колоде «Все заклинания» ${s.allDue} карточек к повторению.` : `Your All spells deck has ${s.allDue} cards to review.` });
-  if (hour >= 18 && s.tasksLeft > 0) out.push({ kind: 'tasks', title: ru ? 'Сохраните серию' : 'Keep your streak', body: ru ? `Осталось заданий на сегодня: ${s.tasksLeft} из ${s.tasksTotal}.` : `${s.tasksLeft} of ${s.tasksTotal} daily tasks left today.` });
+  if (hour >= 18 && s.tasksLeft > 0) out.push({ kind: 'tasks', title: ru ? 'Сохраните серию' : 'Keep your streak', body: ru ? 'Одно-два задания — и сегодняшний день засчитан, а вас ждёт ключ.' : 'A task or two keeps today, and there is a key in it for you.' });
   return out;
 }
 const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

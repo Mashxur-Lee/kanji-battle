@@ -61,6 +61,21 @@ serves the web game, the Android app (a WebView shell) and the Windows app (Elec
 - `npx tsx scripts/wordvoices.mts --out <kanji-wizards-voices folder>` (VOICEVOX running) records the battle words in
   the four characters' voices for the separate voices site (repo kanji-wizards-voices, GitHub Pages; ~24,600 clips,
   hours): only missing clips, `--levels N5,N4` to do some. Commit and push that repo to publish them.
+- `node scripts/hand-mesh.mjs <right.glb>` (0.9.9.9.9.9 round 14) turns WebXR's "generic-hand" into `src/client/handdata.ts`, the one hand of the first-person view
+  (`hand3d.ts`: its skin, nails, sleeves and the grips; `bookhands.ts`: a spell book's hands).
+- Keys, coins and chests (round 14): the rules are one file, `src/shared/gacha.ts` (odds, guarantees, day's tasks, shop prices), used by `server/study/WalletService.ts`;
+  a purse changes only through `store.changeWallet`. The owner's star rule: 5★ is the Void Staff, the Celestial Blade and the Scripture of Heaven, nothing else (the Storm
+  Staff is 4★); coins and XP are 2★, and more stars are always rarer; a weapon complete in every colour comes as coins. Everybody started over with the first weapon of each kind, admins too; an admin gives keys in the admin panel. Never sell keys, coins or chests.
+- `npx tsx scripts/convene-pics.mts [weapons|large|icons]` draws the weapons' pictures in `public/convene/` from the game's own models (needs Chrome). `weapons.webp` is in the
+  order of STAFFS: run it after changing that order or a weapon, and put `REV` in `src/client/purse.ts` one up.
+- The banners' backgrounds (`public/convene/room-*.webp`) are views of the chest's tower: `blender -b -P scripts/chest/room.py -- <out> banner 2160 320 [staff sword book]` (7 minutes each),
+  then `npx tsx scripts/convene-pics.mts rooms <out>`. A picture of the same name can replace one. The weapons' Japanese names are `src/shared/weaponnames.ts`, written with the brush.
+  The owner called the first Convene (purple gradients, glows, rings, boxes) "AI slop": keep it, the results, the odds and the shop flat (ink, ivory, one brass, each rarity's plain colour).
+- The chest's cinematic (`chest3d.ts`, `chestfx.ts`, `chestsfx.ts`, its timing in `chestplan.ts`; built as `public/chest3d.js`, not tracked): the chest and the tower are made by
+  `scripts/chest/*.py` in Blender without a window, their light baked, then `npx tsx scripts/chest-room.mts <out>` packs them (its first lines give the whole way). The Poly Haven
+  files they need are outside the repo (`KW_CHEST_ASSETS`, see `CREDITS.md`).
+- `npx tsx scripts/move-db.mts` (round 14) copies the whole database to another Neon project (`docs/SETUP.md`). Neon's free hours are per project, and the database must sleep while
+  nobody plays: no timer, and no open page nobody uses, may ask it anything.
 - `npm run typecheck` checks the server and client. Locally the three.js typings may be missing; CI has them.
 - `npm run dev` builds the client and runs the server on :3000 (`PORT`); without `DATABASE_URL` it keeps data in a local JSON file.
 

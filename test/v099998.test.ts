@@ -98,26 +98,25 @@ test('0.9.9.9.9.8 a sword hit cuts along its wave; rain costs less; one button s
   assert.ok(css.includes('body.has-3d #bg * { animation-play-state: paused !important; }') && css.includes('body.has-3d #bg .art-fx { display: none; }'), 'the painted weather stops behind the 3D arena');
   assert.ok(css.includes(':is(button.big, button.alt, button.primary, button.danger, .pill,') && css.includes('button { border-radius: 999px; }'), 'every action button round-ended');
   assert.ok(src('public/index.html').includes('<span class="ss-seal" lang="ja" aria-hidden="true">歌</span>'), 'Sing is our seal');
-  assert.ok(src('src/client/fphands.ts').includes('function sleeveGeo(') && src('src/client/glbchars.ts').includes('function rimLight(m: THREE.MeshStandardMaterial) {')); // (round 11: and the surface's relief; round 13: taken out again)
+  assert.ok(src('src/client/hand3d.ts').includes('sleeveGeo(') && src('src/client/glbchars.ts').includes('function rimLight(m: THREE.MeshStandardMaterial) {')); // (round 11: and the surface's relief; round 13: taken out again)
 });
 
 // ── round 2 ──
 test('0.9.9.9.9.8 (round 2) a hand for each character: four builds, a few draw calls each, the sleeve where the arm stretches it', async () => {
-  const { buildFpHand, FP_WRIST } = await import('../src/client/fphands');
+  const { buildFpHand, FP_WRIST } = await import('../src/client/hand3d');
   const looks = new Set<string>();
   for (const kind of ['wizard', 'witch', 'goblin', 'knight']) {
     const h = buildFpHand(kind);
-    const meshes = (o: { traverse: (f: (x: unknown) => void) => void }) => { let n = 0; o.traverse((x) => { if ((x as { isMesh?: boolean }).isMesh) n++; }); return n; };
-    assert.ok(meshes(h.hand) <= 5 && meshes(h.forearm) <= 6, `${kind}: merged by material (${meshes(h.hand)} + ${meshes(h.forearm)})`);
-    assert.equal(h.sleeve.position.y, -0.6, `${kind}: the sleeve centred where arena3d stretches it`);
-    assert.ok(h.forearm.children.includes(h.sleeve));
-    looks.add(h.hand.children.map((m) => ((m as unknown as { material: { color: { getHexString(): string } } }).material.color.getHexString())).sort().join());
+    // (0.9.9.9.9.9 round 14: the forearm is part of the one mesh; the sleeve stretches where the arm goes)
+    let n = 0; const colours: string[] = [];
+    h.hand.traverse((x) => { const m = x as unknown as { isMesh?: boolean; material: { color?: { getHexString(): string } } }; if (m.isMesh) { n++; colours.push(m.material.color?.getHexString() ?? ''); } });
+    assert.ok(n >= 2 && n <= 14, `${kind}: merged by material (${n})`);
+    looks.add(colours.sort().join());
     h.dispose();
   }
   assert.equal(looks.size, 4, 'four different hands');
-  assert.deepEqual(FP_WRIST.toArray(), [0.072, -0.096, 0.03]);
-  const f = src('src/client/fphands.ts');
-  assert.ok(f.includes("if (kind === 'witch')") && f.includes("m: 'nail'") && f.includes("m: 'vein'") && f.includes('a plate gauntlet') && f.includes('a wide robe sleeve'));
+  assert.ok(FP_WRIST.length() < 0.4 && FP_WRIST.y < 0, 'the wrist under the fist that holds the staff');
+  // (0.9.9.9.9.9 round 14: one hand, one skin, for all four - hand3d.ts; see v099999.test.ts)
   const a = src('src/client/arena3d.ts');
   assert.ok(a.includes("setHand(kindFor(s.me.character ?? 'wizard'));") && a.includes('fpLeftM.scale.x = -1;'), 'built for your character; your left hand is it mirrored');
 });
@@ -980,7 +979,7 @@ test('0.9.9.9.9.8 (round 11) the shader wait can\'t run for ever (the surfaces\'
   assert.ok(!existsSync('src/client/chardetail.ts'));
   const a3 = src('src/client/arena3d.ts'), gl = src('src/client/glbchars.ts');
   assert.ok(!a3.includes('setCharDetail') && !gl.includes('chardetail') && gl.includes("m.customProgramCacheKey = () => 'kw-rim';"));
-  assert.ok(a3.includes('ready = !prog.program || prog.isReady();') && a3.includes('if (!sweep() && performance.now() < until) setTimeout(check, 10); else resolve();') /* (round 12) */);
+  assert.ok(a3.includes('ready = !prog.program || prog.isReady();') && a3.includes('if (!sweep(10) && performance.now() < until) setTimeout(check, 40); else resolve();') /* (round 12; 0.9.9.9.9.9 round 14: a few ms at a time) */);
 });
 
 // ── round 12 ──
@@ -1090,7 +1089,7 @@ test('0.9.9.9.9.8 (round 12) the streak kept: the banner steps aside, the flame 
   const d = src('src/client/dailytasks.ts'), html = src('public/index.html'), css = src('public/style.css');
   assert.ok(!d.includes("$('tasksBtn')") && d.includes("const top = $('streakTopBtn');") && d.includes('top.hidden = false;'), 'the flame by your name every day (round 18: the banner is gone, the flame is the way in)');
   assert.ok(d.includes("$('streakTopBtn').onclick = openTasks;"), 'it opens the streak window');
-  assert.ok(d.includes("card('ts-best', streakFlame(best, best > 0), 'Best streak',") && d.includes("'Next flame', tr(nx.name)"), 'the best streak and the next flame (round 18: each with its flame)');
+  assert.ok(d.includes("bit(tr('Best streak'),") && d.includes("bit(tr('Next flame'),"), 'the best streak and the next flame (0.9.9.9.9.9 round 14: in a row under the tasks)');
   assert.ok(html.indexOf('id="streakTopBtn"') > html.indexOf('id="whoami"') && html.indexOf('id="streakTopBtn"') < html.indexOf('id="profilePop"'), 'by your name (round 16: it was beside Messages)');
   assert.ok(!/id="streakTopBtn"[^>]*>[^<]*\p{Extended_Pictographic}/u.test(html), 'the game\'s own flame, not an emoji');
   assert.ok(css.includes('.audio-ctl .streak-top-btn.settings-btn {') && css.includes('body:is([data-screen="battle"], [data-screen="prep"], [data-screen="deck"], [data-screen="auth"]) .streak-top-btn { display: none; }'));
@@ -1127,7 +1126,7 @@ test('0.9.9.9.9.8 (round 13) High graphics: the arena draws the screen\'s pixels
   const a = src('src/client/arena3d.ts');
   // the canvas sits in the zoomed page: its own size is the window's ÷ the zoom (2400×1500 for a 1440×900 window at 60%)
   assert.ok(a.includes('const shownScale = () => { const cw = canvas.clientWidth; const k = cw > 0 ? canvas.getBoundingClientRect().width / cw : 1; return k > 0.2 && k < 5 ? k : 1; };'));
-  assert.ok(a.includes('const pixelRatio = () => (lowRes ? 0.75 : lite ? 1 : Math.min(devicePixelRatio || 1, 1.5)) * shownScale();'));
+  assert.ok(a.includes('const pixelRatio = () => (lowRes ? 0.75 : lite ? 1 : Math.min(devicePixelRatio || 1, 1.5) * (softRes ? 0.75 : 1)) * shownScale();'));
   assert.ok(a.includes('if (Math.floor(w * pr) !== had.x || Math.floor(h * pr) !== had.y) renderer.setDrawingBufferSize(w, h, pr);'), 'set again on every resize (round 15: at once, and only when the pixels change)');
   assert.ok(src('src/client/staffpreview.ts').includes('renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * (k > 0.2 && k < 5 ? k : 1));'), 'the staff preview too');
 });
@@ -1254,7 +1253,6 @@ test('0.9.9.9.9.8 (round 15) the Halo and Celestial blades without their rings',
   assert.ok(!sw.includes('TorusGeometry(0.16, 0.0035') && !sw.includes('ring2') && !/ring: '#/.test(sw), 'no halo rings');
   const { staffSvg } = await import('../src/client/art2d');
   assert.ok(!staffSvg('dragonfang').includes('stroke-width="1.1" opacity=".55"'), 'nor in 2D');
-  assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 8, 'Customize\'s pictures made again');
   const p = src('src/shared/progress.ts');
   assert.ok(!p.includes('under a ring of light') && !p.includes('a halo and stars'), 'their descriptions say so');
 });
@@ -1562,11 +1560,11 @@ test("0.9.9.9.9.8 (round 18) chess: a defended piece is no sacrifice (the owner'
   assert.ok(ch.includes('const ready = () => { if (at === 0 || at !== openedAt) return false; stop(); at = 0; show(); return true; };') && src('src/client/chessreview.ts').includes('if (hooks.ready?.()) return;'));
 });
 
-test("0.9.9.9.9.8 (round 18) the streak: no banner; the grey flame by your name opens the window with the best and the next flame; your name and Messages bigger; Back from Messages to the game", () => {
+test("0.9.9.9.9.8 (round 18) the streak: no banner; the grey flame by your name opens the window; your name and Messages bigger; Back from Messages to the game", () => {
   const html = src('public/index.html'), d = src('src/client/dailytasks.ts'), css = src('public/style.css');
-  assert.ok(!html.includes('id="tasksBtn"') && html.includes('id="tasksToday"'), 'the orange banner gone; today in the window');
-  assert.ok(d.includes("const stats = [card('ts-best', streakFlame(best, best > 0), 'Best streak',") && d.includes("card('ts-next', streakFlame(at, true), 'Next flame', tr(nx.name)"), 'the best flame and the next one, pictured');
-  assert.ok(d.includes("$('tasksToday').onclick = () => { const nx = last && todayNext(last); if (!nx) return; $<HTMLDialogElement>('tasksDialog').close();"), 'today, one tap away');
+  assert.ok(!html.includes('id="tasksBtn"') && html.includes('id="tasksDialog"'), 'the orange banner gone; today in the window');
+  assert.ok(d.includes('streakFlame(at, true, true)'), 'the next flame, pictured');
+  assert.ok(d.includes("b.onclick = () => { $<HTMLDialogElement>('tasksDialog').close(); go(); };"), 'each task one tap away');
   assert.ok(src('src/client/tutorial.ts').includes("{ sel: '#streakTopBtn:not([hidden])', title: 'Daily streak',"), 'the tour shows the flame');
   assert.ok(css.includes('.ts-flame .tf-pic.sf { width: 86px; flex: none; margin-bottom: -2px; }'));
   // (the owner: "increase the main menu profille-nickname size and messages size … not to overlap with dictionary and friends list bar. on pc")

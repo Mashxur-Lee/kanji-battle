@@ -117,6 +117,6 @@ test('0.9.9.9.9.2 fixes from the inbox: the Boss guide\'s pictures, the closed p
   assert.match(css, /\.photo-sheet \{ width: min\(560px, calc\(100vw - 20px\)\); max-height: min\(86vh, 760px\); padding: 14px; flex-direction: column; gap: 10px; \}/);
   assert.match(css, /\.photo-sheet\[open\] \{ display: flex; \}/);
   const idx = src('src/server/index.ts');
-  assert.match(idx, /const SHELL_CODE = new Set\(\['\/app\.js', '\/style\.css', '\/arena3d\.js'\]\);/);
+  assert.match(idx, /const SHELL_CODE = new Set\(\['\/app\.js', '\/style\.css', '\/arena3d\.js', '\/chest3d\.js'\]\);/); // (0.9.9.9.9.9 round 14: the chests' stage)
   assert.match(idx, /if \(req\.headers\['if-none-match'\] === tag\) \{ res\.writeHead\(304, fresh\)\.end\(\); return; \}/);
 });

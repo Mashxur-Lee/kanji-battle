@@ -60,6 +60,14 @@ export function liveEnded() { if (kind === 'live') end(); }
 // ── replays: the player ──────────────────────────────────────────────────────────────────────────────────────────
 let replay: { data: { mode: string; at: number; tape: TapeEntry[] }; id: string; clip: Clip } | null = null;
 let pos = 0, playing = false, rate = 1, next = 0, raf = 0, lastNow = 0;
+/**
+ * 0.9.9.9.9.9 (round 14, the owner: "on replay at the end, it wont let the cinematic play till the end, also the exit button
+ * dissapears at the end of a replay"): ms left of the last hit's scene (the arena's finisher). The replay's clock ends 1.9 s after the
+ * last hit, in the middle of the scene: the arena stood still there, the battle's bars (and Exit) still put away for it. Now it
+ * plays on to the scene's end; a pause holds the scene too, and Exit stays through it (style.css).
+ */
+let scene = 0;
+export const sceneStarted = (ms: number) => { if (kind === 'replay') scene = ms; };
 let dragging: number | null = null; // (while you drag: where the thumb is — the battle jumps there when you let go)
 const RATES = [1, 2, 0.5];
 
@@ -90,10 +98,10 @@ function frame(now: number) {
   if (!replay) return;
   const dt = Math.min(250, Math.max(0, now - lastNow)); // (back from a pause in drawing: no jump)
   lastNow = now;
-  if (playing) pos = Math.min(replay.clip.end, pos + dt * rate);
+  if (playing) { pos = Math.min(replay.clip.end, pos + dt * rate); scene = Math.max(0, scene - dt); }
   const cues = replay.clip.cues;
   while (next < cues.length && cues[next].vt <= pos) feed(cues[next++].m);
-  if (playing && pos >= replay.clip.end) setPlaying(false);
+  if (playing && pos >= replay.clip.end && !scene) setPlaying(false);
   paintBar();
 }
 
@@ -101,6 +109,7 @@ function frame(now: number) {
 function seek(at: number) {
   if (!replay) return;
   const c = replay.clip;
+  scene = 0;
   pos = Math.max(c.start, Math.min(c.end, at));
   const s = stateAt(c, pos);
   if (s) restore(s);
@@ -120,7 +129,7 @@ function setPlaying(on: boolean) {
 }
 
 function stopReplay() {
-  cancelAnimationFrame(raf); raf = 0;
+  cancelAnimationFrame(raf); raf = 0; scene = 0;
   playing = false; dragging = null;
   document.body.classList.remove('replay-paused');
 }

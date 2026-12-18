@@ -114,6 +114,8 @@ test('0.9.9.9.5.5 "View profile": what they wear and their achievements', async 
   const auth = new AuthService(store, new TokenSigner('t'));
   const { user } = await auth.register('looker', 'secret12', `t${Math.random().toString(36).slice(2)}@test.dev`);
   await store.update(user.id, { unlocks: ['char:knight', 'pose:aim', 'ach:first-win', 'flame:x'], staff: 'ember', border: 'lg-n3', flame: 'blue' });
+  assert.equal((await study.publicProfile(user.id))!.look?.staff, 'verdant', '(0.9.9.9.9.9 round 14) only what they own is shown');
+  await store.changeWallet(user.id, (w) => { w.own.ember = 1; w.items.push('pose:aim'); });
   const p = (await study.publicProfile(user.id))!;
   assert.equal(p.look?.character, 'knight');
   assert.equal(p.look?.pose, 'aim');

@@ -145,8 +145,9 @@ month. A new project has its own 100 hours, so the database can move:
 
 1. In Neon: **New project**, the same region as the old one. Then Branches → the branch → Computes → Edit: **maximum 0.25 CU**
    (it may grow to 2 CU otherwise, and then an hour counts as eight).
-2. On this computer, in the game's folder: `npx tsx scripts/move-db.mts`. It asks for the old address (`DATABASE_URL` in Render) and
-   the new one (Connect in the new project, with **Connection pooling off**), shows neither, copies every table and compares the counts. The old database is only read.
+2. On this computer, in the game's folder: `npx.cmd tsx scripts/move-db.mts` (on a Mac or Linux `npx`). Copy the old address (`DATABASE_URL` in Render) and
+   press Enter there, then the same with the new one (Connect in the new project, with **Connection pooling off**). It reads them from the clipboard, shows only the
+   servers' names, copies every table and compares the counts. The old database is only read.
 3. In Render: Environment → `DATABASE_URL` → the new address → Save. Do 2 and 3 one after the other, when nobody plays: what is saved
    in between stays in the old one.
 4. Keep the old project for a week or two, in case.

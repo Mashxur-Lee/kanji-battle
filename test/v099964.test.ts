@@ -10,7 +10,7 @@ import { DailyService, DAILY_WORDS, dailyWords } from '../src/server/study/Daily
 import { ProgressService } from '../src/server/study/ProgressService';
 import { SocialService } from '../src/server/study/SocialService';
 import { runMigrations } from '../src/server/migrations';
-import { borderUnlocked, staffUnlocked } from '../src/shared/progress';
+import { borderUnlocked } from '../src/shared/progress';
 
 const ask = (route: ReturnType<typeof createApiRouter>, token: string, method: string, url: string, body: unknown = {}, query = '') =>
   route({ method, url, query: new URLSearchParams(query), token, ip: '1.2.3.4', json: async () => body });
@@ -62,7 +62,7 @@ test('0.9.9.9.6.4 daily leagues: a league\'s rewards come when you REACH it (rou
   assert.equal(d1.passed, 'N4', 'up to N4: the N4 rewards');
   assert.deepEqual(d1.reached, ['N4']);
   const un = (await store.findById(u.id))!.unlocks;
-  assert.ok(borderUnlocked('lg-n4', 0, un) && staffUnlocked('saber', 0, un) && !borderUnlocked('lg-n3', 0, un));
+  assert.ok(borderUnlocked('lg-n4', 0, un) && !borderUnlocked('lg-n3', 0, un));
   // the top league: reached already, nothing new for scoring in it
   const top = await store.create({ username: 'topper', passwordHash: 'x', role: 'user' } as never);
   await store.update(top.id, { unlocks: ['dleague:N1'] });

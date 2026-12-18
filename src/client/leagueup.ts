@@ -1,8 +1,8 @@
 // 0.9.9.9.6: moving up a Daily challenge league is a moment — a screen of its own: the new league's crest with
 // rays behind it, and what it brings (that league's border on your picture, and a character at N4, N3 and N2),
 // each with its own Equip button. The daily page also shows what the next league brings.
-import { BORDERS, STAFFS, type StaffDef } from '../shared/progress';
-import { staffSvg } from './art2d';
+import { BORDERS, LEAGUE_KEYS } from '../shared/progress';
+import { leagueShown, purseIcon } from './purse';
 import { api, type Profile } from './api';
 import { markRewardsSeen } from './rewards';
 import { tr } from './i18n';
@@ -21,9 +21,8 @@ const LEAGUE_TITLE: Record<string, string> = { KANA: 'Kana', N5: 'N5', N4: 'N4',
 /** what reaching this league brings */
 export function leagueRewards(league: string) {
   const border = BORDERS.find((b) => b.league === league) ?? null;
-  // 0.9.9.9.9.5: a sword for Kana, N5, N4, N3 and N2 (the characters come with levels now)
-  const sword: StaffDef | null = STAFFS.find((s) => s.sword && s.league === league) ?? null;
-  return { border, sword };
+  // 0.9.9.9.9.9 (round 14): and keys (the swords come out of chests now, not with the leagues)
+  return { border, keys: LEAGUE_KEYS };
 }
 
 /** a league's crest: a round seal with its name (bigger and grander for the higher leagues) */
@@ -56,8 +55,8 @@ export function leagueCard(current: string, next: string | undefined, promoteAt 
   // 0.9.9.9.6.4: what passing THIS league brings — 0.9.9.9.9.9 (round 7): a league's rewards come when you reach it again, so
   // what the next league brings (yours are yours already); before your first challenge, the Kana league's
   const target = !passed.includes(current) ? current : next && !passed.includes(next) ? next : null;
-  const { border, sword } = target ? leagueRewards(target) : { border: null, sword: null };
-  if (target && (border || sword)) {
+  const { border, keys } = target ? leagueRewards(target) : { border: null, keys: 0 };
+  if (target) {
     const pr = h('div', 'lg-pass');
     pr.append(h('span', 'lg-pass-how', target === current ? tr('Play your first challenge to get:') : tr(`Reach ${LEAGUE_TITLE[target] ?? target} - ${promoteAt}/10 or better - to get:`)));
     // (0.9.9.9.6.5: each reward big enough to see, with its name — it was a tiny circle in an empty box)
@@ -67,11 +66,9 @@ export function leagueCard(current: string, next: string | undefined, promoteAt 
       const d = h('span', `avatar lg-pass-av${ui.borderCls(border.id)}`, (ui.myName() || '✦').slice(0, 1).toUpperCase());
       it.append(d, h('b', '', tr(`${border.name} border`))); rw.append(it);
     }
-    if (sword) {
-      const it = h('span', 'lg-pass-it');
-      const c = h('span', 'lg-pass-char lg-pass-sword'); c.innerHTML = staffSvg(sword.id);
-      it.append(c, h('b', '', sword.name)); rw.append(it);
-    }
+    const it = h('span', 'lg-pass-it');
+    const c = h('span', 'lg-pass-char lg-pass-keys'); c.append(purseIcon('key'));
+    it.append(c, h('b', '', tr(`${keys} keys`))); rw.append(it);
     pr.append(rw);
     card.append(pr);
   }
@@ -180,6 +177,7 @@ export async function showLeagueUp(uid: string, league: string | null, got: read
   body.push(h('p', 'lu-sub', league ? tr(`You're in the ${LEAGUE_TITLE[league]} league now - tomorrow's ten words come from it.`) : tr('Your first Daily challenge - the Kana league\'s rewards are yours. Score 7/10 or better to move up.')));
   const rewards = h('div', 'lu-rewards');
   const keys: string[] = [];
+  let total = 0;
   const card = (title: string, pic: HTMLElement, equip: (() => Promise<{ profile: Profile }>) | null, isOn: boolean) => {
     const c = h('div', 'lu-card');
     c.append(h('span', 'lu-new', tr('New')), pic, h('b', '', title));
@@ -195,17 +193,15 @@ export async function showLeagueUp(uid: string, league: string | null, got: read
     rewards.append(c);
   };
   for (const l of got) { // (round 7: each league reached — the first challenge that moves you up reaches two)
-    const { border, sword } = leagueRewards(l);
+    const { border, keys: gives } = leagueRewards(l);
+    leagueShown(l); // (its keys are on this screen: not told again as news)
+    total += gives;
     if (border) {
       keys.push(`border:${border.id}`);
       card(tr(`${border.name} border`), borderPreview(p, border.id), () => api.setBorder(border.id), (p?.border ?? 'none') === border.id);
     }
-    if (sword) {
-      keys.push(`staff:${sword.id}`);
-      const pic = h('div', 'lu-char lu-sword'); pic.innerHTML = staffSvg(sword.id);
-      card(sword.name, pic, () => api.setStaff(sword.id), (p?.staff ?? '') === sword.id);
-    }
   }
+  if (total) { const pic = h('div', 'lu-char lu-keys'); pic.append(purseIcon('key')); card(tr(`${total} keys`), pic, null, false); }
   // (round 9: moving up gives a League shield - a whole one again if you had one)
   if (league) {
     const c = h('div', 'lu-card lu-shield');

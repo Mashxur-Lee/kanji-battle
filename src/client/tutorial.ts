@@ -173,7 +173,7 @@ import type { Step } from './pagetours';
 const MENU_TOUR: Step[] = [
   { sel: '#whoBtn', title: 'You', text: 'Your name and level. Tap it for your stats, your picture and today’s streak tasks.' },
   // (0.9.9.9.9.8 round 18: the flame by your name — the banner went)
-  { sel: '#streakTopBtn:not([hidden])', title: 'Daily streak', text: 'Your streak flame. Tap it for today’s three small tasks - they keep it alight, and it grows the longer it lasts.' },
+  { sel: '#streakTopBtn:not([hidden])', title: 'Daily streak', text: 'Your streak flame. Tap it for today’s tasks: 25 points keep it alight, and every reward brings keys or coins for new gear.' },
   // (0.9.9.9.9.9 round 10: the cards one by one after the battle - AFTER_TOUR)
   { sel: '.mc-nav', title: 'Your wizard', text: 'Customize your hero, see your Progress and past matches, and Settings (language, sound, theme).' },
   { sel: '#railFab:not([hidden]), #friendRail:not([hidden])', title: 'Friends', text: 'Who is online, invites to your room, and their profiles.' },
@@ -371,6 +371,9 @@ const AFTER_TOUR: Step[] = [
   { sel: '#quizzesBtn', title: 'Quizzes', text: 'Questions like the real JLPT, sound words like ドキドキ, and short stories to read.' },
   { sel: '#kanaBtn', title: 'Kana', text: 'Hiragana and katakana, each with a picture to remember it by.' },
   { sel: '#progressBtn', title: 'Progress', text: 'Your level, the days you studied, your achievements, and how well you know every word.' },
+  // 0.9.9.9.9.9 (round 14)
+  { sel: '#conveneBtn', title: 'Convene', text: 'Keys open chests, and chests hold new staffs, swords and spell books. You start with ten keys.' },
+  { sel: '#shopBtn', title: 'Shop', text: 'Coins from the chests buy flames, poses and arenas here.' },
   { sel: '#guestWarn:not([hidden])', title: 'Save your progress', text: 'You are playing as a guest. Save your progress here - or after 7 days away, everything you did is deleted.' },
   { sel: '#gamesBtn', title: 'Games', text: 'And battles whenever you like - online, with friends, or with bots. Good luck, apprentice!' },
 ];

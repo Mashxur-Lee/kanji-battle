@@ -33,13 +33,14 @@ export interface SavedReplay { id: string; savedAt: number; at: number; mode: st
 export interface GifItem { id: string; url: string; w: number; h: number; preview: string }
 export interface ReplayView { v: 1; mode: string; at: number; tape: Array<[number, PlayerId | null, ServerMessage]> }
 import type { AdminUserRow, Device, Level, MatchDetail, MatchSummary, OnoType, PublicProfile, PublicUser } from '../shared/protocol';
-import type { BackgroundId, DailyTaskState, FlameId, StaffId } from '../shared/progress';
+import type { BackgroundId, FlameId, StaffId, WeaponKind } from '../shared/progress';
+import type { DailyTaskState, Prize, Purse, Reward } from '../shared/gacha'; // 0.9.9.9.9.9 (round 14)
 import type { CardState, DeckId, Rating } from '../shared/srs';
 
 export interface Profile { xp: number; level: number; crit: number; learned: number; learnedToday: number; wins: number; losses: number; pic: string | null; background: BackgroundId; studyLevels: Level[]; flame: FlameId; staff: StaffId; strugglingDue: number; streak: number; bestStreak: number;
   tutorialDone: boolean; unlocks: string[]; month: MonthProgress; dailyNew?: number; badges?: string[];
-  tasks?: DailyTaskState[]; streakDay?: string | null; border?: string; starred?: string[]; kana?: KanaProgress; /** 0.9.9.9.5.5 */ quizStats?: QuizStats }
-export interface MonthProgress { month: string; name: string; reward: string; goals: Array<{ id: string; label: string; target: number; value: number }>; done: boolean; unlocked: boolean }
+  tasks?: DailyTaskState[]; streakDay?: string | null; border?: string; starred?: string[]; kana?: KanaProgress; /** 0.9.9.9.5.5 */ quizStats?: QuizStats; /** 0.9.9.9.9.9 (round 14): keys, coins, weapons, what the shop sold you, today's points */ purse?: Purse }
+export interface MonthProgress { month: string; name: string; /** (round 14: keys and coins, it was a staff or flames of the month) */ reward: { keys: number; coins: number }; goals: Array<{ id: string; label: string; target: number; value: number }>; done: boolean; unlocked: boolean }
 export interface DayActivity { day: string; login: boolean; reviews: number; games: number; wins: number; xp: number; /** 0.9.9.9.6.6 */ recalled?: number; forgot?: number }
 /** 0.9.9.7: a dictionary word (server/study/DictService.ts) */
 export interface DictEntry { i: number; kanji: string[]; kana: string[]; romaji: string; senses: Array<[string[], string, string[], string]>; ru: string[]; common: boolean; vocabId?: string; level?: Level }
@@ -306,6 +307,13 @@ export const api = {
   setKana: (mastered: boolean) => call<{ profile: Profile }>('PUT', '/api/me/kana', { mastered }),
   /** 0.9.9.9.5: the Kana section's stars (only the kana that changed) */
   saveKana: (changes: KanaProgress) => call<{ kana: KanaProgress; xp: number }>('PUT', '/api/kana', { kana: changes, today: today() }),
+  // 0.9.9.9.9.9 (round 14): the chests, the shop, the day's rewards
+  pull: (banner: WeaponKind, n: 1 | 10) => call<{ prizes: Prize[]; profile: Profile }>('POST', '/api/gacha/pull', { banner, n }),
+  pullLog: () => call<{ log: Array<{ at: number; banner: WeaponKind; prize: Prize }> }>('GET', '/api/gacha/log'),
+  buy: (key: string) => call<{ bought: string; profile: Profile }>('POST', '/api/shop/buy', { key }),
+  claimDaily: (at?: number) => call<{ got: Reward; profile: Profile }>('POST', '/api/dailies/claim', { at, today: today() }),
+  newsSeen: () => call<{ ok: boolean }>('POST', '/api/purse/seen'),
+  grant: (id: string | null, keys: number, coins: number) => call<{ keys?: number; coins?: number; ok?: boolean }>('POST', id ? `/api/admin/users/${encodeURIComponent(id)}/purse` : '/api/admin/purse', { keys, coins }),
   progress: () => call<ProgressPage>('GET', `/api/progress?today=${today()}`),
   // 0.9.9.9.9.6: the dictionary's draw-a-kanji search
   paintKanji: (ch: string) => call<{ url: string }>('POST', `/api/kanji-pic/${encodeURIComponent(ch)}`), // 0.9.9.9.9.6: an AI memory picture

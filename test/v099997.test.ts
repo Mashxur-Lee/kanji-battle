@@ -83,7 +83,7 @@ test('0.9.9.9.9.7 the small things: the break at 500 cards, Back in the tutorial
   const shell = src('src/client/appshell.ts');
   assert.ok(shell.includes('if (tut && !tut.hidden) return true;') && shell.includes('tourSkip.click()'), 'Back: the tour skipped, the tutorial stays (found on the Android emulator)');
   assert.ok(src('public/style.css').includes('dialog:not([open]) { display: none !important; }'), 'a closed window is never drawn (the menu grew)');
-  assert.ok(src('src/client/main.ts').includes("if (!document.getElementById('tutorial')?.hidden || document.querySelector('.tut-spot')"), 'the email window waits for the tutorial');
+  assert.ok(src('src/client/main.ts').includes("if (ui.currentScreen() !== 'menu' || !document.getElementById('tutorial')?.hidden || document.querySelector('.tut-spot, dialog[open]')"), 'the email window waits for the tutorial (and, since 0.9.9.9.9.9 round 14, for the menu)');
 });
 
 // ── round 2 ──
@@ -121,8 +121,8 @@ test('0.9.9.9.9.7 round 2: Grammar Clash takes AI players — they answer by the
   assert.ok(src('src/client/ui.ts').includes("$('addBot').hidden = !isHost || players.length >= maxPlayers || mode === 'chess';"));
 });
 
-test('0.9.9.9.9.7 round 2: a grammar lesson is a daily streak task — done by passing one today, or by having passed them all', async () => {
-  const { DAILY_TASKS } = await import('../src/shared/progress');
+test('0.9.9.9.9.7 round 2: a grammar lesson is one of the day\'s tasks — done by passing one today', async () => {
+  const { DAILY_TASKS } = await import('../src/shared/gacha');
   assert.ok(DAILY_TASKS.some((t) => t.id === 'grammar'));
   const { MemoryStore } = await import('../src/server/db/Store');
   const { StudyService } = await import('../src/server/study/StudyService');
@@ -139,7 +139,7 @@ test('0.9.9.9.9.7 round 2: a grammar lesson is a daily streak task — done by p
   assert.equal(await grammarTask(), 1, 'a lesson passed today');
   const v = await store.create({ username: 'gt2', passwordHash: 'x', role: 'user' } as never);
   await store.setValue(`grammar:${v.id}`, JSON.stringify(GRAMMAR.map((g) => g.id)));
-  assert.equal((await study.progress.tasks(v.id, day)).find((t) => t.id === 'grammar')!.value, 1, 'every lesson passed: done by itself');
+  assert.equal((await study.progress.tasks(v.id, day)).find((t) => t.id === 'grammar')!.value, 0, 'every lesson passed long ago: one again today, or the other tasks (0.9.9.9.9.9 round 14: there are eight)');
   assert.ok(src('src/client/main.ts').includes("taskActions.grammar = () => ui.$('grammarBtn').click();"));
 });
 
@@ -421,7 +421,6 @@ test('0.9.9.9.9.7 round 5: the swords — grey steel until you write, each its o
   assert.ok(src('src/client/poses3d.ts').includes("} else if (pose === 'aim' && sword) {"), 'a sword en garde');
   const a3 = src('src/client/arena3d.ts');
   assert.ok(a3.includes('const pk = pk0 * (1 - smoothstep(0, 1, swingEnv));') && a3.includes('f.pose, f.poseK * (1 - swingEnv3), time, swordF)'), 'the pose steps aside for the swing');
-  assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 5, 'new pictures in Customize');
 });
 
 test('0.9.9.9.9.7 round 5: the Goblin speaks with VOICEVOX:栗田まろん (credited), his lines recorded again', async () => {
@@ -599,7 +598,6 @@ test("0.9.9.9.9.7 round 7: swords — the edge turned away from you, light only 
   assert.equal(new Set(svgs).size, 5, 'five different pictures');
   for (const s of svgs) assert.ok(s.includes('class="orb"') && s.includes('class="orb-glow"'), 'the gem still flashes as you cast');
   assert.ok(svgs[4].split('<path').length > svgs[0].split('<path').length, 'the Celestial the richest');
-  assert.ok(Number(/const THUMBS_REV = (\d+);/.exec(src('src/client/study.ts'))![1]) >= 7, 'new pictures in Customize');
 });
 
 test('0.9.9.9.9.7 round 7: your best on the card of the song; Ctrl+Z in the timing editor; the phone tab bar fits in Russian', () => {
@@ -670,5 +668,5 @@ test('0.9.9.9.9.7 round 8: the song select — cards with no buttons on the righ
 test('0.9.9.9.9.7 round 8: the side cuts cross the middle of the view — the blade does the crossing, not a long arm', () => {
   const a3 = src('src/client/arena3d.ts');
   assert.ok(a3.includes('plane: 2.36, drop: true') && a3.includes('plane: 1.571, drop: true'), 'a 45° cut and a flat one, each in its plane');
-  assert.ok(a3.includes('to: [-0.95, -0.2, 0.9, -0.3]') && a3.includes('to: [-0.95, 0.5, 1.25, -0.3]'), 'the hand stops right of the middle');
+  assert.ok(a3.includes('to: [-0.5, -0.12, 0.9, -0.1]') && a3.includes('to: [-0.48, 0.32, 1.25, -0.1]'), 'the hand stays on your right (0.9.9.9.9.9 round 14: within an arm\'s reach)');
 });

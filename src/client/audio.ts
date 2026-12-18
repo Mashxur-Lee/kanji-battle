@@ -3,6 +3,8 @@
 // Browsers only allow audio after a user gesture, so nothing plays until the first click/keypress.
 import { staffOf } from '../shared/progress';
 import { staffCast } from './staffsfx';
+import { chestSound } from './chestsfx';
+import type { Ray } from '../shared/gacha';
 
 type Prefs = { radio: boolean; sfx: boolean; musicVol: number; sfxVol: number };
 const PREFS_KEY = 'kb:audio';
@@ -275,6 +277,8 @@ export const sfx = {
     const def = staffOf(staff);
     staffCast({ c: ctx!, dry: sfxBus, wet: sfxSend }, def.id, combo, ctx!.currentTime, def.base);
   },
+  /** (round 14) a chest opens (chest3d.ts): the key, the lock, the strikes, the lid; left: seconds until it opens */
+  chest(name: string, ray?: Ray, left = 0) { if (sfxOk()) chestSound({ c: ctx!, dry: sfxBus, wet: sfxSend }, name, ray, left); },
   /** Miss / skip / timeout — soft descending fizzle. */
   wrong() {
     if (!sfxOk()) return;

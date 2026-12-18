@@ -72,20 +72,16 @@ test('0.9.9.7: dictionary — kanji, kana, romaji and English all find 信用; w
   assert.deepEqual(d.search(''), []);
 });
 
-test('0.9.9.7.1: combo pose — saved in unlocks, unlocked by spells learned (100 / 200 / 300); Lotus is gone', async () => {
+test('0.9.9.7.1: combo pose — saved in unlocks, from the shop (0.9.9.9.9.9 round 14; it was by spells learned); Lotus is gone', async () => {
   const store = new MemoryStore();
   const study = new StudyService(store);
   const u = await store.create({ username: 'pose1', passwordHash: 'x', role: 'user' });
-  await assert.rejects(() => study.setPose(u, 'twohand'), /learned 100 spells/); // 0.9.9.8.2: Channel at 100, Levitation at 300
+  await assert.rejects(() => study.setPose(u, 'twohand'), /shop/);
   await assert.rejects(() => study.setPose(u, 'lotus'), /Unknown/);
-  // 150 learned (cards out of "new"): Channel yes, Duelist not yet
-  const now = Date.now();
-  await store.addCards(u.id, VOCAB.filter((v) => v.level === 'N5').slice(0, 150).map((v) => ({ vocabId: v.id, deck: 'all' as const, addedAt: now, state: 'review' as const, step: 0, ease: 2500, intervalDays: 3, due: now + 86_400_000 })));
+  await store.changeWallet(u.id, (w) => { w.items.push('pose:twohand'); });
   await study.setPose((await store.findById(u.id))!, 'twohand');
   assert.equal(poseOf((await store.findById(u.id))!.unlocks), 'twohand');
-  await assert.rejects(async () => study.setPose((await store.findById(u.id))!, 'float'), /300/);
-  const u2 = (await store.findById(u.id))!;
-  await assert.rejects(() => study.setPose(u2, 'aim'), /200/);
+  await assert.rejects(async () => study.setPose((await store.findById(u.id))!, 'float'), /shop/);
   assert.equal(poseOf(['pose:lotus']), 'none'); // a saved Lotus falls back to standing
   await study.setPose((await store.findById(u.id))!, 'none');
   assert.equal(poseOf((await store.findById(u.id))!.unlocks), 'none');

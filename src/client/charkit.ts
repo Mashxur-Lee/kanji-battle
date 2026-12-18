@@ -194,7 +194,7 @@ export const ARM_REST = 0.3;
 /** 0.9.9.7.1: the staff a little smaller (0.8 before) — from across the arena it hid too much of its bearer */
 export const STAFF_SCALE = 0.58; // 0.9.9.7.2: smaller again (0.68)
 /** (round 13) a spell book's size in a fighter's hand */
-export const BOOK_SCALE = 0.92;
+export const BOOK_SCALE = 0.64; // (round 14, the owner: "the books are too big on 3rd person, normally the books are not that big": it was 0.92 - a schoolbook 38 cm tall)
 /** the hands, both the same size (the staff hand was 1.7× and looked far bigger than the other) */
 export const FIST_SCALE = 1.3, HAND_SCALE = 1.3;
 

@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { Level, MatchDetail, MatchSummary, Role } from '../../shared/protocol';
 import { legacyXpToCurrent, type BackgroundId, type FlameId, type StaffId } from '../../shared/progress';
 import { deckOf, type CustomWord, type DeckId, type SrsCard } from '../../shared/srs';
+import { walletOf, type Wallet } from '../../shared/gacha';
 
 /** 0.9.9.9.9.5: a replay saved to an account (shown in match history's Saved tab) */
 export interface SavedReplay { id: string; savedAt: number; at: number; mode: string; label: string }
@@ -62,6 +63,8 @@ export interface UserRecord {
   rated?: number;
   /** 0.9.9.9.9.6 (round 6): a rating for each ranked mode — r: the rating, g: ranked games of that mode */
   ratings?: Partial<Record<RankedMode, ModeRating>>;
+  /** 0.9.9.9.9.9 (round 14): keys, coins and what they brought (shared/gacha.ts); none until the first change (changeWallet) */
+  wallet?: Wallet | null;
 }
 export interface DailyPlan { per: Partial<Record<Level, number>>; day: string | null; done: Partial<Record<Level, number>> }
 export interface AvatarImage { mime: 'image/png' | 'image/jpeg' | 'image/webp'; data: Buffer }
@@ -85,6 +88,12 @@ export interface Store {
   /** Delete an account and everything of it (cards, picture, history, friends …). */
   deleteUser(id: string): Promise<boolean>;
   addXp(id: string, delta: number): Promise<number>;
+  /**
+   * 0.9.9.9.9.9 (round 14): the one way to change a purse: `change` gets it as it is this moment and changes it, and nobody else can
+   * in between (two chests opened at the same time must not pay once). What `change` throws is thrown here, and nothing is kept.
+   * null: no such account.
+   */
+  changeWallet<T>(id: string, change: (w: Wallet) => T): Promise<{ wallet: Wallet; out: T } | null>;
   /** Every card in every deck (each has `deck`). */
   cards(userId: string): Promise<SrsCard[]>;
   card(userId: string, deck: DeckId, vocabId: string): Promise<SrsCard | null>;
@@ -321,7 +330,7 @@ export class MemoryStore implements Store {
     this.dms = this.dms.filter((m) => m.fromId !== id && m.toId !== id);
     this.saved.delete(id);
     this.reportList = this.reportList.flatMap((r) => { const meta = r.kind === 'report' ? forgetInReport(r.meta, id) : r.meta; return meta === null ? [] : [{ ...r, meta }]; }); // (round 13)
-    this.values.delete(`udecks:${id}`); // (0.9.9.9.9.6: their own decks)
+    for (const k of [...this.values.keys()]) if (k.endsWith(`:${id}`)) this.values.delete(k); // (0.9.9.9.9.6: their own decks; 0.9.9.9.9.9 round 14: and everything else kept by their id - lessons, songs, games)
     this.persist();
     return true;
   }
@@ -341,6 +350,14 @@ export class MemoryStore implements Store {
     r.xp = Math.max(0, r.xp + Math.round(delta));
     this.persist();
     return r.xp;
+  }
+  async changeWallet<T>(id: string, change: (w: Wallet) => T) {
+    const r = this.users.get(id);
+    if (!r) return null;
+    const wallet = structuredClone(walletOf(r.wallet)), out = change(wallet);
+    r.wallet = wallet;
+    this.persist();
+    return { wallet: structuredClone(wallet), out };
   }
   private deck(userId: string) {
     let d = this.srs.get(userId);

@@ -13,7 +13,6 @@ import { parseList, rowOf, USER_DECKS_MAX } from '../src/server/study/UserDecks'
 import { readApkg, unzip } from '../src/server/study/apkg';
 import { compareStrokes } from '../src/client/strokes';
 import { antonymsOf, Dictionary } from '../src/shared/dict';
-import { DAILY_TASKS } from '../src/shared/progress';
 import { Gifs, GIF_URL } from '../src/server/gifs';
 import { MnemonicPictures, mnemonicPrompt, PER_PLAYER_DAY } from '../src/server/mnemonics';
 import { VERSION } from '../src/shared/version';
@@ -209,10 +208,8 @@ test('0.9.9.9.9.6 AI memory pictures: painted once per kanji, kept, a daily cap;
 });
 
 // ── the rest ──
-test('0.9.9.9.9.6 the daily streak: two tasks (a quiz, the daily challenge) — no study count, no battle step; kept: a moment with the flame', () => {
-  assert.deepEqual(DAILY_TASKS.map((t) => t.id), ['practice', 'daily', 'grammar']); // (0.9.9.9.9.7 round 2: and a grammar lesson)
+test('0.9.9.9.9.6 the daily streak kept: a moment with the flame (0.9.9.9.9.9 round 14: eight tasks, test/v099999-gacha)', () => {
   const dt = src('src/client/dailytasks.ts');
-  assert.ok(dt.includes("const TODAY_ORDER = ['practice', 'grammar', 'daily'] as const;"));
   assert.ok(dt.includes('celebrateMoment((box) => {') && dt.includes("fl.classList.add('burst', 'sk-flame');"));
 });
 
@@ -744,7 +741,7 @@ test('0.9.9.9.9.6 round 5: grammar N5 to N1 all there; Master Fumi\'s 2.5D portr
 });
 
 test('0.9.9.9.9.6 round 5: the small fixes — any quiz counts, errors in a window, the draw search, the example word, the deck window, the streak\'s glow', () => {
-  assert.ok(src('src/shared/progress.ts').includes("{ id: 'practice', label: '7/10 in any quiz', target: 1 }"));
+  assert.ok(src('src/shared/gacha.ts').includes("{ id: 'practice', label: '7/10 in any quiz', points: 30, target: 1 }"));
   const decks = src('src/client/decks.ts');
   assert.ok(!decks.includes("if (mode === 'jlpt') {\n    void api.task('quiz'"), 'the onomatopoeia quiz counts too');
   const ui = src('src/client/ui.ts');

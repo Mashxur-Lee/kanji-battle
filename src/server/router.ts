@@ -15,6 +15,8 @@ import { resolveToday, StudyError, type StudyService } from './study/StudyServic
 import { isDeck, type DeckId } from '../shared/srs';
 import type { Role } from '../shared/protocol';
 import { DailyError, type DailyService } from './study/DailyService';
+import { WalletError } from './study/WalletService';
+import { prizeFrom, walletOf } from '../shared/gacha';
 import { SocialError, type SocialService } from './study/SocialService';
 import { ReviewError, ReviewService, withoutEvidence } from './study/ReviewService';
 import { playerDay } from './study/ProgressService';
@@ -63,6 +65,8 @@ export interface ApiResponse { status: number; body?: unknown; raw?: { mime: str
 const res = (status: number, body: unknown): ApiResponse => ({ status, body });
 
 export interface ApiExtras {
+  /** 0.9.9.9.9.9 (round 14): the app without internet: no chests, no shop, no rewards taken (the purse is the server's) */
+  offline?: boolean;
   /** 0.9.9.9.6.6: send a password-reset code (index.ts: by email, or to the admin's inbox when email is off) */
   resetMail?: (m: import('./auth/AuthService').ResetMail) => Promise<void>;
   presence?: (userId: string) => { online: boolean; activity?: string; since?: number; lastSeen?: number };
@@ -120,6 +124,8 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
   const loginFails = new Strikes(20, 60_000); // 0.9.9.9.7.1: wrong passwords per address
   /** 0.9.9.9.7.3: the player as they are now, after a change (the sign-in was checked a moment ago — it was checked again) */
   const fresh = async (u: UserRecord) => (await auth.store.findById(u.id)) ?? u;
+  const purses = study.progress.wallet; // (0.9.9.9.9.9 round 14)
+  const needsServer = () => { if (extras.offline) throw new WalletError('This needs the internet', 503); };
   const songs = new SongStore(auth.store); // (0.9.9.9.9.7 round 6: Song lyrics' scores and timings)
 
   // 0.9.9.9.5: a GET whose database connection failed while opening (the database waking up) is tried again —
@@ -568,6 +574,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         const u = await auth.authenticate(r.token);
         const b = await r.json();
         const best = await songs.score(u.id, b.id, b.mode, b.score, b.stats && typeof b.stats === 'object' ? b.stats : undefined);
+        await study.progress.mark(u.id, playerDay(u), 'song'); // (0.9.9.9.9.9 round 14: a task of the day)
         return res(200, { best, history: await songs.history(u.id), achievements: await study.grantAchievements(u.id) }); // (round 8: the song achievements)
       } else if (r.method === 'PUT' && /^\/api\/admin\/songs\/[a-z-]+\/hidden$/.test(url)) {
         // 0.9.9.9.9.8 (round 8): an admin turns a song off for everyone (out of the list) — or on again
@@ -622,6 +629,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         await study.addChessGame(u.id, { at: Date.now(), vs: String(b.bot), vsBot: String(b.bot), color, result, reason, moves, times, base: Number(b.base) || 0, inc: Number(b.inc) || 0 });
         // (0.9.9.9.9.8 round 8) a wizard beaten — checkmate read from the moves themselves (a clock or a resignation alone isn't one)
         const mated = end.over && end.winner === color;
+        if (mated) await study.progress.mark(u.id, playerDay(u), 'win'); // (0.9.9.9.9.9 round 14: a task of the day)
         const achievements = mated ? await study.feat(u.id, { chessWins: 1, ...(b.bot === 'wizard' ? { chessWizard: 1 } : {}), ...(b.bot === 'dragon' ? { chessDragon: 1 } : {}) }) : [];
         return res(200, { ok: true, achievements });
       } else if (r.method === 'GET' && url === '/api/decks') {
@@ -839,6 +847,40 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         const body = await r.json();
         const id = url.split('/')[4];
         return res(200, { user: await auth.setRole(admin, id, body.role as Role) });
+      } else if (r.method === 'POST' && url === '/api/gacha/pull') {
+        // 0.9.9.9.9.9 (round 14): chests - rolled here, paid for with keys
+        const u = await auth.authenticate(r.token);
+        needsServer();
+        const b = await r.json();
+        const prizes = await purses.pull(u, b.banner, b.n, playerDay(u));
+        return res(200, { prizes, profile: await study.profile(await fresh(u)) });
+      } else if (r.method === 'GET' && url === '/api/gacha/log') {
+        const u = await auth.authenticate(r.token);
+        return res(200, { log: walletOf(u.wallet).log.flatMap((x) => { const [at, banner, code] = x.split('|'), prize = prizeFrom(code); return prize ? [{ at: Number(at), banner, prize }] : []; }) });
+      } else if (r.method === 'POST' && url === '/api/shop/buy') {
+        const u = await auth.authenticate(r.token);
+        needsServer();
+        const it = await purses.buy(u, (await r.json()).key);
+        return res(200, { bought: it.key, profile: await study.profile(await fresh(u)) });
+      } else if (r.method === 'POST' && url === '/api/dailies/claim') {
+        const u = await auth.authenticate(r.token);
+        needsServer();
+        const b = await r.json(), day = playerDay(u);
+        const got = await purses.claim(u, day, await study.progress.tasks(u.id, day, u.wallet ?? null), b.at === undefined ? undefined : Number(b.at));
+        return res(200, { got, profile: await study.profile(await fresh(u)) });
+      } else if (r.method === 'POST' && url === '/api/purse/seen') {
+        const u = await auth.authenticate(r.token);
+        await purses.seen(u.id);
+        return res(200, { ok: true });
+      } else if (r.method === 'POST' && url === '/api/admin/purse') {
+        // keys and coins to every account there is (each gets them with their next visit)
+        await auth.requireAdmin(r.token);
+        await purses.grantAll(await r.json());
+        return res(200, { ok: true });
+      } else if (r.method === 'POST' && /^\/api\/admin\/users\/[\w-]+\/purse$/.test(url)) {
+        await auth.requireAdmin(r.token);
+        const w = await purses.grant(url.split('/')[4], await r.json());
+        return res(200, { keys: w.keys, coins: w.coins });
       } else if (r.method === 'GET' && url === '/api/sync/snapshot') {
         // 0.9.9.4: everything the app needs to keep studying offline (see client/offline)
         const u = await auth.authenticate(r.token);
@@ -847,7 +889,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         return res(404, { error: 'Not found' });
       }
     } catch (e) {
-      if (e instanceof AuthError || e instanceof StudyError || e instanceof DailyError || e instanceof SocialError || e instanceof ReviewError || e instanceof InsightsError || e instanceof MessageError) return res(e.status, { error: e.message });
+      if (e instanceof AuthError || e instanceof StudyError || e instanceof DailyError || e instanceof SocialError || e instanceof ReviewError || e instanceof InsightsError || e instanceof MessageError || e instanceof WalletError) return res(e.status, { error: e.message });
       if (isTransientDbError(e)) {
         if (canRetry) return RETRY;
         // still not reachable (or not a GET): one "database unreachable" row in the Inbox, counted, not one per URL

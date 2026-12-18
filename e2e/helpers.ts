@@ -14,22 +14,24 @@ export function watchErrors(page: Page): string[] {
 }
 
 /** a new account made through the API (fast), the tutorial marked done, signed in on the page, at the menu */
-export async function signedIn(page: Page, opts: { tutorial?: boolean; tours?: boolean } = {}) {
+export async function signedIn(page: Page, opts: { tutorial?: boolean; tours?: boolean; news?: boolean } = {}) {
   await page.goto('/');
   const name = uniqueName();
   const r = await page.evaluate(async ([u, p]) => (await (await fetch('/api/register', { method: 'POST', body: JSON.stringify({ username: u, password: p, email: `${u}@example.com` }) })).json()) as { token: string }, [name, PASSWORD]);
   expect(r.token, 'registered').toBeTruthy();
-  await page.evaluate(async ([t, tutorial, tours]) => {
+  await page.evaluate(async ([t, tutorial, tours, news]) => {
     if (!tutorial) await fetch('/api/me/tutorial', { method: 'PUT', headers: { Authorization: `Bearer ${t}` } });
+    // (0.9.9.9.9.9 round 14: the ten welcome keys have been seen - "You received" opens at the menu for a new player)
+    if (!news) { await fetch('/api/me', { headers: { Authorization: `Bearer ${t}` } }); await fetch('/api/purse/seen', { method: 'POST', headers: { Authorization: `Bearer ${t}` } }); }
     localStorage.setItem('kb:token', t as string);
     localStorage.setItem('kb:seenVersion', 'x'); // (no What's new window)
     localStorage.setItem('kb:tasksNoticeOff', '1');
     localStorage.setItem('kb:3d', 'off'); // (the 2D arena: quicker, and the same everywhere)
-    if (!tours) localStorage.setItem('kw:pageTours', JSON.stringify(['games', 'private', 'study', 'customize', 'quizzes', 'kana', 'daily', 'progress', 'history', 'grammar', 'inbox', 'dict']));
-  }, [r.token, !!opts.tutorial, !!opts.tours] as const);
+    if (!tours) localStorage.setItem('kw:pageTours', JSON.stringify(['games', 'private', 'study', 'customize', 'quizzes', 'kana', 'daily', 'progress', 'history', 'grammar', 'inbox', 'dict', 'convene']));
+  }, [r.token, !!opts.tutorial, !!opts.tours, !!opts.news] as const);
   await page.reload();
   if (!opts.tutorial) await expect(page.locator('#menu')).toBeVisible();
-  await closeDialogs(page, 1500); // (the email window comes a moment after the menu)
+  if (!opts.news) await closeDialogs(page, 1500); // (the email window comes a moment after the menu)
   return { name, token: r.token };
 }
 
@@ -44,8 +46,11 @@ export async function closeDialogs(page: Page, waitMs = 0) {
 
 /** a menu page by its button (on a phone some are in More — the button is pressed straight from the page) */
 export async function openPage(page: Page, button: string, screen: string) {
-  await closeDialogs(page);
-  await page.evaluate((id) => (document.getElementById(id) as HTMLElement).click(), button);
+  // (0.9.9.9.9.9 round 14: in one go - a window the menu opens by itself could come between the two)
+  await page.evaluate((id) => {
+    for (const d of document.querySelectorAll('dialog[open]')) (d as HTMLDialogElement).close();
+    (document.getElementById(id) as HTMLElement).click();
+  }, button);
   await expect(page.locator(`#${screen}`)).toBeVisible();
 }
 

@@ -62,6 +62,7 @@ export interface PublicUser { id: string; username: string; role: Role; name?: s
 export interface AdminUserRow extends PublicUser {
   banned: boolean; createdAt: string; /** 0.9.9.9.9.8 (round 7): one of the AI players */ ai?: boolean;
   xp?: number; level?: number; crit?: number; learned?: number; cards?: number;
+  /** 0.9.9.9.9.9 (round 14) */ keys?: number; coins?: number;
   /** connected right now; what they're doing; since when (or, offline: last seen since the server started) */
   online?: boolean; away?: boolean; activity?: string; onlineSince?: number; lastSeen?: number; loginDay?: string | null;
 }
@@ -298,6 +299,8 @@ export type ServerMessage =
   | { type: 'friend'; event: 'request' | 'accepted'; from: string }
   /** 0.9.9.9.5.3: a friend came online / went offline (the friends list and the lobby's invite list update at once) */
   | { type: 'friend_presence'; friendId: string; online: boolean }
+  /** 0.9.9.9.9.9 (round 14): keys or coins arrived (a gift, a month's goals): fetch the profile again */
+  | { type: 'purse' }
   /** a friend invites you to their room */
   | { type: 'invite'; fromId: string; from: string; code: string; mode: GameMode }
   /** 0.9.9.9.5: the friend you invited declined — no inviting them again until `until` (server time) */

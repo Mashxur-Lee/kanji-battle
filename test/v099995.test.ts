@@ -74,7 +74,7 @@ test('0.9.9.9.9.5 the Channel pose: each hand aimed by where it really is on the
 
 test('0.9.9.9.9.5 pages are drawn at the size chosen in Settings (not shrunk with a small window); their width limit leaves the navigation out', () => {
   const z = src('src/client/zoom.ts');
-  assert.ok(z.includes("const z = Math.round(pref * (pageMode() ? Math.max(1, f) : f) * 1000) / 1000;"));
+  assert.ok(z.includes("const z = Math.round(pref * more * (pageMode() ? Math.max(1, f) : f) * 1000) / 1000;"));
   assert.ok(z.includes("document.body?.classList.contains('page-zoom')"));
   const nav = src('src/client/nav.ts');
   assert.ok(nav.includes("const page = on || s === 'lobby' || s === 'results' || s === 'chess' || s === 'clash';"), 'the private room and the results too');
@@ -130,21 +130,17 @@ test('0.9.9.9.9.5 the arenas like their paintings: a wet floor mirroring the sky
   assert.ok(src('src/client/arenas/forest.ts').includes('// 0.9.9.9.9.5: the canopy'));
 });
 
-test('0.9.9.9.9.5 the swords: five, each grander than the last, the rewards of the Kana, N5, N4, N3 and N2 leagues (the server checks it too)', async () => {
-  const { STAFFS, staffUnlocked, isSwordId, isStaff } = await import('../src/shared/progress');
-  const swords = STAFFS.filter((s) => s.sword);
+test('0.9.9.9.9.5 the swords: five, each grander than the last (0.9.9.9.9.9 round 14: out of the chests, not with the leagues; the server checks it)', async () => {
+  const { STAFFS, isSwordId, isStaff } = await import('../src/shared/progress');
+  const { newWallet, ownsWeapon } = await import('../src/shared/gacha');
+  const swords = STAFFS.filter((s) => s.sword && !s.base);
   assert.deepEqual(swords.map((s) => s.id), ['iron', 'longsword', 'saber', 'katana', 'dragonfang']);
-  assert.deepEqual(swords.map((s) => s.league), ['KANA', 'N5', 'N4', 'N3', 'N2'], 'a league each, low to high');
+  assert.deepEqual(swords.map((s) => s.rarity), [2, 3, 4, 4, 5], 'rarer and rarer');
   assert.equal(new Set(STAFFS.map((s) => s.id)).size, STAFFS.length, 'no id twice (the Ember Staff keeps "ember")');
   assert.ok(isStaff('katana') && isSwordId('katana') && !isSwordId('ember'));
-  assert.equal(staffUnlocked('iron', 99, [], 10_000_000), false, 'neither a streak nor a level opens a sword');
-  assert.equal(staffUnlocked('iron', 0, ['dleague:N5']), true, 'passing the Kana league (now in N5)');
-  assert.equal(staffUnlocked('longsword', 0, ['dleague:N5']), true, 'reaching N5 (0.9.9.9.9.9 round 7: reached, not passed)');
-  assert.equal(staffUnlocked('saber', 0, ['dleague:N5']), false);
-  assert.equal(staffUnlocked('dragonfang', 0, ['dleague:N1']), true, 'past N2');
-  assert.equal(staffUnlocked('saber', 0, ['staff:saber']), true, 'kept from before (the level it had)');
-  assert.equal(staffUnlocked('verdant', 0, [], 0), true, 'the staffs as before');
-  assert.ok(src('src/server/study/StudyService.ts').includes('staffUnlocked(s, u.bestStreak ?? 0, u.unlocks, u.xp ?? 0,'));
+  const w = newWallet();
+  assert.ok(ownsWeapon(w, 'iron') && !ownsWeapon(w, 'longsword') && !ownsWeapon(w, 'dragonfang'), 'the first is everyone\'s');
+  assert.ok(src('src/server/study/StudyService.ts').includes('if (!ownsWeapon(walletOf(u.wallet), s)) throw new StudyError('));
 });
 
 test('0.9.9.9.9.5 the swords in the arena: their own model, a tremor (no ∞), a slash and its wave, a cut on the target, their own sound, 2D art', () => {
@@ -156,10 +152,10 @@ test('0.9.9.9.9.5 the swords in the arena: their own model, a tremor (no ∞), a
   assert.ok(a3.includes("from === 'me' && swordCast ? SWINGS[swingNo].tilt : undefined"), 'the wave flies at the angle of the cut');
   assert.ok(a3.includes('if (before < 0 && fl.launch) { fl.from.copy(fl.launch());'), 'it leaves the blade at the moment of the cut');
   assert.ok(src('src/client/swords3d.ts').includes('st.s.geometry.setDrawRange(a, Math.max(0, b - a));'), 'streams of light run up the blade as it powers up'); // (0.9.9.9.9.7 round 5: comets, not the old ribbons)
-  assert.ok(src('src/client/study.ts').includes('const THUMBS_KEY = `kb:staffThumbs:${VERSION}:${THUMBS_REV}`;'), 'new pictures in Customize when the models change');
+  assert.ok(src('src/client/purse.ts').includes('const REV = '), 'new pictures when the models change (0.9.9.9.9.9 round 14: drawn beforehand, scripts/convene-pics.mts)');
   assert.ok(a3.includes('else if (u >= SW_BACK) { A = low; B = rest; k = sm((u - SW_BACK) / (1 - SW_BACK)); }'), 'a smooth return (it snapped back)'); // (0.9.9.9.9.7 round 6: a side cut comes back from below)
   assert.ok(a3.includes('const SWING_MS = 900;') && a3.includes('fp.rotation.z = at(2); // the forearm rolls with it'), 'a full swing of the arm, not the wrist');
-  assert.ok(a3.includes('const shoulder = new THREE.Vector3(fpBase.x + 0.55, fpBase.y - 0.95, fpBase.z + 0.6);'), 'the forearm reaches back to the shoulder');
+  assert.ok(a3.includes('const shoulder = new THREE.Vector3(fpBase.x + 0.4, fpBase.y - 1.1, fpBase.z + 0.6);'), 'the forearm reaches back to the shoulder');
   assert.ok(a3.includes('channelShown = 0; channelLevel = 0;'), 'a miss drops the charge: the blade stops shaking and its light goes');
   assert.ok(src('src/client/main.ts').includes("if (caster === 'me' && !quiet && withSwing()) setTimeout(() => {"), 'the slash sound with the swing');
   const sw = src('src/client/swords3d.ts');
@@ -183,9 +179,9 @@ test('0.9.9.9.9.5 Messages from a lesson leads back to it, as you left it (it we
   assert.ok(src('src/client/kanaui.ts').includes("if (sc === 'kanaplay' && practice && question?.intro && !locked)"));
 });
 
-test('0.9.9.9.9.5 the swords are the league rewards, the characters the level rewards (earned ones kept)', () => {
+test('0.9.9.9.9.5 the characters are the level rewards (earned ones kept); a league brings its border and keys (0.9.9.9.9.9 round 14; it was a sword)', () => {
   const lu = src('src/client/leagueup.ts');
-  assert.ok(lu.includes("const sword: StaffDef | null = STAFFS.find((s) => s.sword && s.league === league) ?? null;"));
+  assert.ok(lu.includes('return { border, keys: LEAGUE_KEYS };'));
   const mig = src('src/server/migrations.ts');
   assert.ok(mig.includes("const OLD_CHAR_LEAGUE: Record<string, string> = { knight: 'N5', witch: 'N3', wizard: 'N2' };"));
   assert.ok(mig.includes("const OLD_SWORD_LEVEL: Record<string, number> = { iron: 3, longsword: 6, saber: 10, katana: 15, dragonfang: 20 };"));
@@ -193,7 +189,7 @@ test('0.9.9.9.9.5 the swords are the league rewards, the characters the level re
 
 test('0.9.9.9.9.5 "Kanji seals": each page\u2019s own kanji stamped by its title, in the display font, sentence-case headings', () => {
   const nav = src('src/client/nav.ts');
-  assert.ok(nav.includes("const SEALS: Record<string, string> = { games: '遊', queue: '戦',"));
+  assert.ok(nav.includes("const SEALS: Record<string, string> = { convene: '召', shop: '店', games: '遊', queue: '戦',"));
   assert.ok(nav.includes("const head = document.createElement('div'); head.className = 'seal-head';"));
   const css = src('public/style.css');
   assert.ok(css.includes('.seal.stamp { animation: sealIn'));

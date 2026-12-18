@@ -16,7 +16,7 @@ import { buildCharacter, kindFor, type Character } from './models3d';
 import { buildDragon, buildGlbCharacter, loadModel, onModelLoaded, preloadModels, type Dragon, type GlbKind } from './glbchars';
 import { buildStaff, GEM_Y, type Staff } from './staffs3d';
 import { createHits } from './staffhits';
-import { buildFpHand, FP_WRIST, type FpHand } from './fphands';
+import { buildFpHand, FP_WRIST, type FpHand } from './hand3d'; // (0.9.9.9.9.9 round 14: one hand, one skin)
 import { createPost, createWeather, floorWear, roomLight, shadowsFor, type Post, type Weather, type Weather3D } from './arenalook';
 import { staffOf } from '../shared/progress';
 import { createStaffPreview } from './staffpreview';
@@ -272,12 +272,13 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     renderer.debug.checkShaderErrors = location.search.includes('debug3d');
   } catch { return null; }
   let lowRes = false; // slow even in Lite: render at ¾ resolution
+  let softRes = false; // (0.9.9.9.9.9 round 14) a little slow on High: ¾ of its resolution, before anything else is taken away
   // 0.9.9.9.9.8 (round 13, the owner: "high graphics still very laggy, revert to how it was"): the canvas sits in the zoomed
   // page (body { zoom: --ui-zoom }), so its own size is the window's ÷ the zoom — at the UI's 80% (60% on a 1440 window) it
   // was drawn 1.25-1.7× wider and taller than it shows: 2400×1500 pixels, glow and all, for a 1440×900 window. Now the
   // pixels it draws are the ones on the screen.
   const shownScale = () => { const cw = canvas.clientWidth; const k = cw > 0 ? canvas.getBoundingClientRect().width / cw : 1; return k > 0.2 && k < 5 ? k : 1; };
-  const pixelRatio = () => (lowRes ? 0.75 : lite ? 1 : Math.min(devicePixelRatio || 1, 1.5)) * shownScale();
+  const pixelRatio = () => (lowRes ? 0.75 : lite ? 1 : Math.min(devicePixelRatio || 1, 1.5) * (softRes ? 0.75 : 1)) * shownScale();
   renderer.setPixelRatio(pixelRatio());
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15; // 0.9.7.1: a little brighter
@@ -595,7 +596,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   // where it was, so the two came apart at the wrist. The wrist — the bottom of the palm, in the hand's space — and the
   // forearm starts there every frame.
   const armToWrist = () => { fpArm.position.copy(FP_WRIST).applyQuaternion(staffGroup.quaternion).add(staffGroup.position); };
-  let fpSleeve: THREE.Object3D | null = null;
+  let fpStretch = 1; // (how much longer than usual the sleeve is, on a long reach)
   fp.add(staffGroup);
   let staff: Staff = buildStaff('verdant', sparkTex);
   let staffSkin = 'verdant';
@@ -637,20 +638,23 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   staffGroup.add(fpLeft);
   // 0.9.9.9.9.8 (round 2, the owner: "make every character individual hands"): the hand, the sleeve and the cuff after
   // your character — a Wizard's thin pale hand in a robe, a Witch's nails, a Goblin's veins, a Knight's gauntlet
-  // (fphands.ts); built when you change character, not each battle
+  // (hand3d.ts); built when you change character, not each battle
   let hands: { kind: string; right: FpHand; left: FpHand } | null = null;
   function setHand(kind: string) {
     if (hands?.kind === kind) return;
     handKind = kind; if (bookMe) bookHands.hold(staff, kind);
     if (hands) {
-      staffGroup.remove(hands.right.hand); fpArm.remove(hands.right.forearm); fpLeftM.remove(hands.left.hand); fpLeftFore.remove(hands.left.forearm);
+      staffGroup.remove(hands.right.hand); fpLeftM.remove(hands.left.hand);
       hands.right.dispose(); hands.left.dispose();
     }
     const right = buildFpHand(kind), left = buildFpHand(kind);
-    staffGroup.add(right.hand); fpArm.add(right.forearm); fpLeftM.add(left.hand); fpLeftFore.add(left.forearm);
-    fpSleeve = right.sleeve;
-    hands = { kind, right, left };
+    staffGroup.add(right.hand); fpLeftM.add(left.hand);
+    left.aim(new THREE.Vector3(0, -1, 0).applyQuaternion(fpLeftFore.quaternion));
+    hands = { kind, right, left }; aimArm();
   }
+  /** (round 14) the right forearm the way fpArm stands, whatever way the staff turns the hand: the wrist bends between them */
+  const armDir = new THREE.Vector3(), armQ = new THREE.Quaternion();
+  function aimArm() { hands?.right.aim(armDir.set(0, -1, 0).applyQuaternion(fpArm.quaternion).applyQuaternion(armQ.copy(staffGroup.quaternion).invert()), fpStretch); }
   setHand('wizard');
   const handLight = new THREE.PointLight(0xffffff, 1.4, 3, 2); handLight.position.set(0.3, 0.3, -0.5); camera.add(handLight);
   // the gem: launched with each spell, then gone until you start writing / typing again, when it builds up
@@ -679,8 +683,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // goes to the right corner and the swing is not visible. Make the swings cross the center"): the hand travels a short
     // way low on the right, its forearm rising from the corner (not laid across the screen), and the BLADE does the
     // crossing — its length sweeps through the middle of the view
-    { from: [0.75, 1.25, 0.6, -2.3], to: [-0.95, -0.2, 0.9, -0.3], tilt: -0.62, wp: [0.1, -0.1], wr: [0, 0], lean: 1, plane: 2.36, drop: true },   // a diagonal cut, top right to bottom left
-    { from: [0.75, 0.85, 0.95, -2.3], to: [-0.95, 0.5, 1.25, -0.3], tilt: 0, wp: [0.1, -0.1], wr: [0, 0], lean: 1, plane: 1.571, drop: true },  // a flat sweep, right to left, through the middle
+    // (0.9.9.9.9.9 round 14, the owner: "here in this screenshot the hand is super long … there is no need for the hand to be that
+    // long": the hand still went to the middle of the screen, over a metre from its shoulder, and the sleeve stretched 2.6 times to
+    // follow. It stays on your right, within an arm's reach, and the blade alone crosses the middle)
+    { from: [0.38, 1.3, 0.6, -2.2], to: [-0.5, -0.12, 0.9, -0.1], tilt: -0.62, wp: [0.1, -0.1], wr: [0, 0], lean: 1, plane: 2.36, drop: true },   // a diagonal cut, top right to bottom left
+    { from: [0.5, 0.62, 0.95, -2.3], to: [-0.48, 0.32, 1.25, -0.1], tilt: 0, wp: [0.1, -0.1], wr: [0, 0], lean: 1, plane: 1.571, drop: true },  // a flat sweep, right to left, through the middle
   ] as const;
   // the swing's beats (fractions of SWING_MS): wind-up ends, the cut starts, the cut ends (the hand off the screen), it
   // starts coming back
@@ -1159,7 +1166,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     placeHand();
     setStaffSkin(s.me.staff ?? 'verdant');
     meDown = false; fp.visible = true; gemState = 'ready';
-    cine = null; cineW = 0; lastImpact = -1e9; // (0.9.9.9.9.9 round 13: no fly-in any more - your eyes close in the study phase and open here, eyelids.ts)
+    cine = null; cineW = 0; // (0.9.9.9.9.9 round 13: no fly-in any more - your eyes close in the study phase and open here, eyelids.ts)
     koGen++; koWait.clear(); endFinisher();
     myFlame = null; fireU.uAmount.value = 0; fireBand.visible = false; // a new game starts without last game's flames
     myPose = isPose(s.me.pose) ? s.me.pose : 'none'; myPoseK = 0; myPoseNext = null;
@@ -1333,10 +1340,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   // your eyes. localStorage kb:cinema = off turns it off.
   // (0.9.9.9.7: a shot's time is counted in drawn frames, each at most 1/20 s — the first frames of a battle can take
   // a second each while the arena is built, and on the clock the fly-in was over before anything showed)
-  type Cine = { kind: 'impact' | 'victory' | 'finisher'; t: number; dur: number; who?: Who; a0?: number; /** (round 13) how much further back than usual: a book's spell is bigger than they are */ far?: number };
+  // (0.9.9.9.9.9 round 14, the owner: "remove the mid battle cinematic where it flies close to an enemy, thats not needed": the side
+  // shot of your big spells is gone - in a battle you see with your own eyes until its last hit)
+  type Cine = { kind: 'victory' | 'finisher'; t: number; who?: Who; a0?: number };
   /** 0.9.9.9.7.3 (?debug3d only, for screenshots): a fighter held at this moment of a hit's reaction */
   let heldHit: { who: string; ms: number } | null = null;
-  let cine: Cine | null = null, cineW = 0, lastImpact = -1e9;
+  let cine: Cine | null = null, cineW = 0;
   const cinemaOn = (() => { try { return localStorage.getItem('kb:cinema') !== 'off'; } catch { return true; } })();
   const smooth = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
   const cineTmp = new THREE.PerspectiveCamera(); // (a camera: lookAt points its -Z at the target, like the real one)
@@ -1348,14 +1357,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const f = cine.who ? fighters.get(cine.who) : undefined;
     if (!f) { cine = null; return null; }
     const at = f.group.position, big = cine.who === 'boss';
-    if (cine.kind === 'impact') {
-      if (t >= cine.dur) { cine = null; return null; }
-      const w = t < 0.35 ? smooth(t / 0.35) : t > cine.dur - 0.45 ? smooth((cine.dur - t) / 0.45) : 1;
-      const drift = (t / cine.dur) * 0.5; // (a slow push while it holds)
-      const off = big ? new THREE.Vector3(-4.6 + drift, 2.6, 5.6 - drift) : new THREE.Vector3(-2.3 + drift * 0.6, 1.35, 2.9 - drift * 0.6);
-      if (cine.far) off.multiplyScalar(cine.far / Math.min(1, Math.max(0.7, camera.aspect * 1.5)));
-      return { pos: at.clone().add(off), look: at.clone().add(new THREE.Vector3(0, (big ? 2.2 : 1.05) * (cine.far ? 1.25 : 1), 0)), w };
-    }
     // victory: round the fallen foe, slowly, until the battle closes
     const w = smooth(t / 0.9);
     const a = (cine.a0 ?? 0) + t * 0.22, R = big ? 7.5 : 3.4;
@@ -1371,7 +1372,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
    */
   const SELF_Z = 2.5; // where you stand in it: nearer than your own eyes are, so both are in one picture
   const FIN = { pull: 1.2, pullFor: 0.62, cast: 1.28, end: 4.7, bigEnd: 5.3 };
-  let fin: { winner: string; victim: string; t0: number; landed: boolean; charge: number; big: boolean; castAt: number } | null = null;
+  let fin: { winner: string; victim: string; t0: number; landed: boolean; charge: number; big: boolean; castAt: number; /** the cast, until its moment comes */ go: (() => void) | null } | null = null;
   let finBars: HTMLDivElement | null = null;
   function endFinisher() {
     if (!fin) return;
@@ -1420,18 +1421,28 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   function startCine(c: Cine) { if (!opts.preview && cinemaOn) cine = c; }
   let focusOn = false, focus = 0;
   // adaptive quality: a slow machine drops to Lite (then lower resolution) by itself, instead of lagging
-  let perfFrames = 0, perfTime = 0, perfSkip = 0, perfHeld = 0;
+  // 0.9.9.9.9.9 (round 14, the owner: "whenever you start your first battle on 3d arena on high settings, it lags out hardly, then it says
+  // the settings lowered, then it starts working fine"): an average over 2.5 s called a fast computer slow for one hitch of a second (a
+  // battle's first seconds have a few), and going to Lite built every shader again on the spot - a 4 s freeze, the lag itself. Now the
+  // battle's first seconds don't count, nor do a window's three longest frames; it takes two slow windows in a row; High first gives
+  // up a quarter of its resolution (nothing to build again, nothing said), and Lite's shaders are built behind the painting (setLite).
+  let perfTime = 0, perfWait = 0, perfHeld = 0, perfSlow = 0, perfMs: number[] = [];
+  const perfReset = (wait: number) => { perfWait = wait; perfTime = 0; perfHeld = 0; perfMs = []; perfSlow = 0; };
   function watchPerf(ms: number) {
     if (lowRes || document.hidden || filming || warmingUp) { perfHeld = 0; return; } // (round 9: not the unseen warm-up's frames)
-    if (perfSkip < 45) { perfSkip++; perfHeld = 0; return; } // the first frames compile shaders, upload textures
-    perfFrames++; perfTime += ms;
+    if (perfWait > 0) { perfWait -= Math.min(ms, 250); perfHeld = 0; return; }
+    perfMs.push(ms); perfTime += ms;
     if (perfTime < 2500) return;
-    const fps = (perfFrames * 1000) / perfTime;
+    const perfFrames = perfMs.length, kept = perfMs.sort((a, b) => a - b).slice(0, Math.max(1, perfFrames - 3));
+    const fps = (kept.length * 1000) / Math.max(1, kept.reduce((a, b) => a + b, 0));
     // (0.9.9.9.9.9 round 5: a held frame isn't drawn - the page ran at 60 while the battle showed one picture a second, and
     // it never went to Lite. Held for most of the time counts as slow; a model's one wait of up to 1.5 s doesn't)
     const held = perfHeld > perfFrames * 0.75;
-    perfFrames = 0; perfTime = 0; perfHeld = 0;
-    if (fps >= (lite ? 22 : 34) && !held) return;
+    perfMs = []; perfTime = 0; perfHeld = 0;
+    if (fps >= (lite ? 22 : 34) && !held) { perfSlow = 0; return; }
+    if (++perfSlow < 2) return;
+    perfReset(2500);
+    if (!lite && !softRes) { softRes = true; perfSlow = 1; renderer.setPixelRatio(pixelRatio()); resize(); return; }
     if (!lite) api.setLite(true); else { lowRes = true; renderer.setPixelRatio(pixelRatio()); resize(); }
     dispatchEvent(new CustomEvent('kw:arena-lite', { detail: { fps: Math.round(fps), lowRes } }));
   }
@@ -1474,8 +1485,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // console with "Program object expected"; and the waiting ends after 8 s whatever happens: it could go on for ever)
     const until = performance.now() + 8000;
     const ext = !!renderer.extensions.get('KHR_parallel_shader_compile');
-    const sweep = () => {
+    // (0.9.9.9.9.9 round 14: for at most `budget` ms at a time - read all at once, sixty programs held the page for 0.65 s)
+    const sweep = (budget = Infinity) => {
+      const t0 = performance.now();
       for (const prog of progs) {
+        if (performance.now() - t0 > budget) break;
         let ready = true;
         try { ready = !prog.program || prog.isReady(); } catch { /* gone: ready */ }
         if (!ready) continue;
@@ -1490,9 +1504,10 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // (with the parallel-compile extension asking doesn't block: what was compiled before is ready at once)
     if (ext && sweep()) return { ready: true, job: Promise.resolve() };
     const job = new Promise<void>((resolve) => {
-      const check = () => { if (!sweep() && performance.now() < until) setTimeout(check, 10); else resolve(); };
-      // (without the extension asking blocks: a moment's wait first, as three.js does)
-      setTimeout(check, 10);
+      const check = () => { if (!sweep(10) && performance.now() < until) setTimeout(check, 40); else resolve(); };
+      // (without the extension asking blocks: a moment's wait first, as three.js does. 0.9.9.9.9.9 round 14: with it too while the
+      // graphics process is busy building - asked at once, the page stood still for 0.4 s; asked later, the answer is there)
+      setTimeout(check, progs.size > 12 ? 250 : 10);
     });
     return { ready: false, job };
   }
@@ -1582,8 +1597,50 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     // (round 13: every kind a frame uses, and the glow's own. Round 16: still all at once. Sent a few at a time, with each few
     // waited on, the warm-up took 6-9 s and a battle that started meanwhile froze on the rest; without the waits, the page froze)
     try { job = Promise.all([compileEvery().job, compileGlow()]); } catch { job = Promise.resolve(); }
-    const done = () => { if (gen !== warmGen) return; warm = true; canvas.classList.remove('warming'); then?.(); };
-    void Promise.race([job, new Promise((r) => setTimeout(r, 8000))]).then(done, done);
+    const done = () => { if (gen !== warmGen) return; warm = true; canvas.classList.remove('warming'); perfReset(4000); then?.(); };
+    void Promise.race([job, new Promise((r) => setTimeout(r, 8000))]).then(() => drawInParts(gen)).then(done, done);
+  }
+  /**
+   * 0.9.9.9.9.9 (round 14, the owner: "it lags out hardly … happens only first games"): the arena's first frame sent every texture and
+   * every model to the graphics card at once and made it finish every shader - 0.4 s on a fast computer, over a second on a slower one.
+   * Now they go in parts of a few ms each, unseen, before that frame: the textures, then the models, a few more in each part as
+   * long as they go quickly. (A part is drawn through a camera layer of its own, with every light on it, so its shaders are the battle's.)
+   */
+  async function drawInParts(gen: number) {
+    const pause = () => new Promise<void>((r) => { setTimeout(r, 4); });
+    const gone = () => gen !== warmGen || (renderer.getContext() as WebGLRenderingContext).isContextLost();
+    const texs = new Set<THREE.Texture>(), items: THREE.Object3D[] = [], lights: THREE.Object3D[] = [];
+    const take = (v: unknown) => { const t = v as THREE.Texture | null; if (t?.isTexture && !(t as { isRenderTargetTexture?: boolean }).isRenderTargetTexture && t.image) texs.add(t); };
+    scene.traverseVisible((o) => {
+      if ((o as THREE.Light).isLight) lights.push(o);
+      const ms = matsOf(o);
+      if (ms.length) items.push(o);
+      for (const m of ms) { for (const v of Object.values(m)) take(v); for (const u of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) take(u?.value); }
+    });
+    let t0 = performance.now();
+    for (const t of texs) {
+      try { renderer.initTexture(t); } catch { /* uploaded on its first draw */ }
+      if (performance.now() - t0 > 8) { await pause(); if (gone()) return; t0 = performance.now(); }
+    }
+    const LAYER = 31;
+    for (let i = 0, n = 1; i < items.length;) {
+      const part = items.slice(i, i + n), was = part.map((o) => [o.layers.mask, o.frustumCulled] as const), lit = lights.map((l) => l.layers.mask), cam = camera.layers.mask, rt = renderer.getRenderTarget();
+      const a = performance.now();
+      try {
+        for (const o of part) { o.layers.set(LAYER); o.frustumCulled = false; }
+        for (const l of lights) l.layers.enable(LAYER);
+        camera.layers.set(LAYER);
+        renderer.setRenderTarget(post ? post.target : null);
+        renderer.render(scene, camera);
+      } catch { /* drawn with the first frame */ } finally {
+        part.forEach((o, k) => { o.layers.mask = was[k][0]; o.frustumCulled = was[k][1]; });
+        lights.forEach((l, k) => { l.layers.mask = lit[k]; });
+        camera.layers.mask = cam; renderer.setRenderTarget(rt);
+      }
+      const took = performance.now() - a;
+      i += n; n = took < 10 ? Math.min(64, n * 2) : took > 30 ? Math.max(1, n >> 1) : n;
+      await pause(); if (gone()) return;
+    }
   }
   /** (round 9) the materials the renderer has compiled (a material object once seen compiled, never checked again) */
   const compiled = new WeakSet<THREE.Material>();
@@ -1631,10 +1688,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
   function frame(nowMs: number) {
     raf = requestAnimationFrame(frame);
     if (!warm) { last = nowMs; return; } // (round 9: the shaders aren't ready yet — nothing drawn, nothing waited on)
-    if (!opts.preview && (document.body.classList.contains('paused') || document.body.classList.contains('replay-paused'))) { last = nowMs; return; } // 0.9.9.7: a paused game is a still picture (0.9.9.9.9.1: a paused replay too)
+    if (!opts.preview && (document.body.classList.contains('paused') || document.body.classList.contains('replay-paused'))) { if (fin) fin.t0 += nowMs - last; last = nowMs; return; } // 0.9.9.7: a paused game is a still picture (0.9.9.9.9.1: a paused replay too)
     if (!opts.preview) watchPerf(nowMs - last); // a Customize preview never switches the game to Lite
     const realDt = Math.min(1, Math.max(0, (nowMs - last) / 1000));
     const dt = Math.min(0.05, realDt); last = nowMs; time += dt;
+    if (fin?.go && performance.now() - fin.t0 >= fin.castAt * 1000) { const go = fin.go; fin.go = null; go(); }
     const now = performance.now();
     const still = false; // ambient motion always runs (see `reduced`)
 
@@ -1828,17 +1886,17 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       { const away = 1 - pk; fpLeft.position.set(-0.16 * away, (swordMe ? -0.115 : -0.27) - 1.15 * away, 0.12 * away); fpLeft.scale.setScalar(1); }
       if (swordMe && now - thrustAt < SWING_MS) fpLeft.visible = false;
       armToWrist(); // (0.9.9.9.9.8 round 2: the forearm from where the wrist is now)
-      if (myPose !== 'aim' || pk <= 0.001) { fpArm.quaternion.copy(fpArmRest); if (fpSleeve) { fpSleeve.scale.y = 1; fpSleeve.position.y = -0.6; } }
+      if (myPose !== 'aim' || pk <= 0.001) { fpArm.quaternion.copy(fpArmRest); fpStretch = 1; }
       if (swingW > 0.001) {
         // 0.9.9.9.9.5: mid-swing the forearm reaches back to a shoulder off the bottom-right corner, stretching as the hand
         // goes across (it rolled round with the hand and stuck out sideways like a stick)
         fp.updateMatrix();
         const wrist = fp.position.clone().add(fpArm.position.clone().applyQuaternion(fp.quaternion).multiplyScalar(fp.scale.x));
-        const shoulder = new THREE.Vector3(fpBase.x + 0.55, fpBase.y - 0.95, fpBase.z + 0.6);
+        const shoulder = new THREE.Vector3(fpBase.x + 0.4, fpBase.y - 1.1, fpBase.z + 0.6);
         const toShoulder = shoulder.sub(wrist);
         const dir = toShoulder.clone().normalize().applyQuaternion(fp.quaternion.clone().invert());
         fpArm.quaternion.copy(fpArmRest).slerp(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir), swingW);
-        if (fpSleeve) { const k = Math.max(1, Math.min(2.6, toShoulder.length() / (0.95 * fp.scale.x))); const kk = 1 + (k - 1) * swingW; fpSleeve.scale.y = kk; fpSleeve.position.y = -0.13 - 0.475 * kk; }
+        fpStretch = 1 + (Math.max(1, Math.min(1.25, toShoulder.length() / (0.95 * fp.scale.x))) - 1) * swingW;
       }
       if (pk > 0.001) {
         // (0.9.9.9.9.9 round 11, the owner: "in combo pose i think levitation 1st person preview is not working, but it just feels
@@ -1871,7 +1929,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
           const shoulder = new THREE.Vector3(fpBase.x * 0.95, fpBase.y * 2.1, -0.1);
           const armDir = shoulder.sub(wrist).normalize();
           fpArm.quaternion.copy(fpArmRest).slerp(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), armDir), pk);
-          if (fpSleeve) { const k = 1 + 1.3 * pk; fpSleeve.scale.y = k; fpSleeve.position.y = -0.13 - 0.475 * k; }
+          fpStretch = 1 + 1.3 * pk;
         } else if (myPose === 'twohand') {
           // upright in both hands — to the right of the middle and a little low, so the staff's top never stands
           // behind the kanji you have to read (0.9.9.7.1)
@@ -1885,6 +1943,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
           armToWrist();
         }
       }
+      if (!bookMe) aimArm();
       let gemScale = gemState === 'ready' ? 1 : 0;
       if (bookMe) { // (round 13: its hands move in the view's own space; a cinematic still lowers them with the rest)
         const bobY = myPose === 'float' ? Math.sin(time * 1.25 - 1.1) * 0.035 * pk : 0;
@@ -2226,11 +2285,11 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     const ground = t ? t.group.position.clone().setY(0) : new THREE.Vector3(at.x, 0, at.z);
     const chest = firstPerson ? at.clone().add(new THREE.Vector3(0, 0.2, 0)) : pointOf(to, 'chest');
     const height = t ? t.height * t.group.scale.y : 1.6;
-    hits.impact(kind, { ground, chest, height, main, tint, seasonal: !!def.season, firstPerson, tilt }, lightning);
+    hits.impact(kind, { ground, chest, height, main, tint, seasonal: !!def.base, firstPerson, tilt }, lightning);
     // their body takes the colour of it a moment (burning, frozen) — the staff's colour
     const g = fxGen;
-    if (t && kind === 'ember') { t.burnTint = def.season ? main.clone() : undefined; t.burnUntil = now + 1100; for (let k = 0; k < 4; k++) setTimeout(() => { if (g === fxGen) flames(t, main, 2); }, k * 90); }
-    if (t && kind === 'tide') { t.frostTint = def.season ? tint.clone() : undefined; t.frostUntil = now + 1100; }
+    if (t && kind === 'ember') { t.burnTint = def.base ? main.clone() : undefined; t.burnUntil = now + 1100; for (let k = 0; k < 4; k++) setTimeout(() => { if (g === fxGen) flames(t, main, 2); }, k * 90); }
+    if (t && kind === 'tide') { t.frostTint = def.base ? tint.clone() : undefined; t.frostUntil = now + 1100; }
     if (to === 'me') screenHit(rgb(kind === 'tide' ? tint : main), kind === 'ember' ? 'fire' : kind === 'storm' ? 'bolt' : kind === 'tide' ? 'frost' : kind === 'void' ? 'rift' : 'leaf');
   }
 
@@ -2272,7 +2331,13 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
         warmingUp = true;
         const end = performance.now() + 1400;
         const loop = (t: number) => {
-          if (active || gen !== primeGen) { warmingUp = false; return; }
+          if (active || gen !== primeGen) {
+            // (0.9.9.9.9.9 round 14: the battle began meanwhile - you, drawn here for the finisher's sake, stood in the middle of it with
+            // your back to yourself, and the warm-up's spells flew on)
+            warmingUp = false;
+            if (gen === primeGen) { const me = fighters.get('self'); if (me && !fin) me.group.visible = false; clearEffects(); }
+            return;
+          }
           try { frame(t); } catch { /* fine */ }
           cancelAnimationFrame(raf);
           if (t < end) { requestAnimationFrame(loop); return; }
@@ -2287,9 +2352,12 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     setActive(on) {
       if (on === active) return;
       active = on;
+      // (0.9.9.9.9.9 round 14, the owner: "i got this funny bug where your model is in the center"): you, drawn in the study phase so the
+      // finisher is quick, wait in the wings again before the first frame of the battle, however it began
+      if (on && !fin) { const self = fighters.get('self'); if (self) self.group.visible = false; }
       canvas.classList.toggle('on', on);
       if (on && warmedFor !== current) warmUp(); // (round 9: not built in the study phase — compiled now, drawn when ready)
-      if (on) { resize(); requestAnimationFrame(() => { if (active && (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH)) resize(); }); last = performance.now(); perfSkip = 0; perfFrames = 0; perfTime = 0; raf = requestAnimationFrame(frame); }
+      if (on) { resize(); requestAnimationFrame(() => { if (active && (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH)) resize(); }); last = performance.now(); perfReset(4000); raf = requestAnimationFrame(frame); }
       else { cancelAnimationFrame(raf); endFinisher(); }
     },
     async cast(from, to, kanji, o = {}) {
@@ -2342,11 +2410,6 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       const bookId = layout !== 'deck' && !o.fx && from !== 'boss' && isBook(staffIdOf(from)) ? staffIdOf(from) : null;
       const flight = fly(start, end, kanji, color, size, bookId ? BOOK_LANDS[bookId] : 0.85, firstPerson, swordCast, from === 'me' && swordCast ? SWINGS[swingNo].tilt : undefined,
         from === 'me' && swordCast ? () => pointOf('me', 'staff') : undefined, from === 'me' && swordCast ? SWING_MS * SW_END * 0.0009 : 0); // (it leaves the blade near the end of the cut)
-      // 0.9.9.9.6.9: your big ones (a critical, or while you're on fire) — a side shot as it lands, now and then
-      if (from === 'me' && (to === 'opp' || to === 'boss') && (o.crit || myFlame) && !cine && performance.now() - lastImpact > 9000 && !(bookId && BOOK_LANDS[bookId] < 0.5)) { // (a book's beam: the camera flew through it - it stays in your eyes)
-        lastImpact = performance.now();
-        startCine({ kind: 'impact', t: 0, dur: 1.9 + (bookId ? BOOK_LANDS[bookId] : 0), who: to, far: bookId ? (to === 'boss' ? 1.7 : 1.75) : undefined });
-      }
       flights[flights.length - 1].target = to;
       if (bookId) {
         const fl = flights[flights.length - 1], t = fighters.get(to), by = fighters.get(from);
@@ -2403,8 +2466,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       if (opts.preview || !cinemaOn || !active || fin || layout === 'deck' || !A?.model || !A.glb || !B?.glb) return null;
       A.group.visible = true; B.group.visible = true;
       const book = isBook(staffIdOf(a === 'self' ? 'me' : a)), castAt = FIN.cast + (book ? 0.65 : 0), slow = book ? castAt - FIN.cast + Math.max(0, BOOK_LANDS[staffIdOf(a === 'self' ? 'me' : a)] - 0.85) : 0;
-      fin = { winner: a, victim: b, t0: performance.now(), landed: false, charge: 0, big: b === 'boss', castAt };
-      cine = { kind: 'finisher', t: 0, dur: 0 };
+      fin = { winner: a, victim: b, t0: performance.now(), landed: false, charge: 0, big: b === 'boss', castAt, go: null };
+      cine = { kind: 'finisher', t: 0 };
       A.model.smile?.(5);
       // (the scene opens on their face with a cut: whatever the arms were at - a combo pose, the cast before, a hit - is over;
       // easing out of it, an arm was before the face)
@@ -2420,7 +2483,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       document.body.classList.add('finisher'); // (the battle's bars and words step aside)
       const gen = fxGen;
       const hit = new Promise<void>((done) => {
-        setTimeout(() => {
+        fin!.go = () => { // (round 14: counted by the frames, so that a paused replay holds it too)
           if (gen !== fxGen) return;
           void api.cast(a, b, kanji, o).then(() => {
             if (gen !== fxGen || !fin) return;
@@ -2428,7 +2491,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
             done();
             setTimeout(() => { if (gen === fxGen) api.ko(b); }, 110);
           });
-        }, castAt * 1000);
+        };
       });
       return { hit, ms: ((fin.big ? FIN.bigEnd : FIN.end) + slow) * 1000, castIn: castAt * 1000 };
     },
@@ -2464,7 +2527,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       // 0.9.9.9.6.9: you won — the camera walks round them
       if ((who === 'opp' || who === 'boss') && !meDown && !fin) {
         const d = camera.position.clone().sub(f.group.position);
-        startCine({ kind: 'victory', t: 0, dur: 0, who, a0: Math.atan2(d.x, d.z) });
+        startCine({ kind: 'victory', t: 0, who, a0: Math.atan2(d.x, d.z) });
       }
       f.flame = null;
       (f.aura.material as THREE.SpriteMaterial).opacity = 0;
@@ -2620,6 +2683,7 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
     },
     setLite(on) {
       const changed = lite !== on;
+      if (!on) { softRes = false; lowRes = false; perfReset(4000); } // (round 14: picked High again: in full)
       lite = on;
       // the arena again, with less in it — only the arena (0.9.9.9.9.8 round 2: it was the whole setup, so a battle that
       // dropped to Lite by itself in its first seconds started its fly-in over, stood the fallen back up and dropped
@@ -2630,6 +2694,8 @@ export function createArena(canvas: HTMLCanvasElement, opts: { lite?: boolean; p
       grass.count = on ? 900 : GRASS;
       moteGeo.setDrawRange(0, on ? 90 : MOTES);
       resize();
+      // (0.9.9.9.9.9 round 14) in a battle: the other look's shaders built in the background, the painting showing meanwhile
+      if (changed && active && current) warmUp();
     },
     dispose() {
       api.setActive(false);

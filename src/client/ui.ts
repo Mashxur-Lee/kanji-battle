@@ -32,7 +32,7 @@ function h(tag: string, cls = '', text?: string | number, attrs: Record<string, 
 }
 const append = (parent: HTMLElement, ...kids: Array<HTMLElement | string>) => { parent.append(...kids); return parent; };
 
-const SCREENS = ['auth', 'menu', 'queue', 'admin', 'private', 'modes', 'lobby', 'prep', 'battle', 'results', 'study', 'review', 'quiz', 'passage', 'customize', 'deck', 'history', 'progress', 'daily', 'friends', 'dict', 'kana', 'kanaplay', 'quizzes', 'inbox', 'games', 'chess', 'grammar', 'clash', 'songs', 'gquiz'] as const; // (0.9.9.9.9.8 round 10: the Grammar quiz)
+const SCREENS = ['auth', 'menu', 'queue', 'admin', 'private', 'modes', 'lobby', 'prep', 'battle', 'results', 'study', 'review', 'quiz', 'passage', 'customize', 'deck', 'history', 'progress', 'daily', 'friends', 'dict', 'kana', 'kanaplay', 'quizzes', 'inbox', 'games', 'chess', 'grammar', 'clash', 'songs', 'gquiz', 'convene', 'shop'] as const; // (0.9.9.9.9.8 round 10: the Grammar quiz)
 export type Screen = (typeof SCREENS)[number];
 /** (0.9.9.9.9.3: every listener — there was room for one, and the navigation's was replaced by main's) */
 const screenListeners: Array<(s: Screen) => void> = [];
@@ -89,9 +89,10 @@ function flyLogo(b: HTMLElement): boolean {
   const ink = b.querySelector<HTMLElement>('.boot-ink'), name = b.querySelector<HTMLElement>('.boot-name');
   if (!to || !ink || !name) return false;
   // (all measured before anything moves: measuring in between would put the first one there at once, without its flight)
-  const t = zrect(to), i = zrect(ink), n = zrect(name), h = t.width * 137 / 192;
-  if (t.top < 0 || t.top + h > viewH()) return false;
-  const move = (el: HTMLElement, r: typeof i, top: number) => { el.style.transform = `translate(${t.left - r.left}px, ${top - r.top}px) scale(${t.width / r.width})`; };
+  // (round 14: in the window's own pixels - the opening undoes the interface's scale, style.css)
+  const t = to.getBoundingClientRect(), i = ink.getBoundingClientRect(), n = name.getBoundingClientRect(), h = t.width * 137 / 192;
+  if (t.top < 0 || t.top + h > innerHeight) return false;
+  const move = (el: HTMLElement, r: DOMRect, top: number) => { el.style.transform = `translate(${t.left - r.left}px, ${top - r.top}px) scale(${t.width / r.width})`; };
   b.classList.add('fly'); document.body.classList.add('boot-fly');
   move(ink, i, t.top); move(name, n, t.top + h * 122 / 137);
   setTimeout(() => document.body.classList.remove('boot-fly'), FLY_MS + 40);
@@ -549,7 +550,7 @@ function ago(t: number) {
   const m = Math.max(0, Math.round((Date.now() - t) / 60_000));
   return m < 60 ? `${m} min` : m < 60 * 24 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`;
 }
-export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: string; persistent: boolean }, onToggle: (u: AdminUserRow) => void, onRole?: (u: AdminUserRow) => void, onDelete?: (u: AdminUserRow) => void) {
+export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: string; persistent: boolean }, onToggle: (u: AdminUserRow) => void, onRole?: (u: AdminUserRow) => void, onDelete?: (u: AdminUserRow) => void, /** (round 14) keys and coins */ onGive?: (u: AdminUserRow) => void) {
   const banned = users.filter((u) => u.banned).length;
   // (0.9.9.9.9.8 round 7: people and the AI players counted apart)
   const people = users.filter((u) => !u.ai);
@@ -573,6 +574,7 @@ export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: 
         b.onclick = () => onToggle(u);
         action.append(b);
       }
+      if (onGive && !u.ai) { const g = h('button', 'pill give-btn', 'Give keys') as HTMLButtonElement; g.onclick = () => onGive(u); action.append(g); }
       // promote / demote (not yourself, not the main "admin" account, not a banned player)
       if (onRole && !u.ai && u.id !== me.id && u.username.toLowerCase() !== 'admin' && !u.banned) {
         const r = h('button', 'pill' + (u.role === 'admin' ? '' : ' promote'), u.role === 'admin' ? 'Remove admin' : 'Make admin') as HTMLButtonElement;
@@ -595,6 +597,7 @@ export function showAdmin(users: AdminUserRow[], me: PublicUser, db: { storage: 
         h('td', 'num', `Lv ${u.level ?? 0}`),
         h('td', 'num', (u.xp ?? 0).toLocaleString()),
         h('td', 'num', `${u.learned ?? 0} / ${u.cards ?? 0}`),
+        h('td', 'num', `${(u.keys ?? 0).toLocaleString()} / ${(u.coins ?? 0).toLocaleString()}`), // (round 14: keys and coins)
         h('td', '', new Date(u.createdAt).toLocaleDateString(locale())),
         h('td', u.banned ? 'status-ban' : 'status-ok', u.banned ? 'Banned' : 'Active'),
         action);
@@ -847,8 +850,18 @@ export function showPrep(pool: StudyItem[], durationMs: number, mode: GameMode) 
   $('prepSub').textContent = mode === 'writing'
     ? 'Memorise how each word is written. In battle you only get the meaning (and a half-second glimpse).'
     : 'Memorise the readings. They vanish when the battle starts.';
+  // 0.9.9.9.9.9 (round 14, the owner: "in preparation mode, on pc most of the screen is empty and the words are small, they are not
+  // even a full row"): on a computer the words fill the screen - the columns that make whole rows, and each word as big as its card lets it
+  const rows = pool.length <= 4 ? 1 : pool.length <= 12 ? 2 : 3;
+  $('studyGrid').style.setProperty('--cols', String(Math.ceil(pool.length / rows)));
+  const card = (w: StudyItem) => {
+    const c = h('div', 'card' + (w.mine ? ' mine' : ''));
+    c.style.setProperty('--kl', String(Math.max(2, [...w.kanji].length)));
+    c.style.setProperty('--rl', String(Math.max(4, [...w.reading].length)));
+    return c;
+  };
   $('studyGrid').replaceChildren(
-    ...pool.map((w) => append(h('div', 'card' + (w.mine ? ' mine' : '')), h('div', 'lv', LEVEL_LABEL[w.level]), ...(w.mine ? [h('div', 'mine-tag', '★ yours', { title: 'From your All spells' })] : []), h('div', [...w.kanji].length >= 4 ? 'k long' : 'k', w.kanji, { lang: 'ja' }), h('div', 'r', w.reading, { lang: 'ja' }), h('div', 'm', w.meaning))),
+    ...pool.map((w) => append(card(w), h('div', 'lv', LEVEL_LABEL[w.level]), ...(w.mine ? [h('div', 'mine-tag', '★ yours', { title: 'From your All spells' })] : []), h('div', [...w.kanji].length >= 4 ? 'k long' : 'k', w.kanji, { lang: 'ja' }), h('div', 'r', w.reading, { lang: 'ja' }), h('div', 'm', w.meaning))),
   );
   $<HTMLButtonElement>('ready').disabled = false;
   $('readyStatus').textContent = '';
@@ -1362,7 +1375,7 @@ export function setInputHint(text: string, warn = false) {
 /** Writing mode: show which character you're on. */
 export function setCharSlots(total: number, _written: string[], active: boolean, shape = '') {
   const kana = shape.replace(/□/g, '');
-  const hint = h('span', 'slots-hint', total > 1 ? `Write all ${total} kanji, left to right` : 'Write the kanji');
+  const hint = h('span', 'slots-hint', tr(total > 1 ? `Write all ${total} kanji, left to right` : 'Write the kanji')); // (round 14: translated here - it stands in a Japanese line, which the page's translation leaves alone)
   // the kana of the word are written for you: □ず → write only 必
   const parts: Node[] = [hint];
   if (kana) {

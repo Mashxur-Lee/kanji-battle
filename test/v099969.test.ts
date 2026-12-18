@@ -131,20 +131,19 @@ test('0.9.9.9.6.9 the service worker keeps only the game\'s own files (never Ren
   assert.equal(await genuine('/icons/a.png', res('png', 'image/png')), true);
 });
 
-test('0.9.9.9.6.9 Today: the streak tasks in order, then one battle; each press opens the next', async () => {
+test('0.9.9.9.6.9 the day\'s tasks: each has a button that opens what it asks for (0.9.9.9.9.9 round 14: eight of them)', async () => {
   const dt = src('src/client/dailytasks.ts');
-  // (0.9.9.9.9.6: the streak's two tasks only — no battle step)
-  assert.ok(dt.includes("const TODAY_ORDER = ['practice', 'grammar', 'daily'] as const;")); // (0.9.9.9.9.7 round 2: a grammar lesson)
+  const { DAILY_TASKS } = await import('../src/shared/gacha');
+  assert.ok(dt.includes('const go = taskActions[t.id];'));
   const main = src('src/client/main.ts');
-  assert.match(main, /taskActions\.battle = \(\) => \{/);
+  for (const t of DAILY_TASKS) assert.ok(main.includes(`taskActions.${t.id} = `), t.id);
   assert.ok(main.includes("taskActions.practice = () => ui.$('quizzesBtn').click();"), 'the quiz step opens the Quizzes screen (0.9.9.9.9.9 round 4: to pick one)');
-  assert.match(main, /case 'game_over': \{\n      if \(!watching\(\)\) noteBattle\(\);/); // (0.9.9.9.9: watching a battle isn't playing one)
 });
 
-test('0.9.9.9.6.9 the 3D arena: an impact shot for big spells, a victory orbit; the opponent closer; the HUD lower', () => {
+test('0.9.9.9.6.9 the 3D arena: a victory orbit; the opponent closer; the HUD lower', () => {
   const a3 = src('src/client/arena3d.ts');
   assert.ok(!/introPending|kind: 'intro'/.test(a3), 'no fly-in any more (0.9.9.9.9.9 round 13: the eyes close and open)');
-  assert.match(a3, /\(o\.crit \|\| myFlame\) && !cine && performance\.now\(\) - lastImpact > 9000/, 'big spells only, now and then');
+  assert.ok(!/lastImpact|kind: 'impact'/.test(a3), 'no close-up in the middle of a battle (0.9.9.9.9.9 round 14: the owner took it out)');
   assert.match(a3, /startCine\(\{ kind: 'victory'/);
   assert.match(a3, /localStorage\.getItem\('kb:cinema'\) !== 'off'/, 'can be turned off');
   assert.match(a3, /const oz = s\.layout === 'deck' \? -2\.2 : -0\.9;/);

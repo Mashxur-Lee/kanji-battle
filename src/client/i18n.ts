@@ -41,8 +41,8 @@ const RU: Record<string, string> = {
   'Your browser has no WebGL - the classic 2D view is used.': 'В браузере нет WebGL — используется классический 2D-вид.',
   'First-person duel arena (move the mouse to look around). On a phone held upright it is a band above the question. Lite is lighter on phones and older computers.': 'Арена от первого лица (двигайте мышь, чтобы осмотреться). На телефоне в вертикальном положении — полоса над вопросом. «Лёгкая» — для телефонов и старых компьютеров.',
   'This screen is too small for the 3D arena - the classic 2D view is used.': 'Экран слишком мал для 3D-арены — используется классический 2D-вид.',
-  '3D was slow - lowered its resolution. Settings → 3D arena → Off for the 2D view.': '3D тормозило — разрешение снижено. Настройки → 3D-арена → Выкл. для 2D-вида.',
-  '3D was slow on this device - switched to Lite (Settings → 3D arena).': '3D тормозило на этом устройстве — включена лёгкая версия (Настройки → 3D-арена).',
+  '3D was slow - lowered its resolution. Settings → Graphics → 3D graphics → Off for the 2D view.': '3D тормозило — разрешение снижено. Настройки → Графика → 3D-графика → Выкл. для 2D-вида.',
+  '3D was slow on this device - switched to Low (Settings → Graphics).': '3D тормозило на этом устройстве — включены низкие настройки (Настройки → Графика).',
   // auth
 'Study ten spells. Then cast them from memory.': 'Выучи десять заклинаний. Потом произнеси их по памяти.',
   'Log in': 'Войти', 'Register': 'Регистрация', 'Login': 'Логин', 'Password': 'Пароль', 'Create account': 'Создать аккаунт',
@@ -246,7 +246,7 @@ const RU: Record<string, string> = {
   'Keyboard': 'Клавиатура',
   '- pick a hero, draft cards by colour, then cast them by writing their kanji. Bolt 90 dmg (10 mana), Frost 150 (20), Mana +60, Heal 140 (30), Inferno 340 (45). 15 s to choose a card, then 1 minute to read its meaning, look at the kanji and write it. +10 mana each turn. Out of cards → a new draft round (HP and mana stay). No mana for any of your cards → your turn is skipped (−100 HP). When time runs out: overtime, a Rapid duel. Every kanji of the duel joins your': '— выберите героя, наберите карты по цвету, затем разыгрывайте их, записывая кандзи. Молния 90 урона (10 маны), Мороз 150 (20), Мана +60, Лечение 140 (30), Инферно 340 (45). 15 с на выбор карты, затем 1 минута, чтобы прочитать значение, посмотреть на кандзи и написать его. +10 маны каждый ход. Карты кончились → новый набор (HP и мана сохраняются). Нет маны ни на одну карту → ход пропускается (−100 HP). Когда время выходит — овертайм, дуэль Блиц. Все кандзи дуэли попадают в',
   '- win: 300 + accuracy%; loss: 50 + accuracy%; Deck Duel: 4000 / 1500. Forfeited matches give no XP. Each level needs 1000 XP more than the last (1000, then 2000, 3000 …) and unlocks backgrounds and flame colours in': '— победа: 300 + точность%; поражение: 50 + точность%; Дуэль колод: 4000 / 1500. Сданные матчи не дают опыта. Каждый уровень требует на 1000 опыта больше предыдущего (1000, затем 2000, 3000 …) и открывает фоны и цвета пламени в',
-  'ひらがな (hiragana) and カタカナ (katakana) are the kana letters (romaji answers); N5 is easiest, N1 hardest. You pick your character in Customize → Character: the Goblin from the start; the Knight, the Witch and the Wizard unlock in the Daily challenge leagues N4, N3 and N2. Everyone holds the magic staff they equipped in Customize. Harder words hit harder, so your opponent gets more HP.': 'ひらがな (хирагана) и カタカナ (катакана) — это азбуки каны (ответ ромадзи); N5 — самый лёгкий, N1 — самый трудный. Персонажа вы выбираете в Кастомизации → Персонаж: Гоблин — с самого начала; Рыцарь, Ведьма и Волшебник открываются в лигах ежедневного испытания N4, N3 и N2. Каждый держит магический посох, выбранный в Кастомизации. Трудные слова бьют сильнее, поэтому у соперника больше HP.',
+  'ひらがな (hiragana) and カタカナ (katakana) are the kana letters (romaji answers); N5 is easiest, N1 hardest. You pick your character in Customize → Character: the Goblin from the start, the Knight at level 5, the Witch at level 10 and the Wizard at level 15. Everyone holds the weapon they equipped in Customize. Harder words hit harder, so your opponent gets more HP.': 'ひらがな (хирагана) и カタカナ (катакана) — это азбуки каны (ответ ромадзи); N5 — самый лёгкий, N1 — самый трудный. Персонажа вы выбираете в Кастомизации → Персонаж: Гоблин — с самого начала, Рыцарь — с 5 уровня, Ведьма — с 10, Волшебник — с 15. Каждый держит оружие, выбранное в Кастомизации. Трудные слова бьют сильнее, поэтому у соперника больше HP.',
   'Master hiragana first': 'Сначала освойте хирагану',
   'Deck Duel is all kanji - tick "I\'ve mastered hiragana" in Settings first.': 'Дуэль колод — это только кандзи: сначала отметьте «Я освоил хирагану» в настройках.',
   'Paused': 'Пауза',
@@ -384,7 +384,7 @@ const RU: Record<string, string> = {
   'Memorise the readings. They vanish when the battle starts.': 'Запомните чтения. Они исчезнут, когда начнётся бой.', "I'm ready": 'Я готов',
   'Forfeit': 'Сдаться', 'Tap again to forfeit': 'Нажмите ещё раз, чтобы сдаться', 'Chat': 'Чат', 'Send': 'Отправить', 'Say something…': 'Напишите что-нибудь…',
   '↶ Undo': '↶ Отменить', '⌫ Eraser': '⌫ Ластик', 'Handwriting pad': 'Панель для письма',
-  'Eraser: rub over a stroke to remove it (E)': 'Ластик: проведите по черте, чтобы стереть её (E)', '…or type the kanji (Japanese keyboard), Enter': '…или введите кандзи (японская клавиатура), Enter',
+  'Eraser: rub over a stroke to remove it (E)': 'Ластик: проведите по черте, чтобы стереть её (E)', '…or type it in Japanese': '…или введите по-японски',
   'How to write it (S)': 'Как это пишется (S)', 'Hide the kanji and write it (Enter)': 'Скрыть кандзи и написать (Enter)',
   'かな or romaji, then Enter': 'かな или ромадзи, затем Enter', 'romaji, then Enter': 'ромадзи, затем Enter', 'Counts as a miss and shows the answer': 'Засчитывается как промах и показывает ответ',
   'Hiragana spell - answer in romaji': 'Заклинание хираганой — ответ ромадзи', '✗ Not quite - try again!': '✗ Не совсем — попробуйте ещё!',
@@ -1073,7 +1073,7 @@ const RU: Record<string, string> = {
   ", pick a mode and send the 4-letter code to a friend; the battle starts when every player presses": ", выберите режим и отправьте другу код из 4 букв; бой начнётся, когда все игроки нажмут",
   "More games": "Другие игры",
   "- 2 to 8 players (or AI players) answer the same grammar questions; right and fast scores most.": "— от 2 до 8 игроков (или ИИ-игроков) отвечают на одни и те же вопросы по грамматике; больше всего очков — за верный и быстрый ответ.",
-  "- a Japanese song plays; type its missing words in time. Easy or Hard, scored from SS to F.": "— звучит японская песня; печатайте пропущенные слова в такт. Легко или сложно, оценка от SS до F.",
+  "- a Japanese song plays; type its missing words in time. Easy, Medium or Hard; the result is the percent of letters you got right.": "— звучит японская песня; печатайте пропущенные слова в такт. Легко, средне или сложно; результат — процент верных букв.",
   "- chess against the wizards or a friend, with a Game review of every move afterwards.": "— шахматы против волшебников или друга, а потом разбор каждого хода.",
   "- the JLPT quiz, the Onomatopoeia quiz, the Grammar quiz (JLPT-style forms, particles and ★ sentence order) and the Reading passage: an AI writes one short story with 8 of your words, and you fill in the blanks from the context (up to 10 new stories a day - the counter shows how many are left; ★ starred words go in first, and the words you miss go to Struggling spells). Tap any kanji for its parts and a memory story.": "— тест JLPT, тест по ономатопее, тест по грамматике (формы, частицы и порядок слов со ★, как на JLPT) и текст для чтения: ИИ пишет короткий рассказ с 8 вашими словами, а вы заполняете пропуски по смыслу (до 10 новых рассказов в день — счётчик показывает, сколько осталось; слова со ★ идут первыми, а пропущенные попадают в «Трудные заклинания»). Нажмите на любой кандзи, чтобы увидеть его части и историю для запоминания.",
   "- 85 lessons from N5 to N1, each with two to four points that belong together: Master Fumi shows each one's formula and examples, you build a sentence from its pieces, then answer three questions on each. Any topic can be opened at any time.": "— 85 уроков от N5 до N1, в каждом от двух до четырёх связанных тем: Мастер Фуми показывает формулу и примеры каждой, вы собираете предложение из частей, а потом отвечаете на три вопроса по каждой теме. Любую тему можно открыть в любое время.",
@@ -1117,7 +1117,9 @@ const RU: Record<string, string> = {
   "To read again": "Прочитать ещё раз",
   "Other settings": "Другие настройки",
   // 0.9.9.9.9.8 (round 10): the AI players' pictures in About
+  'The shape of your hand in the 3D arena: "generic-hand" from the': 'Форма вашей руки на 3D-арене: «generic-hand» из',
   "Rocks and logs in the arenas: scanned models from": "Камни и брёвна на аренах: сканированные модели с", "(CC0) - by Rico Cilliers, Jenelle van Heerden, Dario Barresi, Greg Zaal and Rob Tuytel.": "(CC0) — авторы Rico Cilliers, Jenelle van Heerden, Dario Barresi, Greg Zaal и Rob Tuytel.", // (0.9.9.9.9.8 round 11)
+  "Furnishings and materials of the wizard's tower: scanned models and textures from": "Обстановка и материалы башни волшебника: сканированные модели и текстуры с", "(CC0) - by James Ray Cock, Yann Kervran, Kuutti Siitonen, Kirill Sannikov, Tina, Rico Cilliers, Dario Barresi, Dimitrios Savva, Amal Kumar, colormass and Rob Tuytel.": "(CC0) — авторы James Ray Cock, Yann Kervran, Kuutti Siitonen, Kirill Sannikov, Tina, Rico Cilliers, Dario Barresi, Dimitrios Savva, Amal Kumar, colormass и Rob Tuytel.", // (0.9.9.9.9.9 round 14)
   "AI players' pictures:": "Фото ИИ-игроков:", "- photos and paintings in the public domain or under CC0 (Hokusai's Great Wave among them), with thanks to their authors.": "— фотографии и картины в общественном достоянии или под CC0 (среди них «Большая волна» Хокусая), с благодарностью их авторам.",
   // 0.9.9.9.9.6 (round 7): Grammar Clash's sides and its Match history; the voices' credit
   "Voices (the chess wizards, Grammar):": "Голоса (шахматные волшебники, грамматика):",
@@ -1194,6 +1196,60 @@ const RU: Record<string, string> = {
   "{name} got {n}% on {song} - can you beat it?": "{name}: {n}% в песне {song}. Сможете лучше?",
   "You passed {name} ({n}%)!": "Вы обошли игрока {name} ({n}%)!",
   "{name} has {n}% on this song - {d}% more to pass": "У игрока {name} {n}% в этой песне. До него ещё {d}%",
+  // 0.9.9.9.9.9 (round 14): Convene, the shop, the day's tasks, the purse, the weapons' colours
+  'Convene': 'Созыв', 'Staffs': 'Посохи', 'Swords': 'Мечи', 'Spell books': 'Книги заклинаний', 'Open chests': 'Открыть сундуки', 'Shop': 'Магазин', 'The shop': 'Магазин', 'Flames, poses, arenas': 'Пламя, позы, арены',
+  "Flames, poses and arenas for coins. Coins come from chests, the daily tasks and each month's goals.": 'Пламя, позы и арены за монеты. Монеты дают сундуки, ежедневные задания и цели каждого месяца.',
+  'Purse': 'Кошелёк', 'Your keys and coins': 'Ваши ключи и монеты', 'Keys / coins': 'Ключи / монеты', 'Keys': 'Ключи', 'Coins': 'Монеты',
+  'Keys - they open chests in Convene': 'Ключи — ими открывают сундуки в Созыве', 'Coins - spend them in the shop': 'Монеты — их тратят в магазине', 'Banner': 'Баннер',
+  'Owned': 'Есть', 'Odds': 'Шансы', 'Reward:': 'Награда:', 'Collected:': 'Получено:', 'Correct!': 'Верно!', '✓ Accepted': '✓ Принято',
+  'Open one chest for 1 key': 'Открыть один сундук за 1 ключ', 'Open ten chests for 10 keys': 'Открыть десять сундуков за 10 ключей', 'New colour': 'Новый цвет', 'New weapon': 'Новое оружие',
+  'Your chest': 'Ваш сундук', 'Tap to continue': 'Нажмите, чтобы продолжить',
+  '5-star weapon': '5-звёздное оружие', '4-star weapon': '4-звёздное оружие', '3-star weapon': '3-звёздное оружие', '2-star weapon': '2-звёздное оружие',
+  'At least one (or a 5-star) in every ten chests.': 'Хотя бы одно (или 5-звёздное) в каждых десяти сундуках.',
+  'You have the first one already: these are its other colours.': 'Первое у вас уже есть: это его другие цвета.',
+  "Each banner counts on its own. Keys can't be bought: they only come from studying.": 'У каждого баннера свой счёт. Ключи нельзя купить: их дают только за учёбу.',
+  'Your last chests': 'Ваши последние сундуки', 'No chests opened yet.': 'Вы ещё не открывали сундуков.', 'Daily tasks': 'Ежедневные задания', "Today's tasks": 'Задания на сегодня',
+  'points today': 'очков сегодня', 'Claim all': 'Забрать всё', 'Claim': 'Забрать', 'Taken ✓': 'Получено ✓', 'Keeps the streak': 'Хранит серию', 'Done ✓': 'Готово ✓', 'Kept today': 'Сегодня сохранена',
+  'Your key is waiting in the daily tasks': 'Ваш ключ ждёт в ежедневных заданиях', 'Play an online match': 'Сыграть онлайн-матч', 'Win a boss fight': 'Победить босса',
+  'Finish a song in Song lyrics': 'Допеть песню в «Текстах песен»', 'Win a battle': 'Выиграть бой', 'Study 10 spells': 'Изучить 10 заклинаний',
+  'Welcome! Your first keys open your first chests in Convene.': 'Добро пожаловать! Первыми ключами откройте первые сундуки в Созыве.', "This month's goals are done": 'Цели этого месяца выполнены',
+  'A gift from the Kanji Wizards team': 'Подарок от команды Kanji Wizards', "Rewards you earned and didn't collect": 'Награды, которые вы заработали, но не забрали', 'You received': 'Вы получили',
+  'Collect': 'Забрать', 'Not enough keys': 'Не хватает ключей', 'a day from the daily tasks': 'в день за ежедневные задания', "for a month's goals (Progress)": 'за цели месяца (Прогресс)',
+  'for each league you reach': 'за каждую новую лигу', 'Everything': 'Всё', 'Combo poses': 'Позы комбо', 'Arenas': 'Арены', 'Buy': 'Купить',
+  'Your fire at 5 casts in a row, and while your Omnipotence burns in Deck Duel. Everyone sees it.': 'Ваш огонь при 5 заклинаниях подряд и пока горит Всемогущество в Дуэли колод. Его видят все.',
+  'The scene behind your battles, and its sounds in the menus.': 'Место ваших боёв и его звуки в меню.', 'Get it in Convene': 'Получить в Созыве', 'Buy it in the shop': 'Купить в магазине',
+  'In Convene': 'В Созыве', '2nd copy': '2-я копия', '3rd copy': '3-я копия', '4th copy': '4-я копия',
+  'The weapon in your hand - the other players see it too. New ones come from Convene, and more copies of one open its other colours: pick them with the buttons on the preview. Tap a weapon to hear its spell.': 'Оружие в вашей руке — его видят и другие игроки. Новое приходит из Созыва, а новые копии открывают другие цвета: выбирайте их кнопками на превью. Нажмите на оружие, чтобы услышать его заклинание.',
+  'Omnipotence: the flames of a 5× combo in battle, and of your Omnipotence (hero power) in Deck Duel. More colours are in the shop.': 'Всемогущество: пламя при комбо ×5 в бою и при вашем Всемогуществе (сила героя) в Дуэли колод. Другие цвета — в магазине.',
+  'Combo pose: what your character does while it’s on fire (5 in a row, or Omnipotence) - float, take aim, or hold the staff in both hands. New poses are in the shop.': 'Поза комбо: что делает ваш персонаж, пока он в огне (5 подряд или Всемогущество) — парит, целится или держит посох обеими руками. Новые позы — в магазине.',
+  'The background of your battles. More arenas are in the shop.': 'Фон ваших боёв. Другие арены — в магазине.', 'Give keys': 'Дать ключи', 'Give myself keys': 'Дать ключи себе',
+  'Give everyone keys': 'Дать ключи всем', 'One player: Give keys beside their name in Users.': 'Одному игроку: «Дать ключи» рядом с именем во вкладке «Игроки».',
+  'Every account there is now gets this with its next visit.': 'Каждый существующий аккаунт получит это при следующем входе.', 'Give': 'Дать', 'Sent to everyone': 'Отправлено всем',
+  'Give everyone keys or coins': 'Дать всем ключи или монеты', 'Not enough coins': 'Не хватает монет', 'You already have it': 'Это у вас уже есть',
+  'The shop has no such thing': 'В магазине такого нет', 'Unknown banner': 'Неизвестный баннер', 'One chest or ten': 'Один сундук или десять',
+  'You already have this reward': 'Эта награда уже получена', 'Not enough points yet': 'Пока не хватает очков', 'This needs the internet': 'Для этого нужен интернет',
+  'How many keys or coins?': 'Сколько ключей или монет?', 'A gift can only give': 'Подарком можно только дать', 'No such account': 'Такого аккаунта нет',
+  'This colour comes with another copy of the weapon (Convene)': 'Этот цвет откроет ещё одна копия оружия (Созыв)',
+  'This weapon comes out of the chests (Convene)': 'Это оружие выпадает из сундуков (Созыв)', 'This one is in the shop': 'Это продаётся в магазине', 'Crimson Storm Staff': 'Багровый посох Бури',
+  'Sky Storm Staff': 'Небесный посох Бури', 'Golden Storm Staff': 'Золотой посох Бури', 'Bronze Blade': 'Бронзовый клинок', 'Jade Blade': 'Нефритовый клинок',
+  'Black Iron Blade': 'Клинок из чёрного железа', 'Ruby Longsword': 'Рубиновый длинный меч', 'Emerald Longsword': 'Изумрудный длинный меч', 'Amber Longsword': 'Янтарный длинный меч',
+  'Rose Saber': 'Розовая сабля', 'Teal Saber': 'Бирюзовая сабля', 'Obsidian Saber': 'Обсидиановая сабля', 'Sakura Blade': 'Клинок сакуры', 'Blood Moon Blade': 'Клинок кровавой луны',
+  'Midnight Blade': 'Полуночный клинок', 'Solar Blade': 'Солнечный клинок', 'Dragonfire Blade': 'Клинок драконьего огня', 'North Star Blade': 'Клинок Полярной звезды',
+  'Moss Primer': 'Моховой букварь', 'Indigo Primer': 'Индиговый букварь', 'Scarlet Primer': 'Алый букварь', 'Crimson Codex': 'Багровый кодекс', 'Emerald Codex': 'Изумрудный кодекс',
+  'Ivory Codex': 'Кодекс слоновой кости', 'Tome of Red Clay': 'Том красной глины', 'Tome of the Deep Forest': 'Том дремучего леса', 'Tome of Ash': 'Том пепла', 'Lava Folio': 'Лавовый фолиант',
+  'Marble Folio': 'Мраморный фолиант', 'Rose Quartz Folio': 'Фолиант из розового кварца', 'Scripture of Night': 'Писание ночи', 'Scripture of Dawn': 'Писание рассвета',
+  'Scripture of the Sea': 'Писание моря',
+  '- open chests with keys: one key, one chest, or ten at once. Every chest holds a weapon, coins or XP; there is a 4-star weapon in every ten, and a 5-star one within sixty. A second, third and fourth copy of a weapon opens its other colours. The three banners are staffs, swords and spell books.': '— открывайте сундуки ключами: один ключ — один сундук, или сразу десять. В каждом сундуке оружие, монеты или опыт; в каждых десяти есть 4-звёздное оружие, а в шестидесяти — 5-звёздное. Вторая, третья и четвёртая копия оружия открывает его другие цвета. Три баннера: посохи, мечи и книги заклинаний.',
+  '- flame colours, combo poses and arenas, for coins. Nothing in the game is sold for money: keys and coins come from studying.': '— цвета пламени, позы комбо и арены за монеты. В игре ничего не продаётся за деньги: ключи и монеты дают за учёбу.',
+  '- tap the flame by your name: eight tasks a day, each worth points. 25 points bring a key and keep your streak, 50 bring XP, 75 coins and 100 two more keys. The tasks together are worth 200, so you pick the ones you like.': '— нажмите на пламя рядом с именем: восемь заданий в день, за каждое дают очки. 25 очков приносят ключ и сохраняют серию, 50 — опыт, 75 — монеты, 100 — ещё два ключа. Все задания вместе стоят 200 очков, так что выбирайте те, что нравятся.',
+  '- win: 300 + accuracy%; loss: 50 + accuracy%; Deck Duel: 4000 / 1500. Forfeited matches give no XP. Each level needs 1000 XP more than the last (1000, then 2000, 3000 …) and unlocks characters and profile borders in': '— победа: 300 + точность%; поражение: 50 + точность%; Дуэль колод: 4000 / 1500. Сданные матчи не дают опыта. Каждый уровень требует на 1000 опыта больше предыдущего (1000, затем 2000, 3000 …) и открывает персонажей и рамки профиля в',
+  'Your streak flame. Tap it for today’s tasks: 25 points keep it alight, and every reward brings keys or coins for new gear.': 'Пламя вашей серии. Нажмите на него — там задания на сегодня: 25 очков поддержат огонь, а награды дадут ключи и монеты для нового снаряжения.',
+  'Keys open chests, and chests hold new staffs, swords and spell books. You start with ten keys.': 'Ключи открывают сундуки, а в них новые посохи, мечи и книги заклинаний. У вас есть десять ключей для начала.',
+  'Coins from the chests buy flames, poses and arenas here.': 'За монеты из сундуков здесь можно купить пламя, позы и арены.', 'Three banners': 'Три баннера',
+  'Staffs, swords or spell books: pick the kind you would like to find.': 'Посохи, мечи или книги заклинаний: выберите, что хотите найти.', 'Never unlucky for long': 'Неудача не навсегда',
+  'Every chest brings a certain 5-star weapon closer.': 'Каждый сундук приближает гарантированное 5-звёздное оружие.',
+  'One key opens one chest. Keys come from the daily tasks, the month’s goals and the leagues.': 'Один ключ открывает один сундук. Ключи дают за ежедневные задания, цели месяца и лиги.',
+  'Character, weapon and arena: tap a slot and choose below. Weapons come from Convene, arenas from the shop.': 'Персонаж, оружие и арена: нажмите на ячейку и выберите ниже. Оружие — из Созыва, арены — из магазина.',
   // 0.9.9.9.9.9 (round 13): the spell books
   "Apprentice Primer": "Букварь ученика", "Azure Codex": "Лазурный кодекс", "Tome of Earth": "Том земли", "Stone Folio": "Каменный фолиант", "Scripture of Heaven": "Небесное писание",
   "A worn leather primer. Its first spell is a beam of light, straight from the palm.": "Потёртый кожаный букварь. Его первое заклинание - луч света прямо из ладони.",
@@ -1547,7 +1603,7 @@ const RU: Record<string, string> = {
   'You float cross-legged in the air, both hands on the upright staff.': 'Вы парите в воздухе, скрестив ноги, обе руки на посохе.',
   '(辞書, main menu, works offline) - type a word in kanji, kana, romaji, English or Russian: every meaning, its JLPT level, verb forms, an example, each kanji with its memory picture, other words with that kanji - and “+ Add to…” puts it in any deck.': '(辞書, главное меню, работает без интернета) — введите слово кандзи, каной, ромадзи, по-английски или по-русски: все значения, уровень JLPT, формы глагола, пример, каждый кандзи с картинкой для запоминания, другие слова с этим кандзи — а «+ Добавить в…» кладёт слово в любую колоду.',
   '- in': '— в разделе',
-  ', choose what your character does while on fire (5 in a row, or Omnipotence in Deck Duel): Channel, Duelist or Levitation - they unlock at 100, 200 and 300 spells learned. Everyone in the battle sees it.': 'выберите, что делает ваш персонаж, пока он в огне (5 подряд или Всемогущество в Дуэли колод): Концентрация, Дуэлянт или Левитация — открываются на 100, 200 и 300 изученных заклинаниях. Это видят все в бою.',
+  ', choose what your character does while on fire (5 in a row, or Omnipotence in Deck Duel): Channel, Duelist or Levitation, from the Shop. Everyone in the battle sees it.': 'выберите, что делает ваш персонаж, пока он в огне (5 подряд или Всемогущество в Дуэли колод): Концентрация, Дуэлянт или Левитация — из Магазина. Это видят все в бою.',
   // 0.9.9.6.1
   'Update the app': 'Обновить приложение',
   'Install the update': 'Установить обновление',
@@ -2138,7 +2194,7 @@ const RU: Record<string, string> = {
 
 // names of the monthly seasons and the staffs (staff names in the genitive: «Посох Бури»)
 const SEASON_RU: Record<string, string> = { Frost: 'Иней', Sakura: 'Сакура', Blossom: 'Цветение', Rain: 'Дождь', Jade: 'Нефрит', Sun: 'Солнце', Abyss: 'Бездна', Thunder: 'Гром', Moon: 'Луна', Harvest: 'Урожай', Maple: 'Клён', Starlight: 'Звёздный свет' };
-const STAFF_RU: Record<string, string> = { Verdant: 'Листвы', Ember: 'Углей', Tide: 'Прилива', Storm: 'Бури', Void: 'Пустоты', Frost: 'Инея', Blossom: 'Цветения', Jade: 'Нефрита', Abyss: 'Бездны', Moon: 'Луны', Maple: 'Клёна' };
+const STAFF_RU: Record<string, string> = { Nebula: 'Туманности', Eclipse: 'Затмения', Aurora: 'Сияния', Wisteria: 'Глицинии', Foxfire: 'Лисьего огня', Coral: 'Кораллов', Verdant: 'Листвы', Ember: 'Углей', Tide: 'Прилива', Storm: 'Бури', Void: 'Пустоты', Frost: 'Инея', Blossom: 'Цветения', Jade: 'Нефрита', Abyss: 'Бездны', Moon: 'Луны', Maple: 'Клёна' };
 const MASTERY_RU: Record<string, string> = { 'Not in your spells yet': 'Ещё нет в заклинаниях', New: 'Новые', Learning: 'Изучаются', Learned: 'Выучены', 'Mastered (3+ weeks)': 'Освоены (3+ недели)', 'Your spells': 'Ваши заклинания', 'Learned & mastered': 'Выучены и освоены', 'Not started': 'Не начаты', All: 'Все' };
 type Rep = string | ((...m: string[]) => string);
 const MODE_RU: Record<string, string> = { '1v1 Kanji Reading': '1 на 1: Чтение кандзи', '1v1 Kanji Writing': '1 на 1: Написание кандзи', 'Boss Elimination': 'Битва с боссом', '1v1 Rapid': '1 на 1: Блиц', 'Deck Duel': 'Дуэль колод', 'Kanji Reading': 'Чтение кандзи', 'Kanji Writing': 'Написание кандзи' };
@@ -2148,7 +2204,39 @@ const plural = (n: number, one: string, few: string, many: string) => {
   return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many;
 };
 /** Texts with numbers / names in them. */
+const count = (n: string) => Number(n.replace(/\D/g, '')); // ("1 000" with its space)
+const COPY_RU: Record<string, string> = { '2nd': 'вторая', '3rd': 'третья', '4th': 'четвёртая' };
 const PATTERNS: Array<[RegExp, Rep]> = [
+  // 0.9.9.9.9.9 (round 14): keys, coins, chests, the day's points
+  [/^([\d\s.,]+) keys?$/, (_, n) => `${n} ${plural(count(n), 'ключ', 'ключа', 'ключей')}`],
+  [/^([\d\s.,]+) coins?$/, (_, n) => `${n} ${plural(count(n), 'монета', 'монеты', 'монет')}`],
+  [/^(\d+) stars$/, (_, n) => `${n} ${plural(+n, 'звезда', 'звезды', 'звёзд')}`],
+  [/^(\d+) points$/, (_, n) => `${n} ${plural(+n, 'очко', 'очка', 'очков')}`],
+  [/^Convene ×(\d+)$/, 'Созыв ×$1'],
+  [/^(\d+) chests to a certain 5-star weapon$/, (_, n) => `${n} ${plural(+n, 'сундук', 'сундука', 'сундуков')} до гарантированного 5-звёздного оружия`],
+  [/^(\d+) chests to a certain (.+) coins$/, (_, n, c) => `${n} ${plural(+n, 'сундук', 'сундука', 'сундуков')} до гарантированных ${c} монет`],
+  [/^Copy (\d)$/, '$1-я копия'],
+  [/^A colour of the (.+)\. Copy (\d) opens it\.$/, (_, w, n) => `Другой цвет: ${trOnce(w)}. Его открывает ${n}-я копия.`],
+  [/^A new colour of the (.+)$/, (_, w) => `Новый цвет: ${trOnce(w)}`],
+  [/^The chance grows from chest (\d+), and chest (\d+) always has one\. Then the count starts again\.$/, 'С $1-го сундука шанс растёт, а в $2-м оно есть всегда. Потом счёт начинается заново.'],
+  [/^Copies 2, 3 and 4 of a weapon open its other colours\. A weapon you have in every colour doesn't come any more: its chests hold (.+?), (.+?), (.+?) or (.+?) coins instead, by its stars\.$/, 'Вторая, третья и четвёртая копия оружия открывают его другие цвета. Оружие, у которого есть все цвета, больше не выпадает: вместо него в сундуке монеты — $1, $2, $3 или $4, по числу звёзд.'],
+  [/^Your next chest on this banner: (.+) for a 5-star weapon\.$/, 'Следующий сундук этого баннера: шанс 5-звёздного оружия — $1.'],
+  [/^You have (\d+), and this takes (\d+)\. Keys come from studying:$/, 'У вас $1, а нужно $2. Ключи дают за учёбу:'],
+  [/^You need (.+) more coins\. They come from chests, the daily tasks and a month's goals\.$/, (_, n) => `Не хватает ${n} ${plural(count(n), 'монеты', 'монет', 'монет')}. Их дают сундуки, ежедневные задания и цели месяца.`],
+  [/^New tasks in (\d+) min$/, 'Новые задания через $1 мин'],
+  [/^New tasks in (\d+) h (\d+) min$/, 'Новые задания через $1 ч $2 мин'],
+  [/^(\d+) more points keep it today$/, (_, n) => `Ещё ${n} ${plural(+n, 'очко', 'очка', 'очков')} — и она сохранена`],
+  [/^1 day in a row$/, 'Первый день'],
+  [/^(\d+) days? in a row$/, (_, n) => `${n} ${plural(+n, 'день', 'дня', 'дней')} подряд`],
+  [/^(Forest|Swamp|Plains|Castle|World Tree) arena$/, (_, a) => `Арена «${trOnce(a)}»`],
+  [/^(Channel|Duelist|Levitation|Standing) pose$/, (_, p) => `Поза «${trOnce(p)}»`],
+  [/^Get the (.+) in Convene first: more copies open its colours$/, (_, w) => `Сначала получите «${trOnce(w)}» в Созыве: новые копии открывают цвета`],
+  [/^The (2nd|3rd|4th) copy of the (.+) opens this colour \(you have (\d+)\)$/, (_, n, w, m) => `Этот цвет откроет ${COPY_RU[n]} копия: ${trOnce(w)} (у вас ${m})`],
+  [/^The (.+) comes out of the chests in Convene$/, (_, w) => `«${trOnce(w)}» выпадает из сундуков в Созыве`],
+  [/^It is in the shop for (.+) coins$/, (_, n) => `Продаётся в магазине: ${n} ${plural(count(n), 'монета', 'монеты', 'монет')}`],
+  [/^(.+) now has (-?\d+) keys and (-?\d+) coins$/, '$1 — теперь ключей: $2, монет: $3'],
+  [/^Give (.+) keys or coins$/, 'Дать игроку $1 ключи или монеты'],
+  [/^A number up to (\d+)$/, 'Число не больше $1'],
   // 0.9.9.9.9.9 (round 9): the League shield saved you
   [/^A score that low would have moved you down - the shield broke instead, and you stay in the (.+) league\.$/, (_, l) => `С таким счётом вы бы опустились ниже - вместо этого сломался щит, и вы остаётесь в лиге ${l === 'Kana' ? 'каны' : l}.`],
   // 0.9.9.9.9.6 (round 2)
@@ -2299,6 +2387,11 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^Write all (\d+) kanji, left to right$/, 'Напишите все кандзи ($1) слева направо'],
   [/^(.+) \(you\)$/, '$1 (вы)'],
   [/^Click an earned badge to show it under your name \(★ = on your profile, up to (\d+)\)\.$/, 'Нажмите на полученный значок, чтобы показать его под именем (★ — в профиле, до $1).'],
+  // 0.9.9.9.9.9 (round 14): a spell that landed (it stayed in English)
+  [/^✓ CAST! (\d+) damage$/, '✓ Есть! $1 урона'],
+  [/^✦ CRIT! (\d+) damage$/, '✦ КРИТ! $1 урона'],
+  [/^([\d.]+)s · ×(\d+) combo$/, '$1 с · комбо ×$2'],
+  [/^×(\d+) combo$/, 'комбо ×$1'],
   [/^✗ The answer is (.+)$/, '✗ Правильный ответ: $1'],
   [/^(.+) cast for (\d+)( \(CRIT!\))?( \(×\d+\))?:$/, (_, who, n, crit, combo) => `${who} бьёт на ${n}${crit ? ' (КРИТ!)' : ''}${combo ?? ''}:`],
   [/^(Just your picture\.|A plain silver ring\.|A violet ring with four rune studs\.|A golden ring with a star at the top\.|A glowing ring of moving arcane light\.|A platinum ring with a BETA tag - for everyone who finished the tutorial during the beta\.) Round your profile picture - everyone sees it in lobbies, battles and on your profile card\.$/, (_, b) => `${({
@@ -2397,6 +2490,7 @@ const PATTERNS: Array<[RegExp, Rep]> = [
   [/^Reach level (\d+) to unlock (.+)$/, 'Достигните уровня $1, чтобы открыть: $2'],
   [/^(.+): (\w+) season$/, (_, m, x) => `${m}: сезон «${SEASON_RU[x] ?? x}»`],
   [/^Unlocked: (.+) - equip it in Customize$/, (_, x) => `Открыто: ${tr(x)} — наденьте в «Кастомизации»`],
+  [/^(.*) · away$/, (_, x) => `${tr(x)} · не в сети`],
   [/^Reward: (.+) \(only this month\)$/, (_, x) => `Награда: ${tr(x)} (только в этом месяце)`],
   [/^(\d+) active days in the last 6 months$/, (_, n) => `${n} ${plural(+n, 'активный день', 'активных дня', 'активных дней')} за последние 6 месяцев`],
   [/^([+−-]?[\d,]+) vs last week$/, '$1 к прошлой неделе'],
@@ -2439,7 +2533,8 @@ function trMeaning(s: string): string | undefined {
   if (!MEANINGS) return undefined;
   const m0 = meaning(s);
   if (m0) return m0;
-  let m = /^— (.+)$/.exec(s);
+  // (0.9.9.9.9.9 round 14: a hyphen too - the writing battle's "reading - meaning", whose reading is an element of its own, stayed in English)
+  let m = /^[—-] (.+)$/.exec(s);
   if (m && meaning(m[1])) return `- ${meaning(m[1])}`;
   m = /^(.+ · .+ · )(.+?)( - read: .+)?$/.exec(s);
   if (m && meaning(m[2])) return `${m[1]}${meaning(m[2])}${m[3] ? m[3].replace(' - read: ', ' — распознано: ') : ''}`;
