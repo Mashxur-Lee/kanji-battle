@@ -34,3 +34,4 @@ google-services.json
 # local tools' settings (Blender's connector, the MCP config)
 .mcp.json
 BlenderMCP/
+scripts/chest/__pycache__/

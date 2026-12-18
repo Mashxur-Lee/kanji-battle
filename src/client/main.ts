@@ -27,7 +27,7 @@ import { inLocalRoom, initLocalGames, localSend, OFFLINE_MODES } from './offline
 initMenuVeil();
 import { initTips } from './tips';
 initTips(); // 0.9.9.9.9.2: explanations fold behind an (i)
-import { initNav, NAV_SCREENS } from './nav';
+import { initNav } from './nav';
 initNav(); // 0.9.9.9.9.3: the sidebar / the tab bar
 import { initWindows } from './windows';
 initWindows(); // 0.9.9.9.9.9 (round 7): one window for the whole game - its ✕ at the top right, a press outside closes it
@@ -337,7 +337,7 @@ function applyProfile(p: Profile) {
   renderTasks(p, user?.id ?? ''); // the daily streak tasks
   // 0.9.9.9.9.9 (round 14): keys and coins at the top, the pages that show them, what arrived meanwhile
   renderPurse(p); conveneProfile(p); shopProfile(p); customizeProfile(p);
-  if (user && p.tutorialDone && !inRoom) checkNews(p, () => !inRoom && (ui.currentScreen() === 'menu' || NAV_SCREENS.has(ui.currentScreen() ?? '')) && !document.body.classList.contains('pulling'));
+  if (user && p.tutorialDone && !inRoom) checkNews(p, () => !inRoom && !document.body.classList.contains('pulling'));
   quizzesProfile(p, user?.id ?? ''); // (the Quizzes screen shows today's quiz task; 0.9.9.9.5.5: and the account's records)
   setKanaProgress(p.kana); // 0.9.9.9.5: the Kana section
   if (user && !inRoom && ui.currentScreen() === 'menu') checkRewards(user.id, p, user.role === 'admin', applyProfile); // something new unlocked → a reward box
@@ -1181,17 +1181,19 @@ ui.$('inboxBtn').addEventListener('click', (e) => {
 }, true);
 // 0.9.9.9.6.6: "Forgot password?" — a code by email; your email (added once by older accounts, changed in your profile)
 ui.$('authForgot').onclick = () => forgotDialog(ui.$<HTMLInputElement>('authUser').value.trim(), (_t, u) => { ui.$<HTMLInputElement>('authPass').value = ''; signedIn(u); void refreshProfile(); ui.toast(tr('Password changed - you are signed in'), 3500); });
-let emailAsked = false;
+let emailAsked = false, emailTimer = 0;
 function emailLabel() { ui.$('emailChange').textContent = user?.email ? `${tr('Email')}: ${user.email}${user.emailVerified ? '' : ` (${tr('not confirmed')})`}` : tr('Add your email'); }
 // 0.9.9.9.7: an email is confirmed with a code before it's the account's
 function emailSaved(u: PublicUser) { if (user) user = { ...user, email: u.email, emailVerified: u.emailVerified }; emailLabel(); ui.toast(tr('Email confirmed'), 2500); }
 function changeEmail() { emailDialog({ required: false, current: user?.email ?? null, onDone: emailSaved }); }
 function askEmail() {
+  clearTimeout(emailTimer);
   emailLabel();
   if (!user || user.guest || emailAsked || offline.isOffline()) return; // (0.9.9.9.6.9: a guest saves the account instead)
   // (0.9.9.9.9.7: not over the tutorial or a page tour — a new player got the email window on top of Master Fumi's
   // first card; it waits until they are done)
-  if (!document.getElementById('tutorial')?.hidden || document.querySelector('.tut-spot') || ['prep', 'battle', 'deck', 'chess', 'clash', 'songs'].includes(ui.currentScreen() ?? '')) { setTimeout(askEmail, 4000); return; }
+  // (0.9.9.9.9.9 round 14: only at the menu, and not over another window - a moment after the menu it came up over the page you had already opened)
+  if (ui.currentScreen() !== 'menu' || !document.getElementById('tutorial')?.hidden || document.querySelector('.tut-spot, dialog[open]')) { emailTimer = window.setTimeout(askEmail, 4000); return; }
   // an email from before 0.9.9.9.7, never confirmed: ask (once a session) — the code goes out only if they want it
   if (user.email && !user.emailVerified) { emailAsked = true; codeDialog({ to: user.email, ask: true, onDone: emailSaved, onChange: changeEmail }); return; }
   if (user.email) return;

@@ -27,8 +27,9 @@ on the web, on Android or on Windows.
 - **Daily challenge leagues**: ten words a day, the same for everyone in your league. Pass a league to earn its
   animated frame and move up, or race the best of your friends word by word.
 - **Friends**: a friends list, invites, and a messenger with groups, photos, reactions and @mentions.
-- **Your wizard**: four characters, magic staffs, flames, poses, frames and painted arenas, earned by playing and
-  studying. The battles play in a 3D arena or in 2D.
+- **Your wizard**: four characters with a staff, a sword or a spell book. Daily tasks give keys, and a key opens a chest
+  with a weapon, a new colour for it, or coins for poses, arenas and combo effects. Everything is earned by studying and
+  playing: nothing is sold, and there are no ads. The battles play in a 3D arena or in 2D.
 - **Everywhere**: phone, tablet and computer, with an offline mode for studying. English and Russian.
 
 ## A closer look

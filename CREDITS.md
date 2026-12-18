@@ -106,6 +106,31 @@ CC0 (free for any use), cut down to a few hundred faces and coloured by each are
 - Dead Tree Trunk 02 by Jenelle van Heerden and Rico Cilliers — https://polyhaven.com/a/dead_tree_trunk_02
 - Dead Tree Trunk by Rob Tuytel — https://polyhaven.com/a/dead_tree_trunk
 
+## The wizard's tower and the chest
+
+The chest you open with a key, and most of the tower it stands in, were modelled in Blender for this game (`scripts/chest/`). These things in the
+tower are [Poly Haven](https://polyhaven.com)'s scanned models, CC0 (free for any use), with the tower's own light baked over them. Credited with thanks:
+
+- Vintage Grandfather Clock 01 by Yann Kervran and James Ray Cock — https://polyhaven.com/a/vintage_grandfather_clock_01
+- Wine Barrel 01 by James Ray Cock — https://polyhaven.com/a/wine_barrel_01
+- Wicker Basket 02 by Kuutti Siitonen — https://polyhaven.com/a/wicker_basket_02
+- Lantern Chandelier 01 by Kirill Sannikov — https://polyhaven.com/a/lantern_chandelier_01
+- Wooden Lantern 01 by James Ray Cock — https://polyhaven.com/a/wooden_lantern_01
+- Antique Ceramic Vase 01 by James Ray Cock — https://polyhaven.com/a/antique_ceramic_vase_01
+- Brass Goblets by Tina — https://polyhaven.com/a/brass_goblets
+- Brass Pot 01 by Rico Cilliers — https://polyhaven.com/a/brass_pot_01
+- Potted Plant 04 by James Ray Cock — https://polyhaven.com/a/potted_plant_04
+- Brass Candleholders by Tina — https://polyhaven.com/a/brass_candleholders
+
+So are the woods, stone, plaster, velvet and leather they and the chest are made of:
+
+- Dark Wood by Dario Barresi, Dimitrios Savva and Rico Cilliers — https://polyhaven.com/a/dark_wood
+- Wood Table Worn by Dimitrios Savva and Rico Cilliers — https://polyhaven.com/a/wood_table_worn
+- Stone Wall 04 by Amal Kumar — https://polyhaven.com/a/stone_wall_04
+- Clay Plaster by Amal Kumar — https://polyhaven.com/a/clay_plaster
+- Velour Velvet by colormass and Rico Cilliers — https://polyhaven.com/a/velour_velvet
+- Brown Leather by Rob Tuytel — https://polyhaven.com/a/brown_leather
+
 ## AI players' pictures
 
 The AI players' profile pictures (`data/ai-avatars/`) are photos and paintings from Wikimedia Commons, each in the public

@@ -109,14 +109,16 @@ function why(n: News): string {
   if (n.kind === 'gift') return tr('A gift from the Kanji Wizards team');
   return tr('Rewards you earned and didn\'t collect');
 }
-let asking = 0, timer = 0;
-/** shows the news once nothing else is open (the league-up screen, an unlock, the tutorial) */
+let asking = 0, timer = 0, later: (() => void) | null = null;
+/** shows the news at the menu, once nothing else is open (the league-up screen, an unlock, the tutorial) */
 export function checkNews(p: Profile, free: () => boolean) {
   const news = (p.purse?.news ?? []).filter((n) => !(n.kind === 'league' && n.what && leaguesShown.has(n.what)));
-  clearTimeout(timer);
+  clearTimeout(timer); later = null;
   if (!(p.purse?.news ?? []).length || Date.now() < asking) return;
   if (!news.length) { asking = Date.now() + 4000; void api.newsSeen().catch(() => {}); return; }
   const open = () => {
+    if (ui.currentScreen() !== 'menu') { later = open; return; } // (never over a lesson or a page opened meanwhile: back at the menu)
+    later = null;
     if (!free() || document.querySelector('dialog[open], .tutorial-overlay:not([hidden])')) { timer = window.setTimeout(open, 900); return; }
     asking = Date.now() + 4000; // (a profile that was on its way still has them)
     void api.newsSeen().catch(() => {});
@@ -124,8 +126,15 @@ export function checkNews(p: Profile, free: () => boolean) {
   };
   timer = window.setTimeout(open, 500);
 }
+let newsOpen: HTMLDialogElement | null = null;
+// (a page or a game that opens meanwhile is not covered by it: what came is in the purse already)
+ui.onScreen((s) => {
+  if (s === 'menu' && later) { clearTimeout(timer); timer = window.setTimeout(later, 700); }
+  if (s !== 'menu') newsOpen?.close();
+});
 export function showNews(news: News[]) {
   const d = document.createElement('dialog');
+  newsOpen = d;
   d.className = 'friend-dialog news-got';
   d.setAttribute('aria-label', tr('You received'));
   const sum = addRewards(news), box = h('div', 'ng-sum');
@@ -144,7 +153,7 @@ export function showNews(news: News[]) {
   }
   row.append(ok);
   d.append(list, row);
-  d.addEventListener('close', () => d.remove());
+  d.addEventListener('close', () => { if (newsOpen === d) newsOpen = null; d.remove(); });
   document.body.append(d);
   d.showModal();
   audio.sfx.heal();

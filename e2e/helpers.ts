@@ -44,8 +44,11 @@ export async function closeDialogs(page: Page, waitMs = 0) {
 
 /** a menu page by its button (on a phone some are in More — the button is pressed straight from the page) */
 export async function openPage(page: Page, button: string, screen: string) {
-  await closeDialogs(page);
-  await page.evaluate((id) => (document.getElementById(id) as HTMLElement).click(), button);
+  // (0.9.9.9.9.9 round 14: in one go - a window the menu opens by itself could come between the two)
+  await page.evaluate((id) => {
+    for (const d of document.querySelectorAll('dialog[open]')) (d as HTMLDialogElement).close();
+    (document.getElementById(id) as HTMLElement).click();
+  }, button);
   await expect(page.locator(`#${screen}`)).toBeVisible();
 }
 
