@@ -381,3 +381,37 @@ for (const [name, make] of stores) {
     await s.close?.();
   });
 }
+
+// 0.9.9.9.9.9 (round 14): scripts/move-db.mts - the whole database into a new one, and every row the same there
+test('round 14: the database moves to a new place, row for row', { skip: !process.env.TEST_DATABASE_URL }, async () => {
+  const { copyDb } = await import('../src/server/db/copyDb');
+  const postgres = (await import('postgres')).default;
+  const at = new URL(process.env.TEST_DATABASE_URL!), admin = postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
+  const names = ['kw_move_from', 'kw_move_to'], url = (n: string) => { const u = new URL(at); u.pathname = `/${n}`; return u.toString(); };
+  for (const n of names) { await admin.unsafe(`drop database if exists ${n} with (force)`); await admin.unsafe(`create database ${n}`); }
+  const a = new PgStore(url(names[0]));
+  await a.init();
+  const [mika, ren] = [await a.create({ username: 'Mika', passwordHash: 'h:1\\2\t\n|', role: 'user', email: 'm@example.com' }), await a.create({ username: 'Ren', passwordHash: 'h', role: 'admin' })];
+  await a.update(mika.id, { studyLevels: ['N5', 'N4'], unlocks: ['staff:storm', 'a,b "c" {d}'], nickname: 'ミカ \\N 🧙' });
+  await a.addCards(mika.id, Array.from({ length: 500 }, (_, i) => newCard(`語${i}:ご${i}`, 1_700_000_000_000 + i)));
+  await a.setAvatar(mika.id, { mime: 'image/webp', data: Buffer.from(Array.from({ length: 4096 }, (_, i) => i % 256)) });
+  await a.setValue('wallet-note', '{"keys":10}');
+  const sa = (a as unknown as { sql: import('postgres').Sql }).sql;
+  await a.requestFriend(mika.id, ren.id);
+  const copied = await copyDb(url(names[0]), url(names[1]));
+  assert.ok(copied.some((x) => x.table === 'kw_cards' && x.rows === 500));
+  const sb = postgres(url(names[1]), { max: 1 });
+  for (const { table } of copied) {
+    const sum = async (s: import('postgres').Sql) => (await s.unsafe(`select count(*)::int as n, md5(coalesce(string_agg(to_jsonb(t)::text, '|' order by to_jsonb(t)::text), '')) as h from ${table} t`))[0];
+    assert.deepEqual({ ...(await sum(sb)) }, { ...(await sum(sa)) }, table);
+  }
+  // the game runs on it: the same account, and the numbered rows go on
+  const b = new PgStore(url(names[1])); await b.init();
+  assert.equal((await b.findByUsername('mika'))!.nickname, 'ミカ \\N 🧙');
+  assert.equal((await b.cards(mika.id)).length, 500);
+  await assert.rejects(copyDb(url(names[0]), url(names[1])), /already has 2 accounts/, 'never over a database in use');
+  await assert.rejects(copyDb(url(names[0]), url(names[0])), /same database/);
+  await Promise.all([a.close(), b.close(), sb.end()]);
+  for (const n of names) await admin.unsafe(`drop database if exists ${n} with (force)`);
+  await admin.end();
+});
