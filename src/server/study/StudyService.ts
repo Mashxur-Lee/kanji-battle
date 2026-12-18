@@ -296,7 +296,6 @@ export class StudyService {
 
   async setBackground(u: UserRecord, bg: unknown) {
     if (!isBackground(bg)) throw new StudyError('Unknown background');
-    if (!ownsItem(walletOf(u.wallet), 'arena', bg)) throw new StudyError(IN_SHOP, 403);
     await this.store.update(u.id, { background: bg });
   }
 

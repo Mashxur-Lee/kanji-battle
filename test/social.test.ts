@@ -93,6 +93,7 @@ test('monthly goals: play 12 days, win 10, pass 150 cards → the month\'s keys 
   const reward = await study.progress.record(u.id, '2026-10-14', { reviews: 150 });
   assert.equal(reward, '2026-10');
   assert.equal(await study.progress.record(u.id, '2026-10-15', { reviews: 1 }), null, 'only once');
+  await study.progress.wallet.collect(u.id, '2026-10-15'); // (round 15: with Collect)
   const rec = (await store.findById(u.id))!;
   assert.equal(rec.wallet!.keys, WELCOME_KEYS + MONTH_REWARD.keys); assert.equal(rec.wallet!.coins, MONTH_REWARD.coins);
   await assert.rejects(study.setFlame(rec, 'harvest'), /shop/);

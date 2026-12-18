@@ -9,7 +9,7 @@ import { strokesOfAll } from './strokes';
 import { fittedPoints } from '../shared/lockword';
 import { brushOutline, outlinePath, type Pt } from '../shared/brush';
 import { WEAPON_JP } from '../shared/weaponnames';
-import { needKeys, num, pic, purseIcon, purseIn, rewardNodes, stars, toastError, weaponArt, weaponPic } from './purse';
+import { needKeys, num, pic, purseIcon, purseIn, rewardNodes, stars, tick, toastError, weaponArt, weaponPic } from './purse';
 import { playChest, preloadChest } from './chest';
 import * as audio from './audio';
 import * as ui from './ui';
@@ -28,8 +28,8 @@ let profile: Profile | null = null;
 let kind: WeaponKind = 'staff';
 /** the weapon on the banner, in one of its colours; null: its gold one */
 let seen: string | null = null;
-/** the guarantees as last drawn: after a chest they count down to the new number */
-const counted: Record<string, number> = {};
+/** the guarantee as last drawn: after a chest it counts down to the new number (round 15: one for the three banners) */
+let counted: number | null = null;
 let onProfile: (p: Profile) => void = () => {};
 let pulling = false;
 try { const k = localStorage.getItem(KEY); if (WEAPON_KINDS.includes(k as WeaponKind)) kind = k as WeaponKind; } catch { /* private mode */ }
@@ -37,7 +37,7 @@ try { const k = localStorage.getItem(KEY); if (WEAPON_KINDS.includes(k as Weapon
 /** the profile changed (main.ts): a gift, a purchase - the numbers on the page follow */
 export function conveneProfile(p: Profile) { profile = p; if (!$('convene').hidden && !pulling) render(); }
 export function openConvene(p: Profile, changed: (p: Profile) => void, at?: WeaponKind) {
-  profile = p; onProfile = changed;
+  profile = p; onProfile = changed; lines = null;
   if (at) pick(at, false);
   render();
   ui.show('convene');
@@ -65,10 +65,11 @@ function colourButtons(cur: string): HTMLElement {
   const base = weaponOf(cur), have = copiesOf(purseIn(profile), base), row = h('div', 'cv-cols');
   row.setAttribute('role', 'group'); row.setAttribute('aria-label', tr('Colours'));
   coloursOf(base).forEach((c, i) => {
-    const b = btn(`cv-col${c.id === cur ? ' on' : ''}${i < have ? ' own' : ''}`), say = tr(i < have ? 'Owned' : `Copy ${i + 1}`);
+    // (round 15, the owner: "instead of changing their texts to owned, put a tick for that weapon somewhere")
+    const b = btn(`cv-col${c.id === cur ? ' on' : ''}${i < have ? ' own' : ''}`), say = tr(`Copy ${i + 1}`);
     b.dataset.w = c.id; b.title = c.name;
-    b.setAttribute('aria-pressed', String(c.id === cur)); b.setAttribute('aria-label', `${tr(c.name)} - ${say}`);
-    b.append(weaponPic(c.id), h('small', '', say));
+    b.setAttribute('aria-pressed', String(c.id === cur)); b.setAttribute('aria-label', `${tr(c.name)} - ${say}${i < have ? `, ${tr('Owned')}` : ''}`);
+    b.append(weaponPic(c.id), h('small', '', say), ...(i < have ? [tick()] : []));
     b.onclick = () => { if (c.id !== cur) look(c.id, 'cv-col'); };
     row.append(b);
   });
@@ -76,9 +77,9 @@ function colourButtons(cur: string): HTMLElement {
 }
 /** how many chests are left to the sure one, counting down on the banner (the owner: "it should show 5 star at 50 pulls, and after 10 pulls … at 40") */
 function guarantee(left: number, of: number, full: boolean): HTMLElement {
-  const p = h('p', 'cv-sure'), n = h('b'), t = h('span'), bar = h('i'), was = counted[kind] ?? left;
+  const p = h('p', 'cv-sure'), n = h('b'), t = h('span'), bar = h('i'), was = counted ?? left;
   const say = (x: number) => { const m = /^(\S+) (.*)$/.exec(tr(full ? `${x} chests to a certain ${num(DUPLICATE[5])} coins` : `${x} chests to a certain 5-star weapon`))!; n.textContent = m[1]; t.textContent = m[2]; };
-  counted[kind] = left;
+  counted = left;
   bar.style.setProperty('--p', String((of - left) / of));
   p.append(n, t, bar);
   say(was);
@@ -93,10 +94,10 @@ function guarantee(left: number, of: number, full: boolean): HTMLElement {
  * computer, downwards on a phone. Without its strokes (offline) it is set in a Japanese font.
  */
 const SVG = 'http://www.w3.org/2000/svg', INK = 8.4, PITCH = 94;
-const upright = matchMedia('(max-width: 900px)');
+export const upright = matchMedia('(max-width: 900px)');
 upright.addEventListener('change', () => { if (profile && ui.currentScreen() === 'convene' && !pulling) render(); });
-function inked(id: string, write: boolean): HTMLElement {
-  const [name, reading] = WEAPON_JP[id] ?? ['', ''], box = h('div', 'cv-jp'), down = upright.matches, chars = [...name];
+export function inked([name, reading]: readonly [string, string], write: boolean): HTMLElement {
+  const box = h('div', 'cv-jp'), down = upright.matches, chars = [...name];
   box.lang = 'ja'; box.dataset.noI18n = '';
   const plain = h('span', 'cv-jp-t', name);
   box.append(h('small', '', reading), plain);
@@ -131,7 +132,7 @@ function tool(icon: keyof typeof ICON, text: string, go: () => void) {
  */
 function render(change = false) {
   const pu = purseIn(profile), box = $('cvBox'), list = weaponsIn(kind), gold = list.find((s) => s.rarity === 5)!;
-  const pity = { gold: 0, purple: 0, ...(pu.pity[kind] ?? {}) }, cur = staffOf(seen ?? gold.id), first = !box.childElementCount;
+  const pity = pu.pity, cur = staffOf(seen ?? gold.id), first = !box.childElementCount;
   // the three banners
   const tabs = h('div', 'cv-tabs');
   tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', tr('Banner'));
@@ -153,17 +154,17 @@ function render(change = false) {
   // what it is, and what else is inside
   const info = h('div', 'cv-info'), head = h('div', `cv-head r${cur.rarity}`), title = h('div', 'cv-title');
   title.append(h('h3', 'cv-name', cur.name), stars(cur.rarity));
-  head.append(inked(cur.id, change || first), title, h('p', 'cv-blurb', cur.base ? tr(`A colour of the ${staffOf(cur.base).name}. Copy ${coloursOf(cur.base).indexOf(cur) + 1} opens it.`) : cur.blurb));
+  head.append(inked(WEAPON_JP[cur.id] ?? ['', ''], change || first), title, h('p', 'cv-blurb', cur.base ? tr(`A colour of the ${staffOf(cur.base).name}. Copy ${coloursOf(cur.base).indexOf(cur) + 1} opens it.`) : cur.blurb));
   const also = h('div', 'cv-also');
   for (const s of [...list].sort((a, b) => b.rarity - a.rarity)) {
-    const on = weaponOf(cur.id) === s.id, t = btn(`cv-it r${s.rarity}${on ? ' on' : ''}`);
-    t.append(weaponPic(s.id));
-    t.title = s.name; t.dataset.w = s.id; t.setAttribute('aria-pressed', String(on)); t.setAttribute('aria-label', `${tr(s.name)}, ${tr(`${s.rarity} stars`)}`);
+    const on = weaponOf(cur.id) === s.id, own = copiesOf(pu, s.id) > 0, t = btn(`cv-it r${s.rarity}${on ? ' on' : ''}${own ? ' own' : ''}`);
+    t.append(weaponPic(s.id), ...(own ? [tick()] : []));
+    t.title = s.name; t.dataset.w = s.id; t.setAttribute('aria-pressed', String(on)); t.setAttribute('aria-label', `${tr(s.name)}, ${tr(`${s.rarity} stars`)}${own ? `, ${tr('Owned')}` : ''}`);
     t.onclick = () => { if (cur.id !== s.id) look(s.id, 'cv-it'); };
     also.append(t);
   }
   const tools = h('div', 'cv-tools');
-  tools.append(tool('odds', tr('Odds'), showOdds), tool('log', tr('History'), () => void showLog()));
+  tools.append(tool('odds', tr('Odds'), showOdds), tool('log', tr('History'), showLog));
   const pulls = h('div', 'cv-pulls');
   for (const n of [1, 10] as const) {
     const b = btn(`cv-pull n${n}${pu.keys < n ? ' short' : ''}`), cost = h('span', 'cv-cost');
@@ -188,7 +189,8 @@ async function pull(n: 1 | 10) {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.cv-pull')) b.disabled = true;
   try {
     const was = purseIn(profile), r = await api.pull(kind, n);
-    for (const p of r.prizes) if (p.kind === 'weapon' && (n === 1 || p.rarity === 5)) weaponArt(p.gives!); // (its large picture, while the chest opens)
+    lines = null;
+    for (const p of r.prizes) if (p.kind === 'weapon') weaponArt(p.gives!); // (its large picture, while the chest opens)
     onProfile({ ...r.profile, purse: { ...r.profile.purse!, coins: was.coins } }); // (the coins inside count up when you have seen them)
     await reveal(r.prizes, n);
     onProfile(r.profile);
@@ -207,30 +209,40 @@ function card(p: Prize, i = 0): HTMLElement {
   c.style.setProperty('--i', String(i));
   const pc = h('div', 'pr-pic'); pc.append(w.pic);
   c.append(pc, h('b', 'pr-name', w.name));
-  if (p.kind === 'weapon') c.append(stars(p.rarity));
+  if (p.kind === 'weapon' || p.rarity > 2) c.append(stars(p.rarity)); // (round 15: coins for a complete weapon keep its stars)
   if (w.tag) c.append(h('span', 'pr-tag', w.tag));
   return c;
 }
-/** the chest, then what was in it: a gold weapon (or the one of a single chest) has the screen to itself first, ten end side by side */
+/**
+ * the chest, then what was in it, one at a time in the order they came - a tap for the next - and at the end the ten side by side. Skip, in
+ * the chest's scene or after it, goes straight to the ten. (round 15, the owner: "it should show the obtained items in order, once at a time,
+ * you press anywhere for next item, there will still be a skip button"; only a gold weapon had the screen to itself)
+ */
 async function reveal(prizes: Prize[], n: 1 | 10) {
   const top = prizes.reduce((a, b) => (b.rarity > a.rarity ? b : a));
   const scr = h('div', 'pull-show');
   scr.setAttribute('role', 'dialog'); scr.setAttribute('aria-modal', 'true'); scr.setAttribute('aria-label', tr('Your chest'));
   document.body.append(scr); document.body.classList.add('pulling');
   // (a tap anywhere goes on, but not in the first moment - the tap before it may still be falling; a button meant for it works at once)
-  const tap = (el: HTMLElement, ok?: HTMLElement) => new Promise<void>((done) => {
-    const go = (e: Event) => { if (e instanceof KeyboardEvent && !['Enter', ' ', 'Escape'].includes(e.key)) return; if ((e.target as HTMLElement).closest?.('.ps-equip')) return; over = true; el.removeEventListener('click', go); removeEventListener('keydown', go); done(); };
+  // (true: Skip was pressed)
+  const tap = (el: HTMLElement, ok?: HTMLElement, wait = 350) => new Promise<boolean>((done) => {
+    const go = (e: Event) => {
+      if (e instanceof KeyboardEvent && (!['Enter', ' ', 'Escape'].includes(e.key) || e.repeat)) return; const on = e.target as HTMLElement; if (on.closest?.('.ps-equip')) return;
+      if (e instanceof KeyboardEvent) e.preventDefault(); over = true; el.removeEventListener('click', go); removeEventListener('keydown', go); done(!!ok?.classList.contains('ps-skip') && (!!on.closest?.('.ps-skip') || (e as KeyboardEvent).key === 'Escape'));
+    };
     let over = false;
     ok?.addEventListener('click', go);
-    setTimeout(() => { if (over) return; el.addEventListener('click', go); addEventListener('keydown', go); ok?.focus({ preventScroll: true }); }, 350);
+    setTimeout(() => { if (over) return; el.addEventListener('click', go); addEventListener('keydown', go); if (!ok?.classList.contains('ps-skip')) ok?.focus({ preventScroll: true }); }, wait);
   });
   try {
     const skipped = await playChest(scr, { n, rays: raysOf(prizes), top: rayOf(top) });
-    const solo = n === 1 ? prizes : skipped ? [] : prizes.filter((p) => p.rarity === 5);
-    for (const p of solo) {
-      scr.replaceChildren(one(p));
-      p.kind === 'weapon' ? audio.sfx.cast(p.gives!, p.rarity) : audio.sfx.heal();
-      await tap(scr);
+    let seen = n === 1 || !skipped;
+    if (seen) for (const [i, p] of prizes.entries()) {
+      const box = one(p), skip = n === 10 ? btn('pill ps-skip', tr('Skip')) : undefined;
+      if (skip) { box.querySelector('.po-tap')!.prepend(h('b', '', `${i + 1} / ${n}`)); box.append(skip); }
+      scr.replaceChildren(box);
+      audio.sfx.got(p.rarity);
+      if (await tap(scr, skip, i ? 180 : 350)) { seen = false; break; }
     }
     if (n === 10) {
       const box = h('div', 'pr-all'), grid = h('div', 'pr-grid'), ok = btn('big pr-ok', tr('Continue'));
@@ -239,7 +251,7 @@ async function reveal(prizes: Prize[], n: 1 | 10) {
       const sum = h('div', 'pr-sum'); sum.append(...rewardNodes({ coins, xp }));
       box.append(place(), grid, sum, ok);
       scr.replaceChildren(box);
-      audio.sfx.heal();
+      if (seen) audio.sfx.equip(); else audio.sfx.got(top.rarity); // (round 15: skipped - the best of the ten is heard)
       await tap(scr, ok);
     }
   } finally {
@@ -256,7 +268,7 @@ function one(p: Prize): HTMLElement {
   const t = h('div', 'po-txt');
   if (p.kind === 'weapon') {
     const s = staffOf(p.gives!);
-    (upright.matches ? box : t).append(inked(s.id, true));
+    (upright.matches ? box : t).append(inked(WEAPON_JP[s.id] ?? ['', ''], true));
     t.append(h('h2', '', w.name), stars(p.rarity), ...(s.base ? [] : [h('p', 'po-blurb', s.blurb)])); // (the description is of its first colour)
     const note = h('p', 'po-note');
     note.append(p.gives === p.id ? tr('New weapon') : tr(`A new colour of the ${staffOf(p.id!).name}`));
@@ -266,7 +278,10 @@ function one(p: Prize): HTMLElement {
       eq.onclick = async () => { eq.disabled = true; try { onProfile((await api.setStaff(p.gives!)).profile); eq.textContent = tr('Equipped ✓'); } catch (e) { eq.disabled = false; toastError(e); } };
       t.append(eq);
     }
-  } else t.append(h('h2', '', w.name));
+  } else {
+    t.append(h('h2', '', w.name));
+    if (p.rarity > 2) t.append(stars(p.rarity), h('p', 'po-note', tr(`You have every ${p.rarity}-star weapon of this banner in all its colours`)));
+  }
   box.append(place(), pc, t, h('p', 'po-tap', tr('Tap to continue')));
   return box;
 }
@@ -289,7 +304,7 @@ function showOdds() {
     [5, '5-star weapon', ODDS.gold, tr(`The chance grows from chest ${ODDS.softFrom}, and chest ${ODDS.hard} always has one. Then the count starts again.`)],
     [4, '4-star weapon', (1 - ODDS.gold) * ODDS.purple, tr('At least one (or a 5-star) in every ten chests.')],
     [3, '3-star weapon', rest * b.w3 / all, ''],
-    [2, '2-star weapon', rest * b.w2 / all, tr('You have the first one already: these are its other colours.')],
+    [2, 'Coins, XP or a 2-star weapon', rest * (b.w2 + b.coins + b.xp) / all, tr(`Coins ${pct(rest * b.coins / all)}, XP ${pct(rest * b.xp / all)}, another colour of your first weapon ${pct(rest * b.w2 / all)}.`)],
   ];
   const t = h('div', 'od-rows');
   for (const [r, label, p, note] of rows) {
@@ -298,28 +313,55 @@ function showOdds() {
     if (note) row.append(h('small', '', note));
     t.append(row);
   }
-  for (const [icon, label, p] of [['coin', 'Coins', rest * b.coins / all], ['xp', 'XP', rest * b.xp / all]] as const) {
-    const row = h('div', 'od-row rar r2'), name = h('b', 'od-n');
-    name.append(purseIcon(icon), h('span', '', tr(label)));
-    row.append(stars(2), name, h('span', 'od-p', pct(p)));
-    t.append(row);
-  }
   const dup = h('p', 'hint', tr(`Copies 2, 3 and 4 of a weapon open its other colours. A weapon you have in every colour doesn\'t come any more: its chests hold ${DUPLICATE[2]}, ${DUPLICATE[3]}, ${num(DUPLICATE[4])} or ${num(DUPLICATE[5])} coins instead, by its stars.`));
-  const fair = h('p', 'hint', tr('Each banner counts on its own. Keys can\'t be bought: they only come from studying.'));
-  const pity = purseIn(profile).pity[kind]?.gold ?? 0;
-  const now = h('p', 'od-now', tr(`Your next chest on this banner: ${pct(goldChance(pity))} for a 5-star weapon.`));
+  const fair = h('p', 'hint', tr('The three banners share one count. Keys can\'t be bought: they only come from studying.'));
+  const now = h('p', 'od-now', tr(`Your next chest: ${pct(goldChance(purseIn(profile).pity.gold))} for a 5-star weapon.`));
   win('od-dialog', tr('Odds'), t, now, dup, fair);
 }
-async function showLog() {
-  let log: Awaited<ReturnType<typeof api.pullLog>>['log'];
-  try { ({ log } = await api.pullLog()); } catch (e) { toastError(e); return; }
-  const list = h('ul', 'lg-list');
-  for (const x of log) {
-    const w = words({ ...x.prize }), li = h('li', `rar r${x.prize.rarity}`), pc = h('span', 'll-pic');
-    pc.append(w.pic);
-    const when = new Date(x.at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    li.append(pc, h('b', '', w.name), h('span', 'll-b', tr(KIND_NAME[x.banner])), h('time', '', when));
-    list.append(li);
-  }
-  win('log-dialog', tr('Your last chests'), log.length ? list : h('p', 'hint', tr('No chests opened yet.')));
+
+// ── the history (round 15, the owner: "design the convene history like in gacha games (all items are the same height, and are by pages of 5
+// items, that way its easier to see and count", with Wuthering Waves' Convene Records) ──
+type Line = Awaited<ReturnType<typeof api.pullLog>>['log'][number];
+const PER_PAGE = 5;
+/** the chests as last told by the server (a new chest, or the page opened again: asked for anew) */
+let lines: Line[] | null = null;
+const ARROW = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+/** the window is there at once, its rows empty until the answer is here (the owner: "you can press twice while it opens and you will have 2 windows") */
+function showLog() {
+  if (document.querySelector('.log-dialog')) return;
+  let page = 0, of: WeaponKind | 'all' = 'all', failed = '';
+  const tabs = h('div', 'lg-tabs'), table = h('table', 'lg-table'), body = h('tbody'), head = h('tr');
+  const prev = btn('lg-go'), next = btn('lg-go'), count = h('b', 'lg-page'), pager = h('div', 'lg-pager');
+  prev.innerHTML = ARROW('M15 5l-7 7 7 7'); next.innerHTML = ARROW('M9 5l7 7-7 7');
+  prev.setAttribute('aria-label', tr('Newer')); next.setAttribute('aria-label', tr('Older')); count.setAttribute('aria-live', 'polite');
+  for (const [cls, t] of [['lg-type', 'Item type'], ['lg-name', 'Name'], ['lg-n', 'Amount'], ['lg-at', 'Time']] as const) { const c = h('th', cls, tr(t)); c.setAttribute('scope', 'col'); head.append(c); }
+  const top = h('thead'); top.append(head); table.append(top, body); pager.append(prev, count, next);
+  const draw = () => {
+    const all = (lines ?? []).filter((x) => of === 'all' || x.banner === of), pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+    page = Math.min(Math.max(0, page), pages - 1);
+    body.replaceChildren(...Array.from({ length: PER_PAGE }, (_, i) => {
+      const x = all[page * PER_PAGE + i], row = h('tr', x ? `r${x.prize.rarity}` : lines || failed ? '' : 'wait');
+      if (!x) {
+        const c = h('td') as HTMLTableCellElement; c.colSpan = 4;
+        if (!i && (failed || (lines && !all.length))) c.textContent = failed || tr('No chests opened yet.');
+        row.append(c); return row;
+      }
+      const p = x.prize, w = words(p), name = h('td', 'lg-name'), in1 = h('span');
+      in1.append(w.pic, h('b', '', p.kind === 'weapon' ? w.name : tr(p.kind === 'coins' ? 'Coins' : 'XP'))); name.append(in1);
+      const at = new Date(x.at), when = h('time');
+      when.append(h('span', '', at.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })), ' ', h('span', '', at.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })));
+      const time = h('td', 'lg-at'); time.append(when);
+      row.append(h('td', 'lg-type', tr(p.kind === 'weapon' ? 'Weapon' : 'Reward')), name, h('td', 'lg-n', num(p.kind === 'weapon' ? 1 : p.amount ?? 0)), time);
+      return row;
+    }));
+    count.textContent = `${page + 1} / ${pages}`;
+    prev.disabled = page === 0; next.disabled = page >= pages - 1;
+    for (const t of tabs.children) { const on = (t as HTMLElement).dataset.k === of; t.classList.toggle('on', on); t.setAttribute('aria-pressed', String(on)); }
+  };
+  for (const k of ['all', ...WEAPON_KINDS] as const) { const t = btn('lg-tab', tr(k === 'all' ? 'All banners' : KIND_NAME[k])); t.dataset.k = k; t.onclick = () => { of = k; page = 0; draw(); }; tabs.append(t); }
+  prev.onclick = () => { page--; draw(); }; next.onclick = () => { page++; draw(); };
+  draw();
+  const d = win('log-dialog', tr('Convene history'), tabs, table, pager);
+  d.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' && !prev.disabled) prev.click(); else if (e.key === 'ArrowRight' && !next.disabled) next.click(); });
+  void api.pullLog().then((r) => { lines = r.log; }, (e: Error) => { if (!lines) failed = tr(e.message); }).then(draw);
 }

@@ -13,7 +13,7 @@ const out = new Map<string, Set<string>>();
 const KEEP = new Set(['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby', '+500 XP', 'CAST! ✦', 'CAST!', 'Wizards', 'JMdict © EDRDG (CC BY-SA 4.0)', 'Language · Язык', 'かんじ - kanji', 'Kanji Wizards - learn kanji by dueling', 'Kanji Wizards needs JavaScript to play.',
   // (0.9.9.9.9.9 round 10) the names in About's credits and the contact address, which the check had skipped
   'KanjiWizards.apk', 'tanos.co.uk', 'JMdict / EDICT', 'CC BY-SA 4.0', 'KanjiCanvas', 'KanjiVG', 'three.js', 'Postgres.js', 'Electron', 'Rubber Band',
-  'Poly Haven', 'WebXR Input Profiles', '(MIT, © 2019 Amazon).', 'Wikimedia Commons', 'lichess chess-openings', 'Kenney', 'Stockfish', 'stockfish.js', 'kanjiwizards.game@gmail.com',
+  'VCSL and VSCO 2', 'OpenGameArt', 'Poly Haven', 'WebXR Input Profiles', '(MIT, © 2019 Amazon).', 'Wikimedia Commons', 'lichess chess-openings', 'Kenney', 'Stockfish', 'stockfish.js', 'kanjiwizards.game@gmail.com',
   // (round 14) these have their Russian beside them, or are translated whole ("3 words added", "N3 · away")
   'Your sign-in couldn’t be brought over.', '- current', 'word added', 'words added', '· away']);
 const note = (s: string, where: string) => {

@@ -187,7 +187,7 @@ for (const [name, make] of stores) {
   });
 }
 
-test('profile pictures: only small real PNG/JPEG/WebP files; an arena from the shop', async () => {
+test('profile pictures: only small real PNG/JPEG/WebP files; an arena, everyone\'s', async () => {
   const { StudyService } = await import('../src/server/study/StudyService');
   const s = new MemoryStore();
   const study = new StudyService(s);
@@ -205,10 +205,8 @@ test('profile pictures: only small real PNG/JPEG/WebP files; an arena from the s
   await assert.rejects(study.setAvatar(u, 'data:image/svg+xml;base64,PHN2Zz4='), /PNG, JPEG or WebP/);
   await assert.rejects(study.setAvatar(u, 'data:image/png;base64,' + Buffer.from('not a png').toString('base64')), /not a valid picture/);
   await assert.rejects(study.setAvatar(u, 'data:image/jpeg;base64,' + Buffer.alloc(70_000, 0xff).toString('base64')), /too large/);
-  // backgrounds: the castle is bought (0.9.9.9.9.9 round 14)
-  await assert.rejects(study.setBackground(u, 'castle'), /shop/);
-  await s.changeWallet(u.id, (w) => { w.items.push('arena:castle'); });
-  await study.setBackground((await s.findById(u.id))!, 'castle');
+  // backgrounds: everyone's (0.9.9.9.9.9 round 15; they were bought in round 14)
+  await study.setBackground(u, 'castle');
   assert.equal((await s.findById(u.id))!.background, 'castle');
 });
 

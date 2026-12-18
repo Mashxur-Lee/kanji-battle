@@ -1,5 +1,5 @@
 // Unlock rewards (0.9.9.3): when you come back to the menu having unlocked something new — an avatar border or a character
-// (0.9.9.9.9.9 round 14: weapons come from Convene, flames, poses and arenas from the shop: they have windows of their own) —
+// (0.9.9.9.9.9 round 14: weapons come from Convene, flames and poses from the shop: they have windows of their own) —
 // a box shows it with a preview, and you can equip it straight away. What you have already seen is remembered per player
 // in this browser; the very first time nothing is shown (everything you had is "seen").
 

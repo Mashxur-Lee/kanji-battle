@@ -181,7 +181,30 @@ async function loadStats() {
   const c1 = el('section'); c1.append(el('h3', '', 'Tutorial funnel (last 30 days)'), funnel);
   const c2 = el('section'); c2.append(el('h3', '', 'Games this week'), rows.length ? modes : el('p', 'hint', 'No games yet.'));
   cols.append(c1, c2);
+  if (s.db) box.append(dbSection(s.db));
   box.append(selfTest());
+}
+
+/**
+ * 0.9.9.9.9.9 (round 15, the owner: "i turned off the AIs, but the computes are still high"): how long the database has been awake since
+ * the server started, and what woke it. Neon counts every minute awake, and it stays awake five minutes after each question.
+ */
+const WOKE: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\/api\/notify/, "A phone's reminder"], [/\/api\/(me|login|auth|guest|register|session)\b/, 'Somebody opened the game'], [/\/api\/admin/, 'An admin page'],
+  [/\/api\/(word|kanji|dict|strokes|lock)/, 'A lock screen or the dictionary'], [/^(GET|POST|PUT|DELETE|PATCH) /, 'Something on a page'],
+];
+const wokeBy = (by: string) => WOKE.find(([re]) => re.test(by))?.[1] ?? by;
+function dbSection(db: NonNullable<AdminStats['db']>) {
+  const sec = el('section', 'st-db'), h = (ms: number) => Math.round(ms / 360_000) / 10;
+  const up = Math.max(1, Date.now() - db.since), by = new Map<string, number>();
+  for (const x of db.by) by.set(wokeBy(x.by), (by.get(wokeBy(x.by)) ?? 0) + x.n);
+  sec.append(el('h3', '', 'Database since the last restart'),
+    el('p', '', tr(`Awake ${h(db.awakeMs)} of ${h(up)} hours: about ${Math.round(db.awakeMs / 3_600_000 * 2.5) / 10} compute hours`)),
+    el('p', 'hint', 'It falls asleep after five quiet minutes. What woke it, and how many times:'));
+  const ul = el('ul');
+  ul.append(...[...by].sort((a, b) => b[1] - a[1]).map(([what, n]) => { const li = el('li'); li.append(el('span', '', what), el('b', '', n)); return li; }));
+  sec.append(ul);
+  return sec;
 }
 
 /** 0.9.9.9.6.3: testing on your own account — set your streak (to see its flame), wipe your wins and losses */
@@ -205,15 +228,14 @@ function selfTest() {
   sec.append(row);
   // 0.9.9.9.9.9 (round 14, the owner: "make the admin give himself or send pulls to users as it is in a beta test stage")
   const gifts = el('div', 'admin-self-row');
-  const mine = el('button', 'pill', 'Give myself keys') as HTMLButtonElement, all = el('button', 'pill', 'Give everyone keys') as HTMLButtonElement;
+  const mine = el('button', 'pill', 'Give keys or coins') as HTMLButtonElement;
   mine.onclick = () => void api.me().then((r) => giveDialog({ id: r.user.id, name: r.user.username }));
-  all.onclick = () => giveDialog(null);
-  gifts.append(mine, all, el('span', 'hint', 'One player: Give keys beside their name in Users.'));
+  gifts.append(mine, el('span', 'hint', 'One player: Give keys beside their name in Users.'));
   sec.append(gifts);
   return sec;
 }
-/** keys and coins for one player, or (null) for everyone with an account */
-export function giveDialog(to: { id: string; name: string } | null, done: () => void = () => {}) {
+/** keys and coins for one player, or with the tick for everyone (round 15, the owner: "just make a tick for give keys window that says give to everybody") */
+export function giveDialog(to: { id: string; name: string }, done: () => void = () => {}) {
   const d = document.createElement('dialog');
   d.className = 'friend-dialog give-dialog';
   const field = (icon: 'key' | 'coin', label: string, value: number) => {
@@ -223,17 +245,23 @@ export function giveDialog(to: { id: string; name: string } | null, done: () => 
     return [w, i] as const;
   };
   const [kw, keys] = field('key', 'Keys', 10), [cw, coins] = field('coin', 'Coins', 0);
-  const note = el('p', 'hint', to ? '' : tr('Every account there is now gets this with its next visit.'));
+  const all = el('label', 'check gv-all'), tickAll = el('input') as HTMLInputElement, note = el('p', 'hint'), head = el('h3');
+  tickAll.type = 'checkbox'; all.append(tickAll, el('span', '', tr('Give to everybody')));
+  const say = () => {
+    head.textContent = tickAll.checked ? tr('Give everyone keys or coins') : tr(`Give ${to.name} keys or coins`);
+    note.textContent = tickAll.checked ? tr('Every account there is now gets this: players online right away, the others with their next visit.') : tr('It is in their purse once they press Collect.');
+  };
+  tickAll.onchange = say; say();
   const ok = el('button', 'big', tr('Give')) as HTMLButtonElement; ok.type = 'button';
   ok.onclick = async () => {
     ok.disabled = true;
     try {
-      const r = await api.grant(to?.id ?? null, Number(keys.value) || 0, Number(coins.value) || 0);
+      await api.grant(tickAll.checked ? null : to.id, Number(keys.value) || 0, Number(coins.value) || 0);
       d.close(); done();
-      toast(to ? tr(`${to.name} now has ${r.keys} keys and ${r.coins} coins`) : tr('Sent to everyone'));
+      toast(tickAll.checked ? tr('Sent to everyone') : tr(`Sent to ${to.name}`));
     } catch (e) { ok.disabled = false; note.textContent = tr((e as Error).message); }
   };
-  d.append(el('h3', '', to ? tr(`Give ${to.name} keys or coins`) : tr('Give everyone keys or coins')), kw, cw, note, ok);
+  d.append(head, kw, cw, all, note, ok);
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();

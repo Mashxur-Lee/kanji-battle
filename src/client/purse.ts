@@ -16,7 +16,7 @@ const h = (tag: string, cls = '', text?: string | number): HTMLElement => {
 /** where the keys and the coins lead (main.ts) */
 export const goTo: { convene: (kind?: WeaponKind) => void; shop: (kind?: ShopKind) => void; dailies: () => void } = { convene: () => {}, shop: () => {}, dailies: () => {} };
 /** a purse for a profile that has none (an older server, or offline before the first visit) */
-export const purseIn = (p: Profile | null | undefined): Purse => p?.purse ?? { ...newWallet(), keys: 0, points: 0, claimed: [] };
+export const purseIn = (p: Profile | null | undefined): Purse => p?.purse ?? { ...newWallet(), news: [], points: 0, claimed: [] };
 
 // ── pictures ──
 export type PurseIcon = 'key' | 'coin' | 'xp';
@@ -52,6 +52,16 @@ export function stars(r: Rarity): HTMLElement {
   return e;
 }
 export const num = (n: number) => n.toLocaleString(locale());
+/** (round 15, the owner: "make the keys and coins smaller") 20,630 on a phone is 20.6K (rounded down: never more than there is) */
+const narrow = matchMedia('(max-width: 900px)');
+const short = (n: number) => (narrow.matches && n >= 10_000 ? `${(Math.floor(n / 100) / 10).toLocaleString(locale(), { maximumFractionDigits: n < 100_000 ? 1 : 0 })}K` : num(n));
+narrow.addEventListener('change', () => { for (const k of ['keys', 'coins'] as const) { const b = document.querySelector(`#purse .pu-${k} b`); if (b && shown) b.textContent = short(shown[k]); } });
+/** (round 15) a small tick: you have it */
+export function tick(): HTMLElement {
+  const e = h('span', 'own-tick');
+  e.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6.4 5 8.8 9.6 3.6"/></svg>';
+  return e;
+}
 
 // ── a reward, as pictures and numbers: "2 keys, 150 coins, 500 XP" ──
 const PARTS = [['keys', 'key'], ['coins', 'coin'], ['xp', 'xp']] as const;
@@ -85,12 +95,13 @@ export function renderPurse(p: Profile | null) {
     const b = box.querySelector<HTMLElement>(`.pu-${k}`)!, n = b.querySelector('b')!, to = shown[k], from = was ? was[k] : to;
     b.setAttribute('aria-label', tr(k === 'keys' ? `${to} keys` : `${to} coins`));
     cancelAnimationFrame(Number(b.dataset.raf ?? 0));
-    if (from === to) { n.textContent = num(to); continue; }
+    b.title = `${num(to)} - ${tr(k === 'keys' ? 'Keys - they open chests in Convene' : 'Coins - spend them in the shop')}`;
+    if (from === to) { n.textContent = short(to); continue; }
     // (it counts to the new number, and the picture hops when there is more)
     if (to > from) b.querySelector('img')!.animate([{ translate: '0 0' }, { translate: '0 -5px', offset: 0.35 }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.3, 1.4, .5, 1)' });
     const t0 = performance.now(), step = (t: number) => {
       const q = Math.min(1, (t - t0) / 700), e = 1 - (1 - q) ** 3;
-      n.textContent = num(Math.round(from + (to - from) * e));
+      n.textContent = short(Math.round(from + (to - from) * e));
       if (q < 1) b.dataset.raf = String(requestAnimationFrame(step));
     };
     b.dataset.raf = String(requestAnimationFrame(step));
@@ -107,35 +118,41 @@ function why(n: News): string {
   if (n.kind === 'month') return tr('This month\'s goals are done');
   if (n.kind === 'league') return tr(`You reached the ${LEAGUE[n.what ?? ''] ?? n.what} league`);
   if (n.kind === 'gift') return tr('A gift from the Kanji Wizards team');
+  if (n.kind === 'arenas') return tr('Arenas are free for everyone now: the coins you paid for yours are back');
   return tr('Rewards you earned and didn\'t collect');
 }
 let asking = 0, timer = 0, later: (() => void) | null = null;
-/** shows the news at the menu, once nothing else is open (the league-up screen, an unlock, the tutorial) */
-export function checkNews(p: Profile, free: () => boolean) {
+/**
+ * shows the news at the menu, once nothing else is open (the league-up screen, an unlock, the tutorial). (round 15) What arrived comes
+ * into the purse with Collect, and only then: a window closed some other way (the phone's Back) opens again at the next visit to the menu
+ */
+export function checkNews(p: Profile, free: () => boolean, changed: (p: Profile) => void) {
   const news = (p.purse?.news ?? []).filter((n) => !(n.kind === 'league' && n.what && leaguesShown.has(n.what)));
   clearTimeout(timer); later = null;
   if (!(p.purse?.news ?? []).length || Date.now() < asking) return;
-  if (!news.length) { asking = Date.now() + 4000; void api.newsSeen().catch(() => {}); return; }
+  const all = p.purse!.news.length, collect = async () => { asking = Date.now() + 4000; const r = await api.collect(all); newsOpen = null; changed(r.profile); };
+  if (!news.length) { void collect().catch(() => {}); return; }
   const open = () => {
     if (ui.currentScreen() !== 'menu') { later = open; return; } // (never over a lesson or a page opened meanwhile: back at the menu)
     later = null;
     if (!free() || document.querySelector('dialog[open], .tutorial-overlay:not([hidden])')) { timer = window.setTimeout(open, 900); return; }
-    asking = Date.now() + 4000; // (a profile that was on its way still has them)
-    void api.newsSeen().catch(() => {});
-    showNews(news);
+    if (newsOpen?.isConnected) return;
+    showNews(news, collect);
   };
   timer = window.setTimeout(open, 500);
 }
 let newsOpen: HTMLDialogElement | null = null;
-// (a page or a game that opens meanwhile is not covered by it: what came is in the purse already)
+// (a page or a game that opens meanwhile is not covered by it)
 ui.onScreen((s) => {
   if (s === 'menu' && later) { clearTimeout(timer); timer = window.setTimeout(later, 700); }
   if (s !== 'menu') newsOpen?.close();
 });
-export function showNews(news: News[]) {
+export function showNews(news: News[], collect: () => Promise<void>) {
   const d = document.createElement('dialog');
   newsOpen = d;
   d.className = 'friend-dialog news-got';
+  d.dataset.win = 'fixed'; // (round 15, the owner: "the window that says kanji wizards gives you should have only collect button")
+  d.addEventListener('cancel', (e) => e.preventDefault());
   d.setAttribute('aria-label', tr('You received'));
   const sum = addRewards(news), box = h('div', 'ng-sum');
   box.append(...rewardNodes(sum, 'ng-it'));
@@ -143,20 +160,17 @@ export function showNews(news: News[]) {
   const list = h('ul', 'ng-list');
   // (the same reason twice is one line: two months, two gifts)
   for (const n of news) { const li = h('li'); li.append(h('span', '', why(n)), ...(news.length > 1 ? rewardNodes(n) : [])); list.append(li); }
-  const row = h('div', 'ng-btns');
-  const ok = h('button', 'big', tr('Collect')) as HTMLButtonElement;
-  ok.type = 'button'; ok.onclick = () => d.close();
-  if (sum.keys) {
-    const go = h('button', 'big alt', tr('Open chests')) as HTMLButtonElement;
-    go.type = 'button'; go.onclick = () => { d.close(); goTo.convene(); };
-    row.append(go);
-  }
-  row.append(ok);
-  d.append(list, row);
+  const ok = h('button', 'big ng-ok', tr('Collect')) as HTMLButtonElement;
+  ok.type = 'button';
+  ok.onclick = async () => {
+    ok.disabled = true;
+    try { await collect(); audio.sfx.coins(); d.close(); } catch (e) { ok.disabled = false; toastError(e); }
+  };
+  d.append(list, ok);
   d.addEventListener('close', () => { if (newsOpen === d) newsOpen = null; d.remove(); });
   document.body.append(d);
   d.showModal();
-  audio.sfx.heal();
+  audio.sfx.gift();
 }
 
 /** "3 keys a day…": where keys come from, when there are too few */

@@ -416,7 +416,7 @@ type CustTab = 'staff' | 'arena' | 'omni' | 'profile' | 'pose' | 'character';
 interface CustItem {
   id: string; name: string; blurb: string; locked: boolean; lock: string; equipped: boolean;
   tile: () => Node; equip: () => Promise<{ profile: Profile }>; lockedToast: string;
-  /** 0.9.9.9.9.9 (round 14): its stars, and where a locked one is got */ rarity: Rarity; get?: { label: string; go: () => void };
+  /** 0.9.9.9.9.9 (round 14): its stars, and where a locked one is got */ rarity?: Rarity; /* (round 15: an arena has none) */ get?: { label: string; go: () => void };
 }
 let custTab: CustTab = 'character'; // (0.9.9.9.5.3: the Hero Locker opens on your character)
 const picked: Partial<Record<CustTab, string>> = {};
@@ -437,6 +437,7 @@ const el = (tag: string, cls = '', text?: string | number) => {
 let heavyOk = false;
 export function openCustomize(profile: Profile, isAdmin = false, onTimeChange: () => void = () => {}) {
   cust = { profile, isAdmin, onTimeChange };
+  takeBack(); // (round 15: the live view may be on the shop's stage)
   heavyOk = false;
   if (!arena3) void loadSnap(snapKey(profile)).then((u) => { if (u && !arena3 && !$('customize').hidden && $('custStage').dataset.tab === 'idle') renderCustomize(); });
   orbitIdle = true;
@@ -537,9 +538,9 @@ function custItems(profile: Profile, isAdmin: boolean, tab: CustTab = custTab, a
     });
   }
   if (tab === 'arena') {
+    // 0.9.9.9.9.9 (round 15, the owner: "make the arenas available for everyone, for free and make them without stars, just an option to change")
     return BACKGROUNDS.map((b) => ({
-      id: b.id, name: b.name, blurb: 'The scene behind every battle (and its sounds in the menus).', rarity: b.rarity as Rarity,
-      ...fromShop(profile, 'arena', b.id, all),
+      id: b.id, name: b.name, blurb: 'The scene behind every battle (and its sounds in the menus).', locked: false, lock: '', lockedToast: '',
       equipped: profile.background === b.id,
       tile: () => { const d = el('div', 'bg-thumb'); d.innerHTML = backgroundThumb(b.id, time); return d; },
       equip: () => api.setBackground(b.id as BackgroundId),
@@ -589,7 +590,7 @@ function custItems(profile: Profile, isAdmin: boolean, tab: CustTab = custTab, a
 
 const CUST_SUB: Record<CustTab, (p: Profile) => string> = {
   staff: () => 'The weapon in your hand - the other players see it too. New ones come from Convene, and more copies of one open its other colours: pick them with the buttons on the preview. Tap a weapon to hear its spell.',
-  arena: () => 'The background of your battles. More arenas are in the shop.',
+  arena: () => 'The background of your battles.',
   profile: () => 'Your profile card: a frame round your picture (the Beta one, and one for each Daily challenge league you reach) and up to 3 achievement badges under your name.',
   character: (p) => `Your character in battles. The Goblin is yours from the start; the Knight comes at level 5, the Witch at level 10 and the Wizard at level 15. You are level ${levelOf(p.xp)}.`,
   pose: () => 'Combo pose: what your character does while it’s on fire (5 in a row, or Omnipotence) - float, take aim, or hold the staff in both hands. New poses are in the shop.',
@@ -611,9 +612,9 @@ function renderCustomize() {
       const b = el('button', `lk-slot${sel0 ? ' on' : ''}`) as HTMLButtonElement;
       b.type = 'button'; b.dataset.tab = slot.tab;
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(sel0));
-      const pic = el('div', `lk-pic k-${slot.tab}${on ? ` rar r${on.rarity}` : ''}`); if (on) pic.append(on.tile());
+      const pic = el('div', `lk-pic k-${slot.tab}${on?.rarity ? ` rar r${on.rarity}` : ''}`); if (on) pic.append(on.tile());
       const txt = el('div', 'lk-txt');
-      txt.append(el('small', '', slot.label), el('b', '', on?.name ?? '—'), el('span', 'lk-count', `${have} / ${all}`));
+      txt.append(el('small', '', slot.label), el('b', '', on?.name ?? '—'), ...(slot.tab === 'arena' ? [] : [el('span', 'lk-count', `${have} / ${all}`)]));
       b.append(pic, txt);
       // (0.9.9.9.5.5: the open slot, tapped again, closes — nothing picked, the camera goes round you)
       b.onclick = () => { if (sel0) orbitIdle = true; else { orbitIdle = false; custTab = slot.tab; } renderCustomize(); };
@@ -637,7 +638,9 @@ function renderCustomize() {
   const lvl = levelOf(profile.xp);
   const sel = items.find((i) => i.id === picked[custTab]) ?? items.find((i) => i.equipped) ?? items[0];
   // 0.9.9.9.9.1: a staff: what the preview, the name and Equip are about is the colour picked on its preview
-  const cur: CustItem = custTab === 'staff' ? colourItem(shownColour(sel.id, profile), profile, isAdmin) : sel;
+  // (round 15, the owner: "make that color locked instead, right now it looks like you can pick whatever variant you want": an admin saw every
+  // colour open, and the server said no - weapons are got like everyone's)
+  const cur: CustItem = custTab === 'staff' ? colourItem(shownColour(sel.id, profile), profile, false) : sel;
   $('custSub').textContent = CUST_SUB[custTab](profile);
 
   // time of day (arena only)
@@ -657,13 +660,13 @@ function renderCustomize() {
 
   $('custGrid').className = `cust-grid ${custTab}`;
   $('custGrid').replaceChildren(...items.map((it) => {
-    const b = el('button', `cust-item rar r${it.rarity}` + (it === sel ? ' sel' : '') + (it.equipped ? ' equipped' : '') + (it.locked ? ' locked' : ''));
+    const b = el('button', (it.rarity ? `cust-item rar r${it.rarity}` : 'cust-item') + (it === sel ? ' sel' : '') + (it.equipped ? ' equipped' : '') + (it.locked ? ' locked' : ''));
     b.setAttribute('aria-pressed', String(it === sel));
     const pic = el('div', 'ci-pic'); pic.append(it.tile());
-    b.append(pic, stars(it.rarity), el('div', 'ci-name', it.name), el('div', 'ci-state', it.equipped ? '✓ Equipped' : it.locked ? it.lock : 'Yours'));
+    b.append(pic, ...(it.rarity ? [stars(it.rarity)] : []), el('div', 'ci-name', it.name), el('div', 'ci-state', it.equipped ? '✓ Equipped' : it.locked ? it.lock : it.rarity ? 'Yours' : ''));
     // (0.9.9.9.8: a staff, tapped, casts its sound — every staff has its own)
     b.onclick = () => { picked[custTab] = it.id; if (custTab === 'staff') audio.sfx.cast(shownColour(it.id, profile).id, 1); renderCustomize(); };
-    b.ondblclick = () => void equip(custTab === 'staff' ? colourItem(shownColour(it.id, profile), profile, isAdmin) : it);
+    b.ondblclick = () => void equip(custTab === 'staff' ? colourItem(shownColour(it.id, profile), profile, false) : it);
     return b;
   }));
 
@@ -703,7 +706,7 @@ function renderCustomize() {
     else { const g = el('div', 'pixel-staff big'); g.innerHTML = staffSvg(cur.id); stage2.replaceChildren(g); }
     const vars = coloursOf(sel.id);
     sw.replaceChildren(...(vars.length > 1 ? vars : []).map((v) => {
-      const it = colourItem(v, profile, isAdmin);
+      const it = colourItem(v, profile, false);
       const b = el('button', `cs-sw${v.id === cur.id ? ' on' : ''}${it.locked ? ' locked' : ''}${it.equipped ? ' equipped' : ''}`) as HTMLButtonElement;
       b.type = 'button';
       b.style.setProperty('--g', v.gem); b.style.setProperty('--t', v.tint ?? v.gem);
@@ -754,7 +757,7 @@ function renderCustomize() {
   btn.disabled = cur.equipped;
   btn.classList.toggle('locked', cur.locked && !way);
   btn.onclick = () => (way ? way.go() : void equip(cur));
-  const info: Node[] = [el('h3', '', cur.name), stars(cur.rarity), el('p', 'sub', cur.blurb)];
+  const info: Node[] = [el('h3', '', cur.name), ...(cur.rarity ? [stars(cur.rarity)] : []), el('p', 'sub', cur.blurb)];
   if (custTab === 'staff' && cur.locked) info.push(el('p', 'cust-how', cur.lockedToast)); // (0.9.9.9.9.1: how to get it)
   if (in3d && custTab === 'arena') { const t = el('div', 'cust-2d'); const th = el('div', 'bg-thumb'); th.innerHTML = backgroundThumb(sel.id as BackgroundId, resolveTime(getTimePref())); t.append(th, el('span', 'hint', '2D arena')); info.push(t); }
   if (in3d && custTab === 'omni') {
@@ -857,10 +860,35 @@ let arena3: ArenaApi | null = null;
 let arena3Tried = false;
 let arena3Key = '';
 let arena3Bg = '';
-async function ensureArena3() {
+let arena3Coming: Promise<void> | null = null;
+function ensureArena3(): Promise<void> {
   arena3Tried = true;
-  arena3 = await arenaPreview($<HTMLCanvasElement>('arenaPreview'));
-  if (arena3 && !$('customize').hidden) renderCustomize();
+  return arena3Coming ??= (async () => {
+    arena3 = await arenaPreview($<HTMLCanvasElement>('arenaPreview'));
+    if (arena3 && !$('customize').hidden) renderCustomize();
+  })();
+}
+/**
+ * 0.9.9.9.9.9 (round 15): the same live view, lent to the shop's stage - its canvas moves there, and comes back when Customize opens (a second
+ * one would be a second 3D scene in memory). False: no 3D on this device, the flat picture stays.
+ */
+export async function lendPreview(host: HTMLElement, what: 'omni' | 'pose', id: string, p: Profile): Promise<boolean> {
+  if (arenaQuality() === 'off') return false;
+  const canvas = $<HTMLCanvasElement>('arenaPreview');
+  if (canvas.parentElement !== host) { host.append(canvas); canvas.hidden = false; }
+  const asked = lent = `${what}:${id}`;
+  await ensureArena3();
+  if (!arena3 || !host.isConnected || canvas.parentElement !== host || lent !== asked) return !!arena3 && canvas.parentElement === host;
+  arena3.orbit?.(false);
+  showArena3(what, id, p);
+  arena3.setInset(false);
+  arena3.onfire('me', false); // (you are looked at here, not looked out of: no fire along the bottom)
+  return true;
+}
+let lent = '';
+function takeBack() {
+  const c = $('arenaPreview'), stage = $('custStage');
+  if (c.parentElement !== stage) { c.hidden = true; $('staffCanvas').after(c); }
 }
 
 /** you stand across the arena (as others see you): the chosen arena, or your flames burning round you */

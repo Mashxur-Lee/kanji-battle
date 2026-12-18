@@ -16,7 +16,7 @@ const NEVER = new Set(['/dict.json']);
 // frames, flames and fonts) are kept here after their first download and given from here at once on every start - each
 // checked again behind it (the browser's own copy usually answers that). Before, only an offline start used this copy.
 const ASSET_CACHE = 'kw-assets';
-const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/', '/music/', '/convene/']; // (kept on the device by the dictionary itself, when you choose to)
+const ASSETS = ['/bg/', '/models/', '/textures/', '/frames/', '/flames/', '/fonts/', '/music/', '/convene/', '/sounds/']; // (kept on the device by the dictionary itself, when you choose to)
 
 // 0.9.9.9.6.9: only the game's own files go in the cache. While Render wakes a sleeping server it answers every
 // request with its own "waking up" page (HTML, 200) — kept as /index.html, that page came back on every start,

@@ -426,6 +426,9 @@ export const spellsOf = (family: string) => SETS[family]?.length ?? 0;
 /** each spell's level, so they're about as loud as each other (measured: the RMS of a single cast) */
 const TRIM: Record<string, number[]> = { primer: [1.9, 1.9, 1.9], codex: [1.5, 1.5, 1.5], earthtome: [1.05, 1.05, 1.05], stonetome: [1, 1, 1], heaventome: [0.95, 0.95, 0.95], sword: [1.7, 1.7, 1.45], verdant: [1.2, 1.2, 1.4], ember: [0.65, 0.6, 1.12], tide: [1.43, 1.38, 1.25], storm: [1.2, 1.45, 0.9], void: [0.83, 0.89, 0.95] };
 
+/** the weapon whose sounds this one has (a colour has its classic's; 0.9.9.9.9.5: the swords share one set) */
+export const familyOf = (staff: string, base?: string) => (base && SETS[base] ? base : SETS[staff] ? staff : isSword(staff) ? 'sword' : 'verdant');
+
 const lastSpell: Record<string, number> = {};
 /**
  * plays `staff`'s cast at `t` for a combo of `combo` (1 = a single right answer; from 5 on it stays at its fullest).
@@ -433,7 +436,7 @@ const lastSpell: Record<string, number> = {};
  */
 export function staffCast(o: Out, staff: string, combo: number, t: number, base?: string, spell?: number) {
   const step = Math.min(Math.max(combo, 1), 5) - 1;
-  const family = base && SETS[base] ? base : SETS[staff] ? staff : isSword(staff) ? 'sword' : 'verdant'; // (0.9.9.9.9.5: the swords)
+  const family = familyOf(staff, base);
   const set = SETS[family];
   let i = spell ?? Math.floor(Math.random() * set.length);
   if (spell === undefined && set.length > 1 && i === lastSpell[family]) i = (i + 1) % set.length;

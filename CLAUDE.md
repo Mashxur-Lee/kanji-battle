@@ -66,6 +66,13 @@ serves the web game, the Android app (a WebView shell) and the Windows app (Elec
 - Keys, coins and chests (round 14): the rules are one file, `src/shared/gacha.ts` (odds, guarantees, day's tasks, shop prices), used by `server/study/WalletService.ts`;
   a purse changes only through `store.changeWallet`. The owner's star rule: 5★ is the Void Staff, the Celestial Blade and the Scripture of Heaven, nothing else (the Storm
   Staff is 4★); coins and XP are 2★, and more stars are always rarer; a weapon complete in every colour comes as coins. Everybody started over with the first weapon of each kind, admins too; an admin gives keys in the admin panel. Never sell keys, coins or chests.
+  Round 15: the three banners share one guarantee; whatever arrives (gifts, months, leagues, the welcome keys) waits in `news` until Collect (`/api/purse/seen`); coins for a complete
+  weapon keep its stars; arenas are everyone's; the history is in `kw_values` (`chests:<user>`), not in the purse; after the chest every item is shown alone, Skip shows the ten.
+- The sounds (round 15): `public/sounds/fx/*.mp3`, made by `npx tsx scripts/sounds/make.mts [name …|none] [--page file.html]` from CC0 recordings outside the repo (`KW_SOUND_ASSETS`, see
+  `CREDITS.md`): `fx.ts` menus, prizes and battle, `casts.ts` the weapons, `chest.ts` Convene. Menus and Convene are in B major, battles in D minor. `--page` writes a page to listen to
+  them all. After making one again put `REV` in `src/client/samples.ts` one up. `audio.ts`'s old made-up sounds play only when a recording can't come in time.
+- `npx tsx scripts/shop-pics.mts <local server>` (round 15) takes the shop's small pictures of the flames and poses from its own live view.
+- The admin's Stats (round 15) say how long the database was awake since the last restart and what woke it (`server/db/diary.ts`). Never log a query's parameters.
 - `npx tsx scripts/convene-pics.mts [weapons|large|icons]` draws the weapons' pictures in `public/convene/` from the game's own models (needs Chrome). `weapons.webp` is in the
   order of STAFFS: run it after changing that order or a weapon, and put `REV` in `src/client/purse.ts` one up.
 - The banners' backgrounds (`public/convene/room-*.webp`) are views of the chest's tower: `blender -b -P scripts/chest/room.py -- <out> banner 2160 320 [staff sword book]` (7 minutes each),

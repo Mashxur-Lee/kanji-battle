@@ -36,7 +36,7 @@ export interface AiPresence { online: boolean; activity?: string; since?: number
 export interface AiSeat { id: string; name: string; skill: AiPersona['skill']; levels: Level[]; profile: { crit: number; xp: number; pic?: string | null; staff: string; flame: string; pose: string; character: string; border: string } }
 
 export class AiPlayers {
-  private byId = new Map<string, { p: AiPersona; i: number; xp: number; pic?: string | null }>();
+  private byId = new Map<string, { p: AiPersona; i: number; xp: number; pic?: string | null; /** (round 15) its account's "last seen" */ seen?: number }>();
   private busy = new Map<string, { until: number; mode: GameMode }>();
   private doing = new Map<string, { what: string; until: number }>();
   /** friend requests first seen (an AI answers a few minutes later, like someone who looks at their phone) */
@@ -92,7 +92,7 @@ export class AiPlayers {
           u = (await this.store.findById(u.id))!;
         }
       }
-      this.byId.set(u.id, { p, i, xp: u.xp, pic: u.avatarV > 0 ? `/api/avatar/${u.id}?v=${u.avatarV}` : null }); // (round 9: its picture in the battle too)
+      this.byId.set(u.id, { p, i, xp: u.xp, pic: u.avatarV > 0 ? `/api/avatar/${u.id}?v=${u.avatarV}` : null, seen: u.lastSeen || undefined }); // (round 9: its picture in the battle too)
     }
   }
 
@@ -104,7 +104,10 @@ export class AiPlayers {
     const x = this.byId.get(id);
     if (!x) return null;
     const at = this.now();
-    if (this.off.has(id) || !aiOnlineAt(x.p, at)) return { online: false, lastSeen: this.lastSitting(x.p, at) };
+    // 0.9.9.9.9.9 (round 15, the owner: "i turned off the AIs, but … one of my AI bot that was on my friend list, it says he was online 1 hour
+    // ago"): one turned off was never online, but "last seen" still came from its hours - it stays at when it really was here
+    if (this.off.has(id)) return { online: false, ...(x.seen ? { lastSeen: x.seen } : {}) };
+    if (!aiOnlineAt(x.p, at)) return { online: false, lastSeen: this.lastSitting(x.p, at) };
     const b = this.busy.get(id);
     if (b && b.until > at) return { online: true, activity: `Playing ${MODE_LABEL[b.mode]}`, since: this.sittingStart(x.p, at), device: 'web' };
     let d = this.doing.get(id);
@@ -161,7 +164,12 @@ export class AiPlayers {
   async setOff(id: string, off: boolean) {
     const ids = id === 'all' ? [...this.byId.keys()] : this.byId.has(id) ? [id] : [];
     if (!ids.length) throw new Error('No such AI player');
-    for (const x of ids) { if (off) { this.off.add(x); this.busy.delete(x); this.doing.delete(x); } else this.off.delete(x); }
+    for (const x of ids) {
+      if (!off) { this.off.delete(x); continue; }
+      const a = this.byId.get(x)!;
+      if (!this.off.has(x)) { a.seen = aiOnlineAt(a.p, this.now()) ? this.now() : this.lastSitting(a.p, this.now()); await this.store.update(x, { lastSeen: a.seen }); } // (round 15)
+      this.off.add(x); this.busy.delete(x); this.doing.delete(x);
+    }
     await this.store.setValue('aioff', this.off.size ? JSON.stringify([...this.off]) : null);
     return this.list();
   }
@@ -206,7 +214,7 @@ export class AiPlayers {
           const u = await this.store.findById(id);
           if (u) await this.store.update(id, won ? { wins: (u.wins ?? 0) + 1 } : { losses: (u.losses ?? 0) + 1 });
         }
-        await this.store.update(id, { lastSeen: at });
+        await this.store.update(id, { lastSeen: at }); x.seen = at;
       } catch { /* the next minute */ }
     }
   }

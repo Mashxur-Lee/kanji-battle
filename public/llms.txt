@@ -10,7 +10,7 @@ Play: https://kanjiwizards.me/ (browser), Android app and Windows app (links in 
 - Levels: hiragana, katakana and JLPT N5 to N1 (about 6,700 words).
 - Study: spaced repetition flashcards (like Anki), a dictionary, onomatopoeia, JLPT quizzes, reading passages.
 - Daily challenge: 10 words a day with leagues from Kana to N1.
-- Daily tasks (a quiz, 10 words, a grammar lesson, an online match, a boss...) give keys, coins and XP. Keys open chests with staffs, swords and spell books; coins buy poses, arenas and combo effects. All of it is earned by studying and playing: nothing is sold for money and there are no ads.
+- Daily tasks (a quiz, 10 words, a grammar lesson, an online match, a boss...) give keys, coins and XP. Keys open chests with staffs, swords and spell books; coins buy combo poses and combo effects; every arena is free. All of it is earned by studying and playing: nothing is sold for money and there are no ads.
 - Ranked 1v1 ladder (Elo), watching friends' games, shareable replays.
 - Languages: English and Russian.
 - Free to play; accounts are optional at first (guest play).

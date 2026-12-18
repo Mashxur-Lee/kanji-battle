@@ -17,3 +17,9 @@ export const WEAPON_JP: Readonly<Record<string, readonly [string, string]>> = {
   stonetome: ['石の書', 'いしのしょ'], lavafolio: ['溶岩の書', 'ようがんのしょ'], marblefolio: ['大理石の書', 'だいりせきのしょ'], rosefolio: ['紅水晶の書', 'べにすいしょうのしょ'],
   heaventome: ['天之書', 'てんのしょ'], nightscripture: ['夜之書', 'よるのしょ'], dawnscripture: ['暁之書', 'あかつきのしょ'], seascripture: ['海之書', 'うみのしょ'],
 };
+/** (round 15) the shop's things, the same way: their key (gacha.ts: SHOP) to the name and its reading */
+export const SHOP_JP: Readonly<Record<string, readonly [string, string]>> = {
+  'flame:purple': ['紫の炎', 'むらさきのほのお'], 'flame:sakura': ['桜の炎', 'さくらのほのお'], 'flame:rain': ['雨の炎', 'あめのほのお'], 'flame:sun': ['太陽の炎', 'たいようのほのお'],
+  'flame:thunder': ['雷の炎', 'かみなりのほのお'], 'flame:harvest': ['実りの炎', 'みのりのほのお'], 'flame:starlight': ['星の炎', 'ほしのほのお'],
+  'pose:twohand': ['魔力集中', 'まりょくしゅうちゅう'], 'pose:aim': ['決闘の構え', 'けっとうのかまえ'], 'pose:float': ['浮遊', 'ふゆう'],
+};

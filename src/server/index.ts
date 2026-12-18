@@ -51,6 +51,7 @@ import { DictMore } from './study/DictMore';
 import { RankedService } from './study/RankedService';
 import { GrammarHub } from './GrammarHub';
 import { AiPlayers } from './AiPlayers';
+import { dbDiary } from './db/diary';
 
 const PUBLIC_DIR = path.resolve(__dirname, '../../public');
 // 0.9.9.9.8: the page and the stylesheet as they are sent (no comments; scripts/build-client.mjs) — when they are at
@@ -80,6 +81,7 @@ const tokens = new TokenSigner();
 const auth = new AuthService(store, tokens);
 const study = new StudyService(store);
 study.progress.wallet.onNews = (id) => { hub.sendTo(id, { type: 'purse' }); }; // 0.9.9.9.9.9 (round 14): keys or coins arrived while they play
+study.progress.wallet.onGiftToAll = () => { hub.broadcast({ type: 'purse' }); }; // (round 15)
 /** (round 14) a task of the day done in a game the battle code doesn't see (chess, Grammar Clash) */
 const dayMark = (id: string, ...flags: DayFlag[]) => { void store.findById(id).then((u) => (u ? study.progress.mark(id, playerDay(u), ...flags) : undefined)).catch(() => { /* not important */ }); };
 /** 0.9.9.9.9.8: a friend in a game — a challenge or an invite would pop up in the middle of it */
@@ -225,7 +227,7 @@ const resetMail = async (m: ResetMail) => {
 };
 const ranked = new RankedService(store); // 0.9.9.9.9: the ladder and replays
 const dictMore = new DictMore();
-const api = createApiHandler(auth, study, { moves: new MoveBox() /* (round 13) */, presence: (id) => hub.presence(id), daily, social, strokes: (ch) => strokeData.strokes(ch) ?? recognizer.strokes(ch) /* (0.9.9.9.9.9 round 11: KanjiVG's, for every character) */, recognize: (s) => (lookup ??= new Lookup(recognizer.refs, undefined, recognizer)).find(s, 12) /* (0.9.9.9.9.9 round 5: the device's way, for an app that can't run it) */, readApkg: (b64) => readApkg(Buffer.from(b64, 'base64')), ...(process.env.GIPHY_API_KEY ? { gifs: new Gifs(process.env.GIPHY_API_KEY) } : {}), ...(process.env.MNEMONIC_IMAGE_KEY ? { mnemonics: new MnemonicPictures(store, { key: process.env.MNEMONIC_IMAGE_KEY, model: process.env.MNEMONIC_IMAGE_MODEL || undefined, dailyCap: Number(process.env.MNEMONIC_DAILY_CAP) || 60, story: kanjiStory }) } : {}), insights, onlineCount: () => hub.onlineCount, aiOnline: () => aiPlayers.onlineNow(), aiAdmin: { list: () => aiPlayers.list(), setOff: (id, off) => aiPlayers.setOff(id, off) }, stories, dict: new DictService(), dictMore, inviteDecline: (id, name, fromId) => hub.decline(id, name, fromId), pushOn: () => push.enabled, messages, resetMail, ranked });
+const api = createApiHandler(auth, study, { dbReport: () => (process.env.DATABASE_URL ? dbDiary.report() : null) /* (0.9.9.9.9.9 round 15) */, moves: new MoveBox() /* (round 13) */, presence: (id) => hub.presence(id), daily, social, strokes: (ch) => strokeData.strokes(ch) ?? recognizer.strokes(ch) /* (0.9.9.9.9.9 round 11: KanjiVG's, for every character) */, recognize: (s) => (lookup ??= new Lookup(recognizer.refs, undefined, recognizer)).find(s, 12) /* (0.9.9.9.9.9 round 5: the device's way, for an app that can't run it) */, readApkg: (b64) => readApkg(Buffer.from(b64, 'base64')), ...(process.env.GIPHY_API_KEY ? { gifs: new Gifs(process.env.GIPHY_API_KEY) } : {}), ...(process.env.MNEMONIC_IMAGE_KEY ? { mnemonics: new MnemonicPictures(store, { key: process.env.MNEMONIC_IMAGE_KEY, model: process.env.MNEMONIC_IMAGE_MODEL || undefined, dailyCap: Number(process.env.MNEMONIC_DAILY_CAP) || 60, story: kanjiStory }) } : {}), insights, onlineCount: () => hub.onlineCount, aiOnline: () => aiPlayers.onlineNow(), aiAdmin: { list: () => aiPlayers.list(), setOff: (id, off) => aiPlayers.setOff(id, off) }, stories, dict: new DictService(), dictMore, inviteDecline: (id, name, fromId) => hub.decline(id, name, fromId), pushOn: () => push.enabled, messages, resetMail, ranked });
 
 // ── game ──────────────────────────────────────────────────────────────────────
 const judges = createJudgePool({
@@ -283,6 +285,7 @@ const compressed = new Compressed();
 let pageHashes: string[] = [];
 let pageHashesFor = -1;
 const server = createServer(async (req, res) => {
+  if (req.url?.startsWith('/api/')) dbDiary.why(`${req.method} ${req.url.split('?')[0].replace(/\/[0-9a-f-]{20,}/gi, '/…').slice(0, 60)}`); // (round 15)
   if (await api(req, res)) return;
   const pathOnly = (req.url ?? '/').split('?')[0];
   // 0.9.9.9.9.9 (round 13): the old address, for search engines and link previews: moved for good
@@ -376,10 +379,12 @@ wss.on('connection', (ws, ...rest: unknown[]) => {
   const bucket = new Bucket(60, 20);
   let dropped = 0;
   ws.on('message', (data) => {
+    dbDiary.why('Somebody playing');
     if (!bucket.take()) { if (++dropped > 200) ws.close(1008, 'Too many messages'); return; }
     void session.onRaw(data.toString());
   });
   ws.on('close', () => {
+    dbDiary.why('Somebody leaving');
     session.onClose();
     const left = (perIp.get(ip) ?? 1) - 1;
     if (left > 0) perIp.set(ip, left); else perIp.delete(ip);
@@ -415,7 +420,7 @@ store.init().then(() => auth.seed([
     // Neon's database never had the 5 quiet minutes it needs to go to sleep - awake all month is 0.25 × 744 = 186 compute
     // hours. Now they only live while a person has the game on screen: nobody sees them otherwise, and the database sleeps
     // when the game is empty (a friend request to one is answered once someone is back).
-    setInterval(() => { if (hub.hereCount > 0) void aiPlayers.tick(); }, 60_000).unref();
+    setInterval(() => { if (hub.hereCount > 0) { dbDiary.why('AI players'); void aiPlayers.tick(); } }, 60_000).unref();
     console.log(`Kanji Wizards v${VERSION}`);
     console.log(`Email (password resets): ${mailer.how}`);
     if (dailySeed) console.log('Daily challenge words: picked with DAILY_SECRET');
@@ -423,7 +428,6 @@ store.init().then(() => auth.seed([
     console.log(`Accounts: ${auth.store.name}${tokens.ephemeral ? ' · AUTH_SECRET not set: logins reset on restart' : ''}`);
     // 0.9.9.9.6.9: guests not seen for a while are removed (once at start, then daily; round 10: a week, it was a month)
     const sweep = () => auth.sweepGuests().then((n) => { if (n) console.log(`Removed ${n} guest${n === 1 ? '' : 's'} not seen for a week`); }).catch((e) => console.error('[guests]', e));
-    setTimeout(sweep, 60_000).unref(); setInterval(sweep, 86_400_000).unref();
     // 0.9.9.9.7.3: photos nothing uses any more (a deleted message's, one uploaded and never sent) — a day after upload
     // 0.9.9.9.9.9 (round 13): pictures in Cloudflare R2 once it is set up - those still in the database move there, at start
     if (store instanceof PgStore) {
@@ -432,10 +436,14 @@ store.init().then(() => auth.seed([
       setTimeout(() => { void pg.moveImages().then((n) => { if (n) console.log(`Pictures: ${n} moved from the database to R2`); }).catch((e) => console.error('[pictures]', e)); }, 30_000).unref();
     }
     const sweepPhotos = () => store.sweepMedia(Date.now() - 86_400_000).then((n) => { if (n) console.log(`Removed ${n} unused photo${n === 1 ? '' : 's'}`); }).catch((e) => console.error('[photos]', e));
-    setTimeout(sweepPhotos, 120_000).unref(); setInterval(sweepPhotos, 6 * 3_600_000).unref();
     // 0.9.9.9.9: replays are kept a week (0.9.9.9.9.5; saved ones for good)
     const sweepReplays = () => ranked.sweep().then((n) => { if (n) console.log(`Removed ${n} old replay${n === 1 ? '' : 's'}`); }).catch((e) => console.error('[replays]', e));
-    setTimeout(sweepReplays, 180_000).unref(); setInterval(sweepReplays, 12 * 3_600_000).unref();
+    // 0.9.9.9.9.9 (round 15): the three sweeps one after another, a minute after the start (the database is awake then anyway), and after
+    // that at most every 12 hours and only while somebody plays - each on its own timer woke the database for five minutes, at night too
+    let swept = 0;
+    const sweeps = async () => { swept = Date.now(); dbDiary.why('Clean-up'); await sweep(); await sweepPhotos(); await sweepReplays(); };
+    setTimeout(() => void sweeps(), 60_000).unref();
+    setInterval(() => { if (hub.hereCount > 0 && Date.now() - swept > 12 * 3_600_000) void sweeps(); }, 10 * 60_000).unref();
     const awake = keepAwake();
     if (awake) console.log(`Keep awake: asking ${awake.url} every 10 minutes (KEEP_AWAKE=0 turns it off)`);
     if (process.env.RENDER && !process.env.DATABASE_URL) {

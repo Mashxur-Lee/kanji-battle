@@ -373,7 +373,7 @@ const AFTER_TOUR: Step[] = [
   { sel: '#progressBtn', title: 'Progress', text: 'Your level, the days you studied, your achievements, and how well you know every word.' },
   // 0.9.9.9.9.9 (round 14)
   { sel: '#conveneBtn', title: 'Convene', text: 'Keys open chests, and chests hold new staffs, swords and spell books. You start with ten keys.' },
-  { sel: '#shopBtn', title: 'Shop', text: 'Coins from the chests buy flames, poses and arenas here.' },
+  { sel: '#shopBtn', title: 'Shop', text: 'Coins from the chests buy flames and combo poses here.' },
   { sel: '#guestWarn:not([hidden])', title: 'Save your progress', text: 'You are playing as a guest. Save your progress here - or after 7 days away, everything you did is deleted.' },
   { sel: '#gamesBtn', title: 'Games', text: 'And battles whenever you like - online, with friends, or with bots. Good luck, apprentice!' },
 ];

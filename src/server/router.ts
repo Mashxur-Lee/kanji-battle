@@ -16,7 +16,6 @@ import { isDeck, type DeckId } from '../shared/srs';
 import type { Role } from '../shared/protocol';
 import { DailyError, type DailyService } from './study/DailyService';
 import { WalletError } from './study/WalletService';
-import { prizeFrom, walletOf } from '../shared/gacha';
 import { SocialError, type SocialService } from './study/SocialService';
 import { ReviewError, ReviewService, withoutEvidence } from './study/ReviewService';
 import { playerDay } from './study/ProgressService';
@@ -84,6 +83,8 @@ export interface ApiExtras {
   mnemonics?: { picture(ch: string): Promise<{ mime: string; data: Buffer } | null>; paint(ch: string, userId: string): Promise<{ ok: boolean; why?: string }> };
   insights?: InsightsService;
   onlineCount?: () => number;
+  /** 0.9.9.9.9.9 (round 15): how long the database has been awake, and what woke it (db/diary.ts) */
+  dbReport?: () => unknown;
   /** 0.9.9.9.9.8 (round 8): the AI players online now (the menu's count includes them) */
   aiOnline?: () => number;
   /** (round 8) the admin's AI players tab */
@@ -320,7 +321,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         const users = (await auth.store.list()).filter((u) => !isAiId(u.id)); // (0.9.9.9.9.8 round 7: people only — an AI player would read as a sign-up who comes back every day)
         const stats = insights ? await insights.stats(users, onlineCount?.() ?? 0) : {};
         // 0.9.9.9.5.1: push — on or off on this server, and how many accounts have a phone that can get it
-        return res(200, { ...stats, push: { on: pushOn?.() ?? false, phones: users.filter((u) => (u.pushTokens?.length ?? 0) > 0).length } });
+        return res(200, { ...stats, push: { on: pushOn?.() ?? false, phones: users.filter((u) => (u.pushTokens?.length ?? 0) > 0).length }, db: extras.dbReport?.() ?? null /* (round 15) */ });
       } else if (r.method === 'GET' && url === '/api/me') {
         let u = await auth.authenticate(r.token);
         if (query.get('today')) u = await study.touchLogin(u, resolveToday(query.get('today'))); // daily login streak
@@ -856,7 +857,7 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         return res(200, { prizes, profile: await study.profile(await fresh(u)) });
       } else if (r.method === 'GET' && url === '/api/gacha/log') {
         const u = await auth.authenticate(r.token);
-        return res(200, { log: walletOf(u.wallet).log.flatMap((x) => { const [at, banner, code] = x.split('|'), prize = prizeFrom(code); return prize ? [{ at: Number(at), banner, prize }] : []; }) });
+        return res(200, { log: await purses.history(u) });
       } else if (r.method === 'POST' && url === '/api/shop/buy') {
         const u = await auth.authenticate(r.token);
         needsServer();
@@ -870,8 +871,9 @@ export function createApiRouter(auth: AuthService, study: StudyService, extras: 
         return res(200, { got, profile: await study.profile(await fresh(u)) });
       } else if (r.method === 'POST' && url === '/api/purse/seen') {
         const u = await auth.authenticate(r.token);
-        await purses.seen(u.id);
-        return res(200, { ok: true });
+        // (round 15: Collect - what the window showed comes into the purse)
+        const got = await purses.collect(u.id, playerDay(u), (await r.json()).n);
+        return res(200, { ok: true, got, profile: await study.profile(await fresh(u)) });
       } else if (r.method === 'POST' && url === '/api/admin/purse') {
         // keys and coins to every account there is (each gets them with their next visit)
         await auth.requireAdmin(r.token);
