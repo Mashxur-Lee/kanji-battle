@@ -66,8 +66,11 @@ serves the web game, the Android app (a WebView shell) and the Windows app (Elec
 - Keys, coins and chests (round 14): the rules are one file, `src/shared/gacha.ts` (odds, guarantees, day's tasks, shop prices), used by `server/study/WalletService.ts`;
   a purse changes only through `store.changeWallet`. The owner's star rule: 5★ is the Void Staff, the Celestial Blade and the Scripture of Heaven, nothing else (the Storm
   Staff is 4★); coins and XP are 2★, and more stars are always rarer; a weapon complete in every colour comes as coins. Everybody started over with the first weapon of each kind, admins too; an admin gives keys in the admin panel. Never sell keys, coins or chests.
-- `npx tsx scripts/convene-pics.mts [staff|sword|book|weapons|...]` draws the pictures in `public/convene/` from the game's own models (needs Chrome). `weapons.webp` is in the
-  order of STAFFS, SWORDS and BOOKS: run it after changing that order, and put `REV` in `src/client/purse.ts` one up. A banner's art can be replaced by a file of the same name.
+- `npx tsx scripts/convene-pics.mts [weapons|large|icons]` draws the weapons' pictures in `public/convene/` from the game's own models (needs Chrome). `weapons.webp` is in the
+  order of STAFFS: run it after changing that order or a weapon, and put `REV` in `src/client/purse.ts` one up.
+- The banners' backgrounds (`public/convene/room-*.webp`) are views of the chest's tower: `blender -b -P scripts/chest/room.py -- <out> banner 2160 320 [staff sword book]` (7 minutes each),
+  then `npx tsx scripts/convene-pics.mts rooms <out>`. A picture of the same name can replace one. The weapons' Japanese names are `src/shared/weaponnames.ts`, written with the brush.
+  The owner called the first Convene (purple gradients, glows, rings, boxes) "AI slop": keep it, the results, the odds and the shop flat (ink, ivory, one brass, each rarity's plain colour).
 - The chest's cinematic (`chest3d.ts`, `chestfx.ts`, `chestsfx.ts`, its timing in `chestplan.ts`; built as `public/chest3d.js`, not tracked): the chest and the tower are made by
   `scripts/chest/*.py` in Blender without a window, their light baked, then `npx tsx scripts/chest-room.mts <out>` packs them (its first lines give the whole way). The Poly Haven
   files they need are outside the repo (`KW_CHEST_ASSETS`, see `CREDITS.md`).

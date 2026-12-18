@@ -10,10 +10,11 @@ const PATCHES: Patch[] = [
     v: '0.9.9.9.9.9', date: '2026-12',
     en: [
       // 0.9.9.9.9.9 (round 14)
-      "Convene, new in the main menu: keys open chests with new staffs, swords and spell books, coins and XP. Pick a banner and open one chest or ten at once, in a wizard's tower. Blue light is coins, XP or a common weapon, purple a 4-star one, gold a 5-star one: the Void Staff, the Celestial Blade or the Scripture of Heaven. Every ten chests hold a 4-star weapon at least, every sixty a 5-star one.",
+      "Convene, new in the main menu: keys open chests with new staffs, swords and spell books, coins and XP. Pick a banner and open one chest or ten at once, in a wizard's tower. Blue light is coins, XP or a common weapon, purple a 4-star one, gold a 5-star one: the Void Staff, the Celestial Blade or the Scripture of Heaven. Every ten chests hold a 4-star weapon at least, every sixty a 5-star one, and the banner counts down to it. Tap a colour to see the weapon in it.",
       "Everybody starts over with the first staff, sword and spell book, and with ten keys. Every weapon has three more colours: its second, third and fourth copy open them, and after that its chests hold coins.",
       "Daily tasks: tap the flame by your name. There are eight tasks worth 200 points, and 100 are enough for every reward: a key at 25, which also keeps your streak, XP at 50, coins at 75 and two more keys at 100.",
       "Shop, new in the main menu: flames, combo poses and arenas for coins.",
+      "Your name is at the top right now, with your streak, keys and coins beside it; Messages, Settings and the lock screen button are at the top left.",
       "Each month's goals now bring 10 keys and 500 coins, and every league you reach 5 keys. Nothing in the game is sold for money: keys and coins come from studying.",
       "Everything you can wear has its stars and their colour: 2 green, 3 blue, 4 purple, 5 gold.",
       'Your hands in 3D battles are new: one real hand, with its fingers, nails and wrist where they belong, in four versions for the four characters.',
@@ -139,10 +140,11 @@ const PATCHES: Patch[] = [
     ],
     ru: [
       // 0.9.9.9.9.9 (round 14)
-      "Созыв - новое в главном меню: ключи открывают сундуки, а в них новые посохи, мечи и книги заклинаний, монеты и опыт. Выберите баннер и откройте один сундук или сразу десять, в башне волшебника. Синий свет - монеты, опыт или обычное оружие, фиолетовый - 4-звёздное, золотой - 5-звёздное: Посох Пустоты, Небесный клинок или Небесное писание. В каждых десяти сундуках есть хотя бы одно 4-звёздное оружие, в каждых шестидесяти - 5-звёздное.",
+      "Созыв - новое в главном меню: ключи открывают сундуки, а в них новые посохи, мечи и книги заклинаний, монеты и опыт. Выберите баннер и откройте один сундук или сразу десять, в башне волшебника. Синий свет - монеты, опыт или обычное оружие, фиолетовый - 4-звёздное, золотой - 5-звёздное: Посох Пустоты, Небесный клинок или Небесное писание. В каждых десяти сундуках есть хотя бы одно 4-звёздное оружие, в каждых шестидесяти - 5-звёздное: баннер показывает, сколько до него осталось. Нажмите на цвет, чтобы увидеть оружие в нём.",
       "Все начинают заново: с первым посохом, мечом и книгой заклинаний и с десятью ключами. У каждого оружия есть ещё три цвета: их открывают вторая, третья и четвёртая копия, а дальше вместо него в сундуке монеты.",
       "Ежедневные задания: нажмите на пламя рядом с именем. Восемь заданий стоят 200 очков, а для всех наград хватит 100: ключ за 25 (они же сохраняют серию), опыт за 50, монеты за 75 и ещё два ключа за 100.",
       "Магазин - новое в главном меню: пламя, позы комбо и арены за монеты.",
+      "Ваше имя теперь вверху справа, рядом с ним серия, ключи и монеты; Сообщения, Настройки и кнопка экрана блокировки - вверху слева.",
       "Цели месяца теперь приносят 10 ключей и 500 монет, а каждая новая лига - 5 ключей. В игре ничего не продаётся за деньги: ключи и монеты дают за учёбу.",
       "У всего, что можно надеть, есть звёзды и их цвет: 2 - зелёный, 3 - синий, 4 - фиолетовый, 5 - золотой.",
       'Ваши руки в 3D-боях сделаны заново: одна настоящая кисть, где пальцы, ногти и запястье на своих местах, в четырёх вариантах для четырёх персонажей.',

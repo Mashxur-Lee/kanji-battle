@@ -1,5 +1,5 @@
 // 0.9.9.9.9.9 (round 14, the owner about Convene: "your design very much looks like AI slop"): every weapon has a Japanese name, written
-// with the game's brush on its banner - [the name, its reading].
+// with the game's brush on its banner - [the name, its reading]. A codex (four characters) and a scripture (three) have it on the cover too.
 export const WEAPON_JP: Readonly<Record<string, readonly [string, string]>> = {
   verdant: ['若葉の杖', 'わかばのつえ'], blossom: ['桜花の杖', 'おうかのつえ'], moon: ['月の杖', 'つきのつえ'], wisteria: ['藤の杖', 'ふじのつえ'],
   ember: ['炎の杖', 'ほのおのつえ'], jade: ['翡翠の杖', 'ひすいのつえ'], maple: ['紅葉の杖', 'もみじのつえ'], foxfire: ['狐火の杖', 'きつねびのつえ'],
@@ -12,8 +12,8 @@ export const WEAPON_JP: Readonly<Record<string, readonly [string, string]>> = {
   katana: ['光輪の刀', 'こうりんのかたな'], sakurablade: ['桜の刀', 'さくらのかたな'], bloodmoon: ['赤い月の刀', 'あかいつきのかたな'], midnight: ['真夜中の刀', 'まよなかのかたな'],
   dragonfang: ['天界の剣', 'てんかいのけん'], solarblade: ['太陽の剣', 'たいようのけん'], dragonfire: ['竜炎の剣', 'りゅうえんのけん'], northstar: ['北極星の剣', 'ほっきょくせいのけん'],
   primer: ['見習いの書', 'みならいのしょ'], mossprimer: ['苔の書', 'こけのしょ'], indigoprimer: ['藍の書', 'あいのしょ'], scarletprimer: ['緋色の書', 'ひいろのしょ'],
-  codex: ['紺碧の書', 'こんぺきのしょ'], rubycodex: ['深紅の書', 'しんくのしょ'], emeraldcodex: ['翠玉の書', 'すいぎょくのしょ'], ivorycodex: ['象牙の書', 'ぞうげのしょ'],
+  codex: ['蒼天の書', 'そうてんのしょ'], rubycodex: ['深紅の書', 'しんくのしょ'], emeraldcodex: ['翠玉の書', 'すいぎょくのしょ'], ivorycodex: ['象牙の書', 'ぞうげのしょ'],
   earthtome: ['大地の書', 'だいちのしょ'], claytome: ['赤土の書', 'あかつちのしょ'], mosstome: ['深い森の書', 'ふかいもりのしょ'], ashtome: ['灰の書', 'はいのしょ'],
   stonetome: ['石の書', 'いしのしょ'], lavafolio: ['溶岩の書', 'ようがんのしょ'], marblefolio: ['大理石の書', 'だいりせきのしょ'], rosefolio: ['紅水晶の書', 'べにすいしょうのしょ'],
-  heaventome: ['天の書', 'てんのしょ'], nightscripture: ['夜の書', 'よるのしょ'], dawnscripture: ['暁の書', 'あかつきのしょ'], seascripture: ['海の書', 'うみのしょ'],
+  heaventome: ['天之書', 'てんのしょ'], nightscripture: ['夜之書', 'よるのしょ'], dawnscripture: ['暁之書', 'あかつきのしょ'], seascripture: ['海之書', 'うみのしょ'],
 };

@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Staff } from './staffs3d';
 import { addColours, bookTint } from '../shared/tint';
+import { WEAPON_JP } from '../shared/weaponnames';
 
 type Style = 'primer' | 'codex' | 'earth' | 'stone' | 'heaven';
 export interface BookDef {
@@ -156,7 +157,7 @@ function paintCover(d: BookDef, light: boolean): HTMLCanvasElement {
       const a = (i / 12) * TAU, R0 = 124, R1 = i % 3 ? 140 : 168;
       g.beginPath(); g.moveTo(CX + Math.cos(a - 0.05) * R0, CY + Math.sin(a - 0.05) * R0); g.lineTo(CX + Math.cos(a) * R1, CY + Math.sin(a) * R1); g.lineTo(CX + Math.cos(a + 0.05) * R0, CY + Math.sin(a + 0.05) * R0); g.fill();
     }
-    text(50); [...'蒼天の書'].forEach((s, i) => g.fillText(s, CX - 84 + i * 56, 604));
+    text(50); [...WEAPON_JP[d.id][0]].forEach((s, i) => g.fillText(s, CX - 84 + i * 56, 604)); // (round 14: each colour has its own title, the one on its banner)
     return c;
   }
   if (d.style === 'earth') {
@@ -211,7 +212,7 @@ function paintCover(d: BookDef, light: boolean): HTMLCanvasElement {
     g.beginPath(); g.moveTo(...at(-0.045, 118)); g.lineTo(...at(0, R1)); g.lineTo(...at(0.045, 118)); g.fill();
   }
   circle(108, 6); circle(96, 2.5);
-  text(44); [...'天之書'].forEach((s, i) => g.fillText(s, CX - 60 + i * 60, 652));
+  text(44); [...WEAPON_JP[d.id][0]].forEach((s, i) => g.fillText(s, CX - 60 + i * 60, 652));
   return c;
 }
 

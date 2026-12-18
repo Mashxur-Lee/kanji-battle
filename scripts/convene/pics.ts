@@ -57,8 +57,9 @@ function draw(id: string, o: Shot): HTMLCanvasElement {
   cam.aspect = w / h;
   const c = Math.abs(Math.cos(o.tilt)), sn = Math.abs(Math.sin(o.tilt)), wide = bk ? up.max.x - up.min.x : Math.max(0.2, (up.max.x - up.min.x));
   const needH = (len * c + wide * sn), needW = (len * sn + wide * c), t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-  const d = Math.max(needH / 2 / t, needW / 2 / (t * cam.aspect)) / (o.fill ?? 0.9);
-  cam.position.set(0, 0, d); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+  // (a Scripture's halo is wider than its book, and behind its left half: further back, and to the left)
+  const halo = bk?.def.style === 'heaven', d = Math.max(needH / 2 / t, needW / 2 / (t * cam.aspect)) / (o.fill ?? 0.9) / (halo ? 0.9 : 1), ox = halo ? -0.075 * 2 * t * d : 0;
+  cam.position.set(ox, 0, d); cam.lookAt(ox, 0, 0); cam.updateProjectionMatrix();
   R.clear(); R.render(scene, cam);
   const out = canvas(w, h); out.getContext('2d')!.drawImage(gl, 0, 0);
   scene.remove(lean);

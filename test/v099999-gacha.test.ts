@@ -10,6 +10,9 @@ import { lookOf } from '../src/server/study/look';
 import { addRewards, complete, copiesOf, DAILY_TASKS, dayPoints, DUPLICATE, goldChance, MILESTONES, newWallet, ODDS, openChest, ownsItem, ownsWeapon, prizeCode, prizeFrom, raysOf, SHOP, WELCOME_KEYS, type Prize } from '../src/shared/gacha';
 import { coloursOf, FLAMES, LEAGUE_KEYS, MONTH_REWARD, POSE_DEFS, STAFFS, weaponOf, WEAPON_KINDS } from '../src/shared/progress';
 import { seededRng } from '../src/shared/rng';
+import { WEAPON_JP } from '../src/shared/weaponnames';
+import { StrokeData } from '../src/server/handwriting/strokeData';
+import { existsSync, readFileSync } from 'node:fs';
 
 const DAY = new Date().toISOString().slice(0, 10);
 const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -208,4 +211,24 @@ test('round 14: the API - chests, the shop and rewards for who is signed in; gif
   await store.update(g.user.id, { role: 'admin' });
   assert.deepEqual((await call(route, 'POST', `/api/admin/users/${g.user.id}/purse`, g.token, { keys: 50 })).body, { keys: WELCOME_KEYS - 1 + 50, coins: r.body.profile.purse.coins });
   await call(route, 'POST', '/api/purse/seen', g.token); assert.equal((await store.findById(g.user.id))!.wallet!.news.length, 0);
+});
+
+test('round 14: Convene - every weapon and colour has a Japanese name the brush can write, and its pictures', () => {
+  const data = new StrokeData(), names = new Set<string>();
+  for (const s of STAFFS) {
+    const [name, reading] = WEAPON_JP[s.id] ?? [];
+    assert.ok(name && /^[ぁ-ん]+$/u.test(reading), `${s.id}: a name and its reading`);
+    for (const c of name) assert.ok(data.strokes(c)?.length, `${s.id}: ${c} has strokes`);
+    assert.ok(!names.has(name), `${name} is one weapon's`); names.add(name);
+    assert.ok(existsSync(`public/convene/w/${s.id}.webp`), `${s.id} has its large picture`);
+  }
+  assert.equal(Object.keys(WEAPON_JP).length, STAFFS.length, 'nobody else');
+  for (const k of WEAPON_KINDS) for (const x of ['', '-p', '-s']) assert.ok(existsSync(`public/convene/room-${k}${x}.webp`), `the ${k} banner's place (${x || 'whole'})`);
+});
+
+test('round 14: the top bar - the buttons on the left, keys, coins, streak and name on the right (the owner: "can we put the profile which is on the left to the right")', () => {
+  const html = readFileSync('public/index.html', 'utf8'), bar = html.slice(html.indexOf('<header class="topbar">'), html.indexOf('</header>'));
+  const at = ['class="audio-ctl"', 'id="inboxBtn"', 'id="volBtn"', 'id="lockBtn"', 'id="adminBtn"', 'id="purse"', 'id="whoami"', 'id="streakTopBtn"', 'id="whoBtn"', 'id="profilePop"'].map((x) => bar.indexOf(x));
+  assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), String(at));
+  assert.ok(readFileSync('public/style.css', 'utf8').includes('.profile-pop { position: absolute; right: 0;'), 'its window opens inward');
 });

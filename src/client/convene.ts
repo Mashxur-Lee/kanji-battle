@@ -237,7 +237,7 @@ async function reveal(prizes: Prize[], n: 1 | 10) {
       grid.append(...prizes.map(card));
       const coins = prizes.reduce((s, p) => s + (p.kind === 'coins' ? p.amount ?? 0 : 0), 0), xp = prizes.reduce((s, p) => s + (p.kind === 'xp' ? p.amount ?? 0 : 0), 0);
       const sum = h('div', 'pr-sum'); sum.append(...rewardNodes({ coins, xp }));
-      box.append(grid, sum, ok);
+      box.append(place(), grid, sum, ok);
       scr.replaceChildren(box);
       audio.sfx.heal();
       await tap(scr, ok);
@@ -248,13 +248,16 @@ async function reveal(prizes: Prize[], n: 1 | 10) {
     setTimeout(() => scr.remove(), 260);
   }
 }
+/** the banner's place in the tower, behind what came out */
+function place() { const r = h('div', 'po-room'); r.style.backgroundImage = `url(${pic(upright.matches ? `room-${kind}-p` : `room-${kind}`)})`; return r; }
 function one(p: Prize): HTMLElement {
   const w = words(p), box = h('div', `pr-one rar r${p.rarity} ${p.kind}`);
-  const rays = h('i', 'po-rays'), pc = h('div', 'po-pic'); pc.append(p.kind === 'weapon' ? weaponArt(p.gives!) : w.pic);
+  const pc = h('div', 'po-pic'); pc.append(p.kind === 'weapon' ? weaponArt(p.gives!) : w.pic);
   const t = h('div', 'po-txt');
   if (p.kind === 'weapon') {
     const s = staffOf(p.gives!);
-    t.append(stars(p.rarity), h('h2', '', w.name), ...(s.base ? [] : [h('p', 'po-blurb', s.blurb)])); // (the description is of its first colour)
+    (upright.matches ? box : t).append(inked(s.id, true));
+    t.append(h('h2', '', w.name), stars(p.rarity), ...(s.base ? [] : [h('p', 'po-blurb', s.blurb)])); // (the description is of its first colour)
     const note = h('p', 'po-note');
     note.append(p.gives === p.id ? tr('New weapon') : tr(`A new colour of the ${staffOf(p.id!).name}`));
     t.append(note);
@@ -264,7 +267,7 @@ function one(p: Prize): HTMLElement {
       t.append(eq);
     }
   } else t.append(h('h2', '', w.name));
-  box.append(rays, pc, t, h('p', 'po-tap', tr('Tap to continue')));
+  box.append(place(), pc, t, h('p', 'po-tap', tr('Tap to continue')));
   return box;
 }
 

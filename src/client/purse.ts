@@ -40,7 +40,7 @@ export function weaponPic(id: string, cls = ''): HTMLElement {
 }
 /** the same, large: the small one until the large picture is here */
 export function weaponArt(id: string): HTMLElement {
-  const e = weaponPic(id, 'large'), src = `/convene/w/${id}.webp`, i = new Image();
+  const e = weaponPic(id, 'large'), src = pic(`w/${id}`), i = new Image();
   i.onload = () => { e.style.background = `url(${src}) center / contain no-repeat`; };
   i.src = src;
   return e;

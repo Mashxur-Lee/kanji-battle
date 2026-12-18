@@ -53,18 +53,33 @@
   <div id="watchLegend" class="wb-legend" hidden></div>
 </div>
 <header class="topbar">
+  <!-- 0.9.9.9.9.9 (round 14, the owner: "can we put the profile which is on the left to the right, and the settings with messages and
+       lock screen to the left"): the buttons first, then your keys, coins, flame and name -->
+  <div class="audio-ctl" role="group" aria-label="Settings">
+    <!-- 0.9.9.9.6.1: Messages — an envelope up here (it was a button at the bottom of the menu) -->
+    <button id="inboxBtn" class="pill settings-btn inbox-btn" type="button" aria-label="Messages" title="Messages"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg><span id="inboxDot" class="badge inbox-dot" hidden></span></button>
+    <!-- 0.9.9.9: one Settings button; the music, sounds and reminder switches moved into Settings (the name pill had no room) -->
+    <button id="volBtn" class="pill settings-btn" aria-label="Settings" aria-expanded="false" aria-controls="volPanel" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <!-- 0.9.9.9.9.9 (round 7): the lock-screen kanji's own button, beside Messages - on the main menu, on Android phones -->
+    <button id="lockBtn" class="pill settings-btn lock-btn" type="button" aria-label="Kanji on your lock screen" title="Kanji on your lock screen" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><circle cx="12" cy="11" r="3.7"/><path d="M10.4 11h3.2M12 9.4v3.2M10.6 18.4h2.8"/></svg></button>
+    <!-- 0.9.9.9.9.9 (round 11, the owner: "you can make admin a top right small button near the kanji lock screen button, so that
+         there will be 4 buttons for everyone"): Admin up here, on the main menu (it was the fifth link at the bottom) -->
+    <button id="adminBtn" class="pill settings-btn admin-top-btn" type="button" aria-label="Admin" title="Admin" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.6 7.5 10 4.4-1.4 7.5-5.4 7.5-10V5.6z"/><path d="m8.8 12 2.3 2.3 4.2-4.6"/></svg><span id="adminBadge" class="badge" hidden></span></button>
+  </div>
+  <!-- 0.9.9.9.9.9 (round 14, the owner: "Keys and coins … they should always be on your screen unless you are in a quiz/study mode or battle"): drawn by purse.ts -->
+  <div id="purse" class="purse" role="group" aria-label="Your keys and coins" hidden></div>
   <div id="whoami" class="whoami" hidden>
-    <button id="whoBtn" class="who-btn" aria-expanded="false" aria-controls="profilePop" title="Your profile">
-      <span id="whoLv" class="who-lv" title="Your level">0</span>
-      <span id="whoPic" class="avatar" aria-hidden="true">✦</span>
-      <span id="whoName" class="who-name"></span><span id="whoRole" class="tag" hidden>admin</span>
-    </button>
     <!-- 0.9.9.9.6.9: playing as a guest — keep what you've done -->
     <button id="guestSave" class="guest-save" hidden title="Make it your account: a login, a password and your email">Save progress</button>
     <!-- 0.9.9.9.9.8 (round 12: your flame at the top, it opens the streak window; round 16, the owner: "come up with a good location for
          daily streak icon, not beside messages, and if its not done, it should turn gray and its animation should be slow as if
          about to die"): beside your name — your level, picture, name and streak together, like a status bar; there each day -->
     <button id="streakTopBtn" class="streak-top-btn" type="button" aria-label="Daily streak" title="Daily streak" hidden></button>
+    <button id="whoBtn" class="who-btn" aria-expanded="false" aria-controls="profilePop" title="Your profile">
+      <span id="whoLv" class="who-lv" title="Your level">0</span>
+      <span id="whoPic" class="avatar" aria-hidden="true">✦</span>
+      <span id="whoName" class="who-name"></span><span id="whoRole" class="tag" hidden>admin</span>
+    </button>
     <div id="profilePop" class="profile-pop" hidden>
       <div class="pp-head">
         <div id="ppPic" class="pp-pic">✦</div>
@@ -85,21 +100,8 @@
       </div>
     </div>
   </div>
-  <!-- 0.9.9.9.9.9 (round 14, the owner: "Keys and coins … they should always be on your screen unless you are in a quiz/study mode or battle"): drawn by purse.ts -->
-  <div id="purse" class="purse" role="group" aria-label="Your keys and coins" hidden></div>
   <div id="modeTitle" class="mode-title" aria-live="off" hidden></div>
   <div id="netStatus" class="net-status" role="status" hidden></div>
-  <div class="audio-ctl" role="group" aria-label="Settings">
-    <!-- 0.9.9.9.9.9 (round 11, the owner: "you can make admin a top right small button near the kanji lock screen button, so that
-         there will be 4 buttons for everyone"): Admin up here, on the main menu (it was the fifth link at the bottom) -->
-    <button id="adminBtn" class="pill settings-btn admin-top-btn" type="button" aria-label="Admin" title="Admin" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.6 7.5 10 4.4-1.4 7.5-5.4 7.5-10V5.6z"/><path d="m8.8 12 2.3 2.3 4.2-4.6"/></svg><span id="adminBadge" class="badge" hidden></span></button>
-    <!-- 0.9.9.9.9.9 (round 7): the lock-screen kanji's own button, beside Messages - on the main menu, on Android phones -->
-    <button id="lockBtn" class="pill settings-btn lock-btn" type="button" aria-label="Kanji on your lock screen" title="Kanji on your lock screen" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><circle cx="12" cy="11" r="3.7"/><path d="M10.4 11h3.2M12 9.4v3.2M10.6 18.4h2.8"/></svg></button>
-    <!-- 0.9.9.9.6.1: Messages — an envelope up here (it was a button at the bottom of the menu) -->
-    <button id="inboxBtn" class="pill settings-btn inbox-btn" type="button" aria-label="Messages" title="Messages"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg><span id="inboxDot" class="badge inbox-dot" hidden></span></button>
-    <!-- 0.9.9.9: one Settings button; the music, sounds and reminder switches moved into Settings (the name pill had no room) -->
-    <button id="volBtn" class="pill settings-btn" aria-label="Settings" aria-expanded="false" aria-controls="volPanel" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-  </div>
 </header>
 <div id="volPanel" class="settings-overlay" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
   <div id="setPaused" class="set-paused" hidden><span aria-hidden="true">❚❚</span> Paused</div>

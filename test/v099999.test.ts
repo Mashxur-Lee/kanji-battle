@@ -954,7 +954,7 @@ test('0.9.9.9.9.9 round 7 the Daily boards: who moves up and who moves down', ()
 
 test('0.9.9.9.9.9 round 7 the lock screen has its own button on the main menu and its own window: what, which decks, how many a day, when it changes', () => {
   const html = src('public/index.html'), k = src('src/client/lockkanji.ts'), css = src('public/style.css'), ru = src('src/client/i18n.ts');
-  assert.ok(html.indexOf('id="lockBtn"') > 0 && html.indexOf('id="lockBtn"') < html.indexOf('id="inboxBtn"'), 'beside Messages');
+  assert.ok(html.indexOf('id="lockBtn"') > html.indexOf('id="inboxBtn"') && html.indexOf('id="lockBtn"') < html.indexOf('id="purse"'), 'beside Messages (round 14: on the left, after it)');
   assert.ok(css.includes('body:not([data-screen="menu"]) .audio-ctl .lock-btn { display: none; }'), 'the main menu only');
   assert.ok(k.includes('menuBtn.hidden = !onAndroid();') && k.includes('menuBtn.onclick = () => { if (lockKanjiAvailable()) openLockKanji(); else btn?.click(); };'), 'on Android; an older app is led to the update');
   // every deck, ticked - the game's four and your own
